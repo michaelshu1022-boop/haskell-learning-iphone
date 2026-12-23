@@ -471,7 +471,7 @@ public struct EditorialInlineText: View {
             ? (lineSpacing * fontScale.scaleMultiplier)
             : lineSpacing
 
-        Text(
+        let renderedText = Text(
             EditorialInlineMarkdown.render(
                 text,
                 palette: palette,
@@ -486,6 +486,13 @@ public struct EditorialInlineText: View {
         .lineSpacing(resolvedLineSpacing)
         .lineLimit(lineLimit)
         .multilineTextAlignment(alignment)
+
+        if lineLimit == nil {
+            renderedText
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            renderedText
+        }
     }
 }
 
@@ -1660,20 +1667,24 @@ public struct StudioLiquidFilterChipBar<Item: Hashable & Identifiable>: View {
                                 .id(item.id)
                         }
                     }
-                    .padding(.trailing, 20)
+                    .padding(.trailing, 24)
                 }
-                .padding(.vertical, 3)
+                .padding(.vertical, 2)
                 .coordinateSpace(name: chipSpaceId)
             }
             .mask(
                 HStack(spacing: 0) {
                     Color.black
                     LinearGradient(
-                        colors: [.black, .clear],
+                        stops: [
+                            .init(color: .black, location: 0.0),
+                            .init(color: .black.opacity(0.60), location: 0.52),
+                            .init(color: .clear, location: 1.0)
+                        ],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
-                    .frame(width: 22)
+                    .frame(width: 24)
                 }
             )
             .onAppear {
@@ -1792,7 +1803,7 @@ public struct StudioLiquidFilterChipBar<Item: Hashable & Identifiable>: View {
             } action: { newFrame in
                 updateChipFrameIfNeeded(id: item.id, newFrame: newFrame)
             }
-            .frame(minHeight: 34)
+            .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.92))
@@ -1889,6 +1900,7 @@ public struct StudioAppearanceButton: View {
     }
 
     public var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
         let triggerButton = Button {
             StudioHaptics.selection()
             if usesRootOverlay {
@@ -1906,11 +1918,26 @@ public struct StudioAppearanceButton: View {
                 isLocalPopoverPresented.toggle()
             }
         } label: {
-            Image(systemName: "gearshape")
-                .font(.body.weight(.medium))
-                .foregroundStyle(isActive ? palette.accent : palette.ink)
-                .accessibilityHidden(true)
+            Group {
+                if isCompactWidth {
+                    DuolingoTactileIconView(
+                        kind: .settings,
+                        isActive: isActive,
+                        isDark: palette.isDark,
+                        size: 22
+                    )
+                } else {
+                    Image(systemName: "gearshape")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(isActive ? palette.accent : palette.ink)
+                }
+            }
+            .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
+            .contentShape(Rectangle())
+            .accessibilityHidden(true)
         }
+        .buttonStyle(.plain)
+        .tint(palette.ink)
         .hoverEffect(.highlight)
         .accessibilityLabel("设置")
         .accessibilityValue("\(palette.theme.displayName)，字号\(store.readerFontScale.displayName)")
@@ -1918,18 +1945,50 @@ public struct StudioAppearanceButton: View {
 
         if usesRootOverlay {
             triggerButton
+        } else if isCompactWidth {
+            triggerButton
+                .sheet(isPresented: $isLocalPopoverPresented) {
+                    StudioAppearancePopover(onDismiss: {
+                        isLocalPopoverPresented = false
+                    })
+                    .environment(store)
+                    .environment(\.editorialPalette, palette)
+                    .environment(\.studioFontScale, store.readerFontScale)
+                    .environment(\.horizontalSizeClass, horizontalSizeClass)
+                    .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+                    .presentationDetents([.height(350)])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(palette.folio)
+                }
+                .onAppear {
+                    if store.debugShowAppearancePopover {
+                        store.debugShowAppearancePopover = false
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 250_000_000)
+                            isLocalPopoverPresented = true
+                        }
+                    }
+                }
+                .onChange(of: store.debugShowAppearancePopover) { _, shouldShow in
+                    if shouldShow {
+                        store.debugShowAppearancePopover = false
+                        isLocalPopoverPresented = true
+                    }
+                }
         } else {
             triggerButton
                 .popover(isPresented: $isLocalPopoverPresented, arrowEdge: .top) {
-                    StudioAppearancePopover()
-                        .frame(width: StudioAppearancePopover.fixedWidth, height: localPopoverHeight)
-                        .environment(store)
-                        .environment(\.editorialPalette, palette)
-                        .environment(\.studioFontScale, store.readerFontScale)
-                        .environment(\.horizontalSizeClass, horizontalSizeClass)
-                        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
-                        .presentationBackground(palette.elevatedSurface)
-                        .presentationCompactAdaptation(.popover)
+                    StudioAppearancePopover(onDismiss: {
+                        isLocalPopoverPresented = false
+                    })
+                    .frame(width: StudioAppearancePopover.fixedWidth, height: localPopoverHeight)
+                    .environment(store)
+                    .environment(\.editorialPalette, palette)
+                    .environment(\.studioFontScale, store.readerFontScale)
+                    .environment(\.horizontalSizeClass, horizontalSizeClass)
+                    .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+                    .presentationBackground(palette.elevatedSurface)
+                    .presentationCompactAdaptation(.popover)
                 }
                 .onAppear {
                     if store.debugShowAppearancePopover {
@@ -1950,8 +2009,8 @@ public struct StudioAppearanceButton: View {
     }
 }
 
-/// Pure-GPU `Animatable` equal-width sliding thumb for `StudioAppearancePopover`'s 3-step font bar
-/// (`A-` | `标准` | `A+`). Uses a single GPU offset tween with zero `matchedGeometryEffect`.
+/// Pure-GPU `Animatable` equal-width sliding thumb for `StudioAppearancePopover`'s 5-step font bar
+/// (`小` | `标准` | `偏大` | `大` | `特大`). Uses a single GPU offset tween with zero `matchedGeometryEffect`.
 private struct StudioFontScaleSlidingThumb: View, Animatable {
     var normalizedIndex: CGFloat
     let slotCount: Int
@@ -2001,17 +2060,18 @@ private struct StudioPopoverControlButtonStyle: ButtonStyle {
     }
 }
 
-/// Minimal, cohesive Apple Books-grade Settings card (`设置`):
-///   1. Two sculpted studio surface swatches (`柔白` | `墨夜`) paired with a non-blocking 220ms
+/// Minimal, cohesive Apple Books × Craft/Duolingo Settings sheet & popover (`阅读外观`):
+///   1. Top header bar with `"阅读外观"` title & explicit `44×44` close button (`完成` / `xmark`).
+///   2. Two sculpted studio surface swatches (`柔白` | `墨夜`) paired with a non-blocking 220ms
 ///      GPU IOSurface snapshot cross-dissolve around a single atomic root commit.
-///   2. Compact 3-step global font-scale bar (`A-` | `标准` | `A+`) with a pure-GPU `Animatable`
-///      sliding pill paired with a 180ms GPU IOSurface snapshot cross-dissolve.
-///   3. Native `专注阅读` toggle shown exclusively in Reader mode on Regular width.
+///   3. 5-step global font-scale selector (`小 / 标准 / 偏大 / 大 / 特大`) + tactile `A-` / `A+`
+///      steppers with live `pt` readout and pure-GPU `Animatable` sliding thumb.
+///   4. Native `专注阅读` toggle shown exclusively in Reader mode on Regular width.
 public struct StudioAppearancePopover: View {
-    public static let fixedWidth: CGFloat = 268
+    public static let fixedWidth: CGFloat = 312
 
     public static func fixedHeight(showsFocusToggle: Bool) -> CGFloat {
-        showsFocusToggle ? 252 : 190
+        showsFocusToggle ? 364 : 302
     }
 
     @Environment(AppStateStore.self) private var store
@@ -2019,11 +2079,18 @@ public struct StudioAppearancePopover: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dismiss) private var dismiss
 
     public var usesCardChrome: Bool
+    public var onDismiss: (() -> Void)?
 
-    public init(usesCardChrome: Bool = false) {
+    public init(usesCardChrome: Bool = false, onDismiss: (() -> Void)? = nil) {
         self.usesCardChrome = usesCardChrome
+        self.onDismiss = onDismiss
+    }
+
+    private var isCompactSheetPresentation: Bool {
+        horizontalSizeClass == .compact && !usesCardChrome
     }
 
     private var focusReadingBinding: Binding<Bool> {
@@ -2038,10 +2105,27 @@ public struct StudioAppearancePopover: View {
     }
 
     private static func scaleIndex(for scale: ReaderFontScale) -> CGFloat {
-        switch scale {
-        case .compact: return 0
-        case .standard: return 1
-        case .large: return 2
+        CGFloat(scale.stepIndex)
+    }
+
+    private func closeAppearancePanel() {
+        StudioHaptics.selection()
+        if let onDismiss {
+            onDismiss()
+        } else if usesCardChrome {
+            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                store.isAppearancePopoverPresented = false
+            }
+        } else {
+            dismiss()
+        }
+    }
+
+    private func commitFontScale(_ targetScale: ReaderFontScale) {
+        guard store.readerFontScale != targetScale else { return }
+        StudioHaptics.selection()
+        StudioWindowTransition.crossDissolve(duration: 0.18, reduceMotion: reduceMotion) {
+            store.readerFontScale = targetScale
         }
     }
 
@@ -2052,7 +2136,53 @@ public struct StudioAppearancePopover: View {
         let thumbBorder = palette.segmentedThumbBorder
 
         VStack(alignment: .leading, spacing: 14) {
-            // 1. Two calm sculpted studio swatches (柔白 | 墨夜) — self-explanatory visual surfaces
+            // 0. Top header bar with title & explicit 44×44 close button
+            HStack(spacing: 10) {
+                DuolingoTactileIconView(
+                    kind: .settings,
+                    isActive: true,
+                    isDark: palette.isDark,
+                    size: 20
+                )
+
+                Text("阅读外观")
+                    .font(.system(size: 16, weight: .semibold, design: .default))
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(1)
+
+                Spacer(minLength: 8)
+
+                Button {
+                    closeAppearancePanel()
+                } label: {
+                    Group {
+                        if isCompactSheetPresentation {
+                            Text("完成")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
+                                )
+                        } else {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(palette.secondaryInk)
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(palette.linen))
+                        }
+                    }
+                    .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget, alignment: .trailing)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioPopoverControlButtonStyle())
+                .hoverEffect(.highlight)
+                .accessibilityLabel("完成并关闭阅读外观")
+            }
+
+            // 1. Two calm sculpted studio swatches (柔白 | 墨夜) — Craft/Duolingo 2-surface selector
             HStack(spacing: 12) {
                 ForEach(ReaderAppearance.studioSwatches) { swatch in
                     surfaceSwatchButton(swatch, isSelected: currentAppearance == swatch)
@@ -2061,65 +2191,89 @@ public struct StudioAppearancePopover: View {
 
             HairlineDivider()
 
-            // 2. Direct 3-option global font-scale bar (A- | 标准 | A+) with pure-GPU Animatable sliding thumb
-            ZStack {
-                StudioFontScaleSlidingThumb(
-                    normalizedIndex: Self.scaleIndex(for: currentFontScale),
-                    slotCount: 3,
-                    fillColor: thumbFill,
-                    borderColor: thumbBorder,
-                    isDark: palette.isDark,
-                    isHighContrast: palette.isHighContrast
-                )
-                .transaction(value: currentFontScale) { tx in
-                    if reduceMotion {
-                        tx.animation = nil
-                    } else {
-                        tx.disablesAnimations = false
-                        tx.animation = .spring(response: 0.26, dampingFraction: 0.84)
+            // 2. 5-step global font-scale selector (小 / 标准 / 偏大 / 大 / 特大) + tactile A- / A+ steppers & live pt readout
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text("字号")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(palette.secondaryInk)
+
+                    Text("\(Int(currentFontScale.bodyPointSize))pt · \(currentFontScale.displayName)")
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
+                        )
+
+                    Spacer(minLength: 4)
+
+                    HStack(spacing: 6) {
+                        fontStepperButton(
+                            title: "A-",
+                            fontSize: 13.5,
+                            enabled: currentFontScale.canStepDown,
+                            accessibilityLabelText: "缩小字号"
+                        ) {
+                            commitFontScale(currentFontScale.steppedDown())
+                        }
+
+                        fontStepperButton(
+                            title: "A+",
+                            fontSize: 15.5,
+                            enabled: currentFontScale.canStepUp,
+                            accessibilityLabelText: "放大字号"
+                        ) {
+                            commitFontScale(currentFontScale.steppedUp())
+                        }
                     }
                 }
 
-                HStack(spacing: 3) {
-                    fontScaleSegmentButton(
-                        title: "A-",
-                        targetScale: .compact,
-                        isSelected: currentFontScale == .compact,
-                        fontSize: 14,
-                        fontDesign: .serif,
-                        accessibilityHintText: "切换为紧凑小字号"
+                ZStack {
+                    StudioFontScaleSlidingThumb(
+                        normalizedIndex: Self.scaleIndex(for: currentFontScale),
+                        slotCount: ReaderFontScale.allCases.count,
+                        fillColor: thumbFill,
+                        borderColor: thumbBorder,
+                        isDark: palette.isDark,
+                        isHighContrast: palette.isHighContrast
                     )
+                    .transaction(value: currentFontScale) { tx in
+                        if reduceMotion {
+                            tx.animation = nil
+                        } else {
+                            tx.disablesAnimations = false
+                            tx.animation = .spring(response: 0.26, dampingFraction: 0.84)
+                        }
+                    }
 
-                    fontScaleSegmentButton(
-                        title: "标准",
-                        targetScale: .standard,
-                        isSelected: currentFontScale == .standard,
-                        fontSize: 13.5,
-                        fontDesign: .default,
-                        accessibilityHintText: "切换为标准字号"
-                    )
-
-                    fontScaleSegmentButton(
-                        title: "A+",
-                        targetScale: .large,
-                        isSelected: currentFontScale == .large,
-                        fontSize: 16.5,
-                        fontDesign: .serif,
-                        accessibilityHintText: "切换为舒适大字号"
-                    )
+                    HStack(spacing: 3) {
+                        ForEach(ReaderFontScale.allCases) { scaleOption in
+                            fontScaleSegmentButton(
+                                title: scaleOption.displayName,
+                                targetScale: scaleOption,
+                                isSelected: currentFontScale == scaleOption,
+                                fontSize: 12.5,
+                                fontDesign: .default,
+                                accessibilityHintText: "切换为\(scaleOption.displayName)字号（\(Int(scaleOption.bodyPointSize))pt）"
+                            )
+                        }
+                    }
                 }
+                .frame(height: EditorialMetrics.minTapTarget)
+                .padding(3)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(palette.linen)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.0 : 0.5)
+                        .allowsHitTesting(false)
+                )
             }
-            .frame(height: EditorialMetrics.minTapTarget - 6)
-            .padding(3)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(palette.linen)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.0 : 0.5)
-                    .allowsHitTesting(false)
-            )
 
             // 3. 专注阅读 (visible exclusively in 精读 Reader mode on Regular width where a persistent sidebar exists)
             if store.activeMode == .reader && horizontalSizeClass == .regular {
@@ -2136,8 +2290,12 @@ public struct StudioAppearancePopover: View {
                 .accessibilityLabel("专注阅读，隐藏侧栏")
             }
         }
-        .padding(16)
-        .frame(width: Self.fixedWidth)
+        .padding(.horizontal, isCompactSheetPresentation ? 20 : 16)
+        .padding(.vertical, isCompactSheetPresentation ? 14 : 14)
+        .frame(
+            maxWidth: isCompactSheetPresentation ? .infinity : Self.fixedWidth,
+            alignment: .topLeading
+        )
         .background {
             if usesCardChrome {
                 // Opaque rounded-rect fill + shape-attached shadow: zero `.clipShape` offscreen mask
@@ -2150,6 +2308,8 @@ public struct StudioAppearancePopover: View {
                         x: 0,
                         y: 4
                     )
+            } else if isCompactSheetPresentation {
+                palette.folio
             } else {
                 palette.elevatedSurface
             }
@@ -2170,6 +2330,41 @@ public struct StudioAppearancePopover: View {
         )
     }
 
+    private func fontStepperButton(
+        title: String,
+        fontSize: CGFloat,
+        enabled: Bool,
+        accessibilityLabelText: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: fontSize, weight: .semibold, design: .serif))
+                .foregroundStyle(enabled ? palette.ink : palette.mutedInk.opacity(0.5))
+                .frame(width: 44, height: 34)
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(palette.isDark ? Color.black.opacity(0.45) : Color.black.opacity(0.10))
+                            .offset(y: 2)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(enabled ? palette.elevatedSurface : palette.linen)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(palette.hairline, lineWidth: 0.75)
+                            )
+                    }
+                }
+                .padding(.bottom, 2)
+                .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(StudioPopoverControlButtonStyle())
+        .disabled(!enabled)
+        .hoverEffect(.highlight)
+        .accessibilityLabel(accessibilityLabelText)
+    }
+
     private func fontScaleSegmentButton(
         title: String,
         targetScale: ReaderFontScale,
@@ -2179,16 +2374,13 @@ public struct StudioAppearancePopover: View {
         accessibilityHintText: String
     ) -> some View {
         Button {
-            guard store.readerFontScale != targetScale else { return }
-            StudioHaptics.selection()
-            StudioWindowTransition.crossDissolve(duration: 0.18, reduceMotion: reduceMotion) {
-                store.readerFontScale = targetScale
-            }
+            commitFontScale(targetScale)
         } label: {
             Text(title)
                 .font(.system(size: fontSize, weight: isSelected ? .semibold : .medium, design: fontDesign))
                 .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
                 .lineLimit(1)
+                .minimumScaleFactor(0.84)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Capsule(style: .continuous))
         }
@@ -2215,6 +2407,11 @@ public struct StudioAppearancePopover: View {
             VStack(spacing: 8) {
                 ZStack(alignment: .topTrailing) {
                     ZStack {
+                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                            .fill(isSelected ? DuolingoTactileIconKind.reader.lipColor.opacity(0.65) : spec.border.opacity(0.55))
+                            .frame(height: 54)
+                            .offset(y: 2)
+
                         RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                             .fill(spec.bg)
                             .frame(height: 54)
@@ -2309,6 +2506,7 @@ public struct EditorialStaticBrandMark: View {
 
 public struct StudioSidebarStyleModifier: ViewModifier {
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
     public let title: String?
 
     public init(title: String? = nil) {
@@ -2318,10 +2516,18 @@ public struct StudioSidebarStyleModifier: ViewModifier {
     public func body(content: Content) -> some View {
         // Deliberately omits `.navigationTitle` so keep-alive sidebars hosted inside
         // RootShellView's persistent ZStack never emit competing UINavigationItem title preferences.
-        content
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(palette.sidebarBackground.ignoresSafeArea())
+        if isCompactSidebarSheet {
+            content
+                .listStyle(.insetGrouped)
+                .contentMargins(.bottom, 24, for: .scrollContent)
+                .scrollContentBackground(.hidden)
+                .background(palette.sidebarBackground.ignoresSafeArea())
+        } else {
+            content
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
+                .background(palette.sidebarBackground.ignoresSafeArea())
+        }
     }
 }
 
@@ -8269,8 +8475,24 @@ public struct StudioSidebarFilterStrip: View {
                 EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
                 value: selection
             )
+            .padding(.trailing, 24)
             .padding(.vertical, 1)
         }
+        .mask(
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0.0),
+                        .init(color: .black.opacity(0.60), location: 0.52),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 24)
+            }
+        )
     }
 }
 
@@ -9897,12 +10119,88 @@ public extension EditorialSectionHeader where Accessory == EmptyView {
     }
 }
 
+// MARK: - Horizontal Overflow Hint (Right-Edge Gradient Fade + Scroll Micro-Pill)
+
+/// Subtle non-interactive trailing gradient fade (`28pt`) paired with an optional `"滑动 →"` micro-pill
+/// that visually signals horizontal scrolling on overflowing code wells & wide strips, fading out once
+/// the user reaches the trailing edge.
+public struct StudioHorizontalOverflowHintView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public let fadeColor: Color
+    public let tintColor: Color
+    public let isVisible: Bool
+    public let showPill: Bool
+    public let fadeWidth: CGFloat
+
+    public init(
+        fadeColor: Color,
+        tintColor: Color,
+        isVisible: Bool,
+        showPill: Bool = true,
+        fadeWidth: CGFloat = 28
+    ) {
+        self.fadeColor = fadeColor
+        self.tintColor = tintColor
+        self.isVisible = isVisible
+        self.showPill = showPill
+        self.fadeWidth = fadeWidth
+    }
+
+    public var body: some View {
+        ZStack(alignment: .topTrailing) {
+            LinearGradient(
+                stops: [
+                    .init(color: fadeColor.opacity(0.0), location: 0.0),
+                    .init(color: fadeColor.opacity(0.72), location: 0.55),
+                    .init(color: fadeColor.opacity(0.96), location: 1.0)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: fadeWidth)
+            .frame(maxHeight: .infinity)
+
+            if showPill {
+                HStack(spacing: 2) {
+                    Text("滑动")
+                        .font(.system(size: 9.5, weight: .semibold))
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 8.5, weight: .bold))
+                }
+                .foregroundStyle(tintColor)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(fadeColor.opacity(0.92))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(tintColor.opacity(0.28), lineWidth: 0.6)
+                        )
+                )
+                .padding(.top, 6)
+                .padding(.trailing, 6)
+            }
+        }
+        .opacity(isVisible ? 1.0 : 0.0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isVisible)
+    }
+}
+
 // MARK: - Code Plate View (Sculpted Architectural Code Well — Zero Copy-Button Clutter)
 
 public struct CodePlateView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.legibilityWeight) private var legibilityWeight
+
+    @State private var codeScrollSpaceId: UUID = UUID()
+    @State private var codeViewportWidth: CGFloat = 0
+    @State private var codeContentWidth: CGFloat = 0
+    @State private var codeContentMaxX: CGFloat = 0
 
     public let title: String?
     public let code: String
@@ -10050,8 +10348,8 @@ public struct CodePlateView: View {
                                         .truncationMode(.tail)
                                 }
                                 .foregroundStyle(palette.accent)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3.5)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
                                 .background(palette.accentTint, in: Capsule(style: .continuous))
                                 .overlay(
                                     Capsule(style: .continuous)
@@ -10061,7 +10359,8 @@ public struct CodePlateView: View {
                                         )
                                 )
                                 .frame(maxWidth: 210, alignment: .trailing)
-                                .contentShape(Capsule(style: .continuous))
+                                .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget, alignment: .trailing)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
                             .hoverEffect(.highlight)
@@ -10077,7 +10376,7 @@ public struct CodePlateView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, lookupQuery != nil ? 3 : 9)
                     .background(palette.codeHeader)
 
                     HairlineDivider()
@@ -10106,6 +10405,11 @@ public struct CodePlateView: View {
                     }
 
                     // Horizontally scrollable code well (text remains selectable on long-press)
+                    let showsOverflowHint =
+                        codeViewportWidth > 1 &&
+                        codeContentWidth > codeViewportWidth + 6 &&
+                        codeContentMaxX > codeViewportWidth + 6
+
                     ScrollView(.horizontal, showsIndicators: true) {
                         Text(highlighted)
                             .font(resolvedFont)
@@ -10116,6 +10420,33 @@ public struct CodePlateView: View {
                             .padding(.leading, shouldShowGutter ? 14 : 18)
                             .padding(.trailing, 18)
                             .padding(.vertical, 15)
+                            .onGeometryChange(for: CGRect.self) { proxy in
+                                proxy.frame(in: .named(codeScrollSpaceId))
+                            } action: { newFrame in
+                                if abs(codeContentWidth - newFrame.width) >= 1 {
+                                    codeContentWidth = newFrame.width
+                                }
+                                if abs(codeContentMaxX - newFrame.maxX) >= 1 {
+                                    codeContentMaxX = newFrame.maxX
+                                }
+                            }
+                    }
+                    .coordinateSpace(name: codeScrollSpaceId)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.width
+                    } action: { newWidth in
+                        if abs(codeViewportWidth - newWidth) >= 1 {
+                            codeViewportWidth = newWidth
+                        }
+                    }
+                    .overlay(alignment: .trailing) {
+                        StudioHorizontalOverflowHintView(
+                            fadeColor: palette.codeWell,
+                            tintColor: palette.codeMuted,
+                            isVisible: showsOverflowHint,
+                            showPill: true,
+                            fadeWidth: 28
+                        )
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

@@ -530,10 +530,14 @@ public struct TypeclassSidebarView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @State private var studio = TypeclassStudioCoordinator.shared
     @State private var switchController = TypeclassSwitchController()
     @State private var selectionStore = TypeclassSidebarSelectionStore()
+    @State private var browsingSubmode: TypeclassSubmode = .graph
     @State private var localClusterFilter: String = TypeclassStudioCoordinator.shared.selectedClusterFilter
     @State private var graphSearchQuery: String = ""
     @State private var holeSearchQuery: String = ""
@@ -568,11 +572,15 @@ public struct TypeclassSidebarView: View {
         dataset.typedHoles.first?.id
     }
 
+    private var displayedSubmode: TypeclassSubmode {
+        isCompactSidebarSheet ? browsingSubmode : store.typeclassSubmode
+    }
+
     private var activeSearchBinding: Binding<String> {
         Binding(
-            get: { store.typeclassSubmode == .graph ? graphSearchQuery : holeSearchQuery },
+            get: { displayedSubmode == .graph ? graphSearchQuery : holeSearchQuery },
             set: { newValue in
-                if store.typeclassSubmode == .graph {
+                if displayedSubmode == .graph {
                     graphSearchQuery = newValue
                 } else {
                     holeSearchQuery = newValue
@@ -864,12 +872,13 @@ public struct TypeclassSidebarView: View {
     }
 
     public var body: some View {
-        let isGraphSubmode = store.typeclassSubmode == .graph
+        let isGraphSubmode = displayedSubmode == .graph
+        let isCompactLandscape = verticalSizeClass == .compact
 
         VStack(spacing: 0) {
             // Stationary fixed-height top chrome: never changes vertical height on submode toggle
             // so BOTH keep-alive sidebar `List`s experience 0.0pt frame jump and 0 UICollectionView relayout.
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: isCompactLandscape ? 6 : 10) {
                 TypeclassSidebarSearchBar(
                     text: activeSearchBinding,
                     prompt: isGraphSubmode
@@ -879,22 +888,27 @@ public struct TypeclassSidebarView: View {
 
                 StudioLiquidSegmentedControl(
                     options: TypeclassSubmode.allCases,
-                    selection: store.typeclassSubmode,
+                    selection: displayedSubmode,
                     title: \.title,
                     accessibilityId: { "typeclass_submode_\($0.rawValue)" },
                     onSelect: { newMode in
-                        guard store.typeclassSubmode != newMode else { return }
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            store.typeclassSubmode = newMode
+                        if isCompactSidebarSheet {
+                            guard browsingSubmode != newMode else { return }
+                            browsingSubmode = newMode
+                        } else {
+                            guard store.typeclassSubmode != newMode else { return }
+                            var transaction = Transaction()
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) {
+                                store.typeclassSubmode = newMode
+                            }
                         }
                     }
                 )
             }
             .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 10)
+            .padding(.top, isCompactLandscape ? 4 : 8)
+            .padding(.bottom, isCompactLandscape ? 6 : 10)
             .background(palette.sidebarBackground)
 
             // Keep-alive sub-tab ZStack: both `代数图谱` and `Typed Holes` sidebar Lists stay
@@ -945,7 +959,13 @@ public struct TypeclassSidebarView: View {
             )
         }
         .onAppear {
+            browsingSubmode = store.typeclassSubmode
             rebuildInitialSidebarCache()
+        }
+        .onChange(of: store.typeclassSubmode) { _, nextSubmode in
+            if browsingSubmode != nextSubmode {
+                browsingSubmode = nextSubmode
+            }
         }
         .onDisappear {
             switchController.cancelAll()
@@ -988,9 +1008,41 @@ public struct TypeclassSidebarView: View {
                 }
             )
             .padding(.horizontal, 12)
-            .padding(.bottom, 10)
+            .padding(.bottom, verticalSizeClass == .compact ? 6 : 10)
             .background(palette.sidebarBackground)
         }
+    }
+
+    @ViewBuilder
+    private func typeclassSidebarLottieEmptyState(
+        title: String,
+        message: String,
+        onReset: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 10) {
+            StudioEmptyStateLottieView(size: 64)
+
+            Text(title)
+                .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
+                .foregroundStyle(palette.secondaryInk)
+                .multilineTextAlignment(.center)
+
+            if !message.isEmpty {
+                Text(message)
+                    .font(EditorialFonts.scaled(12, scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
+                    .multilineTextAlignment(.center)
+            }
+
+            Button("重置筛选", action: onReset)
+                .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                .padding(.top, 4)
+        }
+        .padding(.vertical, verticalSizeClass == .compact ? 14 : 24)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     @ViewBuilder
@@ -1007,8 +1059,7 @@ public struct TypeclassSidebarView: View {
             }
         } else if groups.isEmpty {
             Section {
-                StudioSidebarEmptyState(
-                    systemImage: "magnifyingglass",
+                typeclassSidebarLottieEmptyState(
                     title: "未找到匹配的类型类",
                     message: "请尝试清空关键词或切换回“全部”分类。"
                 ) {
@@ -1057,8 +1108,7 @@ public struct TypeclassSidebarView: View {
             }
         } else if items.isEmpty {
             Section {
-                StudioSidebarEmptyState(
-                    systemImage: "questionmark.square.dashed",
+                typeclassSidebarLottieEmptyState(
                     title: "没有匹配的推导题",
                     message: "请尝试清空搜索词以查看全部题目。"
                 ) {
@@ -1283,6 +1333,8 @@ private struct TypeclassGraphSidebarRow: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
 
     let node: TypeclassNode
     let rowState: TypeclassSidebarRowState
@@ -1306,11 +1358,17 @@ private struct TypeclassGraphSidebarRow: View {
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
+                if isCompactSidebarSheet && store.typeclassSubmode != .graph {
+                    store.typeclassSubmode = .graph
+                }
                 if store.selectedTypeclassId != node.id {
                     store.selectedTypeclassId = node.id
                 }
             }
-            studio.requestFocus(on: node.id, in: repository, forceCenter: false)
+            studio.requestFocus(on: node.id, in: repository, forceCenter: isCompactSidebarSheet)
+            if isCompactSidebarSheet {
+                dismissCompactDirectorySheet?()
+            }
         } label: {
             TypeclassGraphSidebarRowContent(
                 nodeId: node.id,
@@ -1430,6 +1488,8 @@ private struct TypedHoleSidebarRow: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
 
     let item: IndexedTypedHoleSidebarItem
     let rowState: TypedHoleSidebarRowState
@@ -1441,7 +1501,9 @@ private struct TypedHoleSidebarRow: View {
         let selectionPulseToken = rowState.selectionPulseToken
 
         Button {
-            guard !isSelected else { return }
+            if !isCompactSidebarSheet && isSelected && store.typeclassSubmode == .typedHoles {
+                return
+            }
             StudioHaptics.selection()
             selectionStore.syncHoleSelection(
                 to: item.holeId,
@@ -1451,7 +1513,15 @@ private struct TypedHoleSidebarRow: View {
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
-                store.selectedTypedHoleId = item.holeId
+                if isCompactSidebarSheet && store.typeclassSubmode != .typedHoles {
+                    store.typeclassSubmode = .typedHoles
+                }
+                if store.selectedTypedHoleId != item.holeId {
+                    store.selectedTypedHoleId = item.holeId
+                }
+            }
+            if isCompactSidebarSheet {
+                dismissCompactDirectorySheet?()
             }
         } label: {
             TypedHoleSidebarRowContent(
@@ -1484,13 +1554,15 @@ private struct TypeclassZoomPercentReadout: View {
     @Environment(\.studioFontScale) private var fontScale
 
     let hud: TypeclassCameraHUDState
+    var frameWidth: CGFloat = 44
 
     var body: some View {
         Text("\(hud.zoomPercent)%")
             .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale).monospacedDigit())
             .foregroundStyle(palette.secondaryInk)
             .lineLimit(1)
-            .frame(width: 44, alignment: .center)
+            .minimumScaleFactor(0.82)
+            .frame(width: frameWidth, alignment: .center)
             .accessibilityLabel("当前缩放比例 \(hud.zoomPercent)%")
     }
 }
@@ -1508,6 +1580,8 @@ public struct TypeclassDetailView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     // Keep-alive sub-tab mount flags: both `TypeclassGraphStageHost` (24-node algebra graph) and
     // `TypedHolesWorkbenchView` (20 Typed Holes) remain cleanly alive inside a single ZStack.
@@ -1516,7 +1590,7 @@ public struct TypeclassDetailView: View {
     @State private var hasMountedGraph: Bool = false
     @State private var hasMountedHoles: Bool = false
     @State private var hasPrewarmedGecko: Bool = false
-    @State private var stageWidth: CGFloat = 900
+    @State private var stageWidth: CGFloat = 0
 
     public init() {}
 
@@ -1525,94 +1599,115 @@ public struct TypeclassDetailView: View {
         let isHolesActive = store.typeclassSubmode == .typedHoles
         let shouldMountGraph = hasMountedGraph || isGraphActive
         let shouldMountHoles = hasMountedHoles || isHolesActive
+        let isCompactLandscape = verticalSizeClass == .compact
+        let isCompactMobile = (stageWidth == 0) || (horizontalSizeClass == .compact) || (stageWidth < 600) || isCompactLandscape
 
-        ZStack {
-            if shouldMountGraph {
-                TypeclassCrossfadeLayer(
-                    isActive: isGraphActive,
-                    duration: 0.16,
-                    inactiveScale: 0.992,
-                    animateInitialAppear: hasMountedHoles && isGraphActive
-                ) {
-                    TypeclassGraphStageHost(
-                        stageWidth: stageWidth,
-                        isGraphActive: isGraphActive
-                    )
-                }
-            }
-
-            if shouldMountHoles {
-                TypeclassCrossfadeLayer(
-                    isActive: isHolesActive,
-                    duration: 0.16,
-                    inactiveScale: 0.992,
-                    animateInitialAppear: hasMountedGraph && isHolesActive
-                ) {
-                    TypeclassHolesWorkspaceHost(
-                        stageWidth: stageWidth,
-                        isHolesActive: isHolesActive
-                    )
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            TypeclassDetailPrewarmObserver(
-                isHolesActive: isHolesActive,
-                hasMountedGraph: hasMountedGraph,
-                hasMountedHoles: hasMountedHoles,
-                onMountGraph: {
-                    guard !hasMountedGraph else { return }
+        // Decouple viewport measurement from child width via a zero-minimum-width layout probe
+        // so wide horizontal stacks can NEVER ratchet or pin `stageWidth` on iPhone portrait.
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: Int.self) { proxy in
+                let w = proxy.size.width
+                guard w.isFinite, w > 0 else { return 0 }
+                return Int(w.rounded())
+            } action: { nextInt in
+                let nextWidth = CGFloat(nextInt)
+                guard nextWidth > 0 else { return }
+                if stageWidth == 0 || abs(stageWidth - nextWidth) >= 4 {
                     var tx = Transaction()
                     tx.disablesAnimations = true
                     withTransaction(tx) {
-                        hasMountedGraph = true
-                    }
-                },
-                onMountHoles: {
-                    guard !hasMountedHoles else { return }
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        hasMountedHoles = true
+                        stageWidth = nextWidth
                     }
                 }
-            )
-            #if DEBUG
-            TypeclassW24DebugBenchmarkObserver(
-                onEnsureGraphMounted: {
-                    if !hasMountedGraph {
+            }
+            .overlay {
+                VStack(spacing: 0) {
+                    if isCompactMobile {
+                        TypeclassCompactSubmodeBar(isCompactLandscape: isCompactLandscape)
+                    }
+
+                    ZStack {
+                        if shouldMountGraph {
+                            TypeclassCrossfadeLayer(
+                                isActive: isGraphActive,
+                                duration: 0.16,
+                                inactiveScale: 0.992,
+                                animateInitialAppear: hasMountedHoles && isGraphActive
+                            ) {
+                                TypeclassGraphStageHost(
+                                    stageWidth: stageWidth,
+                                    isGraphActive: isGraphActive
+                                )
+                            }
+                        }
+
+                        if shouldMountHoles {
+                            TypeclassCrossfadeLayer(
+                                isActive: isHolesActive,
+                                duration: 0.16,
+                                inactiveScale: 0.992,
+                                animateInitialAppear: hasMountedGraph && isHolesActive
+                            ) {
+                                TypeclassHolesWorkspaceHost(
+                                    stageWidth: stageWidth,
+                                    isHolesActive: isHolesActive
+                                )
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .background {
+                TypeclassDetailPrewarmObserver(
+                    isHolesActive: isHolesActive,
+                    hasMountedGraph: hasMountedGraph,
+                    hasMountedHoles: hasMountedHoles,
+                    onMountGraph: {
+                        guard !hasMountedGraph else { return }
                         var tx = Transaction()
                         tx.disablesAnimations = true
                         withTransaction(tx) {
                             hasMountedGraph = true
                         }
-                    }
-                },
-                onEnsureHolesMounted: {
-                    if !hasMountedHoles {
+                    },
+                    onMountHoles: {
+                        guard !hasMountedHoles else { return }
                         var tx = Transaction()
                         tx.disablesAnimations = true
                         withTransaction(tx) {
                             hasMountedHoles = true
                         }
                     }
-                }
-            )
-            #endif
-        }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            let w = proxy.size.width
-            guard w.isFinite, w > 0 else { return 900 }
-            return (w / 16.0).rounded() * 16.0
-        } action: { nextWidth in
-            if abs(stageWidth - nextWidth) >= 16 {
-                stageWidth = nextWidth
+                )
+                #if DEBUG
+                TypeclassW24DebugBenchmarkObserver(
+                    onEnsureGraphMounted: {
+                        if !hasMountedGraph {
+                            var tx = Transaction()
+                            tx.disablesAnimations = true
+                            withTransaction(tx) {
+                                hasMountedGraph = true
+                            }
+                        }
+                    },
+                    onEnsureHolesMounted: {
+                        if !hasMountedHoles {
+                            var tx = Transaction()
+                            tx.disablesAnimations = true
+                            withTransaction(tx) {
+                                hasMountedHoles = true
+                            }
+                        }
+                    }
+                )
+                #endif
             }
-        }
-        .toolbar {
-            TypeclassDetailToolbarContent()
-        }
+            .toolbar {
+                TypeclassDetailToolbarContent()
+            }
         .onAppear {
             syncInitialSelections()
             if store.debugOpenTypeclassSheet && store.typeclassSubmode != .graph {
@@ -1703,6 +1798,112 @@ public struct TypeclassDetailView: View {
     }
 }
 
+/// Compact iPhone top segmented switcher (`代数图谱` | `Typed Holes`) with Original Option B
+/// (`Duolingo 轻立体积木`) `.graph` tactile badge so iPhone users can switch submodes in 1 tap.
+private struct TypeclassCompactSubmodeBar: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    let isCompactLandscape: Bool
+
+    var body: some View {
+        let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
+        let graphKind = DuolingoTactileIconKind.graph
+        let trackFill = effectiveDark ? palette.elevatedSurface : palette.linen
+
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                DuolingoTactileIconView(
+                    kind: .graph,
+                    isActive: true,
+                    isDark: effectiveDark,
+                    size: isCompactLandscape ? 24 : 28
+                )
+
+                HStack(spacing: 4) {
+                    ForEach(TypeclassSubmode.allCases) { mode in
+                        let isSelected = (store.typeclassSubmode == mode)
+                        Button {
+                            guard store.typeclassSubmode != mode else { return }
+                            StudioHaptics.selection()
+                            var tx = Transaction()
+                            tx.disablesAnimations = true
+                            withTransaction(tx) {
+                                store.typeclassSubmode = mode
+                            }
+                        } label: {
+                            Text(mode.title)
+                                .font(
+                                    EditorialFonts.scaled(
+                                        13,
+                                        weight: EditorialFonts.weight(
+                                            for: legibilityWeight,
+                                            regular: isSelected ? .semibold : .medium,
+                                            bold: .bold
+                                        ),
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(isSelected ? Color.white : palette.secondaryInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: isCompactLandscape ? 32 : 36)
+                                .background {
+                                    if isSelected {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .fill(graphKind.lipColor)
+                                                .offset(y: 2)
+
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .fill(graphKind.faceColor)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
+                                                )
+                                        }
+                                        .padding(.bottom, 2)
+                                    }
+                                }
+                                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.97, pressedOpacity: 0.90))
+                        .accessibilityIdentifier("typeclass_compact_submode_\(mode.rawValue)")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+                .padding(3)
+                .background(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(trackFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(
+                            palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                            lineWidth: palette.isHighContrast ? 1.0 : 0.65
+                        )
+                )
+                .animation(
+                    EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                    value: store.typeclassSubmode
+                )
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, isCompactLandscape ? 5 : 8)
+            .frame(maxWidth: .infinity)
+            .background(palette.canvas)
+
+            HairlineDivider()
+        }
+    }
+}
+
 /// Isolated `ToolbarContent` leaf so `TypeclassDetailView.body` never re-evaluates when `store.activeMode` changes.
 private struct TypeclassDetailToolbarContent: ToolbarContent {
     @Environment(AppStateStore.self) private var store
@@ -1761,6 +1962,8 @@ private struct TypeclassGraphStageHost: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     let stageWidth: CGFloat
     let isGraphActive: Bool
@@ -1994,102 +2197,149 @@ private struct TypeclassGraphStageHost: View {
 
     @ViewBuilder
     private func floatingBottomDock(layout: PrecomputedTypeclassLayout, isSheetOpen: Bool) -> some View {
-        let availableWidth = max(stageWidth - 32, 240)
-        let cameraPillBudget: CGFloat = fontScale == .large ? 366 : 344
-        let wideCardCeiling: CGFloat = fontScale == .large ? 548 : 504
-        let wideCardMax: CGFloat = min(wideCardCeiling, max(fontScale == .large ? 464 : 420, availableWidth - cameraPillBudget - 16))
-        let medCardMax: CGFloat = fontScale == .large ? 412 : 380
+        let isCompactLandscape = verticalSizeClass == .compact
+        let isCompactPortrait = !isCompactLandscape && (stageWidth == 0 || horizontalSizeClass == .compact || stageWidth < 600)
 
-        let dockContent = Group {
-            if availableWidth >= 780 {
-                // 1. Wide (Full-bleed portrait >= 812pt & Landscape): Specimen Card leading + full-label Camera Pill trailing
-                HStack(alignment: .bottom, spacing: 10) {
-                    TypeclassFloatingSpecimenCardHost(
-                        compact: false,
-                        isSheetOpen: isSheetOpen,
-                        onOpenDetailSheet: { openDetailSheet() }
-                    )
-                    .frame(minWidth: 356, idealWidth: wideCardMax, maxWidth: wideCardMax, alignment: .leading)
+        if isCompactLandscape {
+            // Compact Landscape (iPhone landscape): slim 1-row dock preserving generous vertical graph canvas room
+            HStack(alignment: .center, spacing: 8) {
+                TypeclassCompactMobileSpecimenCard(
+                    isSheetOpen: isSheetOpen,
+                    slimLandscape: true,
+                    onOpenDetailSheet: { openDetailSheet() }
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Spacer(minLength: 6)
-
-                    TypeclassFloatingCameraPill(
-                        layout: layout,
-                        camera: camera,
-                        showConceptualEdges: $showConceptualEdges,
-                        compactLabels: false,
-                        iconOnlyConceptual: false
-                    )
-                }
-            } else if availableWidth >= 650 {
-                // 2. Medium (~682pt...811pt): Compact Specimen Card leading + icon-led Camera Pill trailing
-                HStack(alignment: .bottom, spacing: 8) {
-                    TypeclassFloatingSpecimenCardHost(
-                        compact: true,
-                        isSheetOpen: isSheetOpen,
-                        onOpenDetailSheet: { openDetailSheet() }
-                    )
-                    .frame(minWidth: 304, idealWidth: medCardMax - 18, maxWidth: medCardMax, alignment: .leading)
-
-                    Spacer(minLength: 6)
-
-                    TypeclassFloatingCameraPill(
-                        layout: layout,
-                        camera: camera,
-                        showConceptualEdges: $showConceptualEdges,
-                        compactLabels: true,
-                        iconOnlyConceptual: false
-                    )
-                }
-            } else if availableWidth >= 390 {
-                // 3. Narrow Split / Sidebar Open (~422pt...681pt): Clean vertical stack with 12pt glass-halo clearance
-                VStack(alignment: .trailing, spacing: 12) {
-                    TypeclassFloatingSpecimenCardHost(
-                        compact: false,
-                        isSheetOpen: isSheetOpen,
-                        onOpenDetailSheet: { openDetailSheet() }
-                    )
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    TypeclassFloatingCameraPill(
-                        layout: layout,
-                        camera: camera,
-                        showConceptualEdges: $showConceptualEdges,
-                        compactLabels: false,
-                        iconOnlyConceptual: false
-                    )
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            } else {
-                // 4. Compact Slide Over (< 422pt): Compact Specimen Card + compact icon-only Camera Pill with 12pt clearance
-                VStack(alignment: .trailing, spacing: 12) {
-                    TypeclassFloatingSpecimenCardHost(
-                        compact: true,
-                        isSheetOpen: isSheetOpen,
-                        onOpenDetailSheet: { openDetailSheet() }
-                    )
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    TypeclassFloatingCameraPill(
-                        layout: layout,
-                        camera: camera,
-                        showConceptualEdges: $showConceptualEdges,
-                        compactLabels: true,
-                        iconOnlyConceptual: true
-                    )
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                TypeclassCompactMobileCameraBar(
+                    layout: layout,
+                    camera: camera,
+                    showConceptualEdges: $showConceptualEdges,
+                    slimLandscape: true
+                )
             }
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+        } else if isCompactPortrait {
+            // Compact Portrait (iPhone SE / iPhone 18 Pro / narrow split): Craft × Duolingo 2-row tactile dock
+            // strictly clamped to viewport width with ZERO `.fixedSize` overflow or left/right clipping.
+            VStack(spacing: 10) {
+                TypeclassCompactMobileCameraBar(
+                    layout: layout,
+                    camera: camera,
+                    showConceptualEdges: $showConceptualEdges,
+                    slimLandscape: false
+                )
 
-        if #available(iOS 26.0, *), !reduceTransparency {
-            GlassEffectContainer(spacing: 16) {
+                TypeclassCompactMobileSpecimenCard(
+                    isSheetOpen: isSheetOpen,
+                    slimLandscape: false,
+                    onOpenDetailSheet: { openDetailSheet() }
+                )
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+        } else {
+            // iPad Regular Workspace (100% preserved)
+            let availableWidth = max(stageWidth - 32, 240)
+            let isLargeScale = (fontScale == .large || fontScale == .extraLarge)
+            let cameraPillBudget: CGFloat = isLargeScale ? 366 : 344
+            let wideCardCeiling: CGFloat = isLargeScale ? 548 : 504
+            let wideCardMax: CGFloat = min(wideCardCeiling, max(isLargeScale ? 464 : 420, availableWidth - cameraPillBudget - 16))
+            let medCardMax: CGFloat = isLargeScale ? 412 : 380
+
+            let dockContent = Group {
+                if availableWidth >= 780 {
+                    // 1. Wide (Full-bleed portrait >= 812pt & Landscape): Specimen Card leading + full-label Camera Pill trailing
+                    HStack(alignment: .bottom, spacing: 10) {
+                        TypeclassFloatingSpecimenCardHost(
+                            compact: false,
+                            isSheetOpen: isSheetOpen,
+                            onOpenDetailSheet: { openDetailSheet() }
+                        )
+                        .frame(minWidth: 356, idealWidth: wideCardMax, maxWidth: wideCardMax, alignment: .leading)
+
+                        Spacer(minLength: 6)
+
+                        TypeclassFloatingCameraPill(
+                            layout: layout,
+                            camera: camera,
+                            showConceptualEdges: $showConceptualEdges,
+                            compactLabels: false,
+                            iconOnlyConceptual: false
+                        )
+                    }
+                } else if availableWidth >= 650 {
+                    // 2. Medium (~682pt...811pt): Compact Specimen Card leading + icon-led Camera Pill trailing
+                    HStack(alignment: .bottom, spacing: 8) {
+                        TypeclassFloatingSpecimenCardHost(
+                            compact: true,
+                            isSheetOpen: isSheetOpen,
+                            onOpenDetailSheet: { openDetailSheet() }
+                        )
+                        .frame(minWidth: 304, idealWidth: medCardMax - 18, maxWidth: medCardMax, alignment: .leading)
+
+                        Spacer(minLength: 6)
+
+                        TypeclassFloatingCameraPill(
+                            layout: layout,
+                            camera: camera,
+                            showConceptualEdges: $showConceptualEdges,
+                            compactLabels: true,
+                            iconOnlyConceptual: false
+                        )
+                    }
+                } else if availableWidth >= 390 {
+                    // 3. Narrow Split / Sidebar Open (~422pt...681pt): Clean vertical stack with 12pt glass-halo clearance
+                    VStack(alignment: .trailing, spacing: 12) {
+                        TypeclassFloatingSpecimenCardHost(
+                            compact: false,
+                            isSheetOpen: isSheetOpen,
+                            onOpenDetailSheet: { openDetailSheet() }
+                        )
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        TypeclassFloatingCameraPill(
+                            layout: layout,
+                            camera: camera,
+                            showConceptualEdges: $showConceptualEdges,
+                            compactLabels: false,
+                            iconOnlyConceptual: false
+                        )
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    // 4. Compact Slide Over (< 422pt): Compact Specimen Card + compact icon-only Camera Pill with 12pt clearance
+                    VStack(alignment: .trailing, spacing: 12) {
+                        TypeclassFloatingSpecimenCardHost(
+                            compact: true,
+                            isSheetOpen: isSheetOpen,
+                            onOpenDetailSheet: { openDetailSheet() }
+                        )
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        TypeclassFloatingCameraPill(
+                            layout: layout,
+                            camera: camera,
+                            showConceptualEdges: $showConceptualEdges,
+                            compactLabels: true,
+                            iconOnlyConceptual: true
+                        )
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 14)
+
+            if #available(iOS 26.0, *), !reduceTransparency {
+                GlassEffectContainer(spacing: 16) {
+                    dockContent
+                }
+            } else {
                 dockContent
             }
-        } else {
-            dockContent
         }
     }
 
@@ -2300,9 +2550,9 @@ private struct TypeclassFloatingSpecimenCardHost: View {
         return "\(node.laws.count) 条定律"
     }
 
-    /// Crisp 1-line summary tailored for the bottom-left floating specimen dock so text never
+    /// Crisp summary tailored for the bottom floating specimen dock so text never
     /// clips mid-parenthesis (e.g., `通过 (...`); the full intuition prose remains inside the sheet.
-    private static func conciseSpecimenSummary(for node: TypeclassNode) -> String {
+    fileprivate static func conciseSpecimenSummary(for node: TypeclassNode) -> String {
         switch node.id {
         case "Eq": return "定义值之间的等价关系 · (==) 与 (/=)"
         case "Ord": return "在等价之上建立全序 · 排序与有序集合"
@@ -2763,6 +3013,320 @@ private struct TypeclassFloatingCameraPill: View {
     }
 }
 
+// MARK: - Compact iPhone Craft × Duolingo Tactile Graph Dock Components
+
+/// Compact Craft × Duolingo Camera Bar strictly sized to fit inside `<= 351pt` (375pt iPhone SE
+/// & 402pt iPhone 18 Pro) with ZERO `.fixedSize` overflow and `>= 40–44pt` touch targets.
+private struct TypeclassCompactMobileCameraBar: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let layout: PrecomputedTypeclassLayout
+    let camera: TypeclassCameraState
+    @Binding var showConceptualEdges: Bool
+    let slimLandscape: Bool
+
+    @State private var zoomOutBounceCount: Int = 0
+    @State private var zoomInBounceCount: Int = 0
+    @State private var focusBounceCount: Int = 0
+    @State private var fitBounceCount: Int = 0
+
+    var body: some View {
+        let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
+        let graphKind = DuolingoTactileIconKind.graph
+        let graphAccent = graphKind.foregroundAccent(isDark: effectiveDark)
+        let graphTint = graphKind.tintFill(isDark: effectiveDark)
+        let bevelTint = effectiveDark
+            ? Color(red: 0.145, green: 0.165, blue: 0.285)
+            : Color(red: 0.855, green: 0.835, blue: 0.935)
+        let actionFont = EditorialFonts.scaled(12, weight: .semibold, scale: fontScale)
+        let tapHeight: CGFloat = slimLandscape ? 38 : 42
+
+        HStack(spacing: 4) {
+            // Cluster 1: Zoom controls ([−] [zoom%] [+])
+            HStack(spacing: 0) {
+                Button {
+                    StudioHaptics.selection()
+                    zoomOutBounceCount &+= 1
+                    camera.zoomBy(-0.2)
+                } label: {
+                    Image(systemName: "minus")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(palette.ink)
+                        .symbolEffect(.bounce, value: zoomOutBounceCount)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .frame(width: 40, height: tapHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
+                .accessibilityLabel("缩小图谱")
+
+                TypeclassZoomPercentReadout(hud: camera.hud, frameWidth: 38)
+
+                Button {
+                    StudioHaptics.selection()
+                    zoomInBounceCount &+= 1
+                    camera.zoomBy(0.2)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(palette.ink)
+                        .symbolEffect(.bounce, value: zoomInBounceCount)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .frame(width: 40, height: tapHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
+                .accessibilityLabel("放大图谱")
+            }
+
+            Rectangle()
+                .fill(palette.hairline)
+                .frame(width: 1, height: 20)
+                .accessibilityHidden(true)
+
+            if !slimLandscape {
+                Spacer(minLength: 0)
+            }
+
+            // Cluster 2: Navigation ([聚焦] + [全景] + optional conceptual edges icon)
+            HStack(spacing: 4) {
+                Button {
+                    StudioHaptics.selection()
+                    focusBounceCount &+= 1
+                    let fallbackId = repository.typeclassNode(id: "Monad")?.id ?? layout.nodes.first?.id
+                    if let targetId = store.selectedTypeclassId ?? fallbackId,
+                       layout.nodesById[targetId] != nil {
+                        camera.focusNode(targetId, forceCenter: true)
+                    } else if let firstId = layout.nodes.first?.id {
+                        camera.focusNode(firstId, forceCenter: true)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "scope")
+                            .font(.system(size: 12, weight: .semibold))
+                            .symbolEffect(.bounce, value: focusBounceCount)
+                            .symbolEffectsRemoved(reduceMotion)
+                            .accessibilityHidden(true)
+                        Text("聚焦")
+                            .font(actionFont)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+                    }
+                    .foregroundStyle(graphAccent)
+                    .padding(.horizontal, 9)
+                    .frame(minWidth: 44, minHeight: tapHeight)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(graphTint)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.82))
+                .accessibilityLabel("聚焦到当前选中类型类")
+
+                Button {
+                    StudioHaptics.selection()
+                    fitBounceCount &+= 1
+                    camera.fitToScreen(animated: true)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
+                            .font(.system(size: 12, weight: .semibold))
+                            .symbolEffect(.bounce, value: fitBounceCount)
+                            .symbolEffectsRemoved(reduceMotion)
+                            .accessibilityHidden(true)
+                        Text("全景")
+                            .font(actionFont)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+                    }
+                    .foregroundStyle(palette.ink)
+                    .padding(.horizontal, 9)
+                    .frame(minWidth: 44, minHeight: tapHeight)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(effectiveDark ? palette.elevatedSurface : palette.linen)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.82))
+                .accessibilityLabel("回到整张图全景视图")
+
+                if !slimLandscape {
+                    Button {
+                        StudioHaptics.selection()
+                        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                            showConceptualEdges.toggle()
+                        }
+                    } label: {
+                        Image(systemName: "link")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(showConceptualEdges ? graphAccent : palette.mutedInk)
+                            .symbolEffect(.bounce, value: showConceptualEdges)
+                            .symbolEffectsRemoved(reduceMotion)
+                            .frame(width: 40, height: tapHeight)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(showConceptualEdges ? graphTint : Color.clear)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(
+                                        showConceptualEdges ? graphKind.faceColor.opacity(effectiveDark ? 0.45 : 0.30) : Color.clear,
+                                        lineWidth: 0.75
+                                    )
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
+                    .accessibilityLabel(showConceptualEdges ? "隐藏概念关联连线" : "显示概念关联连线")
+                    .accessibilityAddTraits(showConceptualEdges ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, slimLandscape ? 3 : 4)
+        .frame(maxWidth: slimLandscape ? nil : .infinity)
+        .craftTactileCard(
+            palette: palette,
+            cornerRadius: StudioRadius.md,
+            bevelColor: bevelTint
+        )
+    }
+}
+
+/// Full-width Craft × Duolingo Specimen Card for compact iPhone portrait & slim landscape docks,
+/// styled with `#7A5AF8` graph accent, untruncated 2–3 line summary, and `>= 44pt` tactile `"详情"` CTA.
+private struct TypeclassCompactMobileSpecimenCard: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    let isSheetOpen: Bool
+    let slimLandscape: Bool
+    let onOpenDetailSheet: () -> Void
+
+    private var selectedNode: TypeclassNode? {
+        if let id = store.selectedTypeclassId, let node = repository.typeclassNode(id: id) {
+            return node
+        }
+        return repository.typeclassNode(id: "Monad") ?? repository.typeclassGraph.nodes.first
+    }
+
+    var body: some View {
+        if let node = selectedNode {
+            let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
+            let graphKind = DuolingoTactileIconKind.graph
+            let graphAccent = graphKind.foregroundAccent(isDark: effectiveDark)
+            let graphTint = graphKind.tintFill(isDark: effectiveDark)
+            let bevelTint = effectiveDark
+                ? Color(red: 0.145, green: 0.165, blue: 0.285)
+                : Color(red: 0.855, green: 0.835, blue: 0.935)
+            let summaryText = TypeclassFloatingSpecimenCardHost.conciseSpecimenSummary(for: node)
+
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: slimLandscape ? 2 : 5) {
+                    HStack(alignment: .center, spacing: 6) {
+                        Capsule()
+                            .fill(graphKind.faceColor)
+                            .frame(width: 3.5, height: 15)
+                            .accessibilityHidden(true)
+
+                        Text(node.id)
+                            .font(EditorialFonts.scaledCode(slimLandscape ? 14.5 : 16, weight: .bold, scale: fontScale))
+                            .foregroundStyle(palette.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+                            .layoutPriority(2)
+
+                        Text(node.kindShort)
+                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
+                            .foregroundStyle(graphAccent)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(graphTint))
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        graphKind.faceColor.opacity(effectiveDark ? 0.35 : 0.22),
+                                        lineWidth: 0.6
+                                    )
+                            )
+                            .layoutPriority(1)
+                    }
+
+                    if !slimLandscape {
+                        Text(summaryText)
+                            .font(EditorialFonts.scaledFootnote(fontScale))
+                            .foregroundStyle(palette.secondaryInk)
+                            .multilineTextAlignment(.leading)
+                            .lineSpacing(2)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button {
+                    onOpenDetailSheet()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("详情")
+                            .font(
+                                EditorialFonts.scaled(
+                                    13,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .lineLimit(1)
+
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 10, weight: .bold))
+                            .rotationEffect(.degrees(isSheetOpen ? 180 : 0))
+                            .animation(
+                                EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
+                                value: isSheetOpen
+                            )
+                            .accessibilityHidden(true)
+                    }
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: .graph,
+                        cornerRadius: 12,
+                        lipHeight: 3,
+                        compact: true
+                    )
+                )
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityLabel("查看 \(node.id) 的定律与定义详情")
+                .accessibilityHint("打开详情抽屉，查看超类关系、最小完整定义、代数定律与经典实例")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, slimLandscape ? 5 : 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .craftTactileCard(
+                palette: palette,
+                cornerRadius: StudioRadius.md,
+                bevelColor: bevelTint
+            )
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
 /// Non-observable fallback cache box for `TypeclassHolesWorkspaceHost` so switching holes NEVER
 /// triggers a second full-tree body evaluation via `@State` mutation.
 @MainActor
@@ -2779,6 +3343,8 @@ private struct TypeclassHolesWorkspaceHost: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     let stageWidth: CGFloat
     let isHolesActive: Bool
@@ -2828,7 +3394,8 @@ private struct TypeclassHolesWorkspaceHost: View {
                 isHolesActive: isHolesActive,
                 selectedCandidateId: selectedCandidateId,
                 relatedTypeclassNode: hole?.relatedTypeclass.flatMap { repository.typeclassNode(id: $0) },
-                isTwoColumnLayout: stageWidth >= 940,
+                stageWidth: stageWidth,
+                isTwoColumnLayout: horizontalSizeClass == .regular && verticalSizeClass != .compact && stageWidth >= 940,
                 onSelectCandidate: { candidate, currentHole in
                     testCandidate(candidate, for: currentHole)
                 },
@@ -3014,9 +3581,15 @@ private struct TypedHolesWorkbenchView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var studio = TypeclassStudioCoordinator.shared
     @State private var scrollViewBox = TypedHoleScrollViewBox()
+    @State private var showVerificationLottie: Bool = false
+    @State private var verificationLottieToken: Int = 0
+    @State private var verificationLottieDismissTask: Task<Void, Never>? = nil
 
     let hole: TypedHoleChallenge?
     let allHoles: [TypedHoleChallenge]
@@ -3024,10 +3597,40 @@ private struct TypedHolesWorkbenchView: View {
     let isHolesActive: Bool
     let selectedCandidateId: String?
     let relatedTypeclassNode: TypeclassNode?
+    let stageWidth: CGFloat
     let isTwoColumnLayout: Bool
     let onSelectCandidate: (TypedHoleCandidate, TypedHoleChallenge) -> Void
     let onResetHole: (TypedHoleChallenge) -> Void
     let onAdvanceToNextHole: () -> Void
+
+    private var isCompactViewport: Bool {
+        horizontalSizeClass == .compact || stageWidth == 0 || stageWidth < 600
+    }
+
+    private func triggerVerificationLottieFlourish() {
+        verificationLottieDismissTask?.cancel()
+        verificationLottieDismissTask = nil
+        guard !reduceMotion else {
+            showVerificationLottie = false
+            return
+        }
+        verificationLottieToken &+= 1
+        showVerificationLottie = true
+        verificationLottieDismissTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 550_000_000)
+            guard !Task.isCancelled else { return }
+            showVerificationLottie = false
+            verificationLottieDismissTask = nil
+        }
+    }
+
+    private func cancelVerificationLottieFlourish() {
+        verificationLottieDismissTask?.cancel()
+        verificationLottieDismissTask = nil
+        if showVerificationLottie {
+            showVerificationLottie = false
+        }
+    }
 
     private func resolvedRevealedStepCount(for hole: TypedHoleChallenge) -> Int {
         let total = max(hole.unificationSteps.count, 1)
@@ -3229,10 +3832,10 @@ private struct TypedHolesWorkbenchView: View {
                                 }
                             }
                         }
-                        .frame(maxWidth: isTwoColumnLayout ? 1220 : 840, alignment: .leading)
-                        .padding(.horizontal, isTwoColumnLayout ? 36 : 22)
-                        .padding(.top, 20)
-                        .padding(.bottom, 44)
+                        .frame(maxWidth: isTwoColumnLayout ? 1220 : (isCompactViewport ? .infinity : 840), alignment: .leading)
+                        .padding(.horizontal, isTwoColumnLayout ? 36 : (isCompactViewport ? 16 : 22))
+                        .padding(.top, verticalSizeClass == .compact ? 12 : (isCompactViewport ? 14 : 20))
+                        .padding(.bottom, isCompactViewport ? 48 : 44)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .background(
                             TypedHoleScrollViewFinder { resolvedScrollView in
@@ -3247,6 +3850,7 @@ private struct TypedHolesWorkbenchView: View {
                     }
                     .accessibilityIdentifier("typeclass.holes.scrollview")
                     .onChange(of: hole.id) { _, _ in
+                        cancelVerificationLottieFlourish()
                         scrollViewBox.cancelPendingScroll()
                         var tx = Transaction()
                         tx.disablesAnimations = true
@@ -3283,6 +3887,7 @@ private struct TypedHolesWorkbenchView: View {
                         )
                     }
                     .onDisappear {
+                        cancelVerificationLottieFlourish()
                         scrollViewBox.cancelPendingScroll()
                     }
                 }
@@ -3358,7 +3963,29 @@ private struct TypedHolesWorkbenchView: View {
                 .background(Capsule().fill(palette.tintedSelectionFill))
                 .overlay(Capsule().strokeBorder(palette.tintedSelectionBorder, lineWidth: 0.5))
 
-                EditorialBadge("_ :: \(hole.inferredHoleType)", tone: .neutral)
+                if isCompactViewport {
+                    Text("_ :: \(hole.inferredHoleType)")
+                        .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .multilineTextAlignment(.leading)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                .fill(palette.folio)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                .strokeBorder(
+                                    palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                                    lineWidth: palette.isHighContrast ? 1.0 : 0.5
+                                )
+                        )
+                } else {
+                    EditorialBadge("_ :: \(hole.inferredHoleType)", tone: .neutral)
+                }
             }
 
             Text(prepared.renderedTitle)
@@ -3391,51 +4018,75 @@ private struct TypedHolesWorkbenchView: View {
         }()
         let filledExpression = "\(hole.exprBefore)\(holeText)\(hole.exprAfter)"
 
-        return HStack(alignment: .center, spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                typedHoleSingleLineExpression(
-                    prepared: prepared,
-                    holeText: holeText,
-                    holeAccent: holeAccent,
-                    holeFillTint: holeFillTint,
-                    holeBorderColor: holeBorderColor,
-                    pointSize: 19.5
-                )
+        let expressionContent = ViewThatFits(in: .horizontal) {
+            typedHoleSingleLineExpression(
+                prepared: prepared,
+                holeText: holeText,
+                holeAccent: holeAccent,
+                holeFillTint: holeFillTint,
+                holeBorderColor: holeBorderColor,
+                pointSize: isCompactViewport ? 17.0 : 19.5
+            )
 
-                typedHoleSingleLineExpression(
-                    prepared: prepared,
-                    holeText: holeText,
-                    holeAccent: holeAccent,
-                    holeFillTint: holeFillTint,
-                    holeBorderColor: holeBorderColor,
-                    pointSize: 16.0
-                )
+            typedHoleSingleLineExpression(
+                prepared: prepared,
+                holeText: holeText,
+                holeAccent: holeAccent,
+                holeFillTint: holeFillTint,
+                holeBorderColor: holeBorderColor,
+                pointSize: isCompactViewport ? 14.5 : 16.0
+            )
 
-                typedHoleWrappingExpression(
-                    prepared: prepared,
-                    holeText: holeText,
-                    holeAccent: holeAccent,
-                    holeFillTint: holeFillTint,
-                    holeBorderColor: holeBorderColor,
-                    pointSize: 15.0
-                )
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+            typedHoleWrappingExpression(
+                prepared: prepared,
+                holeText: holeText,
+                holeAccent: holeAccent,
+                holeFillTint: holeFillTint,
+                holeBorderColor: holeBorderColor,
+                pointSize: isCompactViewport ? 14.0 : 15.0
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textSelection(.enabled)
 
-            if candidate != nil {
-                StudioResetButton(
-                    title: "重置",
-                    reduceMotion: reduceMotion,
-                    accessibilityLabel: "重置表达式为空洞占位符"
-                ) {
-                    onResetWithScroll(hole)
+        return Group {
+            if isCompactViewport && candidate != nil {
+                VStack(alignment: .leading, spacing: 10) {
+                    expressionContent
+
+                    HStack {
+                        Spacer(minLength: 0)
+                        StudioResetButton(
+                            title: "重置",
+                            reduceMotion: reduceMotion,
+                            accessibilityLabel: "重置表达式为空洞占位符"
+                        ) {
+                            cancelVerificationLottieFlourish()
+                            onResetWithScroll(hole)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                    }
                 }
-                .fixedSize(horizontal: true, vertical: false)
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    expressionContent
+
+                    if candidate != nil {
+                        StudioResetButton(
+                            title: "重置",
+                            reduceMotion: reduceMotion,
+                            accessibilityLabel: "重置表达式为空洞占位符"
+                        ) {
+                            cancelVerificationLottieFlourish()
+                            onResetWithScroll(hole)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, candidate != nil ? 12 : 20)
+        .padding(.horizontal, isCompactViewport ? 14 : 18)
+        .padding(.vertical, candidate != nil ? 12 : (isCompactViewport ? 16 : 20))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
@@ -3460,11 +4111,13 @@ private struct TypedHolesWorkbenchView: View {
         holeAccent: Color,
         holeFillTint: Color,
         holeBorderColor: Color,
-        pointSize: CGFloat
+        pointSize: CGFloat,
+        allowWrap: Bool = false
     ) -> some View {
         Text(holeText)
             .font(EditorialFonts.scaledCode(pointSize, weight: .bold, scale: fontScale))
             .foregroundStyle(holeAccent)
+            .multilineTextAlignment(.leading)
             .padding(.horizontal, pointSize >= 18 ? 10 : 8)
             .padding(.vertical, pointSize >= 18 ? 4 : 3)
             .background(
@@ -3475,7 +4128,7 @@ private struct TypedHolesWorkbenchView: View {
                 RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
                     .strokeBorder(holeBorderColor, lineWidth: 1.25)
             )
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !allowWrap, vertical: allowWrap)
             .padding(.horizontal, 4)
             .contentTransition(.opacity)
     }
@@ -3503,7 +4156,8 @@ private struct TypedHolesWorkbenchView: View {
                 holeAccent: holeAccent,
                 holeFillTint: holeFillTint,
                 holeBorderColor: holeBorderColor,
-                pointSize: pointSize
+                pointSize: pointSize,
+                allowWrap: false
             )
 
             if !hole.exprAfter.isEmpty {
@@ -3539,7 +4193,8 @@ private struct TypedHolesWorkbenchView: View {
                 holeAccent: holeAccent,
                 holeFillTint: holeFillTint,
                 holeBorderColor: holeBorderColor,
-                pointSize: pointSize
+                pointSize: pointSize,
+                allowWrap: true
             )
 
             if !hole.exprAfter.isEmpty {
@@ -3573,7 +4228,22 @@ private struct TypedHolesWorkbenchView: View {
 
                     let shakeTrigger = studio.wrongShakeTriggerByKey["\(hole.id)::\(candidate.id)"] ?? 0
 
+                    let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
+                    let tactileBevelColor: Color = {
+                        if isChosen {
+                            return statusColor.opacity(effectiveDark ? 0.56 : 0.42)
+                        }
+                        return effectiveDark
+                            ? Color(red: 0.094, green: 0.122, blue: 0.180)
+                            : Color(red: 0.875, green: 0.863, blue: 0.831)
+                    }()
+
                     Button {
+                        if candidate.isValid {
+                            triggerVerificationLottieFlourish()
+                        } else {
+                            cancelVerificationLottieFlourish()
+                        }
                         onSelectCandidate(candidate, hole)
                     } label: {
                         HStack(alignment: .center, spacing: 12) {
@@ -3593,29 +4263,40 @@ private struct TypedHolesWorkbenchView: View {
                                 Text(item.highlightedCode)
                                     .font(EditorialFonts.scaledCode(14.5, weight: .semibold, scale: fontScale))
                                     .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
 
                                 Text(":: \(item.highlightedTypeSignature)")
                                     .font(EditorialFonts.scaledCodeCaption(fontScale))
                                     .foregroundStyle(palette.secondaryInk)
                                     .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
-                        .background(
-                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                .fill(surfaceColor)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                .strokeBorder(
-                                    isChosen ? statusColor.opacity(0.55) : palette.hairline,
-                                    lineWidth: isChosen ? 1.25 : 0.5
-                                )
-                        )
-                        .studioTopHighlight(cornerRadius: StudioRadius.sm, palette: palette)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .background {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                    .fill(tactileBevelColor)
+                                    .offset(y: 2)
+
+                                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                    .fill(surfaceColor)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                            .strokeBorder(
+                                                isChosen
+                                                    ? statusColor.opacity(0.60)
+                                                    : (palette.isHighContrast ? palette.structuralRule : palette.hairline),
+                                                lineWidth: isChosen ? 1.25 : 0.75
+                                            )
+                                    )
+                                    .studioTopHighlight(cornerRadius: StudioRadius.sm, palette: palette)
+                            }
+                        }
+                        .padding(.bottom, 2)
                     }
                     .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.88))
                     .editorialShake(trigger: shakeTrigger, amplitude: 7)
@@ -3647,12 +4328,28 @@ private struct TypedHolesWorkbenchView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
-                        Image(systemName: candidate.isValid ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .font(EditorialFonts.scaled(16, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(accent)
-                            .contentTransition(.symbolEffect(.replace))
-                            .symbolEffectsRemoved(reduceMotion)
-                            .accessibilityHidden(true)
+                        if candidate.isValid {
+                            ZStack {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(EditorialFonts.scaled(16, weight: .semibold, scale: fontScale))
+                                    .foregroundStyle(accent)
+                                    .opacity(showVerificationLottie ? 0 : 1)
+                                    .accessibilityHidden(true)
+
+                                if showVerificationLottie {
+                                    StudioVerificationLottieBadge(size: 28, isPlaying: true)
+                                        .id(verificationLottieToken)
+                                }
+                            }
+                            .frame(width: 28, height: 28)
+                        } else {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(EditorialFonts.scaled(16, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(accent)
+                                .contentTransition(.symbolEffect(.replace))
+                                .symbolEffectsRemoved(reduceMotion)
+                                .accessibilityHidden(true)
+                        }
 
                         Text(candidate.isValid ? "类型匹配" : "类型冲突")
                             .font(EditorialFonts.scaledCardTitle(fontScale))
@@ -4660,7 +5357,15 @@ private struct TypeclassChipFlowLayout: Layout {
         var measuredWidth: CGFloat = 0
 
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let constrainedProposal = ProposedViewSize(
+                width: maxWidth.isFinite ? maxWidth : nil,
+                height: nil
+            )
+            let rawSize = subview.sizeThatFits(constrainedProposal)
+            let size = CGSize(
+                width: maxWidth.isFinite ? min(rawSize.width, maxWidth) : rawSize.width,
+                height: rawSize.height
+            )
             if currentX > 0 && currentX + size.width > maxWidth {
                 currentX = 0
                 currentY += rowHeight + verticalSpacing
@@ -4688,7 +5393,15 @@ private struct TypeclassChipFlowLayout: Layout {
         var rowHeight: CGFloat = 0
 
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let constrainedProposal = ProposedViewSize(
+                width: maxWidth.isFinite ? maxWidth : nil,
+                height: nil
+            )
+            let rawSize = subview.sizeThatFits(constrainedProposal)
+            let size = CGSize(
+                width: maxWidth.isFinite ? min(rawSize.width, maxWidth) : rawSize.width,
+                height: rawSize.height
+            )
             if currentX > 0 && currentX + size.width > maxWidth {
                 currentX = 0
                 currentY += rowHeight + verticalSpacing
@@ -4712,10 +5425,14 @@ private enum TypeclassCameraGeometry {
     static let maxZoomLimit: CGFloat = 2.40
 
     static func dockMetrics(for viewport: CGSize) -> (topInset: CGFloat, bottomInset: CGFloat, sideInset: CGFloat) {
-        if viewport.width >= 660 {
+        if viewport.height < 500 {
+            // Compact iPhone landscape slim 1-row dock
+            return (topInset: 10, bottomInset: 82, sideInset: 12)
+        } else if viewport.width >= 660 {
             return (topInset: 12, bottomInset: 108, sideInset: 12)
         } else {
-            return (topInset: 12, bottomInset: 168, sideInset: 10)
+            // Compact iPhone portrait 2-row Craft × Duolingo camera bar + specimen card
+            return (topInset: 12, bottomInset: 186, sideInset: 10)
         }
     }
 
@@ -5305,7 +6022,9 @@ private final class TypeclassCanvasRenderCache: @unchecked Sendable {
         switch fontScale {
         case .compact: return 13.0
         case .standard: return 13.8
+        case .comfortable: return 14.2
         case .large: return 14.6
+        case .extraLarge: return 15.2
         }
     }
 
@@ -5313,7 +6032,9 @@ private final class TypeclassCanvasRenderCache: @unchecked Sendable {
         switch fontScale {
         case .compact: return 10.8
         case .standard: return 11.5
+        case .comfortable: return 11.8
         case .large: return 12.2
+        case .extraLarge: return 12.6
         }
     }
 
@@ -7292,7 +8013,7 @@ private final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
                     focusNode(pending.nodeId, forceCenter: pending.forceCenter)
                 } else {
                     userHasManuallyTransformed = false
-                    fitToViewport(bounds.size, animated: hasFittedInitial && isGraphActive)
+                    applyInitialCamera(for: bounds.size, animated: hasFittedInitial && isGraphActive)
                 }
             }
         } else if !hasFittedInitial && bounds.width > 40 && bounds.height > 40 {
@@ -7300,7 +8021,7 @@ private final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
                 fitToViewport(bounds.size, animated: false)
                 focusNode(pending.nodeId, forceCenter: pending.forceCenter)
             } else {
-                fitToViewport(bounds.size, animated: false)
+                applyInitialCamera(for: bounds.size, animated: false)
             }
         }
 
@@ -7324,7 +8045,7 @@ private final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
             focusNode(pendingFocus.nodeId, forceCenter: pendingFocus.forceCenter)
         } else {
             userHasManuallyTransformed = false
-            fitToViewport(bounds.size, animated: isGraphActive)
+            applyInitialCamera(for: bounds.size, animated: isGraphActive)
         }
     }
 
@@ -7407,9 +8128,9 @@ private final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         updateScrollViewMetrics(for: newSize)
 
         if wasEmpty || !hasFittedInitial {
-            fitToViewport(newSize, animated: false)
+            applyInitialCamera(for: newSize, animated: false)
         } else if !userHasManuallyTransformed && sizeDelta > 20 {
-            fitToViewport(newSize, animated: isGraphActive && isTypeclassModeActive)
+            applyInitialCamera(for: newSize, animated: isGraphActive && isTypeclassModeActive)
         } else if previousSize.width > 40 && previousSize.height > 40 {
             // Preserve the world point at viewport center across Split View / Sidebar resizes
             let s = max(scrollView.zoomScale, 0.001)
@@ -7856,8 +8577,49 @@ private final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
     func fitToScreen(animated: Bool) {
         guard bounds.width > 40, bounds.height > 40 else { return }
-        userHasManuallyTransformed = false
+        // On compact portrait (< 600pt), explicit `全景` overrides the initial readable node zoom
+        // so minor layout settles keep the user's requested panorama view.
+        userHasManuallyTransformed = (bounds.width < 600)
         fitToViewport(bounds.size, animated: animated)
+    }
+
+    /// Smart Readable Initial Zoom:
+    /// - On compact iPhone portrait (`size.width < 600`), frames the active node (`selectedNodeId`,
+    ///   defaulting to `Monad` / `Functor`) at a crisp readable `~92%` (`0.92`) scale instead of
+    ///   shrinking the whole 24-node graph down to illegible ~47%. Full panorama (`全景`) stays 1 tap away.
+    /// - On iPad & wide landscape (`size.width >= 600`), preserves full-panorama `fitToViewport`.
+    private func applyInitialCamera(for size: CGSize, animated: Bool) {
+        guard size.width < 600 else {
+            fitToViewport(size, animated: animated)
+            return
+        }
+
+        let focusTarget = selectedNodeId.flatMap { layout.nodesById[$0] }
+            ?? layout.nodesById["Monad"]
+            ?? layout.nodesById["Functor"]
+            ?? layout.nodes.first
+        guard let target = focusTarget else {
+            fitToViewport(size, animated: animated)
+            return
+        }
+
+        updateScrollViewMetrics(for: size)
+        let targetScale = min(max(CGFloat(0.92), scrollView.minimumZoomScale), scrollView.maximumZoomScale)
+        let center = TypeclassCameraGeometry.usableCenter(for: size)
+        let rawOffset = CGPoint(
+            x: target.center.x * targetScale - center.x,
+            y: target.center.y * targetScale - center.y
+        )
+        let targetOffset = clampedContentOffset(rawOffset, scale: targetScale, viewport: size)
+        hasFittedInitial = true
+
+        if animated && !reduceMotion {
+            startCameraGlide(toScale: targetScale, toOffset: targetOffset, duration: 0.36)
+        } else {
+            cancelCameraAnimation()
+            applyCameraImmediately(scale: targetScale, contentOffset: targetOffset)
+            scheduleZoomAdaptiveRasterCheck(for: targetScale)
+        }
     }
 
     private func fitToViewport(_ size: CGSize, animated: Bool) {

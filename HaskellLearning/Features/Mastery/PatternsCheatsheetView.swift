@@ -127,6 +127,9 @@ public struct PatternsSidebarView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
 
     @State private var selectionStore = PatternsSidebarSelectionStore()
     @State private var searchText: String = ""
@@ -229,8 +232,7 @@ public struct PatternsSidebarView: View {
             List {
                 if groupedSections.isEmpty {
                     Section {
-                        StudioSidebarEmptyState(
-                            systemImage: "square.stack.3d.up",
+                        PatternsSidebarEmptyStateView(
                             title: "无匹配模式",
                             message: "请尝试清空关键词或切换回“全部”分类。"
                         ) {
@@ -331,11 +333,17 @@ public struct PatternsSidebarView: View {
         }
     }
 
+    private var shouldSuppressAutoSelectionOnFilter: Bool {
+        isCompactSidebarSheet || horizontalSizeClass == .compact
+    }
+
     private func selectPattern(_ pattern: FPPatternItem) {
         StudioHaptics.selection()
         selectionStore.syncSelection(id: pattern.id, emitPulse: true)
-        guard store.selectedPatternId != pattern.id else { return }
-        store.selectedPatternId = pattern.id
+        if store.selectedPatternId != pattern.id {
+            store.selectedPatternId = pattern.id
+        }
+        dismissCompactDirectorySheet?()
     }
 
     /// Ranks a matched pattern for search auto-sync (lower is stronger):
@@ -392,7 +400,7 @@ public struct PatternsSidebarView: View {
                 lastAppliedFilterKey = taskKey
                 lastAppliedSearchText = ""
             }
-            if let targetId, store.selectedPatternId != targetId {
+            if !shouldSuppressAutoSelectionOnFilter, let targetId, store.selectedPatternId != targetId {
                 store.selectedPatternId = targetId
             }
             return
@@ -467,9 +475,45 @@ public struct PatternsSidebarView: View {
             lastAppliedFilterKey = taskKey
             lastAppliedSearchText = trimmed
         }
-        if let targetId, store.selectedPatternId != targetId {
+        if !shouldSuppressAutoSelectionOnFilter, let targetId, store.selectedPatternId != targetId {
             store.selectedPatternId = targetId
         }
+    }
+}
+
+private struct PatternsSidebarEmptyStateView: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+
+    let title: String
+    let message: String
+    let onReset: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            StudioEmptyStateLottieView(size: 64)
+
+            Text(title)
+                .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(message)
+                .font(EditorialFonts.scaled(12, scale: fontScale))
+                .foregroundStyle(palette.secondaryInk)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button("重置筛选", action: onReset)
+                .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                .padding(.top, 4)
+        }
+        .padding(.vertical, 24)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
 
@@ -820,7 +864,14 @@ public struct PatternsDetailView: View {
                     }
                 }
             } else {
-                ContentUnavailableView("未选择模式", systemImage: "square.stack.3d.up")
+                VStack(spacing: 12) {
+                    StudioEmptyStateLottieView(size: 68)
+                    Text("未选择模式")
+                        .font(EditorialFonts.cardTitle)
+                        .foregroundStyle(palette.secondaryInk)
+                }
+                .padding(32)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -911,7 +962,8 @@ private struct PatternEditorialArticleView: View {
             crossLinksSection
         }
         .padding(.horizontal, horizontalPadding)
-        .padding(.vertical, 32)
+        .padding(.top, isWideCanvas ? 32 : 20)
+        .padding(.bottom, isWideCanvas ? 40 : 64)
         .frame(maxWidth: isSideBySideCode ? 1080 : EditorialMetrics.breakoutMaxWidth, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -967,6 +1019,8 @@ private struct PatternEditorialArticleView: View {
                     codePointSize: 16,
                     lineSpacing: 8
                 )
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: EditorialMetrics.proseSpaciousWidth, alignment: .leading)
                 .textSelection(.enabled)
             }
@@ -984,7 +1038,8 @@ private struct PatternEditorialArticleView: View {
                 Text("\(pattern.category)  ·  \(pattern.difficulty)")
                     .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                     .foregroundStyle(palette.secondaryInk)
-                    .lineLimit(1)
+                    .lineLimit(isWideCanvas ? 1 : 2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             EditorialInlineText(
@@ -995,6 +1050,9 @@ private struct PatternEditorialArticleView: View {
                 lineSpacing: 4,
                 showCodeBackground: false
             )
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.enabled)
 
             if !pattern.enTitle.isEmpty {
@@ -1002,6 +1060,8 @@ private struct PatternEditorialArticleView: View {
                     .font(EditorialFonts.scaledCaption(fontScale))
                     .italic()
                     .foregroundStyle(palette.mutedInk)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1132,15 +1192,18 @@ private struct PatternEditorialArticleView: View {
                 Text(title)
                     .font(EditorialFonts.scaledCardTitle(fontScale))
                     .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             EditorialInlineText(
                 body,
                 font: EditorialFonts.bodyProse,
-                color: palette.ink.opacity(palette.isDark ? 0.90 : 0.88),
+                color: palette.ink.opacity(palette.isDark ? 0.92 : 0.88),
                 codePointSize: 14.5,
                 lineSpacing: 7.5
             )
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
 
             Spacer(minLength: 0)
@@ -1165,6 +1228,12 @@ private struct PatternEditorialArticleView: View {
                 )
         )
         .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
+        .background {
+            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                .fill(border.opacity(palette.isDark ? 0.65 : 0.85))
+                .offset(y: 2)
+        }
+        .padding(.bottom, 2)
     }
 
     // MARK: Sculpted Hairline-Ruled Key Takeaways
@@ -1197,6 +1266,8 @@ private struct PatternEditorialArticleView: View {
                             codePointSize: 14.5,
                             lineSpacing: 7.5
                         )
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .frame(maxWidth: EditorialMetrics.proseSpaciousWidth, alignment: .leading)
                     }
@@ -1209,16 +1280,7 @@ private struct PatternEditorialArticleView: View {
                     }
                 }
             }
-            .background(palette.folio)
-            .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                    .strokeBorder(
-                        palette.hairline,
-                        lineWidth: palette.isHighContrast ? 1.25 : 0.75
-                    )
-            )
-            .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
+            .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
         }
     }
 
@@ -1333,18 +1395,13 @@ private struct PatternContrastPlate: View, Equatable {
                         .accessibilityHidden(true)
                 }
 
-                ScrollView(.horizontal, showsIndicators: true) {
-                    Text(highlightedCode)
-                        .font(plateCodeFont)
-                        .foregroundStyle(palette.codeInk)
-                        .lineSpacing(plateLineSpacing)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.leading, shouldShowGutter ? 12 : 14)
-                        .padding(.trailing, 14)
-                        .padding(.vertical, 14)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                PatternCodeHorizontalScrollView(
+                    highlightedCode: highlightedCode,
+                    codeFont: plateCodeFont,
+                    lineSpacing: plateLineSpacing,
+                    leadingPadding: shouldShowGutter ? 12 : 14,
+                    palette: palette
+                )
             }
             .fixedSize(horizontal: false, vertical: true)
             .background(palette.codeWell)
@@ -1367,9 +1424,76 @@ private struct PatternContrastPlate: View, Equatable {
                 )
         )
         .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
+        .background {
+            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                .fill(borderColor.opacity(palette.isDark ? 0.65 : 0.85))
+                .offset(y: 2)
+        }
+        .padding(.bottom, 2)
         .draggable(code)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(title)代码示例")
+    }
+}
+
+private struct PatternCodeHorizontalScrollView: View {
+    let highlightedCode: AttributedString
+    let codeFont: Font
+    let lineSpacing: CGFloat
+    let leadingPadding: CGFloat
+    let palette: EditorialPalette
+
+    @State private var scrollSpaceId: UUID = UUID()
+    @State private var viewportWidth: CGFloat = 0
+    @State private var contentWidth: CGFloat = 0
+    @State private var contentMaxX: CGFloat = 0
+
+    private var showsOverflowHint: Bool {
+        viewportWidth > 1 &&
+        contentWidth > viewportWidth + 6 &&
+        contentMaxX > viewportWidth + 6
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: true) {
+            Text(highlightedCode)
+                .font(codeFont)
+                .foregroundStyle(palette.codeInk)
+                .lineSpacing(lineSpacing)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.leading, leadingPadding)
+                .padding(.trailing, 18)
+                .padding(.vertical, 14)
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(scrollSpaceId))
+                } action: { newFrame in
+                    if abs(contentWidth - newFrame.width) >= 1 {
+                        contentWidth = newFrame.width
+                    }
+                    if abs(contentMaxX - newFrame.maxX) >= 1 {
+                        contentMaxX = newFrame.maxX
+                    }
+                }
+        }
+        .coordinateSpace(name: scrollSpaceId)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            if abs(viewportWidth - newWidth) >= 1 {
+                viewportWidth = newWidth
+            }
+        }
+        .overlay(alignment: .trailing) {
+            StudioHorizontalOverflowHintView(
+                fadeColor: palette.codeWell,
+                tintColor: palette.codeMuted,
+                isVisible: showsOverflowHint,
+                showPill: true,
+                fadeWidth: 28
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

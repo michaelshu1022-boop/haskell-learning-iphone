@@ -900,7 +900,7 @@ class XcodeProjectBuilder:
             ("MTL_FAST_MATH", "YES"),
             ("SDKROOT", "iphoneos"),
             ("SWIFT_VERSION", SWIFT_VERSION),
-            ("TARGETED_DEVICE_FAMILY", '"2"'),
+            ("TARGETED_DEVICE_FAMILY", '"1,2"'),
         ]
         if is_release:
             settings.extend(
@@ -954,7 +954,7 @@ class XcodeProjectBuilder:
             ("SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD", "NO"),
             ("SWIFT_EMIT_LOC_STRINGS", "YES"),
             ("SWIFT_VERSION", SWIFT_VERSION),
-            ("TARGETED_DEVICE_FAMILY", '"2"'),
+            ("TARGETED_DEVICE_FAMILY", '"1,2"'),
         ]
         if is_release:
             settings.append(("SWIFT_COMPILATION_MODE", "wholemodule"))
@@ -997,7 +997,7 @@ class XcodeProjectBuilder:
             ("SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD", "NO"),
             ("SWIFT_EMIT_LOC_STRINGS", "YES"),
             ("SWIFT_VERSION", WIDGET_SWIFT_VERSION),
-            ("TARGETED_DEVICE_FAMILY", '"2"'),
+            ("TARGETED_DEVICE_FAMILY", '"1,2"'),
         ]
         if is_release:
             settings.append(("SWIFT_COMPILATION_MODE", "wholemodule"))

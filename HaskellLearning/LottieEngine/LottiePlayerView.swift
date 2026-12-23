@@ -24,10 +24,13 @@ public struct LottieAnimationView: View {
     public let speed: Double
     public let isPlaying: Bool
     public let isDarkThemeOverride: Bool?
+    public let isHighContrastOverride: Bool?
     public let targetFPS: Double
+    public let tokenOverrides: [StudioLottieTokenRole: Color]?
     private let externalProgress: Binding<Double>?
 
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.owningWorkspaceMode) private var owningWorkspaceMode
@@ -48,14 +51,18 @@ public struct LottieAnimationView: View {
         isPlaying: Bool = false,
         isDarkTheme: Bool? = nil,
         targetFPS: Double = 30.0,
-        progress: Binding<Double>? = nil
+        progress: Binding<Double>? = nil,
+        isHighContrast: Bool? = nil,
+        tokenOverrides: [StudioLottieTokenRole: Color]? = nil
     ) {
         self.name = name
         self.loopMode = loopMode
         self.speed = speed
         self.isPlaying = isPlaying
         self.isDarkThemeOverride = isDarkTheme
+        self.isHighContrastOverride = isHighContrast
         self.targetFPS = max(15.0, min(60.0, targetFPS))
+        self.tokenOverrides = tokenOverrides
         self.externalProgress = progress
         if let cached = LottieCache.shared.cachedAnimation(named: name) {
             _animationData = State(initialValue: cached)
@@ -64,7 +71,11 @@ public struct LottieAnimationView: View {
     }
 
     private var resolvedDarkTheme: Bool {
-        isDarkThemeOverride ?? palette.isDark
+        isDarkThemeOverride ?? (palette.isAdaptive ? (colorScheme == .dark) : palette.isDark)
+    }
+
+    private var resolvedHighContrast: Bool {
+        isHighContrastOverride ?? palette.isHighContrast
     }
 
     private var isStaticBrandAsset: Bool {
@@ -104,7 +115,9 @@ public struct LottieAnimationView: View {
                                     at: currentFrame,
                                     in: &context,
                                     size: size,
-                                    isDarkTheme: resolvedDarkTheme
+                                    isDarkTheme: resolvedDarkTheme,
+                                    isHighContrast: resolvedHighContrast,
+                                    tokenOverrides: tokenOverrides
                                 )
                             }
                             .onChange(of: timeline.date) { _, newDate in
@@ -133,7 +146,9 @@ public struct LottieAnimationView: View {
                                     at: currentFrame,
                                     in: &context,
                                     size: size,
-                                    isDarkTheme: resolvedDarkTheme
+                                    isDarkTheme: resolvedDarkTheme,
+                                    isHighContrast: resolvedHighContrast,
+                                    tokenOverrides: tokenOverrides
                                 )
                             }
                         }
@@ -148,7 +163,9 @@ public struct LottieAnimationView: View {
                             at: staticFrame,
                             in: &context,
                             size: size,
-                            isDarkTheme: resolvedDarkTheme
+                            isDarkTheme: resolvedDarkTheme,
+                            isHighContrast: resolvedHighContrast,
+                            tokenOverrides: tokenOverrides
                         )
                     }
                 }
@@ -299,6 +316,11 @@ public struct LottieAnimationView: View {
             return 1.0
         }
         switch name {
+        case "verification_check_flourish",
+             "normal_form_seal_flourish",
+             "empty_state_editorial_glyph",
+             "chapter_complete_seal":
+            return 1.0
         case "lambda_masthead_pulse":
             return 0.36
         case "chapter_loading_lambda":
@@ -387,7 +409,6 @@ public struct EditorialLottieLoadingView: View {
                 loopMode: .loop,
                 speed: 1.0,
                 isPlaying: !reduceMotion,
-                isDarkTheme: palette.isDark,
                 targetFPS: 60.0
             )
             .frame(width: glyphSize, height: glyphSize)
@@ -414,6 +435,117 @@ public struct EditorialLottieLoadingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(subtitle.map { "\(title)，\($0)" } ?? title)
+    }
+}
+
+// MARK: - v2 Studio Micro-Feedback, Seal & Empty-State Lottie Wrappers (0% Idle CPU)
+
+/// One-shot 60fps verification checkmark flourish (`verification_check_flourish.json`).
+/// Plays once to completion (`0.43s`) and tears down its `TimelineView` immediately (0% idle CPU),
+/// holding the crisp completed frame (`1.0`) when `accessibilityReduceMotion` is enabled.
+public struct StudioVerificationLottieBadge: View {
+    public let size: CGFloat
+    public let isPlaying: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(size: CGFloat = 28, isPlaying: Bool = true) {
+        self.size = size
+        self.isPlaying = isPlaying
+    }
+
+    public var body: some View {
+        LottieAnimationView(
+            name: "verification_check_flourish",
+            loopMode: .playOnce,
+            speed: 1.0,
+            isPlaying: isPlaying && !reduceMotion,
+            targetFPS: 60.0
+        )
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One-shot 60fps normal-form (`NF`) stamp seal (`normal_form_seal_flourish.json`).
+/// Plays once (`0.45s`) and freezes on the crisp Jade/Ink `λ` seal with 0% idle CPU.
+public struct StudioNormalFormSealLottie: View {
+    public let size: CGFloat
+    public let isPlaying: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(size: CGFloat = 28, isPlaying: Bool = true) {
+        self.size = size
+        self.isPlaying = isPlaying
+    }
+
+    public var body: some View {
+        LottieAnimationView(
+            name: "normal_form_seal_flourish",
+            loopMode: .playOnce,
+            speed: 1.0,
+            isPlaying: isPlaying && !reduceMotion,
+            targetFPS: 60.0
+        )
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One-shot 60fps chapter completion seal wrapping the frozen baseline `chapter_complete_seal.json`.
+/// Plays once (`1.50s`) and freezes cleanly at frame `1.0` with 0% idle CPU.
+public struct StudioChapterCompleteSealLottie: View {
+    public let size: CGFloat
+    public let isPlaying: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(size: CGFloat = 44, isPlaying: Bool = true) {
+        self.size = size
+        self.isPlaying = isPlaying
+    }
+
+    public var body: some View {
+        LottieAnimationView(
+            name: "chapter_complete_seal",
+            loopMode: .playOnce,
+            speed: 1.0,
+            isPlaying: isPlaying && !reduceMotion,
+            targetFPS: 60.0
+        )
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One-shot 60fps Swiss monograph empty-state emblem (`empty_state_editorial_glyph.json`).
+/// Draws an open folio outline with calligraphic `λ` once (`0.90s`) and settles statically with 0% idle CPU.
+public struct StudioEmptyStateLottieView: View {
+    public let size: CGFloat
+    public let isPlaying: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(size: CGFloat = 68, isPlaying: Bool = true) {
+        self.size = size
+        self.isPlaying = isPlaying
+    }
+
+    public var body: some View {
+        LottieAnimationView(
+            name: "empty_state_editorial_glyph",
+            loopMode: .playOnce,
+            speed: 1.0,
+            isPlaying: isPlaying && !reduceMotion,
+            targetFPS: 60.0
+        )
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

@@ -594,7 +594,7 @@ def audit_xcodeproj(
         if f"{EXPECTED_WIDGET_TARGET}.appex" not in cf_text:
             report.error(f"Embed Foundation Extensions missing {EXPECTED_WIDGET_TARGET}.appex")
 
-    # 4. Verify DEVELOPMENT_TEAM = 4ZRVZ43YDX across ALL XCBuildConfiguration blocks
+    # 4. Verify DEVELOPMENT_TEAM = 4ZRVZ43YDX and TARGETED_DEVICE_FAMILY = "1,2" across ALL XCBuildConfiguration blocks
     config_blocks = list(
         re.finditer(
             r"\t\t([0-9A-F]{24})\s*/\*\s*(Debug|Release)\s*\*/\s*=\s*\{(.*?)\n\t\t\};",
@@ -610,11 +610,15 @@ def audit_xcodeproj(
             report.error(
                 f"XCBuildConfiguration {cfg_uuid} ({cfg_name}) missing DEVELOPMENT_TEAM = {EXPECTED_DEVELOPMENT_TEAM};"
             )
+        if 'TARGETED_DEVICE_FAMILY = "1,2";' not in cfg_body:
+            report.error(
+                f'XCBuildConfiguration {cfg_uuid} ({cfg_name}) missing TARGETED_DEVICE_FAMILY = "1,2";'
+            )
 
     # 5. Critical build settings
     required_settings = [
         ("IPHONEOS_DEPLOYMENT_TARGET = 17.0;", "IPHONEOS_DEPLOYMENT_TARGET = 17.0"),
-        ('TARGETED_DEVICE_FAMILY = "2";', 'TARGETED_DEVICE_FAMILY = "2"'),
+        ('TARGETED_DEVICE_FAMILY = "1,2";', 'TARGETED_DEVICE_FAMILY = "1,2"'),
         ("SWIFT_VERSION = 5.0;", "SWIFT_VERSION = 5.0"),
         ("INFOPLIST_FILE = HaskellLearning/Info.plist;", "INFOPLIST_FILE = HaskellLearning/Info.plist"),
         ("INFOPLIST_FILE = HaskellLearningWidget/Info.plist;", "INFOPLIST_FILE = HaskellLearningWidget/Info.plist"),
@@ -780,6 +784,16 @@ def audit_info_plist(repo_root: Path, report: AuditReport) -> None:
     if scene_manifest.get("UIApplicationSupportsMultipleScenes") is not True:
         report.error("Info.plist: UIApplicationSupportsMultipleScenes must be True for multi-window iPadOS")
 
+    required_iphone_orientations = {
+        "UIInterfaceOrientationPortrait",
+        "UIInterfaceOrientationLandscapeLeft",
+        "UIInterfaceOrientationLandscapeRight",
+    }
+    iphone_orientations = set(plist.get("UISupportedInterfaceOrientations") or [])
+    missing_iphone_ori = required_iphone_orientations - iphone_orientations
+    if missing_iphone_ori:
+        report.error(f"Info.plist: UISupportedInterfaceOrientations missing {sorted(missing_iphone_ori)}")
+
     required_orientations = {
         "UIInterfaceOrientationPortrait",
         "UIInterfaceOrientationPortraitUpsideDown",
@@ -822,7 +836,7 @@ def audit_info_plist(repo_root: Path, report: AuditReport) -> None:
 
     if not any("Info.plist" in e for e in report.errors):
         report.ok(
-            "Info.plist validated (multitasking, multi-scene, 4 iPad orientations, haskelllearning:// scheme, widgetkit-extension)"
+            "Info.plist validated (multitasking, multi-scene, 3 iPhone + 4 iPad orientations, haskelllearning:// scheme, widgetkit-extension)"
         )
 
 

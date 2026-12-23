@@ -9,24 +9,49 @@ import UIKit
 /// Renders inside the ONE root `NavigationSplitView` sidebar using shared `StudioSidebar*`
 /// primitives — 100% consistent with Reader, Typeclass, Hackage, and Patterns.
 public struct ReductionSidebarView: View {
+    @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @State private var searchQuery: String = ""
     @State private var playgroundSearchQuery: String = ""
+    @State private var browsingSubmode: ReductionSubmode = .equational
 
     public init() {}
 
+    private var displayedSubmode: ReductionSubmode {
+        isCompactSidebarSheet ? browsingSubmode : store.reductionSubmode
+    }
+
     public var body: some View {
+        let isCompactLandscape = verticalSizeClass == .compact
+
         VStack(spacing: 0) {
             // Stationary top chrome pinned ABOVE keep-alive submode panes (zero `.searchable` UISearchController
             // churn and zero vertical shift on the search bar or liquid segmented switcher).
             ReductionSidebarTopHeader(
                 equationalQuery: $searchQuery,
-                playgroundQuery: $playgroundSearchQuery
+                playgroundQuery: $playgroundSearchQuery,
+                displayedSubmode: displayedSubmode,
+                isCompactLandscape: isCompactLandscape,
+                onSelectSubmode: { newMode in
+                    if isCompactSidebarSheet {
+                        guard browsingSubmode != newMode else { return }
+                        browsingSubmode = newMode
+                    } else {
+                        guard store.reductionSubmode != newMode else { return }
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            store.reductionSubmode = newMode
+                        }
+                    }
+                }
             )
             .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 10)
+            .padding(.top, isCompactLandscape ? 4 : 8)
+            .padding(.bottom, isCompactLandscape ? 6 : 10)
 
             // Keep-alive submode panes: BOTH equational (liquid category chip bar + List) and
             // playgrounds (badge header + List) stay permanently mounted in isolated subviews so
@@ -37,6 +62,7 @@ public struct ReductionSidebarView: View {
                     .modifier(
                         ReductionSubmodeVisibilityModifier(
                             owningSubmode: .equational,
+                            overrideActiveSubmode: isCompactSidebarSheet ? browsingSubmode : nil,
                             duration: 0.24,
                             inactiveScale: 0.988,
                             slideOffsetX: -10,
@@ -50,6 +76,7 @@ public struct ReductionSidebarView: View {
                     .modifier(
                         ReductionSubmodeVisibilityModifier(
                             owningSubmode: .playgrounds,
+                            overrideActiveSubmode: isCompactSidebarSheet ? browsingSubmode : nil,
                             duration: 0.24,
                             inactiveScale: 0.988,
                             slideOffsetX: 10,
@@ -62,22 +89,36 @@ public struct ReductionSidebarView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(palette.sidebarBackground.ignoresSafeArea())
+        .onAppear {
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                browsingSubmode = store.reductionSubmode
+            }
+        }
+        .onChange(of: store.reductionSubmode) { _, newValue in
+            guard !isCompactSidebarSheet else { return }
+            if browsingSubmode != newValue {
+                browsingSubmode = newValue
+            }
+        }
     }
 }
 
-/// Isolated stationary sidebar header: the ONLY view in the sidebar chrome observing `store.reductionSubmode`,
-/// preventing sub-tab switches from re-evaluating either keep-alive `List` hierarchy.
+/// Isolated stationary sidebar header: observes `displayedSubmode` without forcing either keep-alive `List`
+/// to re-evaluate, and keeps compact directory sheet browsing isolated until the user taps a row.
 private struct ReductionSidebarTopHeader: View {
-    @Environment(AppStateStore.self) private var store
-
     @Binding var equationalQuery: String
     @Binding var playgroundQuery: String
+    let displayedSubmode: ReductionSubmode
+    let isCompactLandscape: Bool
+    let onSelectSubmode: (ReductionSubmode) -> Void
 
     private var activeSearchBinding: Binding<String> {
         Binding(
-            get: { store.reductionSubmode == .equational ? equationalQuery : playgroundQuery },
+            get: { displayedSubmode == .equational ? equationalQuery : playgroundQuery },
             set: { newValue in
-                if store.reductionSubmode == .equational {
+                if displayedSubmode == .equational {
                     equationalQuery = newValue
                 } else {
                     playgroundQuery = newValue
@@ -86,19 +127,10 @@ private struct ReductionSidebarTopHeader: View {
         )
     }
 
-    private func commitSubmodeChange(_ newMode: ReductionSubmode) {
-        guard store.reductionSubmode != newMode else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            store.reductionSubmode = newMode
-        }
-    }
-
     var body: some View {
-        let isEquational = store.reductionSubmode == .equational
+        let isEquational = displayedSubmode == .equational
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: isCompactLandscape ? 6 : 10) {
             ReductionSidebarSearchBar(
                 text: activeSearchBinding,
                 prompt: isEquational
@@ -108,7 +140,7 @@ private struct ReductionSidebarTopHeader: View {
 
             StudioLiquidSegmentedControl(
                 options: ReductionSubmode.allCases,
-                selection: store.reductionSubmode,
+                selection: displayedSubmode,
                 title: \.title,
                 accessibilityId: { mode in
                     mode == .equational
@@ -116,7 +148,7 @@ private struct ReductionSidebarTopHeader: View {
                         : "reduction_submode_playgrounds"
                 },
                 onSelect: { newMode in
-                    commitSubmodeChange(newMode)
+                    onSelectSubmode(newMode)
                 }
             )
             .accessibilityLabel("切换等式归约与交互工坊")
@@ -134,6 +166,8 @@ private struct ReductionEquationalSidebarPane: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
 
     @Binding var searchQuery: String
     @State private var selectedCategory: ReductionScenarioCategory = .all
@@ -269,8 +303,7 @@ private struct ReductionEquationalSidebarPane: View {
                 onReset: nil
             )
         } else if groups.isEmpty {
-            StudioSidebarEmptyState(
-                systemImage: "magnifyingglass",
+            ReductionSidebarLottieEmptyState(
                 title: "未找到匹配的归约场景",
                 message: "尝试搜索 foldl、thunk、monad、zipper 或重置筛选。",
                 resetLabel: "重置筛选"
@@ -304,12 +337,22 @@ private struct ReductionEquationalSidebarPane: View {
     // MARK: - Actions & Cache
 
     private func selectScenario(_ scenario: ReductionScenario) {
-        guard store.selectedReductionId != scenario.id else { return }
+        if !isCompactSidebarSheet && store.selectedReductionId == scenario.id && store.reductionSubmode == .equational {
+            return
+        }
         StudioHaptics.selection()
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            store.selectedReductionId = scenario.id
+            if store.reductionSubmode != .equational {
+                store.reductionSubmode = .equational
+            }
+            if store.selectedReductionId != scenario.id {
+                store.selectedReductionId = scenario.id
+            }
+        }
+        if isCompactSidebarSheet {
+            dismissCompactDirectorySheet?()
         }
     }
 
@@ -379,6 +422,8 @@ private struct ReductionPlaygroundsSidebarPane: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
 
     @Binding var playgroundSearchQuery: String
 
@@ -409,8 +454,7 @@ private struct ReductionPlaygroundsSidebarPane: View {
         let matched = trimmed.isEmpty ? InteractivePlaygroundKind.allCases : filteredPlaygrounds
 
         if matched.isEmpty {
-            StudioSidebarEmptyState(
-                systemImage: "magnifyingglass",
+            ReductionSidebarLottieEmptyState(
                 title: "未找到匹配的交互工坊",
                 message: "尝试搜索 Cube Composer、Enso Dataflow、Optics / Lens 或 Strudel。",
                 resetLabel: "清空搜索"
@@ -437,14 +481,60 @@ private struct ReductionPlaygroundsSidebarPane: View {
     }
 
     private func selectPlayground(_ kind: InteractivePlaygroundKind) {
-        guard store.selectedPlayground != kind || store.reductionSubmode != .playgrounds else { return }
+        if !isCompactSidebarSheet && store.selectedPlayground == kind && store.reductionSubmode == .playgrounds {
+            return
+        }
         StudioHaptics.selection()
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            store.reductionSubmode = .playgrounds
-            store.selectedPlayground = kind
+            if store.reductionSubmode != .playgrounds {
+                store.reductionSubmode = .playgrounds
+            }
+            if store.selectedPlayground != kind {
+                store.selectedPlayground = kind
+            }
         }
+        if isCompactSidebarSheet {
+            dismissCompactDirectorySheet?()
+        }
+    }
+}
+
+/// Editorial empty-state row featuring the one-shot `StudioEmptyStateLottieView` emblem (0% idle CPU).
+private struct ReductionSidebarLottieEmptyState: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+
+    let title: String
+    let message: String
+    let resetLabel: String
+    let onReset: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            StudioEmptyStateLottieView(size: 64, isPlaying: true)
+
+            Text(title)
+                .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.center)
+
+            Text(message)
+                .font(EditorialFonts.scaledCaption(fontScale))
+                .foregroundStyle(palette.secondaryInk)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button(resetLabel, action: onReset)
+                .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .padding(.horizontal, 12)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
 
@@ -702,40 +792,56 @@ private struct ReductionFluidSidebarRow: View, Equatable {
 /// quiet 450ms background pre-warming of `交互工坊`, zero teardown/rebuild hitch on sub-tab switch,
 /// and 100% preserved Wave 20 Focus-toggle zero-clipping & CoreAudio shutdown guarantees.
 public struct ReductionDetailView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     @State private var resetNonce: Int = 0
     @State private var canReset: Bool = false
     @State private var hasActiveScenario: Bool = true
 
     public init() {}
 
-    public var body: some View {
-        ZStack {
-            ReductionEquationalDetailPane(
-                resetNonce: resetNonce,
-                onCanResetChange: { resettable in
-                    if canReset != resettable {
-                        canReset = resettable
-                    }
-                },
-                onHasActiveScenarioChange: { hasScenario in
-                    if hasActiveScenario != hasScenario {
-                        hasActiveScenario = hasScenario
-                    }
-                }
-            )
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-            .modifier(
-                ReductionSubmodeVisibilityModifier(
-                    owningSubmode: .equational,
-                    duration: 0.16,
-                    inactiveScale: 0.992,
-                    scaleAnchor: .center,
-                    fadeInOnAppear: false
-                )
-            )
+    private var showCompactSubmodeSwitcher: Bool {
+        horizontalSizeClass == .compact || verticalSizeClass == .compact
+    }
 
-            ReductionPlaygroundsDetailHost()
+    public var body: some View {
+        VStack(spacing: 0) {
+            if showCompactSubmodeSwitcher {
+                ReductionCompactSubmodeSwitcherBar(
+                    isCompactLandscape: verticalSizeClass == .compact
+                )
+            }
+
+            ZStack {
+                ReductionEquationalDetailPane(
+                    resetNonce: resetNonce,
+                    onCanResetChange: { resettable in
+                        if canReset != resettable {
+                            canReset = resettable
+                        }
+                    },
+                    onHasActiveScenarioChange: { hasScenario in
+                        if hasActiveScenario != hasScenario {
+                            hasActiveScenario = hasScenario
+                        }
+                    }
+                )
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .modifier(
+                    ReductionSubmodeVisibilityModifier(
+                        owningSubmode: .equational,
+                        duration: 0.16,
+                        inactiveScale: 0.992,
+                        scaleAnchor: .center,
+                        fadeInOnAppear: false
+                    )
+                )
+
+                ReductionPlaygroundsDetailHost()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .toolbar {
@@ -744,6 +850,116 @@ public struct ReductionDetailView: View {
                 resetNonce: $resetNonce
             )
         }
+    }
+}
+
+/// Craft × Duolingo 1-tap submode switcher pill bar for compact iPhone (with Option B 2.5D `.reduction` / `.workshop` icons).
+/// Isolated as its own leaf so only this compact bar observes `store.reductionSubmode`.
+private struct ReductionCompactSubmodeSwitcherBar: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let isCompactLandscape: Bool
+
+    private func selectSubmode(_ target: ReductionSubmode) {
+        guard store.reductionSubmode != target else { return }
+        StudioHaptics.selection()
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            store.reductionSubmode = target
+        }
+    }
+
+    var body: some View {
+        let isEquational = store.reductionSubmode == .equational
+
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                switcherPill(
+                    title: "等式归约",
+                    kind: .reduction,
+                    isActive: isEquational,
+                    accessibilityId: "reduction_compact_switcher_equational"
+                ) {
+                    selectSubmode(.equational)
+                }
+
+                switcherPill(
+                    title: "交互工坊",
+                    kind: .workshop,
+                    isActive: !isEquational,
+                    accessibilityId: "reduction_compact_switcher_playgrounds"
+                ) {
+                    selectSubmode(.playgrounds)
+                }
+            }
+            .padding(4)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(palette.linen)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                        lineWidth: palette.isHighContrast ? 1.1 : 0.75
+                    )
+            )
+            .padding(.horizontal, 16)
+            .padding(.top, isCompactLandscape ? 4 : 8)
+            .padding(.bottom, isCompactLandscape ? 6 : 8)
+
+            HairlineDivider()
+        }
+        .background(palette.canvas)
+    }
+
+    private func switcherPill(
+        title: String,
+        kind: DuolingoTactileIconKind,
+        isActive: Bool,
+        accessibilityId: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                DuolingoTactileIconView(
+                    kind: kind,
+                    isActive: isActive,
+                    isDark: palette.isDark,
+                    size: isCompactLandscape ? 19 : 22
+                )
+
+                Text(title)
+                    .font(EditorialFonts.scaled(isCompactLandscape ? 12.5 : 13.5, weight: isActive ? .bold : .medium, scale: fontScale))
+                    .foregroundStyle(isActive ? kind.foregroundAccent(isDark: palette.isDark) : palette.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity, minHeight: isCompactLandscape ? 36 : EditorialMetrics.minTapTarget)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isActive ? kind.tintFill(isDark: palette.isDark) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        isActive ? kind.faceColor.opacity(palette.isDark ? 0.58 : 0.42) : Color.clear,
+                        lineWidth: 1.0
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.97, pressedOpacity: 0.90))
+        .animation(
+            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+            value: isActive
+        )
+        .accessibilityIdentifier(accessibilityId)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
 
@@ -883,6 +1099,7 @@ private struct ReductionSubmodeVisibilityModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let owningSubmode: ReductionSubmode
+    let overrideActiveSubmode: ReductionSubmode?
     let duration: Double
     let inactiveScale: CGFloat
     let slideOffsetX: CGFloat
@@ -894,6 +1111,7 @@ private struct ReductionSubmodeVisibilityModifier: ViewModifier {
 
     init(
         owningSubmode: ReductionSubmode,
+        overrideActiveSubmode: ReductionSubmode? = nil,
         duration: Double,
         inactiveScale: CGFloat,
         slideOffsetX: CGFloat = 0,
@@ -902,6 +1120,7 @@ private struct ReductionSubmodeVisibilityModifier: ViewModifier {
         fadeInOnAppear: Bool = false
     ) {
         self.owningSubmode = owningSubmode
+        self.overrideActiveSubmode = overrideActiveSubmode
         self.duration = duration
         self.inactiveScale = inactiveScale
         self.slideOffsetX = slideOffsetX
@@ -918,7 +1137,8 @@ private struct ReductionSubmodeVisibilityModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let isActive = store.reductionSubmode == owningSubmode
+        let activeSubmode = overrideActiveSubmode ?? store.reductionSubmode
+        let isActive = activeSubmode == owningSubmode
         let shown = visualActive ?? isActive
 
         content
@@ -970,6 +1190,7 @@ private struct ReductionEquationalDetailPane: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let resetNonce: Int
@@ -1164,55 +1385,96 @@ private struct ReductionEquationalDetailPane: View {
             return scenario.relatedChapterLabel
         }()
 
-        ScrollViewReader { scrollProxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
-                    ReductionStepperView(
-                        scenario: scenario,
-                        prepared: prepared,
-                        categoryTitle: category.title,
-                        resetNonce: resetNonce,
-                        lockedCanvasWidth: availableContentWidth,
-                        relatedChapterTitle: chapterLinkTitle,
-                        relatedTypeclassId: relatedTypeclass?.id,
-                        relatedTypeclassKind: relatedTypeclass?.kindShort,
-                        isPredictMode: predictModeBinding,
-                        reductFadingLevel: reductFadingBinding,
-                        onActiveVariantChange: nil,
-                        onCanResetChange: { resettable in
-                            onCanResetChange(resettable)
-                        },
-                        onJumpToChapter: { chapterId in
-                            store.jumpToChapter(chapterId)
-                        },
-                        onJumpToTypeclass: { typeclassId in
-                            store.jumpToTypeclass(typeclassId)
-                        }
-                    )
-                    .frame(width: containerMaxWidth, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .id("reduction-detail-top")
+        let usesCompactViewportOwnership = (horizontalSizeClass == .compact || verticalSizeClass == .compact)
 
-                    if !conceptAnimations.isEmpty {
-                        ReductionConceptMediaDrawer(
-                            scenarioId: scenario.id,
-                            animations: conceptAnimations,
-                            containerWidth: containerMaxWidth
+        if usesCompactViewportOwnership {
+            let supplementalDrawer: AnyView? = conceptAnimations.isEmpty ? nil : AnyView(
+                ReductionConceptMediaDrawer(
+                    scenarioId: scenario.id,
+                    animations: conceptAnimations,
+                    containerWidth: containerMaxWidth
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            )
+
+            ReductionStepperView(
+                scenario: scenario,
+                prepared: prepared,
+                categoryTitle: category.title,
+                resetNonce: resetNonce,
+                lockedCanvasWidth: availableContentWidth,
+                ownsViewportLayout: true,
+                viewportHorizontalPadding: horizontalPadding,
+                bottomSupplementalContent: supplementalDrawer,
+                relatedChapterTitle: chapterLinkTitle,
+                relatedTypeclassId: relatedTypeclass?.id,
+                relatedTypeclassKind: relatedTypeclass?.kindShort,
+                isPredictMode: predictModeBinding,
+                reductFadingLevel: reductFadingBinding,
+                onActiveVariantChange: nil,
+                onCanResetChange: { resettable in
+                    onCanResetChange(resettable)
+                },
+                onJumpToChapter: { chapterId in
+                    store.jumpToChapter(chapterId)
+                },
+                onJumpToTypeclass: { typeclassId in
+                    store.jumpToTypeclass(typeclassId)
+                }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 20) {
+                        ReductionStepperView(
+                            scenario: scenario,
+                            prepared: prepared,
+                            categoryTitle: category.title,
+                            resetNonce: resetNonce,
+                            lockedCanvasWidth: availableContentWidth,
+                            relatedChapterTitle: chapterLinkTitle,
+                            relatedTypeclassId: relatedTypeclass?.id,
+                            relatedTypeclassKind: relatedTypeclass?.kindShort,
+                            isPredictMode: predictModeBinding,
+                            reductFadingLevel: reductFadingBinding,
+                            onActiveVariantChange: nil,
+                            onCanResetChange: { resettable in
+                                onCanResetChange(resettable)
+                            },
+                            onJumpToChapter: { chapterId in
+                                store.jumpToChapter(chapterId)
+                            },
+                            onJumpToTypeclass: { typeclassId in
+                                store.jumpToTypeclass(typeclassId)
+                            }
                         )
                         .frame(width: containerMaxWidth, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
+                        .id("reduction-detail-top")
+
+                        if !conceptAnimations.isEmpty {
+                            ReductionConceptMediaDrawer(
+                                scenarioId: scenario.id,
+                                animations: conceptAnimations,
+                                containerWidth: containerMaxWidth
+                            )
+                            .frame(width: containerMaxWidth, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, horizontalPadding)
+                    .padding(.top, 18)
+                    .padding(.bottom, 40)
                 }
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.horizontal, horizontalPadding)
-                .padding(.top, 18)
-                .padding(.bottom, 40)
-            }
-            .onChange(of: prepared.scenarioId) { _, _ in
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    scrollProxy.scrollTo("reduction-detail-top", anchor: .top)
+                .onChange(of: prepared.scenarioId) { _, _ in
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        scrollProxy.scrollTo("reduction-detail-top", anchor: .top)
+                    }
                 }
             }
         }

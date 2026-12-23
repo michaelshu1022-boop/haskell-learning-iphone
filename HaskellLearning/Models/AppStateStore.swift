@@ -471,6 +471,7 @@ public final class AppStateStore {
     public var activeMode: AppMode = .reader
     public var initialHideSidebar: Bool = false
     public var isFocusReadingMode: Bool = false
+    public var isCompactDoodleModeActive: Bool = false
     public var isAppearancePopoverPresented: Bool = false
     public var isReaderActivelyScrolling: Bool = false
     public var readerScrollRequest: ReaderScrollRequest? = nil

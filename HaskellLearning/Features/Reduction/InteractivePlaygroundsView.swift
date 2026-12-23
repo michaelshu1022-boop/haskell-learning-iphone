@@ -30,6 +30,7 @@ public struct InteractivePlaygroundsDetailView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     /// Quantized to 24pt increments via `.onGeometryChange` so scrolling never triggers layout cascades.
     @State private var quantizedWidth: CGFloat = 0
@@ -37,11 +38,13 @@ public struct InteractivePlaygroundsDetailView: View {
     public init() {}
 
     public var body: some View {
-        let horizontalInset: CGFloat = horizontalSizeClass == .regular ? 28 : 16
+        let isCompactHorizontal = horizontalSizeClass == .compact
+        let isCompactVertical = verticalSizeClass == .compact
+        let horizontalInset: CGFloat = isCompactHorizontal ? 16 : 28
 
         ZStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: isCompactVertical ? 14 : 18) {
                     playgroundMasthead
 
                     HairlineDivider()
@@ -63,8 +66,8 @@ public struct InteractivePlaygroundsDetailView: View {
                 }
                 .frame(maxWidth: 1120, alignment: .leading)
                 .padding(.horizontal, horizontalInset)
-                .padding(.top, 18)
-                .padding(.bottom, 48)
+                .padding(.top, isCompactVertical ? 10 : 18)
+                .padding(.bottom, isCompactHorizontal ? 56 : 48)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .studioArchitecturalSettle(store.selectedPlayground)
             }
@@ -83,41 +86,62 @@ public struct InteractivePlaygroundsDetailView: View {
 
     private var playgroundMasthead: some View {
         let kind = store.selectedPlayground
-        return HStack(alignment: .center, spacing: 12) {
-            Image(systemName: kind.iconName)
-                .font(EditorialFonts.scaled(17, weight: .semibold, scale: fontScale))
-                .foregroundStyle(palette.accent)
-                .frame(width: 38, height: 38)
-                .background(
-                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                        .fill(palette.accentTint)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                        .strokeBorder(palette.accent.opacity(0.24), lineWidth: 0.75)
-                )
-                .accessibilityHidden(true)
+        let titleLockup = HStack(alignment: .top, spacing: 12) {
+            DuolingoTactileIconView(
+                kind: .workshop,
+                isActive: true,
+                isDark: palette.isDark,
+                size: 32
+            )
+            .padding(.top, 2)
 
-            Text(kind.title)
-                .font(EditorialFonts.scaledHeading(fontScale, design: .serif))
-                .foregroundStyle(palette.ink)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(kind.title)
+                    .font(EditorialFonts.scaledHeading(fontScale, design: .serif))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
 
-            Spacer(minLength: 8)
-
-            Button {
-                StudioHaptics.tap()
-                store.jumpToChapter(kind.relatedChapterId)
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "book.closed")
-                        .font(.caption.weight(.semibold))
-                    Text("第 \(String(format: "%02d", kind.relatedChapterId)) 章")
-                        .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
+                if !kind.subtitle.isEmpty {
+                    Text(kind.subtitle)
+                        .font(EditorialFonts.scaledCaption(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .buttonStyle(EditorialOutlineButtonStyle(compact: true))
-            .accessibilityLabel("前往关联章节第 \(kind.relatedChapterId) 章")
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        let chapterButton = Button {
+            StudioHaptics.tap()
+            store.jumpToChapter(kind.relatedChapterId)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "book.closed")
+                    .font(.caption.weight(.semibold))
+                Text("第 \(String(format: "%02d", kind.relatedChapterId)) 章")
+                    .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
+                    .lineLimit(1)
+            }
+            .frame(minHeight: EditorialMetrics.minTapTarget - 14)
+        }
+        .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+        .fixedSize()
+        .accessibilityLabel("前往关联章节第 \(kind.relatedChapterId) 章")
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                titleLockup
+                Spacer(minLength: 8)
+                chapterButton
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                titleLockup
+                HStack {
+                    chapterButton
+                    Spacer(minLength: 0)
+                }
+            }
         }
     }
 }
@@ -659,6 +683,7 @@ public struct CubeComposerLabView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.studioPlaygroundWidth) private var playgroundWidth
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -683,7 +708,7 @@ public struct CubeComposerLabView: View {
     public init() {}
 
     private var isWideLandscape: Bool {
-        playgroundWidth >= 900
+        playgroundWidth >= 900 && horizontalSizeClass != .compact
     }
 
     private var puzzle: CubeComposerPuzzle {
@@ -964,68 +989,101 @@ public struct CubeComposerLabView: View {
 
             // Input sequence floating cleanly on open canvas (editable in Free Sandbox mode)
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 12) {
-                    EditorialBadge("输入序列", tone: .neutral)
-                    if isSandboxMode {
-                        EditorialFlowLayout(horizontalSpacing: 7, verticalSpacing: 7) {
-                            ForEach(Array(sandboxInput.enumerated()), id: \.offset) { idx, val in
-                                Button {
-                                    cycleSandboxToken(at: idx)
-                                } label: {
-                                    CubeGeometricTile(value: val, verified: false)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 12) {
+                        EditorialBadge("输入序列", tone: .neutral)
+                        if isSandboxMode {
+                            EditorialFlowLayout(horizontalSpacing: 7, verticalSpacing: 7) {
+                                ForEach(Array(sandboxInput.enumerated()), id: \.offset) { idx, val in
+                                    Button {
+                                        cycleSandboxToken(at: idx)
+                                    } label: {
+                                        CubeGeometricTile(value: val, verified: false)
+                                    }
+                                    .buttonStyle(StudioTactileButtonStyle())
+                                    .accessibilityLabel("第 \(idx + 1) 个输入方块，当前值 \(val)，轻点递增")
                                 }
-                                .buttonStyle(StudioTactileButtonStyle())
-                                .accessibilityLabel("第 \(idx + 1) 个输入方块，当前值 \(val)，轻点递增")
                             }
+                        } else {
+                            CubeTokenStripView(
+                                tokens: activeInitialTokens,
+                                verified: false
+                            )
                         }
-                    } else {
-                        CubeTokenStripView(
-                            tokens: activeInitialTokens,
-                            verified: false
-                        )
+                        Spacer(minLength: 4)
+                        Text("[\(activeInputValues.map(String.init).joined(separator: ", "))]")
+                            .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale).monospacedDigit())
+                            .foregroundStyle(palette.mutedInk)
+                            .lineLimit(1)
                     }
-                    Spacer(minLength: 4)
-                    Text("[\(activeInputValues.map(String.init).joined(separator: ", "))]")
-                        .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale).monospacedDigit())
-                        .foregroundStyle(palette.mutedInk)
-                        .lineLimit(1)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            EditorialBadge("输入序列", tone: .neutral)
+                            Spacer(minLength: 4)
+                            Text("[\(activeInputValues.map(String.init).joined(separator: ", "))]")
+                                .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(palette.mutedInk)
+                                .lineLimit(1)
+                        }
+                        if isSandboxMode {
+                            EditorialFlowLayout(horizontalSpacing: 7, verticalSpacing: 7) {
+                                ForEach(Array(sandboxInput.enumerated()), id: \.offset) { idx, val in
+                                    Button {
+                                        cycleSandboxToken(at: idx)
+                                    } label: {
+                                        CubeGeometricTile(value: val, verified: false)
+                                    }
+                                    .buttonStyle(StudioTactileButtonStyle())
+                                    .accessibilityLabel("第 \(idx + 1) 个输入方块，当前值 \(val)，轻点递增")
+                                }
+                            }
+                        } else {
+                            CubeTokenStripView(
+                                tokens: activeInitialTokens,
+                                verified: false
+                            )
+                        }
+                    }
                 }
 
                 if isSandboxMode {
-                    HStack(spacing: 6) {
-                        ForEach(Self.sandboxPresets, id: \.label) { preset in
-                            let selected = sandboxInput == preset.values
-                            Button {
-                                applySandboxPreset(preset.values)
-                            } label: {
-                                Text(preset.label)
-                                    .font(EditorialFonts.scaledCode(11, weight: selected ? .bold : .medium, scale: fontScale))
-                                    .foregroundStyle(selected ? palette.tintedSelectionInk : palette.secondaryInk)
-                                    .padding(.horizontal, 9)
-                                    .frame(minHeight: 30)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(selected ? palette.tintedSelectionFill : palette.linen)
-                                    )
-                                    .overlay(
-                                        Capsule(style: .continuous)
-                                            .strokeBorder(
-                                                selected ? palette.tintedSelectionBorder : Color.clear,
-                                                lineWidth: 1.0
+                    HStack(spacing: 8) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(Self.sandboxPresets, id: \.label) { preset in
+                                    let selected = sandboxInput == preset.values
+                                    Button {
+                                        applySandboxPreset(preset.values)
+                                    } label: {
+                                        Text(preset.label)
+                                            .font(EditorialFonts.scaledCode(11.5, weight: selected ? .bold : .medium, scale: fontScale))
+                                            .foregroundStyle(selected ? palette.tintedSelectionInk : palette.secondaryInk)
+                                            .padding(.horizontal, 11)
+                                            .frame(minHeight: EditorialMetrics.minTapTarget)
+                                            .background(
+                                                Capsule(style: .continuous)
+                                                    .fill(selected ? palette.tintedSelectionFill : palette.linen)
                                             )
-                                    )
+                                            .overlay(
+                                                Capsule(style: .continuous)
+                                                    .strokeBorder(
+                                                        selected ? palette.tintedSelectionBorder : Color.clear,
+                                                        lineWidth: 1.0
+                                                    )
+                                            )
+                                    }
+                                    .buttonStyle(StudioTactileButtonStyle())
+                                }
                             }
-                            .buttonStyle(StudioTactileButtonStyle())
                         }
-
-                        Spacer(minLength: 4)
 
                         Button {
                             removeLastSandboxToken()
                         } label: {
                             Image(systemName: "minus")
                                 .font(.caption.weight(.bold))
-                                .frame(width: 30, height: 30)
+                                .frame(minWidth: EditorialMetrics.minTapTarget - 16, minHeight: EditorialMetrics.minTapTarget - 14)
                         }
                         .buttonStyle(EditorialOutlineButtonStyle(compact: true))
                         .disabled(sandboxInput.count <= 1)
@@ -1036,7 +1094,7 @@ public struct CubeComposerLabView: View {
                         } label: {
                             Image(systemName: "plus")
                                 .font(.caption.weight(.bold))
-                                .frame(width: 30, height: 30)
+                                .frame(minWidth: EditorialMetrics.minTapTarget - 16, minHeight: EditorialMetrics.minTapTarget - 14)
                         }
                         .buttonStyle(EditorialOutlineButtonStyle(compact: true))
                         .disabled(sandboxInput.count >= maxSandboxTokens)
@@ -1953,6 +2011,7 @@ public struct EnsoDataflowLabView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.studioPlaygroundWidth) private var playgroundWidth
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -1968,7 +2027,11 @@ public struct EnsoDataflowLabView: View {
     public init() {}
 
     private var isWideLandscape: Bool {
-        playgroundWidth >= 900
+        playgroundWidth >= 900 && horizontalSizeClass != .compact
+    }
+
+    private var isCompactSingleColumn: Bool {
+        horizontalSizeClass == .compact || (playgroundWidth > 0 && playgroundWidth < 600)
     }
 
     // MARK: Pure Monadic Pipeline Evaluation
@@ -2127,6 +2190,8 @@ public struct EnsoDataflowLabView: View {
         Group {
             if isWideLandscape {
                 ensoFourColumnGraph
+            } else if isCompactSingleColumn {
+                ensoVerticalSingleColumnPipeline
             } else {
                 ensoTwoByTwoGraph
             }
@@ -2134,7 +2199,81 @@ public struct EnsoDataflowLabView: View {
     }
 
     private var ensoNodeHeight: CGFloat {
-        fontScale == .large ? 286 : 262
+        (fontScale == .large || fontScale == .extraLarge) ? 286 : 262
+    }
+
+    /// Crisp single-column vertical Craft × Duolingo monadic pipeline for iPhone (< 600pt / `.compact`):
+    /// full-width natural-height node cards connected by centered animated `>>=` flow conduits (zero empty voids).
+    private var ensoVerticalSingleColumnPipeline: some View {
+        VStack(spacing: 0) {
+            ensoNode1
+            ensoVerticalSignalConnector(isValid: node1Value.isValid)
+            ensoNode2
+            ensoVerticalSignalConnector(isValid: node2Value.isValid)
+            ensoNode3
+            ensoVerticalSignalConnector(isValid: node3Value.isValid)
+            ensoNode4
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func ensoVerticalSignalConnector(isValid: Bool) -> some View {
+        let strokeColor: Color = isValid ? palette.verified : palette.fault
+        let pillBg: Color = isValid ? palette.verifiedTint : palette.faultTint
+        let pillBorder: Color = isValid ? palette.verified.opacity(0.42) : palette.fault.opacity(0.48)
+
+        return ZStack {
+            // Centered vertical flow wire (solid vibrant Emerald when valid, dashed Vermilion when short-circuited)
+            Canvas { context, size in
+                let midX = size.width * 0.5
+                var line = Path()
+                line.move(to: CGPoint(x: midX, y: 0))
+                line.addLine(to: CGPoint(x: midX, y: size.height - 6))
+                let style = isValid
+                    ? StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                    : StrokeStyle(lineWidth: 2.0, lineCap: .round, dash: [4, 3.5])
+                context.stroke(line, with: .color(strokeColor.opacity(isValid ? 0.78 : 0.72)), style: style)
+
+                // Crisp downward arrowhead tip at bottom of connector
+                var arrow = Path()
+                arrow.move(to: CGPoint(x: midX - 4.5, y: size.height - 9.5))
+                arrow.addLine(to: CGPoint(x: midX, y: size.height - 3.5))
+                arrow.addLine(to: CGPoint(x: midX + 4.5, y: size.height - 9.5))
+                context.stroke(
+                    arrow,
+                    with: .color(strokeColor),
+                    style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+                )
+            }
+            .allowsHitTesting(false)
+
+            // Centered `>>=` bind pill badge
+            Text(isValid ? ">>=" : "× >>=")
+                .font(EditorialFonts.scaledCode(10.5, weight: .bold, scale: fontScale))
+                .foregroundStyle(strokeColor)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 2.5)
+                .background {
+                    ZStack {
+                        Capsule(style: .continuous)
+                            .fill(palette.canvas)
+                        Capsule(style: .continuous)
+                            .fill(pillBg)
+                    }
+                }
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(pillBorder, lineWidth: 0.9)
+                )
+                .offset(y: -2)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 36)
+        .animation(
+            EditorialMotion.resolve(EditorialMotion.heroMorph, reduceMotion: reduceMotion),
+            value: isValid
+        )
+        .accessibilityHidden(true)
     }
 
     private var ensoFourColumnGraph: some View {
@@ -2414,14 +2553,32 @@ public struct EnsoDataflowLabView: View {
                 content()
                     .opacity(isSkipped ? 0.42 : 1.0)
 
-                Spacer(minLength: 0)
+                if !isCompactSingleColumn {
+                    Spacer(minLength: 0)
+                }
             }
-            .padding(13)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                    .fill(cardFill)
-            )
+            .padding(isCompactSingleColumn ? 14 : 13)
+            .frame(maxWidth: .infinity, maxHeight: isCompactSingleColumn ? nil : .infinity, alignment: .topLeading)
+            .background {
+                if isCompactSingleColumn {
+                    let bevelTone: Color = {
+                        if isFault { return palette.fault.opacity(palette.isDark ? 0.36 : 0.24) }
+                        if isSuccess { return palette.verified.opacity(palette.isDark ? 0.36 : 0.24) }
+                        return palette.isDark ? Color(white: 0.14) : Color(red: 0.875, green: 0.863, blue: 0.831)
+                    }()
+                    ZStack {
+                        RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                            .fill(bevelTone)
+                            .offset(y: 2.5)
+
+                        RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                            .fill(cardFill)
+                    }
+                } else {
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .fill(cardFill)
+                }
+            }
             .overlay {
                 if isSkipped {
                     RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
@@ -2431,10 +2588,11 @@ public struct EnsoDataflowLabView: View {
                         )
                 } else {
                     RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                        .strokeBorder(borderColor, lineWidth: isFault || isSuccess ? 1.1 : 0.7)
+                        .strokeBorder(borderColor, lineWidth: isFault || isSuccess ? 1.15 : 0.75)
                 }
             }
             .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
+            .padding(.bottom, isCompactSingleColumn ? 2.5 : 0)
             .animation(
                 EditorialMotion.resolve(EditorialMotion.heroMorph, reduceMotion: reduceMotion),
                 value: visualState
@@ -3318,6 +3476,7 @@ public struct StrudelRhythmLabView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.studioPlaygroundWidth) private var playgroundWidth
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -3332,7 +3491,14 @@ public struct StrudelRhythmLabView: View {
     public init() {}
 
     private var isWideLandscape: Bool {
-        playgroundWidth >= 900
+        playgroundWidth >= 900 && horizontalSizeClass != .compact
+    }
+
+    private var compactWheelDiameter: CGFloat {
+        if playgroundWidth > 0 && playgroundWidth < 430 {
+            return min(268, max(210, playgroundWidth - 64))
+        }
+        return 276
     }
 
     private var isPatternCustomized: Bool {
@@ -3399,7 +3565,7 @@ public struct StrudelRhythmLabView: View {
             } else {
                 VStack(alignment: .leading, spacing: 18) {
                     wheelInstrumentColumn(
-                        wheelDiameter: 276,
+                        wheelDiameter: compactWheelDiameter,
                         cycle1: c1,
                         cycle2: c2,
                         hasEvery2Rev: hasEvery2Rev
@@ -3500,15 +3666,19 @@ public struct StrudelRhythmLabView: View {
                         StudioHaptics.selection()
                         selectedBrushVoice = voice
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Circle()
                                 .fill(brushSwatchColor(for: voice))
                                 .frame(width: 6, height: 6)
                             Text(voice.codeLabel)
                                 .font(EditorialFonts.scaledCode(11.5, weight: .bold, scale: fontScale))
+                                .lineLimit(1)
                             Text(voice.chineseName)
                                 .font(EditorialFonts.scaled(11.5, weight: isSelected ? .bold : .medium, scale: fontScale))
+                                .lineLimit(1)
                         }
+                        .minimumScaleFactor(0.76)
+                        .padding(.horizontal, 4)
                         .foregroundStyle(isSelected ? palette.tintedSelectionInk : palette.ink)
                         .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
                         .background(
@@ -3530,10 +3700,17 @@ public struct StrudelRhythmLabView: View {
             }
 
             // Hardware Transport & BPM Strip
-            HStack(spacing: 8) {
-                tempoStepper
-                Spacer(minLength: 4)
-                StrudelPlayToggleButton(playback: playback)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    tempoStepper
+                    Spacer(minLength: 4)
+                    StrudelPlayToggleButton(playback: playback)
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    tempoStepper
+                    StrudelPlayToggleButton(playback: playback)
+                }
             }
         }
     }
@@ -6153,6 +6330,7 @@ public struct StrudelSongStudioView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.studioPlaygroundWidth) private var playgroundWidth
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -6189,7 +6367,11 @@ public struct StrudelSongStudioView: View {
     public init() {}
 
     private var isWideLandscape: Bool {
-        playgroundWidth >= 900
+        playgroundWidth >= 900 && horizontalSizeClass != .compact
+    }
+
+    private var isCompactNarrow: Bool {
+        horizontalSizeClass == .compact || (playgroundWidth > 0 && playgroundWidth < 520)
     }
 
     private var currentBar: StudioSongBar {
@@ -6410,10 +6592,19 @@ public struct StrudelSongStudioView: View {
                         Spacer(minLength: 0)
                         wavExportButton
                     }
-                    HStack(spacing: 8) {
-                        loopModeToggle
-                        Spacer(minLength: 4)
-                        studioBpmStepper
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            loopModeToggle
+                            Spacer(minLength: 4)
+                            studioBpmStepper
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            loopModeToggle
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                studioBpmStepper
+                            }
+                        }
                     }
                 }
             }
@@ -6446,113 +6637,115 @@ public struct StrudelSongStudioView: View {
     }
 
     private var starterSwitcherStrip: some View {
-        HStack(spacing: 8) {
-            // 3 Persistent Draft Slots (曲目 1 / 曲目 2 / 曲目 3) backed by `store.strudelStudioSlotsJSON`
-            HStack(spacing: 2) {
-                ForEach(StudioDraftSlot.allCases) { slot in
-                    let isSelected = activeSlot == slot
-                    let hasSaved = store.strudelStudioSlotsJSON[slot.rawValue] != nil
-                    Button {
-                        selectOrLoadSlot(slot)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(hasSaved ? palette.verified : palette.mutedInk.opacity(0.32))
-                                .frame(width: 5.5, height: 5.5)
-                            Text(slot.title)
-                                .font(EditorialFonts.scaled(11.5, weight: isSelected ? .bold : .medium, scale: fontScale))
-                                .foregroundStyle(isSelected ? palette.tintedSelectionInk : palette.secondaryInk)
-                                .lineLimit(1)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                // 3 Persistent Draft Slots (曲目 1 / 曲目 2 / 曲目 3) backed by `store.strudelStudioSlotsJSON`
+                HStack(spacing: 2) {
+                    ForEach(StudioDraftSlot.allCases) { slot in
+                        let isSelected = activeSlot == slot
+                        let hasSaved = store.strudelStudioSlotsJSON[slot.rawValue] != nil
+                        Button {
+                            selectOrLoadSlot(slot)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(hasSaved ? palette.verified : palette.mutedInk.opacity(0.32))
+                                    .frame(width: 5.5, height: 5.5)
+                                Text(slot.title)
+                                    .font(EditorialFonts.scaled(11.5, weight: isSelected ? .bold : .medium, scale: fontScale))
+                                    .foregroundStyle(isSelected ? palette.tintedSelectionInk : palette.secondaryInk)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: EditorialMetrics.minTapTarget - 4)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? palette.tintedSelectionFill : Color.clear)
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(isSelected ? palette.tintedSelectionBorder : Color.clear, lineWidth: 1.0)
+                            )
                         }
-                        .padding(.horizontal, 9)
-                        .frame(minHeight: 32)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(isSelected ? palette.tintedSelectionFill : Color.clear)
-                        )
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(isSelected ? palette.tintedSelectionBorder : Color.clear, lineWidth: 1.0)
-                        )
+                        .buttonStyle(StudioTactileButtonStyle())
+                        .contextMenu {
+                            Button {
+                                saveCurrentToSlot(slot)
+                            } label: {
+                                Label("保存当前编曲至\(slot.title)", systemImage: "square.and.arrow.down")
+                            }
+                            if hasSaved {
+                                Button(role: .destructive) {
+                                    StudioHaptics.tap()
+                                    pendingClearSlot = slot
+                                } label: {
+                                    Label("清空\(slot.title)", systemImage: "trash")
+                                }
+                            }
+                        }
+                        .accessibilityLabel("\(slot.title)\(hasSaved ? "，已保存草稿" : "，空槽位")")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+
+                    Button {
+                        saveCurrentToSlot(activeSlot)
+                    } label: {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                            .frame(minWidth: EditorialMetrics.minTapTarget - 4, minHeight: EditorialMetrics.minTapTarget - 4)
                     }
                     .buttonStyle(StudioTactileButtonStyle())
-                    .contextMenu {
-                        Button {
-                            saveCurrentToSlot(slot)
-                        } label: {
-                            Label("保存当前编曲至\(slot.title)", systemImage: "square.and.arrow.down")
-                        }
-                        if hasSaved {
-                            Button(role: .destructive) {
-                                StudioHaptics.tap()
-                                pendingClearSlot = slot
+                    .accessibilityLabel("保存当前曲目到\(activeSlot.title)")
+                }
+                .padding(3)
+                .background(Capsule(style: .continuous).fill(palette.linen))
+                .overlay(Capsule(style: .continuous).strokeBorder(palette.hairline, lineWidth: 0.65))
+
+                // Compact Musical Template Menu (4 Curated Presets + Default & Blank)
+                Menu {
+                    Section("精选音乐模板") {
+                        ForEach(StudioSongStarter.curatedTemplates) { starter in
+                            Button {
+                                loadStarter(starter)
                             } label: {
-                                Label("清空\(slot.title)", systemImage: "trash")
+                                Label(
+                                    starter.pickerLabel,
+                                    systemImage: (activeStarter == starter && !isUserEdited) ? "checkmark" : "music.note"
+                                )
                             }
                         }
                     }
-                    .accessibilityLabel("\(slot.title)\(hasSaved ? "，已保存草稿" : "，空槽位")")
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-
-                Button {
-                    saveCurrentToSlot(activeSlot)
-                } label: {
-                    Image(systemName: "square.and.arrow.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(palette.accent)
-                        .frame(width: 30, height: 32)
-                }
-                .buttonStyle(StudioTactileButtonStyle())
-                .accessibilityLabel("保存当前曲目到\(activeSlot.title)")
-            }
-            .padding(3)
-            .background(Capsule(style: .continuous).fill(palette.linen))
-            .overlay(Capsule(style: .continuous).strokeBorder(palette.hairline, lineWidth: 0.65))
-
-            // Compact Musical Template Menu (4 Curated Presets + Default & Blank)
-            Menu {
-                Section("精选音乐模板") {
-                    ForEach(StudioSongStarter.curatedTemplates) { starter in
-                        Button {
-                            loadStarter(starter)
-                        } label: {
-                            Label(
-                                starter.pickerLabel,
-                                systemImage: (activeStarter == starter && !isUserEdited) ? "checkmark" : "music.note"
-                            )
-                        }
+                    Divider()
+                    Button {
+                        loadStarter(.preludeDMinor)
+                    } label: {
+                        Label(StudioSongStarter.preludeDMinor.pickerLabel, systemImage: "sparkles")
                     }
-                }
-                Divider()
-                Button {
-                    loadStarter(.preludeDMinor)
+                    Button {
+                        loadStarter(.blankCanvas)
+                    } label: {
+                        Label(StudioSongStarter.blankCanvas.pickerLabel, systemImage: "square.dashed")
+                    }
                 } label: {
-                    Label(StudioSongStarter.preludeDMinor.pickerLabel, systemImage: "sparkles")
+                    HStack(spacing: 5) {
+                        Image(systemName: "music.note.list")
+                            .font(.caption.weight(.semibold))
+                        Text("模板")
+                            .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(palette.mutedInk)
+                    }
+                    .foregroundStyle(palette.ink)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .background(Capsule(style: .continuous).fill(palette.elevatedSurface))
+                    .overlay(Capsule(style: .continuous).strokeBorder(palette.hairline, lineWidth: 0.75))
                 }
-                Button {
-                    loadStarter(.blankCanvas)
-                } label: {
-                    Label(StudioSongStarter.blankCanvas.pickerLabel, systemImage: "square.dashed")
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "music.note.list")
-                        .font(.caption.weight(.semibold))
-                    Text("模板")
-                        .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(palette.mutedInk)
-                }
-                .foregroundStyle(palette.ink)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 36)
-                .background(Capsule(style: .continuous).fill(palette.elevatedSurface))
-                .overlay(Capsule(style: .continuous).strokeBorder(palette.hairline, lineWidth: 0.75))
+                .accessibilityIdentifier("strudel_template_menu")
+                .accessibilityLabel("切换音乐模板")
             }
-            .accessibilityIdentifier("strudel_template_menu")
-            .accessibilityLabel("切换音乐模板")
         }
     }
 
@@ -6611,7 +6804,7 @@ public struct StrudelSongStudioView: View {
                     Text("\(value)")
                         .font(EditorialFonts.scaledCode(11.5, weight: selected ? .bold : .medium, scale: fontScale).monospacedDigit())
                         .foregroundStyle(selected ? palette.tintedSelectionInk : palette.secondaryInk)
-                        .frame(minWidth: 38, minHeight: 36)
+                        .frame(minWidth: EditorialMetrics.minTapTarget - 4, minHeight: EditorialMetrics.minTapTarget - 4)
                         .background(
                             Capsule(style: .continuous)
                                 .fill(selected ? palette.tintedSelectionFill : Color.clear)
@@ -6640,10 +6833,23 @@ public struct StrudelSongStudioView: View {
 
     private var arrangementAndScaleSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // 4 Arrangement Bar Cards
-            HStack(spacing: 8) {
-                ForEach(0..<4, id: \.self) { barIdx in
-                    barArrangementCard(barIndex: barIdx)
+            // 4 Arrangement Bar Cards (2×2 grid on compact iPhone so each card breathes cleanly; 4-across on wide)
+            if isCompactNarrow {
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        barArrangementCard(barIndex: 0)
+                        barArrangementCard(barIndex: 1)
+                    }
+                    HStack(spacing: 8) {
+                        barArrangementCard(barIndex: 2)
+                        barArrangementCard(barIndex: 3)
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(0..<4, id: \.self) { barIdx in
+                        barArrangementCard(barIndex: barIdx)
+                    }
                 }
             }
 
@@ -6750,8 +6956,8 @@ public struct StrudelSongStudioView: View {
                         .font(EditorialFonts.scaled(11.5, weight: isSelected ? .bold : .medium, scale: fontScale))
                         .foregroundStyle(isSelected ? palette.tintedSelectionInk : palette.ink)
                         .lineLimit(1)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 34)
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
                         .background(
                             Capsule(style: .continuous)
                                 .fill(isSelected ? palette.tintedSelectionFill : palette.elevatedSurface)
@@ -8462,6 +8668,7 @@ public struct OpticsLensLabView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.studioPlaygroundWidth) private var playgroundWidth
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var mode: OpticsLabMode = .lens
@@ -8489,7 +8696,11 @@ public struct OpticsLensLabView: View {
     public init() {}
 
     private var isWideLandscape: Bool {
-        playgroundWidth >= 900
+        playgroundWidth >= 900 && horizontalSizeClass != .compact
+    }
+
+    private var isCompactNarrow: Bool {
+        horizontalSizeClass == .compact || (playgroundWidth > 0 && playgroundWidth < 520)
     }
 
     private var evaluation: OpticsEvaluationResult {
@@ -9065,46 +9276,56 @@ public struct OpticsLensLabView: View {
                 )
 
                 // Sum Types Row: _badge :: Maybe String  &  _status :: Either String Int (tappable constructor flip!)
-                HStack(spacing: 10) {
-                    prismSumTypeCard(
-                        field: "_badge",
-                        typeTag: "Maybe String",
-                        beforeValue: user.badge.haskellLiteral,
-                        afterValue: isBadgeFocused && eval.didMutate ? eval.nextRecord.badge.haskellLiteral : nil,
-                        isFocused: isBadgeFocused,
-                        isShared: eval.didMutate && !isBadgeFocused,
-                        isNoOp: isBadgeFocused && eval.isSafeNoOp,
-                        toggleLabel: user.badge == .nothing ? "切为 Just" : "切为 Nothing"
-                    ) {
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                            user.badge = (user.badge == .nothing) ? .just("λ") : .nothing
-                        }
-                        triggerBeamSweep()
+                let badgeCard = prismSumTypeCard(
+                    field: "_badge",
+                    typeTag: "Maybe String",
+                    beforeValue: user.badge.haskellLiteral,
+                    afterValue: isBadgeFocused && eval.didMutate ? eval.nextRecord.badge.haskellLiteral : nil,
+                    isFocused: isBadgeFocused,
+                    isShared: eval.didMutate && !isBadgeFocused,
+                    isNoOp: isBadgeFocused && eval.isSafeNoOp,
+                    toggleLabel: user.badge == .nothing ? "切为 Just" : "切为 Nothing"
+                ) {
+                    StudioHaptics.selection()
+                    EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                        user.badge = (user.badge == .nothing) ? .just("λ") : .nothing
                     }
+                    triggerBeamSweep()
+                }
 
-                    prismSumTypeCard(
-                        field: "_status",
-                        typeTag: "Either String Int",
-                        beforeValue: user.status.haskellLiteral,
-                        afterValue: isStatusFocused && eval.didMutate ? eval.nextRecord.status.haskellLiteral : nil,
-                        isFocused: isStatusFocused,
-                        isShared: eval.didMutate && !isStatusFocused,
-                        isNoOp: isStatusFocused && eval.isSafeNoOp,
-                        toggleLabel: {
-                            if case .right = user.status { return "切为 Left" }
-                            return "切为 Right"
-                        }()
-                    ) {
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                            if case .right = user.status {
-                                user.status = .left("timeout")
-                            } else {
-                                user.status = .right(200)
-                            }
+                let statusCard = prismSumTypeCard(
+                    field: "_status",
+                    typeTag: "Either String Int",
+                    beforeValue: user.status.haskellLiteral,
+                    afterValue: isStatusFocused && eval.didMutate ? eval.nextRecord.status.haskellLiteral : nil,
+                    isFocused: isStatusFocused,
+                    isShared: eval.didMutate && !isStatusFocused,
+                    isNoOp: isStatusFocused && eval.isSafeNoOp,
+                    toggleLabel: {
+                        if case .right = user.status { return "切为 Left" }
+                        return "切为 Right"
+                    }()
+                ) {
+                    StudioHaptics.selection()
+                    EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                        if case .right = user.status {
+                            user.status = .left("timeout")
+                        } else {
+                            user.status = .right(200)
                         }
-                        triggerBeamSweep()
+                    }
+                    triggerBeamSweep()
+                }
+
+                if isCompactNarrow {
+                    VStack(spacing: 10) {
+                        badgeCard
+                        statusCard
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        badgeCard
+                        statusCard
                     }
                 }
             }
@@ -9240,11 +9461,11 @@ public struct OpticsLensLabView: View {
                     Image(systemName: "arrow.left.arrow.right")
                         .font(.caption2.weight(.semibold))
                     Text(toggleLabel)
-                        .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale))
+                        .font(EditorialFonts.scaled(11.5, weight: .semibold, scale: fontScale))
                 }
                 .foregroundStyle(palette.accent)
-                .padding(.horizontal, 8)
-                .frame(minHeight: 28)
+                .padding(.horizontal, 11)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
                 .background(Capsule(style: .continuous).fill(palette.accentTint))
             }
             .buttonStyle(StudioTactileButtonStyle())

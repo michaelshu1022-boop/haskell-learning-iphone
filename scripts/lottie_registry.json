@@ -226,6 +226,14 @@
       "inManifest": false,
       "notes": "Frozen canonical 60fps calligraphic lambda loader wrapped by EditorialLottieLoadingView; do not redesign."
     },
+    "empty_state_editorial_glyph": {
+      "status": "v2-governed",
+      "tier": "state_emblem",
+      "loopMode": "playOnce",
+      "staticProgress": 1.0,
+      "inManifest": false,
+      "notes": "v2 Swiss monograph open folio outline with calligraphic lambda and cobalt focal dot (200x200, 0.90s @ 60fps, wrapped by StudioEmptyStateLottieView)."
+    },
     "fold_reduction_flow": {
       "status": "legacy-frozen",
       "sha256": "47f817df504f88194b9fcbefd12fc4cc56783966a98f2f1fb0e05eb455f866fe",
@@ -266,6 +274,14 @@
       "inManifest": true,
       "notes": "Frozen Reduction Lab concept plate for Call-by-Need Thunk graph sharing (640x360, 4.00s, paused by default at 0.64); do not redesign."
     },
+    "normal_form_seal_flourish": {
+      "status": "v2-governed",
+      "tier": "micro_icon",
+      "loopMode": "playOnce",
+      "staticProgress": 1.0,
+      "inManifest": false,
+      "notes": "v2 squircle normal-form stamp seal with calligraphic lambda and jade check accent (120x120, 0.45s @ 60fps, wrapped by StudioNormalFormSealLottie)."
+    },
     "redex_tap_spark": {
       "status": "legacy-frozen",
       "sha256": "518c954e61f4270c5e34006fd1c78be2de65b1d75faaa06cd898f9534aca29f5",
@@ -295,6 +311,14 @@
       "paletteCluster": "botanical_pine",
       "inManifest": true,
       "notes": "Frozen Reduction Lab concept plate for Typeclass algebraic hierarchy (640x360, 4.00s, paused by default at 0.60); do not redesign."
+    },
+    "verification_check_flourish": {
+      "status": "v2-governed",
+      "tier": "micro_icon",
+      "loopMode": "playOnce",
+      "staticProgress": 1.0,
+      "inManifest": false,
+      "notes": "v2 jade verification ring and calligraphic checkmark with cobalt micro sparks (120x120, 0.43s @ 60fps, wrapped by StudioVerificationLottieBadge)."
     },
     "zipper_tree_focus": {
       "status": "legacy-frozen",

@@ -404,12 +404,23 @@ private final class ChapterSidebarSelectionStore {
         chapterId: Int,
         hasSections: Bool,
         store: AppStateStore?,
-        reduceMotion: Bool
+        reduceMotion: Bool,
+        commitImmediately: Bool = false
     ) {
         chapterHasSectionsById[chapterId] = hasSections
         cancelPendingExternalSync()
 
         if chapterId == currentChapterId {
+            if commitImmediately {
+                if let store, store.activeMode != .reader {
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        store.activeMode = .reader
+                    }
+                }
+                return
+            }
             toggleExpanded(for: chapterId, hasSections: hasSections, reduceMotion: reduceMotion)
             return
         }
@@ -443,7 +454,7 @@ private final class ChapterSidebarSelectionStore {
             }
         }
 
-        if reduceMotion {
+        if reduceMotion || commitImmediately {
             var instant = Transaction()
             instant.disablesAnimations = true
             withTransaction(instant, applyVisualTransition)
@@ -451,10 +462,27 @@ private final class ChapterSidebarSelectionStore {
             withAnimation(Self.accordionSpring, applyVisualTransition)
         }
 
+        pendingCommitWorkItem?.cancel()
+        pendingCommitWorkItem = nil
+        pendingCommitToken &+= 1
+
+        if commitImmediately {
+            guard let store else { return }
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                if store.activeChapterId != chapterId {
+                    store.activeChapterId = chapterId
+                }
+                if store.activeMode != .reader {
+                    store.activeMode = .reader
+                }
+            }
+            return
+        }
+
         // Frame 1 (next runloop turn): commit `store.activeChapterId` asynchronously so sidebar
         // feedback never competes with Reader's transition; supersedes prior tokens on rapid taps.
-        pendingCommitWorkItem?.cancel()
-        pendingCommitToken &+= 1
         let token = pendingCommitToken
         let targetId = chapterId
 
@@ -756,6 +784,8 @@ private final class ChapterSidebarActionRouter {
     weak var store: AppStateStore?
     private unowned let selectionStore: ChapterSidebarSelectionStore
     var reduceMotion: Bool = false
+    var isCompactSidebarSheet: Bool = false
+    var dismissCompactDirectorySheet: (() -> Void)?
     var openChapterWindow: ((Int) -> Void)?
 
     init(selectionStore: ChapterSidebarSelectionStore) {
@@ -765,10 +795,14 @@ private final class ChapterSidebarActionRouter {
     func bind(
         store: AppStateStore,
         reduceMotion: Bool,
+        isCompactSidebarSheet: Bool,
+        dismissCompactDirectorySheet: (() -> Void)?,
         openChapterWindow: @escaping (Int) -> Void
     ) {
         self.store = store
         self.reduceMotion = reduceMotion
+        self.isCompactSidebarSheet = isCompactSidebarSheet
+        self.dismissCompactDirectorySheet = dismissCompactDirectorySheet
         self.openChapterWindow = openChapterWindow
     }
 
@@ -777,8 +811,12 @@ private final class ChapterSidebarActionRouter {
             chapterId: id,
             hasSections: hasSections,
             store: store,
-            reduceMotion: reduceMotion
+            reduceMotion: reduceMotion,
+            commitImmediately: isCompactSidebarSheet
         )
+        if isCompactSidebarSheet {
+            dismissCompactDirectorySheet?()
+        }
     }
 
     func toggleExpand(chapterId: Int, hasSections: Bool) {
@@ -796,6 +834,7 @@ private final class ChapterSidebarActionRouter {
             store: store,
             reduceMotion: reduceMotion
         )
+        dismissCompactDirectorySheet?()
     }
 
     func toggleCompleted(chapterId: Int, title: String) {
@@ -890,6 +929,9 @@ public struct ChapterSidebarView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
 
     @State private var searchText: String = ""
     @State private var activeFilterId: String = ChapterFilterKind.all.rawValue
@@ -941,11 +983,12 @@ public struct ChapterSidebarView: View {
     public var body: some View {
         let groups = displayedGroups
         let firstGroupId = groups.first?.id
+        let isCompactLandscape = verticalSizeClass == .compact
 
         VStack(spacing: 0) {
             // Pinned top header keeps `StudioLiquidFilterChipBar` (offscreen `.mask`, nested horizontal
             // `ScrollView`, and `.onGeometryChange`) completely outside the vertical scrolling TOC!
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: isCompactLandscape ? 5 : 8) {
                 ChapterSidebarSearchBar(text: $searchText)
 
                 ChapterSidebarHeaderPanel(
@@ -954,8 +997,8 @@ public struct ChapterSidebarView: View {
                 )
             }
             .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
+            .padding(.top, isCompactLandscape ? 4 : (isCompactSidebarSheet ? 6 : 8))
+            .padding(.bottom, isCompactLandscape ? 5 : 8)
 
             HairlineDivider()
 
@@ -972,15 +1015,30 @@ public struct ChapterSidebarView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 28)
                     } else if groups.isEmpty {
-                        StudioSidebarEmptyState(
-                            systemImage: "doc.text.magnifyingglass",
-                            title: "未找到匹配章节",
-                            message: "",
-                            resetLabel: "重置筛选"
-                        ) {
-                            searchText = ""
-                            activeFilterId = ChapterFilterKind.all.rawValue
+                        VStack(spacing: 12) {
+                            StudioEmptyStateLottieView(size: 64)
+
+                            Text("未找到匹配章节")
+                                .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .multilineTextAlignment(.center)
+
+                            Text(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "当前筛选条件下暂无章节" : "试试更简短的关键词或清除筛选")
+                                .font(EditorialFonts.scaled(12, scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
+                                .multilineTextAlignment(.center)
+
+                            Button("重置筛选") {
+                                StudioHaptics.tap()
+                                searchText = ""
+                                activeFilterId = ChapterFilterKind.all.rawValue
+                            }
+                            .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                            .frame(minHeight: EditorialMetrics.minTapTarget)
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, isCompactLandscape ? 20 : 36)
                     } else {
                         ForEach(groups) { group in
                             ChapterSidebarStageSection(
@@ -1117,6 +1175,8 @@ private struct ChapterSidebarActiveChapterObserver: View {
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -1131,6 +1191,8 @@ private struct ChapterSidebarActiveChapterObserver: View {
                 selectionStore.actionRouter.bind(
                     store: store,
                     reduceMotion: reduceMotion,
+                    isCompactSidebarSheet: isCompactSidebarSheet,
+                    dismissCompactDirectorySheet: dismissCompactDirectorySheet,
                     openChapterWindow: { chapterId in
                         openWindow(id: "chapter-window", value: chapterId)
                     }
@@ -1142,6 +1204,10 @@ private struct ChapterSidebarActiveChapterObserver: View {
             }
             .onChange(of: reduceMotion) { _, newValue in
                 selectionStore.actionRouter.reduceMotion = newValue
+            }
+            .onChange(of: isCompactSidebarSheet) { _, newValue in
+                selectionStore.actionRouter.isCompactSidebarSheet = newValue
+                selectionStore.actionRouter.dismissCompactDirectorySheet = dismissCompactDirectorySheet
             }
             .onChange(of: activeChapterId) { _, newChapterId in
                 selectionStore.syncExternalActiveChapter(newChapterId)
@@ -1225,6 +1291,18 @@ private struct SidebarScrollViewProbe: UIViewRepresentable {
     final class ProbeView: UIView {
         weak var helper: SidebarScrollAnchorHelper?
         var backgroundUIColor: UIColor = .systemBackground
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: ProbeView, _) in
+                self.applyOpaqueScrollStyle()
+            }
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()

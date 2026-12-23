@@ -117,19 +117,34 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
-/// Unified 3-step typography scale shared across Reader & Studio controls (`小 / 标准 / 大`).
+/// Unified 5-step typography scale shared across Reader & Studio controls (`小 / 标准 / 偏大 / 大 / 特大`).
 public enum ReaderFontScale: String, CaseIterable, Codable, Sendable, Identifiable {
     case compact
     case standard
+    case comfortable
     case large
+    case extraLarge
 
     public var id: String { rawValue }
 
-    /// Gracefully decodes legacy persisted values (e.g. `"comfortable"` -> `.standard`).
+    /// Zero-based index (`0...4`) used by segmented controls and layout cache keys.
+    public var stepIndex: Int {
+        switch self {
+        case .compact: return 0
+        case .standard: return 1
+        case .comfortable: return 2
+        case .large: return 3
+        case .extraLarge: return 4
+        }
+    }
+
+    /// Gracefully decodes persisted and legacy values (`"small"`, `"comfortable"`, `"xl"`, etc.).
     public static func fromStored(_ raw: String) -> ReaderFontScale {
         switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "compact", "small": return .compact
+        case "comfortable", "mediumlarge", "medium_large": return .comfortable
         case "large", "big": return .large
+        case "extralarge", "extra_large", "xlarge", "xl", "huge": return .extraLarge
         default: return .standard
         }
     }
@@ -144,49 +159,61 @@ public enum ReaderFontScale: String, CaseIterable, Codable, Sendable, Identifiab
         switch self {
         case .compact: return "小"
         case .standard: return "标准"
+        case .comfortable: return "偏大"
         case .large: return "大"
+        case .extraLarge: return "特大"
         }
     }
 
     public var bodyPointSize: CGFloat {
         switch self {
-        case .compact: return 15.5
-        case .standard: return 17.5
-        case .large: return 19.5
+        case .compact: return 15.0
+        case .standard: return 17.0
+        case .comfortable: return 19.0
+        case .large: return 21.0
+        case .extraLarge: return 23.0
         }
     }
 
     public var codePointSize: CGFloat {
         switch self {
-        case .compact: return 13.5
+        case .compact: return 13.0
         case .standard: return 14.5
-        case .large: return 16.0
+        case .comfortable: return 15.5
+        case .large: return 16.5
+        case .extraLarge: return 17.5
         }
     }
 
     public var lineSpacing: CGFloat {
         switch self {
-        case .compact: return 7.5
-        case .standard: return 9.5
+        case .compact: return 7.0
+        case .standard: return 9.0
+        case .comfortable: return 10.5
         case .large: return 11.5
+        case .extraLarge: return 12.5
         }
     }
 
-    /// Calibrated global typography multiplier shared across all 5 studio modules (`小 / 标准 / 大`).
+    /// Calibrated global typography multiplier shared across all 5 studio modules (`小 / 标准 / 偏大 / 大 / 特大`).
     public var scaleMultiplier: CGFloat {
         switch self {
         case .compact: return 0.88
         case .standard: return 1.00
-        case .large: return 1.15
+        case .comfortable: return 1.12
+        case .large: return 1.22
+        case .extraLarge: return 1.32
         }
     }
 
-    /// Calibrated monospace / code typography multiplier (`小 / 标准 / 大`).
+    /// Calibrated monospace / code typography multiplier (`小 / 标准 / 偏大 / 大 / 特大`).
     public var codeScaleMultiplier: CGFloat {
         switch self {
         case .compact: return 0.90
         case .standard: return 1.00
-        case .large: return 1.12
+        case .comfortable: return 1.08
+        case .large: return 1.15
+        case .extraLarge: return 1.22
         }
     }
 
@@ -279,7 +306,7 @@ public enum ReaderFontScale: String, CaseIterable, Codable, Sendable, Identifiab
     }
 
     public var scaleFactor: CGFloat {
-        bodyPointSize / 17.5
+        bodyPointSize / 17.0
     }
 
     public var canStepDown: Bool {
@@ -287,22 +314,26 @@ public enum ReaderFontScale: String, CaseIterable, Codable, Sendable, Identifiab
     }
 
     public var canStepUp: Bool {
-        self != .large
+        self != .extraLarge
     }
 
     public func steppedDown() -> ReaderFontScale {
         switch self {
         case .compact: return .compact
         case .standard: return .compact
-        case .large: return .standard
+        case .comfortable: return .standard
+        case .large: return .comfortable
+        case .extraLarge: return .large
         }
     }
 
     public func steppedUp() -> ReaderFontScale {
         switch self {
         case .compact: return .standard
-        case .standard: return .large
-        case .large: return .large
+        case .standard: return .comfortable
+        case .comfortable: return .large
+        case .large: return .extraLarge
+        case .extraLarge: return .extraLarge
         }
     }
 }
@@ -1440,16 +1471,36 @@ private struct StudioFontScaleKey: EnvironmentKey {
     static let defaultValue: ReaderFontScale = .standard
 }
 
+private struct CompactSidebarSheetKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+private struct DismissCompactDirectorySheetKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
 public extension EnvironmentValues {
     var editorialPalette: EditorialPalette {
         get { self[EditorialPaletteKey.self] }
         set { self[EditorialPaletteKey.self] = newValue }
     }
 
-    /// Global app-wide typography scale (`小 / 标准 / 大`) injected at root and observed by every module.
+    /// Global app-wide typography scale (`小 / 标准 / 偏大 / 大 / 特大`) injected at root and observed by every module.
     var studioFontScale: ReaderFontScale {
         get { self[StudioFontScaleKey.self] }
         set { self[StudioFontScaleKey.self] = newValue }
+    }
+
+    /// `true` when a workspace sidebar is hosted inside a compact iPhone directory sheet.
+    var isCompactSidebarSheet: Bool {
+        get { self[CompactSidebarSheetKey.self] }
+        set { self[CompactSidebarSheetKey.self] = newValue }
+    }
+
+    /// Optional closure injected by compact directory sheets so selecting a row dismisses the sheet cleanly.
+    var dismissCompactDirectorySheet: (() -> Void)? {
+        get { self[DismissCompactDirectorySheetKey.self] }
+        set { self[DismissCompactDirectorySheetKey.self] = newValue }
     }
 }
 
@@ -1460,6 +1511,14 @@ public extension View {
 
     func studioFontScale(_ scale: ReaderFontScale) -> some View {
         environment(\.studioFontScale, scale)
+    }
+
+    func isCompactSidebarSheet(_ isSheet: Bool) -> some View {
+        environment(\.isCompactSidebarSheet, isSheet)
+    }
+
+    func dismissCompactDirectorySheet(_ action: (() -> Void)?) -> some View {
+        environment(\.dismissCompactDirectorySheet, action)
     }
 }
 
@@ -1795,13 +1854,17 @@ public enum EditorialFonts {
 
     private static let compactTable = ScaledFontTable(scale: .compact)
     private static let standardTable = ScaledFontTable(scale: .standard)
+    private static let comfortableTable = ScaledFontTable(scale: .comfortable)
     private static let largeTable = ScaledFontTable(scale: .large)
+    private static let extraLargeTable = ScaledFontTable(scale: .extraLarge)
 
     private static func table(for scale: ReaderFontScale) -> ScaledFontTable {
         switch scale {
         case .compact: return compactTable
         case .standard: return standardTable
+        case .comfortable: return comfortableTable
         case .large: return largeTable
+        case .extraLarge: return extraLargeTable
         }
     }
 

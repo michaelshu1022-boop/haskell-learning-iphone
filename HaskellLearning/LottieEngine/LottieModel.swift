@@ -709,8 +709,40 @@ public struct LottiePathShape: Codable, Sendable {
     }
 }
 
+// MARK: - Canonical Studio Semantic Color Tokens (`@tok:<channel>`)
+
+/// The 10 canonical semantic color channels governed by `docs/LOTTIE_DESIGN_SYSTEM.md` §3.1.
+/// Parsed once from paint layer names (`@tok:<channel>`) during JSON decoding for zero-cost
+/// O(1) runtime palette lookup across Light, Light HC, Dark, and Dark HC appearances.
+public enum StudioLottieTokenRole: String, CaseIterable, Sendable {
+    case primaryInk
+    case secondaryInk
+    case accentCobalt
+    case accentWash
+    case vermilionSignal
+    case jadeVerified
+    case amberWarm
+    case hairlineMuted
+    case surfaceWell
+    case surfaceFolio
+
+    /// Extracts a `@tok:<channel>` semantic token from a Bodymovin `nm` string at decode time.
+    public static func parse(fromLayerName name: String?) -> StudioLottieTokenRole? {
+        guard let name, let markerRange = name.range(of: "@tok:") else {
+            return nil
+        }
+        let remainder = name[markerRange.upperBound...]
+        let channelSlice = remainder.prefix { ch in
+            ch.isASCII && (ch.isLetter || ch.isNumber || ch == "_")
+        }
+        guard !channelSlice.isEmpty else { return nil }
+        return StudioLottieTokenRole(rawValue: String(channelSlice))
+    }
+}
+
 public struct LottieFillStyle: Codable, Sendable {
     public let name: String?
+    public let semanticRole: StudioLottieTokenRole?
     public let color: LottieAnimatedColor
     public let opacity: LottieAnimatedScalar
     public let fillRule: Int
@@ -726,11 +758,22 @@ public struct LottieFillStyle: Codable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.name = try? c.decode(String.self, forKey: .name)
+        let decodedName = try? c.decode(String.self, forKey: .name)
+        self.name = decodedName
+        self.semanticRole = StudioLottieTokenRole.parse(fromLayerName: decodedName)
         self.color = (try? c.decode(LottieAnimatedColor.self, forKey: .color)) ?? .constant([0, 0, 0, 1])
         self.opacity = (try? c.decode(LottieAnimatedScalar.self, forKey: .opacity)) ?? .constant(100.0)
         self.fillRule = (try? c.decode(Int.self, forKey: .fillRule)) ?? 1
         self.hidden = (try? c.decode(Bool.self, forKey: .hidden)) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(name, forKey: .name)
+        try c.encode(color, forKey: .color)
+        try c.encode(opacity, forKey: .opacity)
+        try c.encode(fillRule, forKey: .fillRule)
+        try c.encode(hidden, forKey: .hidden)
     }
 }
 
@@ -752,6 +795,7 @@ public struct LottieStrokeDash: Codable, Sendable {
 
 public struct LottieStrokeStyle: Codable, Sendable {
     public let name: String?
+    public let semanticRole: StudioLottieTokenRole?
     public let color: LottieAnimatedColor
     public let opacity: LottieAnimatedScalar
     public let width: LottieAnimatedScalar
@@ -775,7 +819,9 @@ public struct LottieStrokeStyle: Codable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.name = try? c.decode(String.self, forKey: .name)
+        let decodedName = try? c.decode(String.self, forKey: .name)
+        self.name = decodedName
+        self.semanticRole = StudioLottieTokenRole.parse(fromLayerName: decodedName)
         self.color = (try? c.decode(LottieAnimatedColor.self, forKey: .color)) ?? .constant([0, 0, 0, 1])
         self.opacity = (try? c.decode(LottieAnimatedScalar.self, forKey: .opacity)) ?? .constant(100.0)
         self.width = (try? c.decode(LottieAnimatedScalar.self, forKey: .width)) ?? .constant(2.0)
@@ -784,6 +830,19 @@ public struct LottieStrokeStyle: Codable, Sendable {
         self.miterLimit = (try? c.decode(Double.self, forKey: .miterLimit)) ?? 4.0
         self.dashes = try? c.decode([LottieStrokeDash].self, forKey: .dashes)
         self.hidden = (try? c.decode(Bool.self, forKey: .hidden)) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(name, forKey: .name)
+        try c.encode(color, forKey: .color)
+        try c.encode(opacity, forKey: .opacity)
+        try c.encode(width, forKey: .width)
+        try c.encode(lineCap, forKey: .lineCap)
+        try c.encode(lineJoin, forKey: .lineJoin)
+        try c.encode(miterLimit, forKey: .miterLimit)
+        try c.encodeIfPresent(dashes, forKey: .dashes)
+        try c.encode(hidden, forKey: .hidden)
     }
 }
 

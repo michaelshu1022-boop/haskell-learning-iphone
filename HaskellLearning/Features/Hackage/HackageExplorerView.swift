@@ -614,6 +614,9 @@ public struct HackageSidebarView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.isCompactSidebarSheet) private var isCompactSidebarSheet
+    @Environment(\.dismissCompactDirectorySheet) private var dismissCompactDirectorySheet
 
     @State private var jumpCoordinator = HackageJumpCoordinator.shared
     @State private var selectionStore = HackageSidebarSelectionStore()
@@ -1234,11 +1237,19 @@ public struct HackageSidebarView: View {
 
     // MARK: - Explicit Row Selection & Quick Bookmark Toggle
 
+    /// In compact directory sheets (iPhone / Slide Over), typing search queries must NEVER
+    /// auto-mutate the active detail selection or trigger sheet dismissal; only an explicit row tap selects & dismisses.
+    private var shouldSuppressAutoSelectionOnFilter: Bool {
+        isCompactSidebarSheet || horizontalSizeClass == .compact
+    }
+
     private func selectCuratedSignature(_ id: String) {
         StudioHaptics.selection()
         selectionStore.syncSelection(scope: .curated, id: id, emitPulse: true)
-        guard store.selectedCuratedSignatureId != id else { return }
-        store.selectedCuratedSignatureId = id
+        if store.selectedCuratedSignatureId != id {
+            store.selectedCuratedSignatureId = id
+        }
+        dismissCompactDirectorySheet?()
     }
 
     private func selectIndexSignature(_ item: HackageIndexSignature) {
@@ -1247,15 +1258,19 @@ public struct HackageSidebarView: View {
             jumpCoordinator.clearPinnedIndexSignature()
         }
         selectionStore.syncSelection(scope: .indexSignatures, id: item.id, emitPulse: true)
-        guard store.selectedIndexSignature?.id != item.id else { return }
-        store.selectedIndexSignature = item
+        if store.selectedIndexSignature?.id != item.id {
+            store.selectedIndexSignature = item
+        }
+        dismissCompactDirectorySheet?()
     }
 
     private func selectIndexPackage(_ pkg: HackageIndexPackage) {
         StudioHaptics.selection()
         selectionStore.syncSelection(scope: .packages, id: pkg.id, emitPulse: true)
-        guard store.selectedIndexPackage?.id != pkg.id else { return }
-        store.selectedIndexPackage = pkg
+        if store.selectedIndexPackage?.id != pkg.id {
+            store.selectedIndexPackage = pkg
+        }
+        dismissCompactDirectorySheet?()
     }
 
     private func toggleSidebarBookmark(key: String, displayName: String) {
@@ -1317,7 +1332,7 @@ public struct HackageSidebarView: View {
                 try? await Task.sleep(nanoseconds: 180_000_000)
                 guard !Task.isCancelled else { return }
             }
-            refreshCuratedResults(appliedKey: taskKey, shouldAutoSync: true)
+            refreshCuratedResults(appliedKey: taskKey, shouldAutoSync: !shouldSuppressAutoSelectionOnFilter)
 
         case .indexSignatures:
             let taskKey = indexSignatureTaskKey
@@ -1353,7 +1368,7 @@ public struct HackageSidebarView: View {
                     lastAppliedIndexSignatureBaseKey = indexSignatureFilterBaseKey
                     lastDebouncedSearchText = ""
                 }
-                if let targetItem, store.selectedIndexSignature?.id != targetItem.id {
+                if !shouldSuppressAutoSelectionOnFilter, let targetItem, store.selectedIndexSignature?.id != targetItem.id {
                     store.selectedIndexSignature = targetItem
                 }
                 return
@@ -1450,7 +1465,7 @@ public struct HackageSidebarView: View {
                 lastAppliedIndexSignatureBaseKey = baseKey
                 lastDebouncedSearchText = trimmed
             }
-            if let targetItem, store.selectedIndexSignature?.id != targetItem.id {
+            if !shouldSuppressAutoSelectionOnFilter, let targetItem, store.selectedIndexSignature?.id != targetItem.id {
                 store.selectedIndexSignature = targetItem
             }
 
@@ -1479,7 +1494,7 @@ public struct HackageSidebarView: View {
                     lastAppliedIndexPackageBaseKey = indexPackageFilterBaseKey
                     lastDebouncedSearchText = ""
                 }
-                if let targetPkg, store.selectedIndexPackage?.id != targetPkg.id {
+                if !shouldSuppressAutoSelectionOnFilter, let targetPkg, store.selectedIndexPackage?.id != targetPkg.id {
                     store.selectedIndexPackage = targetPkg
                 }
                 return
@@ -1557,7 +1572,7 @@ public struct HackageSidebarView: View {
                 lastAppliedIndexPackageBaseKey = baseKey
                 lastDebouncedSearchText = trimmed
             }
-            if let targetPkg, store.selectedIndexPackage?.id != targetPkg.id {
+            if !shouldSuppressAutoSelectionOnFilter, let targetPkg, store.selectedIndexPackage?.id != targetPkg.id {
                 store.selectedIndexPackage = targetPkg
             }
         }
@@ -1581,7 +1596,7 @@ public struct HackageSidebarView: View {
         }
 
         let targetId: String? = {
-            guard shouldAutoSync, !filtered.isEmpty else { return nil }
+            guard shouldAutoSync && !shouldSuppressAutoSelectionOnFilter, !filtered.isEmpty else { return nil }
             let currentId = store.selectedCuratedSignatureId
             let currentStillVisible = currentId.map { id in
                 filtered.contains(where: { $0.id == id })
@@ -1601,7 +1616,7 @@ public struct HackageSidebarView: View {
             lastAppliedCuratedKey = appliedKey
             lastDebouncedSearchText = trimmed
         }
-        if let targetId, store.selectedCuratedSignatureId != targetId {
+        if !shouldSuppressAutoSelectionOnFilter, let targetId, store.selectedCuratedSignatureId != targetId {
             store.selectedCuratedSignatureId = targetId
         }
     }
@@ -1732,17 +1747,17 @@ private struct HackageCuratedScopeList: View {
                 if results.isEmpty {
                     Section {
                         if selectedCategory == HackageBookmarkKey.filterId {
-                            StudioSidebarEmptyState(
-                                systemImage: "bookmark",
+                            HackageSidebarEmptyStateView(
                                 title: "暂无收藏",
+                                message: "长按任意签名即可加入收藏书签。",
                                 resetLabel: "查看全部"
                             ) {
                                 onResetCategory()
                             }
                         } else {
-                            StudioSidebarEmptyState(
-                                systemImage: "books.vertical",
+                            HackageSidebarEmptyStateView(
                                 title: "无匹配签名",
+                                message: searchText.isEmpty ? "当前分类下暂无条目。" : "精选库未命中，可前往全量 Hoogle 索引继续查找。",
                                 resetLabel: searchText.isEmpty ? "显示全部" : "转到全量索引"
                             ) {
                                 if searchText.isEmpty {
@@ -1856,17 +1871,17 @@ private struct HackageIndexSignaturesScopeList: View {
                 } else if results.isEmpty {
                     Section {
                         if selectedPackage == HackageBookmarkKey.filterId {
-                            StudioSidebarEmptyState(
-                                systemImage: "bookmark",
+                            HackageSidebarEmptyStateView(
                                 title: "暂无收藏",
+                                message: "长按全量索引中的任意签名即可收藏。",
                                 resetLabel: "查看全部"
                             ) {
                                 onResetBookmarks()
                             }
                         } else {
-                            StudioSidebarEmptyState(
-                                systemImage: "magnifyingglass",
+                            HackageSidebarEmptyStateView(
                                 title: "无匹配签名",
+                                message: "尝试清空关键词或重置包/种类筛选。",
                                 resetLabel: "重置筛选"
                             ) {
                                 onResetFilters()
@@ -1946,17 +1961,17 @@ private struct HackagePackagesScopeList: View {
             } else if results.isEmpty {
                 Section {
                     if selectedCategory == HackageBookmarkKey.filterId {
-                        StudioSidebarEmptyState(
-                            systemImage: "bookmark",
+                        HackageSidebarEmptyStateView(
                             title: "暂无收藏",
+                            message: "长按生态包条目即可收藏常用依赖。",
                             resetLabel: "查看全部"
                         ) {
                             onResetBookmarks()
                         }
                     } else {
-                        StudioSidebarEmptyState(
-                            systemImage: "shippingbox",
+                        HackageSidebarEmptyStateView(
                             title: "无匹配生态包",
+                            message: "请尝试调整关键词或切换回全部分类。",
                             resetLabel: "重置筛选"
                         ) {
                             onResetFilters()
@@ -1989,6 +2004,45 @@ private struct HackagePackagesScopeList: View {
         }
         .studioSidebarStyle()
         .studioSidebarFilterSettle(trigger: filterSettleToken, reduceMotion: reduceMotion)
+    }
+}
+
+private struct HackageSidebarEmptyStateView: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+
+    let title: String
+    let message: String
+    let resetLabel: String
+    let onReset: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            StudioEmptyStateLottieView(size: 64)
+
+            Text(title)
+                .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !message.isEmpty {
+                Text(message)
+                    .font(EditorialFonts.scaled(12, scale: fontScale))
+                    .foregroundStyle(palette.secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button(resetLabel, action: onReset)
+                .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+                .padding(.top, 4)
+        }
+        .padding(.vertical, 24)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
 
@@ -2778,8 +2832,17 @@ private struct HackageEmptyDetailView: View {
     let palette: EditorialPalette
 
     var body: some View {
-        ContentUnavailableView(title, systemImage: systemImage)
-            .foregroundStyle(palette.secondaryInk)
+        VStack(spacing: 12) {
+            StudioEmptyStateLottieView(size: 68)
+
+            Text(title)
+                .font(EditorialFonts.cardTitle)
+                .foregroundStyle(palette.secondaryInk)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -2923,7 +2986,8 @@ private struct CuratedSignatureDocView: View {
                                 Text(metadataLine)
                                     .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                                     .foregroundStyle(palette.secondaryInk)
-                                    .lineLimit(1)
+                                    .lineLimit(isRegularWidth ? 1 : 2)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
 
                             Text(signature.name)
@@ -2980,6 +3044,9 @@ private struct CuratedSignatureDocView: View {
                     codePointSize: 16,
                     lineSpacing: 8
                 )
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
 
                 // 范式示例
@@ -2991,34 +3058,36 @@ private struct CuratedSignatureDocView: View {
                     }
                 }
 
-                // 工程避坑
+                // 工程避坑 (Overlay vertical rail — prevents HStack from vertically crushing pitfall prose)
                 if let pitfall = signature.pitfall, !pitfall.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         EditorialSectionHeader(title: "工程避坑")
 
-                        HStack(alignment: .top, spacing: 0) {
+                        EditorialInlineText(
+                            pitfall,
+                            font: EditorialFonts.scaledBody(fontScale),
+                            color: palette.ink.opacity(palette.isDark ? 0.92 : 0.88),
+                            codePointSize: 14.5,
+                            lineSpacing: 6
+                        )
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .padding(.leading, 20.5)
+                        .padding(.trailing, 18)
+                        .padding(.vertical, 15)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(palette.antiPatternSurface)
+                        .overlay(alignment: .leading) {
                             Rectangle()
                                 .fill(palette.vermilion)
                                 .frame(width: 2.5)
                                 .accessibilityHidden(true)
-
-                            EditorialInlineText(
-                                pitfall,
-                                font: EditorialFonts.scaledBody(fontScale),
-                                color: palette.ink.opacity(palette.isDark ? 0.90 : 0.88),
-                                codePointSize: 14.5,
-                                lineSpacing: 6
-                            )
-                            .textSelection(.enabled)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 15)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .background(palette.antiPatternSurface)
                         .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                                .strokeBorder(palette.antiPatternBorder, lineWidth: palette.isHighContrast ? 1.25 : 0.5)
+                                .strokeBorder(palette.antiPatternBorder, lineWidth: palette.isHighContrast ? 1.25 : 0.65)
                         )
                         .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
                         .accessibilityElement(children: .combine)
@@ -3056,24 +3125,11 @@ private struct CuratedSignatureDocView: View {
                                             lineSpacing: 2,
                                             showCodeBackground: false
                                         )
+                                        .lineLimit(nil)
+                                        .fixedSize(horizontal: false, vertical: true)
 
-                                        ScrollView(.horizontal, showsIndicators: false) {
-                                            Text(highlightedLawsById[law.id] ?? AttributedString(law.equation))
-                                                .font(EditorialFonts.scaledCodeInline(fontScale))
-                                                .foregroundStyle(palette.codeInk)
-                                                .textSelection(.enabled)
-                                                .fixedSize(horizontal: true, vertical: false)
-                                                .padding(.horizontal, 14)
-                                                .padding(.vertical, 10)
-                                        }
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                                .fill(palette.codeWell)
-                                        )
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                                .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.0 : 0.5)
+                                        HackageOverflowingEquationScrollView(
+                                            attributedEquation: highlightedLawsById[law.id] ?? AttributedString(law.equation)
                                         )
 
                                         EditorialInlineText(
@@ -3083,6 +3139,8 @@ private struct CuratedSignatureDocView: View {
                                             codePointSize: 13.5,
                                             lineSpacing: 5.5
                                         )
+                                        .lineLimit(nil)
+                                        .fixedSize(horizontal: false, vertical: true)
                                         .textSelection(.enabled)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -3096,16 +3154,7 @@ private struct CuratedSignatureDocView: View {
                                 }
                             }
                         }
-                        .background(palette.folio)
-                        .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                                .strokeBorder(
-                                    palette.hairline,
-                                    lineWidth: palette.isHighContrast ? 1.25 : 0.75
-                                )
-                        )
-                        .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
+                        .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
                     }
                 }
 
@@ -3132,7 +3181,8 @@ private struct CuratedSignatureDocView: View {
                 }
             }
             .padding(.horizontal, isRegularWidth ? 40 : 20)
-            .padding(.vertical, 32)
+            .padding(.top, isRegularWidth ? 32 : 20)
+            .padding(.bottom, isRegularWidth ? 40 : 64)
             .frame(maxWidth: 840, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -3193,7 +3243,8 @@ private struct IndexSignatureDocView: View {
                                 Text("\(item.packageName)  ·  \(item.moduleName)  ·  \(HackageLabels.indexKindChinese(item.kind))")
                                     .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                                     .foregroundStyle(palette.secondaryInk)
-                                    .lineLimit(1)
+                                    .lineLimit(isRegularWidth ? 1 : 2)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
 
                             Text(item.symbolName)
@@ -3227,6 +3278,9 @@ private struct IndexSignatureDocView: View {
                         codePointSize: 15.5,
                         lineSpacing: 8
                     )
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
                 }
 
@@ -3251,7 +3305,8 @@ private struct IndexSignatureDocView: View {
                 }
             }
             .padding(.horizontal, isRegularWidth ? 40 : 20)
-            .padding(.vertical, 32)
+            .padding(.top, isRegularWidth ? 32 : 20)
+            .padding(.bottom, isRegularWidth ? 40 : 64)
             .frame(maxWidth: 840, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -3305,7 +3360,8 @@ private struct IndexPackageDocView: View {
                         Text(metadataLine)
                             .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
-                            .lineLimit(1)
+                            .lineLimit(isRegularWidth ? 1 : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     if isRegularWidth {
@@ -3377,6 +3433,9 @@ private struct IndexPackageDocView: View {
                         codePointSize: 16,
                         lineSpacing: 8
                     )
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
                 }
 
@@ -3405,16 +3464,7 @@ private struct IndexPackageDocView: View {
                             .padding(.horizontal, 18)
                         specRow(label: "开源协议", value: package.license.isEmpty ? "BSD / MIT" : package.license)
                     }
-                    .background(palette.folio)
-                    .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                            .strokeBorder(
-                                palette.hairline,
-                                lineWidth: palette.isHighContrast ? 1.25 : 0.75
-                            )
-                    )
-                    .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
+                    .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
                 }
 
                 HackageReverseLinksSection(
@@ -3425,7 +3475,8 @@ private struct IndexPackageDocView: View {
                 )
             }
             .padding(.horizontal, isRegularWidth ? 40 : 20)
-            .padding(.vertical, 32)
+            .padding(.top, isRegularWidth ? 32 : 20)
+            .padding(.bottom, isRegularWidth ? 40 : 64)
             .frame(maxWidth: 840, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -3440,12 +3491,83 @@ private struct IndexPackageDocView: View {
             Text(value)
                 .font(EditorialFonts.scaledCode(14, weight: .medium, scale: fontScale).monospacedDigit())
                 .foregroundStyle(palette.ink)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
 
             Spacer(minLength: 8)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 13)
+    }
+}
+
+// MARK: - Overflow-Aware Algebraic Law Equation Strip
+
+private struct HackageOverflowingEquationScrollView: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+
+    let attributedEquation: AttributedString
+
+    @State private var scrollSpaceId: UUID = UUID()
+    @State private var viewportWidth: CGFloat = 0
+    @State private var contentWidth: CGFloat = 0
+    @State private var contentMaxX: CGFloat = 0
+
+    private var showsOverflowHint: Bool {
+        viewportWidth > 1 &&
+        contentWidth > viewportWidth + 6 &&
+        contentMaxX > viewportWidth + 6
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(attributedEquation)
+                .font(EditorialFonts.scaledCodeInline(fontScale))
+                .foregroundStyle(palette.codeInk)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(scrollSpaceId))
+                } action: { newFrame in
+                    if abs(contentWidth - newFrame.width) >= 1 {
+                        contentWidth = newFrame.width
+                    }
+                    if abs(contentMaxX - newFrame.maxX) >= 1 {
+                        contentMaxX = newFrame.maxX
+                    }
+                }
+        }
+        .coordinateSpace(name: scrollSpaceId)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            if abs(viewportWidth - newWidth) >= 1 {
+                viewportWidth = newWidth
+            }
+        }
+        .overlay(alignment: .trailing) {
+            StudioHorizontalOverflowHintView(
+                fadeColor: palette.codeWell,
+                tintColor: palette.codeMuted,
+                isVisible: showsOverflowHint,
+                showPill: true,
+                fadeWidth: 28
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                .fill(palette.codeWell)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.0 : 0.5)
+        )
     }
 }
 
@@ -3458,6 +3580,18 @@ private struct HeroDeclarationPlate: View {
 
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var wrapDeclaration: Bool = true
+    @State private var declScrollSpaceId: UUID = UUID()
+    @State private var declViewportWidth: CGFloat = 0
+    @State private var declContentWidth: CGFloat = 0
+    @State private var declContentMaxX: CGFloat = 0
+    @State private var importScrollSpaceId: UUID = UUID()
+    @State private var importViewportWidth: CGFloat = 0
+    @State private var importContentWidth: CGFloat = 0
+    @State private var importContentMaxX: CGFloat = 0
 
     init(declaration: String, importLine: String) {
         self.declaration = declaration
@@ -3465,19 +3599,129 @@ private struct HeroDeclarationPlate: View {
         self.highlighted = HaskellSyntaxHighlighter.highlight(declaration)
     }
 
+    private var isCompactWidth: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private var usesWrappedLayout: Bool {
+        isCompactWidth && wrapDeclaration
+    }
+
+    private var showsDeclarationOverflowHint: Bool {
+        !usesWrappedLayout &&
+        declViewportWidth > 1 &&
+        declContentWidth > declViewportWidth + 6 &&
+        declContentMaxX > declViewportWidth + 6
+    }
+
+    private var showsImportOverflowHint: Bool {
+        importViewportWidth > 1 &&
+        importContentWidth > importViewportWidth + 6 &&
+        importContentMaxX > importViewportWidth + 6
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
+            if isCompactWidth {
+                HStack(spacing: 8) {
+                    Text("类型签名")
+                        .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.codeMuted)
+
+                    Spacer(minLength: 8)
+
+                    Button {
+                        StudioHaptics.selection()
+                        if reduceMotion {
+                            wrapDeclaration.toggle()
+                        } else {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                wrapDeclaration.toggle()
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: wrapDeclaration ? "arrow.left.and.right" : "text.alignleft")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .accessibilityHidden(true)
+                            Text(wrapDeclaration ? "单行滚动" : "自动换行")
+                                .font(EditorialFonts.scaled(11.5, weight: .semibold, scale: fontScale))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.accentTint)
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(palette.tintedSelectionBorder.opacity(0.6), lineWidth: 0.6)
+                                )
+                        )
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(wrapDeclaration ? "切换为单行横向滚动" : "切换为自动换行显示")
+                }
+                .padding(.horizontal, 16)
+                .background(palette.codeHeader.opacity(0.72))
+
+                HairlineDivider()
+            }
+
+            if usesWrappedLayout {
                 Text(highlighted)
-                    .font(EditorialFonts.scaledCode(17.5, weight: .medium, scale: fontScale))
+                    .font(EditorialFonts.scaledCode(15.5, weight: .medium, scale: fontScale))
                     .foregroundStyle(palette.codeInk)
                     .lineSpacing(6 * fontScale.codeScaleMultiplier)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 18)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Text(highlighted)
+                        .font(EditorialFonts.scaledCode(isCompactWidth ? 16.0 : 17.5, weight: .medium, scale: fontScale))
+                        .foregroundStyle(palette.codeInk)
+                        .lineSpacing(6 * fontScale.codeScaleMultiplier)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 20)
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named(declScrollSpaceId))
+                        } action: { newFrame in
+                            if abs(declContentWidth - newFrame.width) >= 1 {
+                                declContentWidth = newFrame.width
+                            }
+                            if abs(declContentMaxX - newFrame.maxX) >= 1 {
+                                declContentMaxX = newFrame.maxX
+                            }
+                        }
+                }
+                .coordinateSpace(name: declScrollSpaceId)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    if abs(declViewportWidth - newWidth) >= 1 {
+                        declViewportWidth = newWidth
+                    }
+                }
+                .overlay(alignment: .trailing) {
+                    StudioHorizontalOverflowHintView(
+                        fadeColor: palette.codeWell,
+                        tintColor: palette.codeMuted,
+                        isVisible: showsDeclarationOverflowHint,
+                        showPill: true,
+                        fadeWidth: 28
+                    )
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             HairlineDivider()
 
@@ -3487,11 +3731,38 @@ private struct HeroDeclarationPlate: View {
                     .foregroundStyle(palette.secondaryInk)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 11)
                     .accessibilityLabel("导入语句：\(importLine)")
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: .named(importScrollSpaceId))
+                    } action: { newFrame in
+                        if abs(importContentWidth - newFrame.width) >= 1 {
+                            importContentWidth = newFrame.width
+                        }
+                        if abs(importContentMaxX - newFrame.maxX) >= 1 {
+                            importContentMaxX = newFrame.maxX
+                        }
+                    }
+            }
+            .coordinateSpace(name: importScrollSpaceId)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { newWidth in
+                if abs(importViewportWidth - newWidth) >= 1 {
+                    importViewportWidth = newWidth
+                }
+            }
+            .overlay(alignment: .trailing) {
+                StudioHorizontalOverflowHintView(
+                    fadeColor: palette.codeHeader,
+                    tintColor: palette.secondaryInk,
+                    isVisible: showsImportOverflowHint,
+                    showPill: false,
+                    fadeWidth: 24
+                )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 11)
             .background(palette.codeHeader.opacity(0.60))
         }
         .padding(.leading, 2.5)

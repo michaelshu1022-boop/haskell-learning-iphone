@@ -30,10 +30,14 @@ public struct ReductionStepperView: View {
     private let onCanResetChange: ((Bool) -> Void)?
     private let onJumpToChapter: ((Int) -> Void)?
     private let onJumpToTypeclass: ((String) -> Void)?
+    private let ownsViewportLayout: Bool
+    private let viewportHorizontalPadding: CGFloat
+    private let bottomSupplementalContent: AnyView?
 
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.scenePhase) private var scenePhase
@@ -75,6 +79,9 @@ public struct ReductionStepperView: View {
         self.onCanResetChange = nil
         self.onJumpToChapter = nil
         self.onJumpToTypeclass = nil
+        self.ownsViewportLayout = false
+        self.viewportHorizontalPadding = 16
+        self.bottomSupplementalContent = nil
         self._fallbackPrepared = State(initialValue: PreparedReductionScenarioCache.cached(for: scenario.id))
     }
 
@@ -87,6 +94,9 @@ public struct ReductionStepperView: View {
         categoryTitle: String?,
         resetNonce: Int,
         lockedCanvasWidth: CGFloat? = nil,
+        ownsViewportLayout: Bool = false,
+        viewportHorizontalPadding: CGFloat = 16,
+        bottomSupplementalContent: AnyView? = nil,
         relatedChapterTitle: String?,
         relatedTypeclassId: String?,
         relatedTypeclassKind: String?,
@@ -101,6 +111,9 @@ public struct ReductionStepperView: View {
         self.compact = false
         self.externalPrepared = prepared
         self.lockedCanvasWidth = lockedCanvasWidth
+        self.ownsViewportLayout = ownsViewportLayout
+        self.viewportHorizontalPadding = viewportHorizontalPadding
+        self.bottomSupplementalContent = bottomSupplementalContent
         self.categoryTitle = categoryTitle
         self.resetNonce = resetNonce
         self.relatedChapterTitle = relatedChapterTitle
@@ -195,58 +208,121 @@ public struct ReductionStepperView: View {
         }
     }
 
+    private var isPhoneLandscapeWorkbench: Bool {
+        !compact && verticalSizeClass == .compact && effectiveCanvasWidth >= 640
+    }
+
+    private var isRegularLandscapeWorkbench: Bool {
+        !compact && verticalSizeClass != .compact && effectiveCanvasWidth >= 920
+    }
+
     private var isLandscapeWorkbench: Bool {
-        !compact && effectiveCanvasWidth >= 920
+        isRegularLandscapeWorkbench || isPhoneLandscapeWorkbench
+    }
+
+    private var isCompactPortraitStickyDock: Bool {
+        !compact && ownsViewportLayout && horizontalSizeClass == .compact && verticalSizeClass != .compact
+    }
+
+    private var isCompactPhoneLayout: Bool {
+        !compact && (horizontalSizeClass == .compact || effectiveCanvasWidth < 560)
     }
 
     private var isHeaderInlineRow: Bool {
-        !compact && effectiveCanvasWidth >= 780
+        !compact && verticalSizeClass != .compact && effectiveCanvasWidth >= 780
     }
 
     private var isWideTierThree: Bool {
-        !compact && effectiveCanvasWidth >= 680
+        !compact && verticalSizeClass != .compact && effectiveCanvasWidth >= 680
     }
 
     private var stageColumnWidth: CGFloat {
-        guard isLandscapeWorkbench else { return effectiveCanvasWidth }
+        if isPhoneLandscapeWorkbench {
+            let usable = max(effectiveCanvasWidth - 21, 300)
+            return floor(usable * 0.52)
+        }
+        guard isRegularLandscapeWorkbench else { return effectiveCanvasWidth }
         let usable = max(effectiveCanvasWidth - 29, 320)
         return floor(usable * 0.58)
     }
 
     private var showTransportButtonTitles: Bool {
-        !compact && (fontScale == .large ? stageColumnWidth >= 500 : stageColumnWidth >= 440)
+        let isLargeText = (fontScale == .large || fontScale == .extraLarge)
+        return !compact && !isCompactPhoneLayout && !isPhoneLandscapeWorkbench
+            && (isLargeText ? stageColumnWidth >= 500 : stageColumnWidth >= 440)
     }
 
     // MARK: - Body
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 14 : 18) {
+        Group {
             if let variant = activeVariant, let step = activeStep {
                 let isPredictChallengeStep = isPredictModeActive && !step.isFinalStep && !step.predictionOptions.isEmpty
                 let hideContractumSpoiler = isPredictChallengeStep && !solvedCurrentStepInSession
 
-                // Studio Header (compact inline Variant Menu Pill + ONE primary mode switch)
-                if !compact {
-                    studioHeader(variant: variant)
-                } else if (prepared?.variants.count ?? 0) > 1 {
-                    HStack(alignment: .center, spacing: 8) {
-                        variantMenuControl(variant: variant)
-                        Spacer(minLength: 0)
+                if isCompactPortraitStickyDock {
+                    // Compact Portrait iPhone: Full-height ScrollView with sticky Craft × Duolingo thumb dock pinned at bottom
+                    ScrollViewReader { scrollProxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
+                                studioHeader(variant: variant)
+
+                                heroStageView(
+                                    variant: variant,
+                                    step: step,
+                                    hideContractumSpoiler: hideContractumSpoiler
+                                )
+
+                                if isPredictChallengeStep {
+                                    predictionDeckView(
+                                        variant: variant,
+                                        step: step
+                                    )
+                                } else if isPredictModeActive && step.isFinalStep {
+                                    predictCompletionBannerView(variant: variant)
+                                }
+
+                                studioTierThree(
+                                    variant: variant,
+                                    step: step,
+                                    hideSpoiler: hideContractumSpoiler
+                                )
+
+                                if let bottomSupplementalContent {
+                                    bottomSupplementalContent
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, viewportHorizontalPadding)
+                            .padding(.top, 10)
+                            .padding(.bottom, 24)
+                            .id("reduction-detail-top")
+                        }
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            compactStickyThumbDock(
+                                variant: variant,
+                                hideContractumSpoiler: hideContractumSpoiler
+                            )
+                        }
+                        .onChange(of: scenario.id) { _, _ in
+                            var tx = Transaction()
+                            tx.disablesAnimations = true
+                            withTransaction(tx) {
+                                scrollProxy.scrollTo("reduction-detail-top", anchor: .top)
+                            }
+                        }
                     }
-                }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if isPhoneLandscapeWorkbench && ownsViewportLayout {
+                    // iPhone Landscape 2-Column Workbench (52% Hero Stage + inline transport | 48% independently scrollable Insight + Proof Ledger)
+                    let leftWidth = stageColumnWidth
+                    let rightWidth = max(floor(effectiveCanvasWidth - leftWidth - 21), 240)
 
-                if isLandscapeWorkbench {
-                    let rightColumnWidth = max(floor(effectiveCanvasWidth - stageColumnWidth - 29), 260)
+                    HStack(alignment: .top, spacing: 20.5) {
+                        ScrollView(showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                studioHeader(variant: variant)
 
-                    // True iPad Landscape 2-Column Studio Workbench (58% Stage + Controls | 42% Insight + Ledger)
-                    // Explicit column widths + `.fixedSize(horizontal: false, vertical: true)` prevent O(3^D)
-                    // SwiftUI `StackLayout.sizeThatFits` flexibility re-probing across nested stacks.
-                    VStack(alignment: .leading, spacing: 18) {
-                        HairlineDivider()
-
-                        HStack(alignment: .top, spacing: 28.5) {
-                            // Left Column (58%): Sculpted Hero Stage + Scrubber + Transport + Prediction Deck
-                            VStack(alignment: .leading, spacing: 16) {
                                 heroStageView(
                                     variant: variant,
                                     step: step,
@@ -267,11 +343,15 @@ public struct ReductionStepperView: View {
                                     predictCompletionBannerView(variant: variant)
                                 }
                             }
-                            .frame(width: stageColumnWidth, alignment: .topLeading)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 8)
+                            .padding(.bottom, 16)
+                        }
+                        .frame(width: leftWidth, alignment: .topLeading)
+                        .frame(maxHeight: .infinity, alignment: .top)
 
-                            // Right Column (42%): Open Hairline-Ruled Step Explanation + Clickable Proof Ledger
-                            VStack(alignment: .leading, spacing: 20) {
+                        ScrollView(showsIndicators: true) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 ReductionStepInsightPanel(
                                     step: step,
                                     variantSummary: variant.summary,
@@ -303,68 +383,216 @@ public struct ReductionStepperView: View {
                                 if onJumpToChapter != nil || onJumpToTypeclass != nil {
                                     quietCrossLinksFooter
                                 }
+
+                                if let bottomSupplementalContent {
+                                    bottomSupplementalContent
+                                }
                             }
-                            .frame(width: rightColumnWidth, alignment: .topLeading)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 8)
+                            .padding(.bottom, 18)
                         }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .overlay(alignment: .leading) {
-                            // Crisp 0.5pt architectural vertical rule placed via overlay so the HStack has 0 vertical flexibility
-                            Rectangle()
-                                .fill(palette.hairline)
-                                .frame(width: 0.5)
-                                .offset(x: stageColumnWidth + 14)
-                                .accessibilityHidden(true)
-                        }
+                        .frame(width: rightWidth, alignment: .topLeading)
+                        .frame(maxHeight: .infinity, alignment: .top)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, viewportHorizontalPadding)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(palette.hairline)
+                            .frame(width: 0.5)
+                            .offset(x: viewportHorizontalPadding + leftWidth + 10)
+                            .accessibilityHidden(true)
+                    }
+                } else if ownsViewportLayout {
+                    // Narrow phone landscape (< 640pt) fallback: vertically scrollable stack
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            studioHeader(variant: variant)
+
+                            heroStageView(
+                                variant: variant,
+                                step: step,
+                                hideContractumSpoiler: hideContractumSpoiler
+                            )
+
+                            if isPredictChallengeStep {
+                                predictionDeckView(
+                                    variant: variant,
+                                    step: step
+                                )
+                            } else if isPredictModeActive && step.isFinalStep {
+                                predictCompletionBannerView(variant: variant)
+                            }
+
+                            scrubberAndTransportView(
+                                variant: variant,
+                                hideContractumSpoiler: hideContractumSpoiler
+                            )
+
+                            studioTierThree(
+                                variant: variant,
+                                step: step,
+                                hideSpoiler: hideContractumSpoiler
+                            )
+
+                            if let bottomSupplementalContent {
+                                bottomSupplementalContent
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, viewportHorizontalPadding)
+                        .padding(.top, 10)
+                        .padding(.bottom, 28)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    // Flowing Vertical Choreography (< 920pt or compact embedded mode)
-                    heroStageView(
-                        variant: variant,
-                        step: step,
-                        hideContractumSpoiler: hideContractumSpoiler
-                    )
+                    VStack(alignment: .leading, spacing: compact ? 14 : (isPhoneLandscapeWorkbench ? 10 : 18)) {
+                        // Studio Header (compact inline Variant Menu Pill + ONE primary mode switch)
+                        if !compact {
+                            studioHeader(variant: variant)
+                        } else if (prepared?.variants.count ?? 0) > 1 {
+                            HStack(alignment: .center, spacing: 8) {
+                                variantMenuControl(variant: variant)
+                                Spacer(minLength: 0)
+                            }
+                        }
 
-                    if isPredictChallengeStep {
-                        predictionDeckView(
-                            variant: variant,
-                            step: step
-                        )
-                    } else if isPredictModeActive && step.isFinalStep {
-                        predictCompletionBannerView(variant: variant)
+                        if isLandscapeWorkbench {
+                            let columnGap: CGFloat = isPhoneLandscapeWorkbench ? 20.5 : 28.5
+                            let dividerOffset: CGFloat = isPhoneLandscapeWorkbench ? 10 : 14
+                            let rightColumnWidth = max(floor(effectiveCanvasWidth - stageColumnWidth - (isPhoneLandscapeWorkbench ? 21 : 29)), 240)
+
+                            // True Landscape 2-Column Studio Workbench (iPad 58%/42% | iPhone Landscape 52%/48%)
+                            // Explicit column widths + `.fixedSize(horizontal: false, vertical: true)` prevent O(3^D)
+                            // SwiftUI `StackLayout.sizeThatFits` flexibility re-probing across nested stacks.
+                            VStack(alignment: .leading, spacing: isPhoneLandscapeWorkbench ? 10 : 18) {
+                                HairlineDivider()
+
+                                HStack(alignment: .top, spacing: columnGap) {
+                                    // Left Column: Sculpted Hero Stage + Scrubber + Transport + Prediction Deck
+                                    VStack(alignment: .leading, spacing: isPhoneLandscapeWorkbench ? 10 : 16) {
+                                        heroStageView(
+                                            variant: variant,
+                                            step: step,
+                                            hideContractumSpoiler: hideContractumSpoiler
+                                        )
+
+                                        scrubberAndTransportView(
+                                            variant: variant,
+                                            hideContractumSpoiler: hideContractumSpoiler
+                                        )
+
+                                        if isPredictChallengeStep {
+                                            predictionDeckView(
+                                                variant: variant,
+                                                step: step
+                                            )
+                                        } else if isPredictModeActive && step.isFinalStep {
+                                            predictCompletionBannerView(variant: variant)
+                                        }
+                                    }
+                                    .frame(width: stageColumnWidth, alignment: .topLeading)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                    // Right Column: Open Hairline-Ruled Step Explanation + Clickable Proof Ledger
+                                    VStack(alignment: .leading, spacing: isPhoneLandscapeWorkbench ? 12 : 20) {
+                                        ReductionStepInsightPanel(
+                                            step: step,
+                                            variantSummary: variant.summary,
+                                            compact: false,
+                                            hideSpoiler: hideContractumSpoiler,
+                                            showTopDivider: false,
+                                            palette: palette,
+                                            fontScale: fontScale,
+                                            legibilityWeight: legibilityWeight
+                                        )
+                                        .equatable()
+
+                                        ReductionProofLedger(
+                                            variantId: variant.id,
+                                            steps: steps,
+                                            currentIndex: safeStepIndex,
+                                            isPredictMode: isPredictModeActive,
+                                            revealedMaxIndex: max(revealedMaxStepIndex, safeStepIndex),
+                                            showTopDivider: true,
+                                            palette: palette,
+                                            fontScale: fontScale,
+                                            legibilityWeight: legibilityWeight,
+                                            onSelectStep: { idx in
+                                                jumpToStep(idx, fromScrub: false)
+                                            }
+                                        )
+                                        .equatable()
+
+                                        if onJumpToChapter != nil || onJumpToTypeclass != nil {
+                                            quietCrossLinksFooter
+                                        }
+                                    }
+                                    .frame(width: rightColumnWidth, alignment: .topLeading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
+                                .overlay(alignment: .leading) {
+                                    // Crisp 0.5pt architectural vertical rule placed via overlay so the HStack has 0 vertical flexibility
+                                    Rectangle()
+                                        .fill(palette.hairline)
+                                        .frame(width: 0.5)
+                                        .offset(x: stageColumnWidth + dividerOffset)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            // Flowing Vertical Choreography (< 920pt or compact embedded mode)
+                            heroStageView(
+                                variant: variant,
+                                step: step,
+                                hideContractumSpoiler: hideContractumSpoiler
+                            )
+
+                            if isPredictChallengeStep {
+                                predictionDeckView(
+                                    variant: variant,
+                                    step: step
+                                )
+                            } else if isPredictModeActive && step.isFinalStep {
+                                predictCompletionBannerView(variant: variant)
+                            }
+
+                            scrubberAndTransportView(
+                                variant: variant,
+                                hideContractumSpoiler: hideContractumSpoiler
+                            )
+
+                            if compact {
+                                ReductionStepInsightPanel(
+                                    step: step,
+                                    variantSummary: variant.summary,
+                                    compact: true,
+                                    hideSpoiler: false,
+                                    showTopDivider: true,
+                                    palette: palette,
+                                    fontScale: fontScale,
+                                    legibilityWeight: legibilityWeight
+                                )
+                                .equatable()
+                            } else {
+                                studioTierThree(
+                                    variant: variant,
+                                    step: step,
+                                    hideSpoiler: hideContractumSpoiler
+                                )
+                            }
+                        }
                     }
-
-                    scrubberAndTransportView(
-                        variant: variant,
-                        hideContractumSpoiler: hideContractumSpoiler
-                    )
-
-                    if compact {
-                        ReductionStepInsightPanel(
-                            step: step,
-                            variantSummary: variant.summary,
-                            compact: true,
-                            hideSpoiler: false,
-                            showTopDivider: true,
-                            palette: palette,
-                            fontScale: fontScale,
-                            legibilityWeight: legibilityWeight
-                        )
-                        .equatable()
-                    } else {
-                        studioTierThree(
-                            variant: variant,
-                            step: step,
-                            hideSpoiler: hideContractumSpoiler
-                        )
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 emptyScenarioPlaceholder
+                    .padding(.horizontal, ownsViewportLayout ? viewportHorizontalPadding : 0)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { proxy in
             guard lockedCanvasWidth == nil else { return 0 }
             let w = proxy.size.width
@@ -451,9 +679,11 @@ public struct ReductionStepperView: View {
             }
         }
         .onAppear {
-            if LottieCache.shared.cachedAnimation(named: "redex_tap_spark") == nil {
-                Task.detached(priority: .utility) {
-                    _ = LottieCache.shared.animation(named: "redex_tap_spark")
+            for assetName in ["redex_tap_spark", "normal_form_seal_flourish", "verification_check_flourish"] {
+                if LottieCache.shared.cachedAnimation(named: assetName) == nil {
+                    Task.detached(priority: .utility) {
+                        _ = LottieCache.shared.animation(named: assetName)
+                    }
                 }
             }
         }
@@ -520,11 +750,11 @@ public struct ReductionStepperView: View {
         .equatable()
     }
 
-    private func scrubberAndTransportView(
+    private func compactStickyThumbDock(
         variant: PreparedReductionVariant,
         hideContractumSpoiler: Bool
     ) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 10 : 10) {
+        VStack(alignment: .leading, spacing: 6) {
             ReductionProgressScrubber(
                 variantId: variant.id,
                 steps: steps,
@@ -548,7 +778,62 @@ public struct ReductionStepperView: View {
                 isAutoPlaying: isAutoPlaying,
                 isPredictMode: isPredictModeActive,
                 playbackSpeed: playbackSpeed,
-                compact: compact,
+                compact: true,
+                isCompactPhoneLayout: true,
+                showButtonTitles: false,
+                palette: palette,
+                reduceMotion: reduceMotion,
+                onReset: {
+                    resetSteps(fireHaptics: false)
+                },
+                onPrevious: stepBackward,
+                onTogglePlay: toggleAutoPlay,
+                onNext: stepForward,
+                onSelectSpeed: selectPlaybackSpeed
+            )
+            .equatable()
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            HairlineDivider()
+        }
+    }
+
+    private func scrubberAndTransportView(
+        variant: PreparedReductionVariant,
+        hideContractumSpoiler: Bool
+    ) -> some View {
+        let useCompactPhoneTransport = isCompactPhoneLayout || isPhoneLandscapeWorkbench
+        return VStack(alignment: .leading, spacing: (compact || isPhoneLandscapeWorkbench) ? 8 : 10) {
+            ReductionProgressScrubber(
+                variantId: variant.id,
+                steps: steps,
+                currentIndex: safeStepIndex,
+                hideRuleSpoiler: hideContractumSpoiler,
+                palette: palette,
+                fontScale: fontScale,
+                reduceMotion: reduceMotion,
+                onJump: { idx in
+                    jumpToStep(idx, fromScrub: false)
+                },
+                onScrub: { idx in
+                    jumpToStep(idx, fromScrub: true)
+                }
+            )
+            .equatable()
+
+            ReductionTransportBar(
+                isAtFirstStep: safeStepIndex == 0,
+                isAtLastStep: steps.isEmpty || safeStepIndex >= steps.count - 1,
+                isAutoPlaying: isAutoPlaying,
+                isPredictMode: isPredictModeActive,
+                playbackSpeed: playbackSpeed,
+                compact: compact || useCompactPhoneTransport,
+                isCompactPhoneLayout: useCompactPhoneTransport,
                 showButtonTitles: showTransportButtonTitles,
                 palette: palette,
                 reduceMotion: reduceMotion,
@@ -613,7 +898,7 @@ public struct ReductionStepperView: View {
     // MARK: - Studio Header (Swiss-Japanese Atelier Opener — Zero Segmented Control Fatigue)
 
     private func studioHeader(variant: PreparedReductionVariant) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: isPhoneLandscapeWorkbench ? 6 : 8) {
             if isHeaderInlineRow {
                 // Single architectural header row: Title on left, Inline Variant Menu Pill + ONE Mode Switch on right
                 HStack(alignment: .center, spacing: 14) {
@@ -627,6 +912,16 @@ public struct ReductionStepperView: View {
                     }
                     .fixedSize(horizontal: true, vertical: false)
                 }
+            } else if isCompactPhoneLayout || isPhoneLandscapeWorkbench {
+                // Zero-overflow stacked Craft/Duolingo header for iPhone portrait & phone landscape left column
+                headerTitleLockup
+
+                modeTogglePickerFullWidth
+
+                HStack(alignment: .center, spacing: 8) {
+                    variantMenuControl(variant: variant, allowFlexibleShrink: true)
+                    Spacer(minLength: 0)
+                }
             } else {
                 headerTitleLockup
 
@@ -638,7 +933,7 @@ public struct ReductionStepperView: View {
             }
 
             let tagline = prepared?.tagline ?? scenario.tagline
-            if !tagline.isEmpty {
+            if !tagline.isEmpty && !isPhoneLandscapeWorkbench {
                 EditorialInlineText(
                     tagline,
                     font: EditorialFonts.captionProse,
@@ -649,30 +944,35 @@ public struct ReductionStepperView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var headerTitleLockup: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: isPhoneLandscapeWorkbench ? 8 : 12) {
             Text(prepared?.num ?? scenario.num)
-                .font(EditorialFonts.scaled(28, weight: .light, design: .serif, scale: fontScale).monospacedDigit())
+                .font(EditorialFonts.scaled(isPhoneLandscapeWorkbench ? 22 : 28, weight: .light, design: .serif, scale: fontScale).monospacedDigit())
                 .foregroundStyle(palette.ink.opacity(palette.isDark ? 0.36 : 0.28))
                 .fixedSize()
 
             EditorialInlineText(
                 prepared?.title ?? scenario.title,
-                font: EditorialFonts.scaled(23, weight: .bold, design: .serif, scale: fontScale),
+                font: EditorialFonts.scaled(isPhoneLandscapeWorkbench ? 18 : 23, weight: .bold, design: .serif, scale: fontScale),
                 color: palette.ink,
-                codePointSize: 19,
+                codePointSize: isPhoneLandscapeWorkbench ? 15.5 : 19,
                 lineSpacing: 2,
                 lineLimit: 2,
                 showCodeBackground: false
             )
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     /// Sleek inline Variant Menu Pill (`let 共享求值 ⌄`) replacing the heavy full-width segmented control.
     @ViewBuilder
-    private func variantMenuControl(variant: PreparedReductionVariant) -> some View {
+    private func variantMenuControl(
+        variant: PreparedReductionVariant,
+        allowFlexibleShrink: Bool = false
+    ) -> some View {
         let variants = prepared?.variants ?? []
         if variants.count > 1 {
             Menu {
@@ -696,11 +996,13 @@ public struct ReductionStepperView: View {
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 1.5)
                         .background(palette.accentTint, in: Capsule())
+                        .fixedSize()
 
                     Text(variant.shortLabel)
                         .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
                         .foregroundStyle(palette.ink)
                         .lineLimit(1)
+                        .truncationMode(.tail)
 
                     Image(systemName: "chevron.down")
                         .font(.system(size: 9.5, weight: .semibold))
@@ -719,7 +1021,7 @@ public struct ReductionStepperView: View {
                 )
                 .frame(minHeight: EditorialMetrics.minTapTarget)
                 .contentShape(Rectangle())
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize(horizontal: !allowFlexibleShrink, vertical: false)
             }
             .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
             .hoverEffect(.highlight)
@@ -734,11 +1036,12 @@ public struct ReductionStepperView: View {
                     .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale))
                     .foregroundStyle(palette.secondaryInk)
                     .lineLimit(1)
+                    .truncationMode(.tail)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(palette.linen.opacity(0.65), in: Capsule())
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !allowFlexibleShrink, vertical: false)
         }
     }
 
@@ -746,7 +1049,9 @@ public struct ReductionStepperView: View {
         switch fontScale {
         case .compact: return 176
         case .standard: return 188
+        case .comfortable: return 198
         case .large: return 208
+        case .extraLarge: return 218
         }
     }
 
@@ -761,6 +1066,20 @@ public struct ReductionStepperView: View {
             }
         )
         .frame(width: modeToggleWidth)
+        .accessibilityLabel("切换观察推演与预测模式")
+    }
+
+    private var modeTogglePickerFullWidth: some View {
+        StudioLiquidSegmentedControl(
+            options: ReductionInteractionMode.allCases,
+            selection: isPredictModeActive ? .predict : .observe,
+            title: \.title,
+            accessibilityId: { "reduction_interaction_mode_\($0.id)" },
+            onSelect: { newMode in
+                setPredictMode(newMode == .predict, fireHaptics: false)
+            }
+        )
+        .frame(maxWidth: .infinity)
         .accessibilityLabel("切换观察推演与预测模式")
     }
 
@@ -838,8 +1157,9 @@ public struct ReductionStepperView: View {
         }
     }
 
+    @ViewBuilder
     private var quietCrossLinksFooter: some View {
-        HStack(spacing: 10) {
+        let pills = Group {
             if let onJumpToChapter {
                 StudioCrossLinkPill(
                     destination: .chapter,
@@ -869,10 +1189,21 @@ public struct ReductionStepperView: View {
                 }
                 .accessibilityLabel("在类型类图谱中查看 \(typeclassId)")
             }
-
-            Spacer(minLength: 0)
         }
-        .padding(.top, 2)
+
+        if isCompactPhoneLayout || isPhoneLandscapeWorkbench {
+            EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+                pills
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 2)
+        } else {
+            HStack(spacing: 10) {
+                pills
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 2)
+        }
     }
 
     private var emptyScenarioPlaceholder: some View {
@@ -2037,13 +2368,17 @@ private struct ReductionHeroStage: View, Equatable {
     let onSelectFadingLevel: ((ReductFadingLevel) -> Void)?
     let onTapRedex: (() -> Void)?
 
-    // Beat 2 (Lottie β-reduction spark) & Beat 3 (pure-GPU expression settle) local compositor state
+    // Beat 2 (Lottie β-reduction spark), Normal Form Seal Lottie & Beat 3 (pure-GPU expression settle) local compositor state
     @State private var redexAnchorCenter: CGPoint? = nil
     @State private var stageBoundsSize: CGSize = CGSize(width: 320, height: 120)
+    @State private var expressionContentWidth: CGFloat = 0
     @State private var sparkOrigin: CGPoint = CGPoint(x: 128, y: 64)
     @State private var activeSparkId: Int = 0
     @State private var showSparkOverlay: Bool = false
     @State private var sparkDismissTask: Task<Void, Never>? = nil
+    @State private var showNormalFormSealLottie: Bool = false
+    @State private var normalFormSealId: Int = 0
+    @State private var normalFormSealDismissTask: Task<Void, Never>? = nil
     @State private var visualSettleScale: CGFloat = 1.0
     @State private var visualSettleOffsetY: CGFloat = 0.0
     @State private var stageSettleGlow: Double = 0.0
@@ -2063,19 +2398,23 @@ private struct ReductionHeroStage: View, Equatable {
             && lhs.reduceMotion == rhs.reduceMotion
     }
 
-    /// Calibrated studio monospace progression: `19pt -> 21pt -> 24pt` (compact: `15pt -> 16.5pt -> 19pt`).
+    /// Calibrated 5-step studio monospace progression (`19 -> 21 -> 22.5 -> 24 -> 25.5`, compact: `15 -> 16.5 -> 18 -> 19 -> 20.5`).
     private var expressionPointSize: CGFloat {
         if compact {
             switch fontScale {
             case .compact: return 15.0
             case .standard: return 16.5
+            case .comfortable: return 18.0
             case .large: return 19.0
+            case .extraLarge: return 20.5
             }
         } else {
             switch fontScale {
             case .compact: return 19.0
             case .standard: return 21.0
+            case .comfortable: return 22.5
             case .large: return 24.0
+            case .extraLarge: return 25.5
             }
         }
     }
@@ -2107,7 +2446,8 @@ private struct ReductionHeroStage: View, Equatable {
         VStack(alignment: .leading, spacing: 0) {
             // Top continuity line + whisper-quiet ultra-compact Reduct Fading pill tucked at top-trailing
             if showTopBar {
-                HStack(alignment: .center, spacing: 12) {
+                let isNarrowTopBar = stageBoundsSize.width > 0 && stageBoundsSize.width < 430
+                let leadingTopSlot = Group {
                     if let prev = previousStep {
                         HStack(spacing: 8) {
                             Text("=")
@@ -2137,19 +2477,42 @@ private struct ReductionHeroStage: View, Equatable {
                         .background(Capsule().fill(redexAccent.opacity(palette.isDark ? 0.16 : 0.09)))
                         .fixedSize()
                     }
+                }
 
-                    Spacer(minLength: 8)
+                Group {
+                    if isNarrowTopBar && !compact, let onSelectFadingLevel {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ReductFadingMicroPill(
+                                selection: fadingLevel,
+                                fontScale: fontScale,
+                                fillAvailableWidth: true,
+                                onSelect: onSelectFadingLevel
+                            )
+                            .equatable()
 
-                    if !compact, let onSelectFadingLevel {
-                        ReductFadingMicroPill(
-                            selection: fadingLevel,
-                            fontScale: fontScale,
-                            onSelect: onSelectFadingLevel
-                        )
-                        .equatable()
+                            if previousStep != nil || (canTapRedex && fadingLevel == .code) {
+                                leadingTopSlot
+                            }
+                        }
+                    } else {
+                        HStack(alignment: .center, spacing: 12) {
+                            leadingTopSlot
+
+                            Spacer(minLength: 8)
+
+                            if !compact, let onSelectFadingLevel {
+                                ReductFadingMicroPill(
+                                    selection: fadingLevel,
+                                    fontScale: fontScale,
+                                    fillAvailableWidth: false,
+                                    onSelect: onSelectFadingLevel
+                                )
+                                .equatable()
+                            }
+                        }
                     }
                 }
-                .padding(.horizontal, compact ? 16 : 22)
+                .padding(.horizontal, compact ? 14 : 18)
                 .padding(.top, compact ? 12 : 14)
                 .padding(.bottom, previousStep == nil && fadingLevel != .code ? 4 : 2)
             }
@@ -2193,17 +2556,34 @@ private struct ReductionHeroStage: View, Equatable {
                             )
                         }
                     }
-                    .padding(.horizontal, compact ? 16 : 24)
-                    .padding(.top, showTopBar ? (compact ? 14 : 20) : (compact ? 24 : 32))
-                    .padding(.bottom, compact ? 24 : 28)
+                    .padding(.horizontal, compact ? 16 : 20)
+                    .padding(.top, showTopBar ? (compact ? 14 : 18) : (compact ? 22 : 28))
+                    .padding(.bottom, compact ? 22 : 26)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.width.isFinite ? floor(proxy.size.width) : 0
+                    } action: { newW in
+                        if abs(expressionContentWidth - newW) >= 2 {
+                            expressionContentWidth = newW
+                        }
+                    }
                 }
                 .coordinateSpace(name: ReductionChoreography.stageCoordinateSpace)
-                .frame(maxWidth: .infinity, minHeight: compact ? 76 : 120, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: compact ? 76 : 112, alignment: .leading)
                 .onGeometryChange(for: CGSize.self) { proxy in
                     proxy.size
                 } action: { newSize in
                     guard newSize.width > 0, newSize.height > 0 else { return }
                     stageBoundsSize = newSize
+                }
+                .overlay(alignment: .trailing) {
+                    StudioHorizontalOverflowHintView(
+                        fadeColor: palette.codeWell,
+                        tintColor: palette.accent,
+                        isVisible: expressionContentWidth > stageBoundsSize.width + 6,
+                        showPill: false,
+                        fadeWidth: 28
+                    )
+                    .allowsHitTesting(false)
                 }
                 .overlay {
                     // Beat 2: Custom One-Shot Vector Lottie β-Reduction Spark (`redex_tap_spark.json`)
@@ -2226,6 +2606,11 @@ private struct ReductionHeroStage: View, Equatable {
                 }
                 .onChange(of: step.index) { _, _ in
                     triggerExpressionMetamorphosisSettle()
+                    if step.isFinalStep {
+                        triggerNormalFormSealFlourish()
+                    } else {
+                        cancelNormalFormSealFlourish()
+                    }
                     guard !step.redex.isEmpty else { return }
                     if reduceMotion {
                         var tx = Transaction()
@@ -2248,11 +2633,13 @@ private struct ReductionHeroStage: View, Equatable {
                     sparkDismissTask = nil
                     showSparkOverlay = false
                     redexAnchorCenter = nil
+                    cancelNormalFormSealFlourish()
                 }
                 .onDisappear {
                     sparkDismissTask?.cancel()
                     sparkDismissTask = nil
                     showSparkOverlay = false
+                    cancelNormalFormSealFlourish()
                 }
             }
 
@@ -2319,10 +2706,15 @@ private struct ReductionHeroStage: View, Equatable {
                         .accessibilityLabel("归约变换：\(outgoing.fromRedex) 归约为 \(outgoing.toContractum)")
                     } else {
                         HStack(spacing: 6) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.caption)
-                                .foregroundStyle(palette.jade)
-                                .accessibilityHidden(true)
+                            if showNormalFormSealLottie && !reduceMotion {
+                                StudioNormalFormSealLottie(size: 26, isPlaying: true)
+                                    .id(normalFormSealId)
+                            } else {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(palette.jade)
+                                    .accessibilityHidden(true)
+                            }
                             Text("已达范式")
                                 .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
                                 .foregroundStyle(palette.jade)
@@ -2448,6 +2840,25 @@ private struct ReductionHeroStage: View, Equatable {
             showSparkOverlay = false
             sparkDismissTask = nil
         }
+    }
+
+    private func triggerNormalFormSealFlourish() {
+        guard !reduceMotion else { return }
+        normalFormSealId &+= 1
+        showNormalFormSealLottie = true
+        normalFormSealDismissTask?.cancel()
+        normalFormSealDismissTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 580_000_000)
+            guard !Task.isCancelled else { return }
+            showNormalFormSealLottie = false
+            normalFormSealDismissTask = nil
+        }
+    }
+
+    private func cancelNormalFormSealFlourish() {
+        normalFormSealDismissTask?.cancel()
+        normalFormSealDismissTask = nil
+        showNormalFormSealLottie = false
     }
 
     private func triggerExpressionMetamorphosisSettle() {
@@ -2656,18 +3067,22 @@ private struct RedexTactileButtonStyle: ButtonStyle {
 private struct ReductFadingMicroPill: View, Equatable {
     let selection: ReductFadingLevel
     let fontScale: ReaderFontScale
+    var fillAvailableWidth: Bool = false
     let onSelect: (ReductFadingLevel) -> Void
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.selection == rhs.selection
             && lhs.fontScale == rhs.fontScale
+            && lhs.fillAvailableWidth == rhs.fillAvailableWidth
     }
 
     private var controlWidth: CGFloat {
         switch fontScale {
-        case .compact: return 194
-        case .standard: return 208
-        case .large: return 228
+        case .compact: return 188
+        case .standard: return 202
+        case .comfortable: return 214
+        case .large: return 226
+        case .extraLarge: return 238
         }
     }
 
@@ -2685,7 +3100,8 @@ private struct ReductFadingMicroPill: View, Equatable {
             },
             onSelect: onSelect
         )
-        .frame(width: controlWidth)
+        .frame(width: fillAvailableWidth ? nil : controlWidth)
+        .frame(maxWidth: fillAvailableWidth ? .infinity : nil)
         .accessibilityLabel("切换表达式视图")
     }
 }
@@ -3932,7 +4348,9 @@ private struct ReductVisualRenderContext {
         switch fontScale {
         case .compact: return isHybrid ? 16.5 : 15.5
         case .standard: return isHybrid ? 18.0 : 17.0
+        case .comfortable: return isHybrid ? 19.2 : 18.2
         case .large: return isHybrid ? 20.5 : 19.5
+        case .extraLarge: return isHybrid ? 22.0 : 21.0
         }
     }
 
@@ -4678,6 +5096,10 @@ private struct ReductionPredictionDeck: View, Equatable {
     let onPickOption: (PreparedPredictionOption) -> Void
     let onAdvanceNext: () -> Void
 
+    @State private var showVerificationLottie: Bool = false
+    @State private var verificationLottieId: Int = 0
+    @State private var verificationDismissTask: Task<Void, Never>? = nil
+
     private static let optionLabels = ["A", "B", "C"]
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -4868,10 +5290,15 @@ private struct ReductionPredictionDeck: View, Equatable {
             // Celebratory Jade Bar on Correct Guess (open left-rail architectural callout)
             EditorialFluidReveal(isExpanded: isSolved) {
                 HStack(alignment: .center, spacing: 12) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(EditorialFonts.scaled(18, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(palette.jade)
-                        .accessibilityHidden(true)
+                    if showVerificationLottie && !reduceMotion {
+                        StudioVerificationLottieBadge(size: 26, isPlaying: true)
+                            .id(verificationLottieId)
+                    } else {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(EditorialFonts.scaled(18, weight: .semibold, scale: fontScale))
+                            .foregroundStyle(palette.jade)
+                            .accessibilityHidden(true)
+                    }
 
                     Text("预测准确 · \(step.rule)")
                         .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
@@ -4909,6 +5336,33 @@ private struct ReductionPredictionDeck: View, Equatable {
         .padding(.top, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: isSolved) { _, solved in
+            if solved && !reduceMotion {
+                verificationLottieId &+= 1
+                showVerificationLottie = true
+                verificationDismissTask?.cancel()
+                verificationDismissTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 550_000_000)
+                    guard !Task.isCancelled else { return }
+                    showVerificationLottie = false
+                    verificationDismissTask = nil
+                }
+            } else if !solved {
+                verificationDismissTask?.cancel()
+                verificationDismissTask = nil
+                showVerificationLottie = false
+            }
+        }
+        .onChange(of: step.index) { _, _ in
+            verificationDismissTask?.cancel()
+            verificationDismissTask = nil
+            showVerificationLottie = false
+        }
+        .onDisappear {
+            verificationDismissTask?.cancel()
+            verificationDismissTask = nil
+            showVerificationLottie = false
+        }
     }
 }
 
@@ -5110,6 +5564,7 @@ private struct ReductionTransportBar: View, Equatable {
     let isPredictMode: Bool
     let playbackSpeed: PlaybackSpeed
     let compact: Bool
+    var isCompactPhoneLayout: Bool = false
     let showButtonTitles: Bool
     let palette: EditorialPalette
     let reduceMotion: Bool
@@ -5126,12 +5581,145 @@ private struct ReductionTransportBar: View, Equatable {
             && lhs.isPredictMode == rhs.isPredictMode
             && lhs.playbackSpeed == rhs.playbackSpeed
             && lhs.compact == rhs.compact
+            && lhs.isCompactPhoneLayout == rhs.isCompactPhoneLayout
             && lhs.showButtonTitles == rhs.showButtonTitles
             && lhs.palette == rhs.palette
             && lhs.reduceMotion == rhs.reduceMotion
     }
 
     var body: some View {
+        if isCompactPhoneLayout {
+            compactPhoneTransportRow
+        } else {
+            regularTransportRow
+        }
+    }
+
+    /// Compact iPhone transport dock: fits cleanly inside <= 350pt with ZERO `.fixedSize()` overflow
+    /// and every single control >= 44×44pt (`[↺ 44]` `[‹ 44]` `[▶ 自动演进 flex]` `[› 44]` `[1x 44]`).
+    private var compactPhoneTransportRow: some View {
+        HStack(spacing: 8) {
+            // [↺ 44pt] Reset
+            compactSquareIconButton(
+                systemName: "arrow.counterclockwise",
+                isDisabled: isAtFirstStep && !isAutoPlaying,
+                accessibilityLabel: "重置到第 1 步",
+                action: onReset
+            )
+
+            // [‹ 44pt] Previous
+            compactSquareIconButton(
+                systemName: "chevron.left",
+                isDisabled: isAtFirstStep,
+                accessibilityLabel: "上一步",
+                action: onPrevious
+            )
+
+            if !isPredictMode {
+                // [▶ 自动演进 / 暂停] Flexible primary Duolingo 2.5D tactile pill
+                Button(action: onTogglePlay) {
+                    HStack(spacing: 6) {
+                        Image(systemName: isAutoPlaying ? "pause.fill" : "play.fill")
+                            .font(.subheadline.weight(.bold))
+                            .contentTransition(.symbolEffect(.replace))
+                            .symbolEffect(.bounce, value: isAutoPlaying)
+                            .symbolEffectsRemoved(reduceMotion)
+                            .accessibilityHidden(true)
+                        Text(isAutoPlaying ? "暂停" : "自动演进")
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DuolingoTactileButtonStyle(kind: .reduction, cornerRadius: 12, lipHeight: 3, compact: true))
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(isAutoPlaying ? "暂停自动演进" : "开始自动演进")
+            } else {
+                Spacer(minLength: 4)
+            }
+
+            // [› 44pt] Next / Skip
+            compactSquareIconButton(
+                systemName: "chevron.right",
+                isDisabled: isAtLastStep,
+                accessibilityLabel: isPredictMode ? "跳过本步直接查看下一步" : "下一步",
+                action: onNext
+            )
+
+            if !isPredictMode {
+                // [1x 44pt] Compact Speed Menu
+                Menu {
+                    ForEach(PlaybackSpeed.allCases) { speed in
+                        Button {
+                            onSelectSpeed(speed)
+                        } label: {
+                            if playbackSpeed == speed {
+                                Label(speed.menuTitle, systemImage: "checkmark")
+                            } else {
+                                Text(speed.menuTitle)
+                            }
+                        }
+                    }
+                } label: {
+                    Text(playbackSpeed.label)
+                        .font(EditorialFonts.monoNumeral)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(palette.folio)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(
+                                    palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                                    lineWidth: palette.isHighContrast ? 1.25 : 0.75
+                                )
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
+                .accessibilityLabel("演进倍速：\(playbackSpeed.label)")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func compactSquareIconButton(
+        systemName: String,
+        isDisabled: Bool,
+        accessibilityLabel: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.ink)
+                .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(palette.folio)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                            lineWidth: palette.isHighContrast ? 1.25 : 0.75
+                        )
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.86))
+        .disabled(isDisabled)
+        .opacity(isDisabled ? 0.40 : 1.0)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var regularTransportRow: some View {
         HStack(spacing: compact ? 8 : 10) {
             // Reset
             StudioResetButton(

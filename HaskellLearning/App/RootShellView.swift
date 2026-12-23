@@ -291,7 +291,7 @@ struct RootShellView: View {
                 )
                 .modifier(LiveStudioAppearanceProvider())
                 .overlay(alignment: .bottom) {
-                    RootHudToastOverlayView(extraBottom: 52)
+                    RootHudToastOverlayView(extraBottom: 0, isCompactWorkspace: true)
                         .modifier(LiveStudioPaletteProvider())
                 }
             }
@@ -1055,91 +1055,110 @@ private struct RootModeSyncObserver: View {
     }
 }
 
-// MARK: - Compact Width Layout (Slide Over & 1/3 Split View)
+// MARK: - Compact Width Layout (Duolingo × Craft iPhone Workspace)
 
 private struct CompactRootWorkspaceView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Binding var compactTab: CompactRootTab
     @Binding var compactMorePath: [AppMode]
 
     @State private var compactSidebarMode: AppMode? = nil
+    @State private var mountedTabs: Set<CompactRootTab> = [.reader]
+    @State private var lastVisitedReferenceMode: AppMode? = nil
 
     private static let referenceModes: [AppMode] = [.hackage, .patterns]
 
     private var compactReaderTitle: String {
         if let chapter = repository.chapter(id: store.activeChapterId) {
-            return "\(chapter.formattedNumber) · \(chapter.title)"
+            return "第 \(chapter.formattedNumber) 章"
         }
         return "精读"
     }
 
+    private var compactReductionTitle: String {
+        store.reductionSubmode == .playgrounds ? "交互工坊" : AppMode.reduction.title
+    }
+
+    private var shouldHideTabBar: Bool {
+        compactTab == .reader && store.isCompactDoodleModeActive
+    }
+
     var body: some View {
-        TabView(selection: $compactTab) {
-            NavigationStack {
-                ChapterReaderView()
-                .environment(\.owningWorkspaceMode, .reader)
-                .background(palette.canvas.ignoresSafeArea())
-                .navigationTitle(compactReaderTitle)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        compactDirectoryButton(for: .reader, label: "章节目录")
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        StudioAppearanceButton()
-                    }
+        ZStack {
+            if mountedTabs.contains(.reader) || compactTab == .reader {
+                NavigationStack {
+                    ChapterReaderView()
+                        .environment(\.owningWorkspaceMode, .reader)
+                        .background(palette.canvas.ignoresSafeArea())
+                        .navigationTitle(compactReaderTitle)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                compactDirectoryButton(for: .reader, label: "章节目录")
+                            }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                StudioAppearanceButton()
+                            }
+                        }
                 }
+                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .reader))
             }
-            .tabItem {
-                Label("精读", systemImage: AppMode.reader.systemImage)
-            }
-            .tag(CompactRootTab.reader)
 
-            NavigationStack {
-                ReductionDetailView()
-                    .environment(\.owningWorkspaceMode, .reduction)
-                    .background(palette.canvas.ignoresSafeArea())
-                    .navigationTitle(AppMode.reduction.title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            compactDirectoryButton(for: .reduction, label: "归约场景目录")
+            if mountedTabs.contains(.reduction) || compactTab == .reduction {
+                NavigationStack {
+                    ReductionDetailView()
+                        .environment(\.owningWorkspaceMode, .reduction)
+                        .background(palette.canvas.ignoresSafeArea())
+                        .navigationTitle(compactReductionTitle)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                compactDirectoryButton(for: .reduction, label: "归约场景目录")
+                            }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                StudioAppearanceButton()
+                            }
                         }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            StudioAppearanceButton()
-                        }
-                    }
+                }
+                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .reduction))
             }
-            .tabItem {
-                Label("归约", systemImage: AppMode.reduction.systemImage)
-            }
-            .tag(CompactRootTab.reduction)
 
-            NavigationStack {
-                TypeclassDetailView()
-                    .environment(\.owningWorkspaceMode, .typeclass)
-                    .background(palette.canvas.ignoresSafeArea())
-                    .navigationTitle(AppMode.typeclass.title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            compactDirectoryButton(for: .typeclass, label: "类型类与 Typed Holes 目录")
+            if mountedTabs.contains(.typeclass) || compactTab == .typeclass {
+                NavigationStack {
+                    TypeclassDetailView()
+                        .environment(\.owningWorkspaceMode, .typeclass)
+                        .background(palette.canvas.ignoresSafeArea())
+                        .navigationTitle(AppMode.typeclass.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                compactDirectoryButton(for: .typeclass, label: "类型类与 Typed Holes 目录")
+                            }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                StudioAppearanceButton()
+                            }
                         }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            StudioAppearanceButton()
-                        }
-                    }
+                }
+                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .typeclass))
             }
-            .tabItem {
-                Label("图谱", systemImage: AppMode.typeclass.systemImage)
-            }
-            .tag(CompactRootTab.typeclass)
 
-            NavigationStack(path: $compactMorePath) {
-                CompactReferenceHubView(modes: Self.referenceModes)
+            if mountedTabs.contains(.reference) || compactTab == .reference {
+                NavigationStack(path: $compactMorePath) {
+                    CompactReferenceHubView(
+                        modes: Self.referenceModes,
+                        lastVisitedMode: lastVisitedReferenceMode,
+                        onOpenMode: { mode in
+                            openReferenceMode(mode)
+                        },
+                        onOpenWorkshop: {
+                            openInteractiveWorkshop()
+                        }
+                    )
                     .navigationTitle("速查与精进")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -1159,22 +1178,43 @@ private struct CompactRootWorkspaceView: View {
                                 }
                             }
                     }
+                }
+                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .reference))
             }
-            .tabItem {
-                Label("速查", systemImage: "books.vertical")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.canvas.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !shouldHideTabBar {
+                CompactDuolingoTabBar(
+                    selectedTab: compactTab,
+                    activeReferenceMode: compactMorePath.last,
+                    isLandscape: verticalSizeClass == .compact,
+                    onSelect: { target in
+                        handleTabSelection(target)
+                    }
+                )
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
-            .tag(CompactRootTab.reference)
+        }
+        .animation(
+            EditorialMotion.resolve(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion),
+            value: shouldHideTabBar
+        )
+        .onAppear {
+            mountedTabs.insert(compactTab)
+            if let top = compactMorePath.last {
+                lastVisitedReferenceMode = top
+            }
         }
         .onChange(of: compactTab) { _, newTab in
-            switch newTab {
-            case .reader:
-                if store.activeMode != .reader { store.activeMode = .reader }
-            case .reduction:
-                if store.activeMode != .reduction { store.activeMode = .reduction }
-            case .typeclass:
-                if store.activeMode != .typeclass { store.activeMode = .typeclass }
-            case .reference:
-                if let top = compactMorePath.last, store.activeMode != top {
+            mountedTabs.insert(newTab)
+            syncStoreMode(for: newTab)
+        }
+        .onChange(of: compactMorePath) { _, newPath in
+            if let top = newPath.last {
+                lastVisitedReferenceMode = top
+                if compactTab == .reference && store.activeMode != top {
                     store.activeMode = top
                 }
             }
@@ -1189,49 +1229,89 @@ private struct CompactRootWorkspaceView: View {
                             Button("完成") {
                                 compactSidebarMode = nil
                             }
+                            .fontWeight(.semibold)
+                            .foregroundStyle(palette.accent)
                         }
                     }
             }
-            .presentationDetents([.medium, .large])
+            .modifier(LiveStudioAppearanceProvider())
+            .environment(\.isCompactSidebarSheet, true)
+            .environment(\.dismissCompactDirectorySheet, {
+                compactSidebarMode = nil
+            })
+            .presentationDetents(verticalSizeClass == .compact ? [.large] : [.medium, .large])
+            .presentationBackground(palette.sidebarBackground)
+            .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+            .tint(palette.accent)
             .onChange(of: store.activeChapterId) { _, _ in
                 if mode == .reader { compactSidebarMode = nil }
             }
             .onChange(of: store.readerScrollRequest) { _, newValue in
                 if mode == .reader, newValue != nil { compactSidebarMode = nil }
             }
-            .onChange(of: store.selectedReductionId) { _, _ in
-                if mode == .reduction { compactSidebarMode = nil }
+        }
+    }
+
+    private func handleTabSelection(_ target: CompactRootTab) {
+        StudioHaptics.selection()
+        if target == .reference && compactTab == .reference {
+            if let currentTop = compactMorePath.last {
+                lastVisitedReferenceMode = currentTop
+                compactMorePath.removeAll()
             }
-            .onChange(of: store.selectedPlayground) { _, _ in
-                if mode == .reduction { compactSidebarMode = nil }
-            }
-            .onChange(of: store.selectedTypeclassId) { _, _ in
-                if mode == .typeclass { compactSidebarMode = nil }
-            }
-            .onChange(of: store.selectedTypedHoleId) { _, _ in
-                if mode == .typeclass { compactSidebarMode = nil }
-            }
-            .onChange(of: store.selectedCuratedSignatureId) { _, _ in
-                if mode == .hackage { compactSidebarMode = nil }
-            }
-            .onChange(of: store.selectedIndexSignature) { _, _ in
-                if mode == .hackage { compactSidebarMode = nil }
-            }
-            .onChange(of: store.selectedIndexPackage) { _, _ in
-                if mode == .hackage { compactSidebarMode = nil }
-            }
-            .onChange(of: store.selectedPatternId) { _, _ in
-                if mode == .patterns { compactSidebarMode = nil }
+            return
+        }
+        mountedTabs.insert(target)
+        compactTab = target
+        syncStoreMode(for: target)
+    }
+
+    private func syncStoreMode(for tab: CompactRootTab) {
+        switch tab {
+        case .reader:
+            if store.activeMode != .reader { store.activeMode = .reader }
+        case .reduction:
+            if store.activeMode != .reduction { store.activeMode = .reduction }
+        case .typeclass:
+            if store.activeMode != .typeclass { store.activeMode = .typeclass }
+        case .reference:
+            if let top = compactMorePath.last, store.activeMode != top {
+                store.activeMode = top
             }
         }
     }
 
+    private func openReferenceMode(_ mode: AppMode) {
+        StudioHaptics.selection()
+        lastVisitedReferenceMode = mode
+        if compactMorePath.last != mode {
+            compactMorePath = [mode]
+        }
+        if store.activeMode != mode {
+            store.activeMode = mode
+        }
+    }
+
+    private func openInteractiveWorkshop() {
+        StudioHaptics.selection()
+        mountedTabs.insert(.reduction)
+        store.jumpToPlayground(store.selectedPlayground)
+        compactTab = .reduction
+    }
+
     private func compactDirectoryButton(for mode: AppMode, label: String) -> some View {
         Button {
+            StudioHaptics.selection()
             compactSidebarMode = mode
         } label: {
             Image(systemName: "sidebar.left")
+                .font(.body.weight(.medium))
+                .foregroundStyle(palette.ink)
+                .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .tint(palette.ink)
         .hoverEffect(.highlight)
         .accessibilityLabel("打开\(label)")
     }
@@ -1269,16 +1349,194 @@ private struct CompactRootWorkspaceView: View {
     }
 }
 
+private struct CompactTabSlotVisibilityModifier: ViewModifier {
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isActive ? 1 : 0)
+            .allowsHitTesting(isActive)
+            .accessibilityHidden(!isActive)
+            .zIndex(isActive ? 1 : 0)
+    }
+}
+
+// MARK: - Opaque Craft × Duolingo Tactile Bottom Tab Bar (Original Option B 2.5D Icons)
+
+private struct CompactDuolingoTabBar: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let selectedTab: CompactRootTab
+    let activeReferenceMode: AppMode?
+    let isLandscape: Bool
+    let onSelect: (CompactRootTab) -> Void
+
+    private static let popSpring: Animation = .spring(response: 0.26, dampingFraction: 0.72)
+
+    private var activeReferenceIndicatorText: String? {
+        guard let activeReferenceMode else { return nil }
+        switch activeReferenceMode {
+        case .hackage:
+            return "• Hackage"
+        case .patterns:
+            return "• 模式"
+        default:
+            return nil
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: isLandscape ? 8 : 6) {
+            ForEach(CompactRootTab.allCases) { tab in
+                tabItemButton(for: tab)
+            }
+        }
+        .padding(.horizontal, isLandscape ? 12 : 10)
+        .padding(.top, isLandscape ? 4 : 7)
+        .padding(.bottom, isLandscape ? 4 : 5)
+        .frame(maxWidth: .infinity)
+        .frame(height: isLandscape ? 46 : nil)
+        .background {
+            palette.elevatedSurface
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .overlay(alignment: .top) {
+            HairlineDivider(structural: true)
+        }
+        .shadow(
+            color: Color.black.opacity(palette.isDark ? 0.34 : 0.06),
+            radius: 8,
+            x: 0,
+            y: -2
+        )
+    }
+
+    private func tabItemButton(for tab: CompactRootTab) -> some View {
+        let isSelected = (selectedTab == tab)
+        let kind = tab.iconKind
+        let referenceCue = (tab == .reference) ? activeReferenceIndicatorText : nil
+        let activeLabelColor = kind.foregroundAccent(isDark: palette.isDark)
+        let pillCornerRadius: CGFloat = isLandscape ? 12 : 14
+
+        return Button {
+            onSelect(tab)
+        } label: {
+            Group {
+                if isLandscape {
+                    HStack(spacing: 6) {
+                        DuolingoTactileIconView(
+                            kind: kind,
+                            isActive: isSelected,
+                            isDark: palette.isDark,
+                            size: 21
+                        )
+                        .offset(y: (!reduceMotion && isSelected) ? -1.5 : 0)
+
+                        HStack(spacing: 3) {
+                            Text(tab.title)
+                                .font(.system(size: 12.5, weight: isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
+                                .lineLimit(1)
+
+                            if let referenceCue {
+                                Text(referenceCue)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(isSelected ? activeLabelColor.opacity(0.90) : kind.foregroundAccent(isDark: palette.isDark).opacity(0.85))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 38)
+                } else {
+                    VStack(spacing: 3) {
+                        DuolingoTactileIconView(
+                            kind: kind,
+                            isActive: isSelected,
+                            isDark: palette.isDark,
+                            size: 25
+                        )
+                        .offset(y: (!reduceMotion && isSelected) ? -2 : 0)
+
+                        HStack(spacing: 2.5) {
+                            Text(tab.title)
+                                .font(.system(size: 11, weight: isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
+                                .lineLimit(1)
+
+                            if let referenceCue {
+                                Text(referenceCue)
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(isSelected ? activeLabelColor.opacity(0.92) : kind.foregroundAccent(isDark: palette.isDark).opacity(0.86))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                    }
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                }
+            }
+            .background {
+                if isSelected {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                            .fill(kind.lipColor.opacity(palette.isDark ? 0.45 : 0.28))
+                            .offset(y: 2)
+
+                        RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                            .fill(kind.tintFill(isDark: palette.isDark))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                                    .strokeBorder(
+                                        kind.faceColor.opacity(palette.isDark ? 0.36 : 0.24),
+                                        lineWidth: palette.isHighContrast ? 1.2 : 0.85
+                                    )
+                            )
+                    }
+                    .padding(.bottom, 2)
+                }
+            }
+            .contentShape(Rectangle())
+            .animation(
+                EditorialMotion.resolve(Self.popSpring, reduceMotion: reduceMotion),
+                value: isSelected
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(referenceCue.map { "\(tab.title) \($0)" } ?? tab.title)
+        .accessibilityIdentifier("compactDuolingoTab_\(tab.rawValue)")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityHint(
+            (tab == .reference && isSelected && activeReferenceMode != nil)
+                ? "再次轻点返回速查入口"
+                : ""
+        )
+    }
+}
+
 // MARK: - Isolated Root Overlays & Compact Reference Hub (Zero RootShellView Fan-Out)
 
 private struct RootHudToastOverlayView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     let extraBottom: CGFloat
+    var isCompactWorkspace: Bool = false
 
     private var hudBottomInset: CGFloat {
-        store.activeMode == .reader ? 74 : 26
+        if isCompactWorkspace {
+            if store.activeMode == .reader && store.isCompactDoodleModeActive {
+                return 124
+            }
+            return verticalSizeClass == .compact ? 62 : 82
+        }
+        return store.activeMode == .reader ? 74 : 26
     }
 
     var body: some View {
@@ -1318,70 +1576,308 @@ private struct RootScratchpadSheetModifier: ViewModifier {
 }
 
 private struct CompactReferenceHubView: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
 
     let modes: [AppMode]
+    let lastVisitedMode: AppMode?
+    let onOpenMode: (AppMode) -> Void
+    let onOpenWorkshop: () -> Void
+
+    private func iconKind(for mode: AppMode) -> DuolingoTactileIconKind {
+        switch mode {
+        case .hackage:
+            return .reference
+        case .patterns:
+            return .graph
+        case .reduction:
+            return .reduction
+        case .typeclass:
+            return .graph
+        case .reader:
+            return .reader
+        }
+    }
+
+    private func badgeText(for mode: AppMode) -> String {
+        switch mode {
+        case .hackage:
+            let curatedCount = repository.hackageSignatures.count
+            return curatedCount > 0 ? "\(curatedCount) 精选 · 全量 Hoogle" : "Hoogle 签名检索"
+        case .patterns:
+            let count = repository.fpPatterns.count
+            return count > 0 ? "\(count) 篇工程对比" : "反模式 vs 地道写法"
+        default:
+            return mode.shortTitle
+        }
+    }
+
+    private func resumePreviewSubtitle(for mode: AppMode) -> String {
+        switch mode {
+        case .hackage:
+            switch store.hackageScope {
+            case .curated:
+                if let id = store.selectedCuratedSignatureId,
+                   let sig = repository.hackageSignature(id: id) {
+                    return "当前停留：\(sig.name) · \(sig.module)"
+                }
+            case .indexSignatures:
+                if let sig = store.selectedIndexSignature {
+                    return "当前停留：\(sig.symbolName) · \(sig.packageName)"
+                }
+            case .packages:
+                if let pkg = store.selectedIndexPackage {
+                    return "当前停留：\(pkg.name) v\(pkg.version)"
+                }
+            }
+            return "继续上次的 Hackage 类型与生态检索"
+        case .patterns:
+            if let id = store.selectedPatternId,
+               let item = repository.fpPattern(id: id) {
+                return "当前停留：\(item.num) · \(item.title)"
+            }
+            return "继续上次的工程模式与反模式对比"
+        default:
+            return mode.subtitle
+        }
+    }
 
     var body: some View {
-        List {
-            Section {
-                ForEach(modes) { mode in
-                    NavigationLink(value: mode) {
-                        HStack(spacing: 12) {
-                            Image(systemName: mode.systemImage)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(palette.accent)
-                                .frame(width: 34, height: 34)
-                                .background(palette.accentTint, in: RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
-                                .accessibilityHidden(true)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                // Craft × Duolingo Hub Opener
+                HStack(alignment: .center, spacing: 14) {
+                    DuolingoTactileIconView(
+                        kind: .reference,
+                        isActive: true,
+                        isDark: palette.isDark,
+                        size: 42
+                    )
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(mode.title)
-                                    .font(EditorialFonts.scaledCardTitle(fontScale))
-                                    .foregroundStyle(palette.ink)
-
-                                Text(mode.subtitle)
-                                    .font(EditorialFonts.scaledFootnote(fontScale))
-                                    .foregroundStyle(palette.secondaryInk)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
-            }
-
-            Section {
-                HStack(alignment: .center, spacing: 12) {
-                    Image(systemName: "rectangle.on.rectangle.angled")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(palette.accent)
-                        .frame(width: 34, height: 34)
-                        .background(palette.accentTint, in: RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
-                        .accessibilityHidden(true)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("每日概念卡片")
-                            .font(EditorialFonts.scaledCardTitle(fontScale))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("速查与精进")
+                            .font(EditorialFonts.scaled(22, weight: .bold, scale: fontScale))
                             .foregroundStyle(palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                        Text("主屏幕添加小组件，每日轮换概念卡片")
+                        Text("类型签名检索、工程模式对照与交互工坊")
                             .font(EditorialFonts.scaledFootnote(fontScale))
                             .foregroundStyle(palette.secondaryInk)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.top, 4)
+
+                // Quick-Resume Card when returning from Hackage or Patterns (#13)
+                if let lastMode = lastVisitedMode {
+                    let resumeKind = iconKind(for: lastMode)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 8) {
+                            Text("上次停留 · 继续速查")
+                                .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
+                                .foregroundStyle(resumeKind.foregroundAccent(isDark: palette.isDark))
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(resumeKind.tintFill(isDark: palette.isDark))
+                                )
+
+                            Spacer(minLength: 8)
+
+                            Text("已返回入口")
+                                .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
+                        }
+
+                        HStack(alignment: .center, spacing: 12) {
+                            DuolingoTactileIconView(
+                                kind: resumeKind,
+                                isActive: true,
+                                isDark: palette.isDark,
+                                size: 36
+                            )
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(lastMode.title)
+                                    .font(EditorialFonts.scaledCardTitle(fontScale))
+                                    .foregroundStyle(palette.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                Text(resumePreviewSubtitle(for: lastMode))
+                                    .font(EditorialFonts.scaledFootnote(fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Button {
+                                onOpenMode(lastMode)
+                            } label: {
+                                Text("继续")
+                                    .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
+                            }
+                            .buttonStyle(DuolingoTactileButtonStyle(kind: resumeKind, compact: true))
+                            .fixedSize()
+                        }
+                    }
+                    .padding(16)
+                    .craftTactileCard(
+                        palette: palette,
+                        cornerRadius: StudioRadius.lg,
+                        bevelColor: resumeKind.lipColor.opacity(palette.isDark ? 0.45 : 0.28)
+                    )
+                }
+
+                // Core Reference Library Cards
+                VStack(alignment: .leading, spacing: 12) {
+                    EditorialSectionHeader(title: "速查书架")
+
+                    ForEach(modes) { mode in
+                        let kind = iconKind(for: mode)
+                        Button {
+                            onOpenMode(mode)
+                        } label: {
+                            HStack(alignment: .center, spacing: 14) {
+                                DuolingoTactileIconView(
+                                    kind: kind,
+                                    isActive: true,
+                                    isDark: palette.isDark,
+                                    size: 40
+                                )
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 8) {
+                                        Text(mode.title)
+                                            .font(EditorialFonts.scaledCardTitle(fontScale))
+                                            .foregroundStyle(palette.ink)
+                                            .fixedSize(horizontal: false, vertical: true)
+
+                                        Text(badgeText(for: mode))
+                                            .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
+                                            .foregroundStyle(kind.foregroundAccent(isDark: palette.isDark))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 2.5)
+                                            .background(
+                                                Capsule(style: .continuous)
+                                                    .fill(kind.tintFill(isDark: palette.isDark))
+                                            )
+                                            .lineLimit(1)
+                                    }
+
+                                    Text(mode.subtitle)
+                                        .font(EditorialFonts.scaledFootnote(fontScale))
+                                        .foregroundStyle(palette.secondaryInk)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(palette.mutedInk)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(16)
+                            .contentShape(Rectangle())
+                            .craftTactileCard(palette: palette, cornerRadius: StudioRadius.lg)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(mode.title)，\(mode.subtitle)")
                     }
                 }
-                .padding(.vertical, 4)
-                .listRowBackground(palette.folio)
-            } header: {
-                Text("桌面小组件")
-                    .font(EditorialFonts.scaledFootnote(fontScale))
-                    .foregroundStyle(palette.mutedInk)
+
+                // Interactive Workshop Quick-Jump Card (Showcases Option B `.workshop` Brick Icon)
+                VStack(alignment: .leading, spacing: 12) {
+                    EditorialSectionHeader(title: "动手实验")
+
+                    Button {
+                        onOpenWorkshop()
+                    } label: {
+                        HStack(alignment: .center, spacing: 14) {
+                            DuolingoTactileIconView(
+                                kind: .workshop,
+                                isActive: true,
+                                isDark: palette.isDark,
+                                size: 40
+                            )
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    Text("交互工坊")
+                                        .font(EditorialFonts.scaledCardTitle(fontScale))
+                                        .foregroundStyle(palette.ink)
+
+                                    Text("直达实验室")
+                                        .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
+                                        .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2.5)
+                                        .background(
+                                            Capsule(style: .continuous)
+                                                .fill(DuolingoTactileIconKind.workshop.tintFill(isDark: palette.isDark))
+                                        )
+                                }
+
+                                Text("魔方群作用、音乐循环与递归画布，边调滑块边看纯函数求值")
+                                    .font(EditorialFonts.scaledFootnote(fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
+                                .accessibilityHidden(true)
+                        }
+                        .padding(16)
+                        .contentShape(Rectangle())
+                        .craftTactileCard(
+                            palette: palette,
+                            cornerRadius: StudioRadius.lg,
+                            bevelColor: DuolingoTactileIconKind.workshop.lipColor.opacity(palette.isDark ? 0.42 : 0.24)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("打开交互工坊")
+                }
+
+                // Desktop Widget Card
+                VStack(alignment: .leading, spacing: 12) {
+                    EditorialSectionHeader(title: "桌面小组件")
+
+                    HStack(alignment: .center, spacing: 14) {
+                        DuolingoTactileIconView(
+                            kind: .reader,
+                            isActive: true,
+                            isDark: palette.isDark,
+                            size: 36
+                        )
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("每日概念卡片")
+                                .font(EditorialFonts.scaledCardTitle(fontScale))
+                                .foregroundStyle(palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Text("在 iPhone 主屏幕添加 λ Haskell 小组件，每日轮换核心函数式概念卡片")
+                                .font(EditorialFonts.scaledFootnote(fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(16)
+                    .craftTactileCard(palette: palette, cornerRadius: StudioRadius.lg)
+                }
             }
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
+            .padding(.bottom, 56)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .background(palette.canvas.ignoresSafeArea())
     }
 }
@@ -1918,11 +2414,31 @@ private struct StudioModeSwitcherCapsule: View {
 
 // MARK: - Compact Tab Identifier
 
-private enum CompactRootTab: Hashable {
+private enum CompactRootTab: String, CaseIterable, Identifiable, Hashable {
     case reader
     case reduction
     case typeclass
     case reference
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .reader: return "精读"
+        case .reduction: return "归约"
+        case .typeclass: return "图谱"
+        case .reference: return "速查"
+        }
+    }
+
+    var iconKind: DuolingoTactileIconKind {
+        switch self {
+        case .reader: return .reader
+        case .reduction: return .reduction
+        case .typeclass: return .graph
+        case .reference: return .reference
+        }
+    }
 }
 
 // MARK: - Calm Static Editorial Loading Splash
