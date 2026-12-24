@@ -37,6 +37,7 @@ WIDGET_TARGET_NAME = "HaskellLearningWidgetExtension"
 WIDGET_SOURCE_DIR = "HaskellLearningWidget"
 WIDGET_BUNDLE_IDENTIFIER = "com.michaelshu.haskelllearning.ipad.DailyCardWidget"
 WIDGET_FLASHCARDS_REL = "HaskellLearning/Resources/Data/flashcards.json"
+WIDGET_STUDY_SESSION_ATTRS_REL = "HaskellLearning/Models/StudySessionAttributes.swift"
 
 DEFAULT_DEVELOPMENT_TEAM = "4ZRVZ43YDX"
 MARKETING_VERSION = "2.0.0"
@@ -142,6 +143,7 @@ class XcodeProjectBuilder:
 
         # Main app build files
         self.source_build_files: List[Tuple[str, str]] = []
+        self.app_framework_build_files: List[Tuple[str, str]] = []
         self.resource_build_files: List[Tuple[str, str]] = []
         self.discovered_swift_files: List[Path] = []
         self.discovered_metal_files: List[Path] = []
@@ -190,11 +192,22 @@ class XcodeProjectBuilder:
         self.widget_proxy_uuid = self.uuids.get(f"PBXContainerItemProxy::{WIDGET_TARGET_NAME}")
         self.widget_dependency_uuid = self.uuids.get(f"PBXTargetDependency::{WIDGET_TARGET_NAME}")
 
-        # System Frameworks linked by Widget Extension
+        # System Frameworks linked by App & Widget Extension
         self.widgetkit_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::WidgetKit.framework")
         self.swiftui_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::SwiftUI.framework")
+        self.activitykit_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::ActivityKit.framework")
+        self.app_activitykit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{PROJECT_NAME}::ActivityKit.framework")
         self.widgetkit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::WidgetKit.framework")
         self.swiftui_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::SwiftUI.framework")
+        self.widget_activitykit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::ActivityKit.framework")
+
+        # Shared StudySessionAttributes.swift compiled into Widget Extension
+        self.widget_study_attrs_ref_uuid = self.uuids.get(
+            f"PBXFileReference::{WIDGET_TARGET_NAME}::StudySessionAttributes.swift"
+        )
+        self.widget_study_attrs_bf_uuid = self.uuids.get(
+            f"PBXBuildFile::Sources::{WIDGET_TARGET_NAME}::StudySessionAttributes.swift"
+        )
 
         # Shared flashcards.json resource bundled into Widget Extension
         self.widget_flashcards_ref_uuid = self.uuids.get(f"PBXFileReference::{WIDGET_TARGET_NAME}::flashcards.json")
@@ -219,6 +232,9 @@ class XcodeProjectBuilder:
         flashcards_path = self.repo_root / WIDGET_FLASHCARDS_REL
         if not flashcards_path.is_file():
             raise FileNotFoundError(f"Expected widget flashcards dataset at {flashcards_path}")
+        study_attrs_path = self.repo_root / WIDGET_STUDY_SESSION_ATTRS_REL
+        if not study_attrs_path.is_file():
+            raise FileNotFoundError(f"Expected shared Live Activity attributes source at {study_attrs_path}")
 
         # Product references (.app + .appex)
         self.file_refs.append(
@@ -255,10 +271,11 @@ class XcodeProjectBuilder:
             )
         )
 
-        # System frameworks linked by Widget Extension
+        # System frameworks linked by Widget Extension (and ActivityKit for Main App)
         for fw_name, ref_uuid, bf_uuid in [
             ("WidgetKit.framework", self.widgetkit_fw_ref_uuid, self.widgetkit_fw_bf_uuid),
             ("SwiftUI.framework", self.swiftui_fw_ref_uuid, self.swiftui_fw_bf_uuid),
+            ("ActivityKit.framework", self.activitykit_fw_ref_uuid, self.widget_activitykit_fw_bf_uuid),
         ]:
             self.file_refs.append(
                 FileRefEntry(
@@ -280,6 +297,19 @@ class XcodeProjectBuilder:
             )
             self.widget_framework_build_files.append((bf_uuid, f"{fw_name} in Frameworks"))
 
+        # Link ActivityKit.framework into main App target as well
+        self.build_files.append(
+            BuildFileEntry(
+                uuid=self.app_activitykit_fw_bf_uuid,
+                file_ref_uuid=self.activitykit_fw_ref_uuid,
+                file_name="ActivityKit.framework",
+                phase="Frameworks",
+            )
+        )
+        self.app_framework_build_files.append(
+            (self.app_activitykit_fw_bf_uuid, "ActivityKit.framework in Frameworks")
+        )
+
         # Build recursive group tree for HaskellLearning/
         app_group = self._scan_code_directory(self.app_root, rel_prefix=APP_SOURCE_DIR, is_app_root=True)
 
@@ -294,6 +324,7 @@ class XcodeProjectBuilder:
             children=[
                 (self.widgetkit_fw_ref_uuid, "WidgetKit.framework"),
                 (self.swiftui_fw_ref_uuid, "SwiftUI.framework"),
+                (self.activitykit_fw_ref_uuid, "ActivityKit.framework"),
             ],
         )
         self.groups.append(frameworks_group)
@@ -372,6 +403,31 @@ class XcodeProjectBuilder:
                 self.widget_source_build_files.append((bf_uuid, f"{entry.name} in Sources"))
                 self.discovered_widget_swift_files.append(entry)
                 children.append((ref_uuid, entry.name))
+
+        # Reference shared HaskellLearning/Models/StudySessionAttributes.swift via SOURCE_ROOT
+        # and compile directly into HaskellLearningWidgetExtension Sources.
+        self.file_refs.append(
+            FileRefEntry(
+                uuid=self.widget_study_attrs_ref_uuid,
+                name="StudySessionAttributes.swift",
+                path=WIDGET_STUDY_SESSION_ATTRS_REL,
+                file_type="sourcecode.swift",
+                source_tree="SOURCE_ROOT",
+                emit_name=True,
+            )
+        )
+        self.build_files.append(
+            BuildFileEntry(
+                uuid=self.widget_study_attrs_bf_uuid,
+                file_ref_uuid=self.widget_study_attrs_ref_uuid,
+                file_name="StudySessionAttributes.swift",
+                phase="Sources",
+            )
+        )
+        self.widget_source_build_files.append(
+            (self.widget_study_attrs_bf_uuid, "StudySessionAttributes.swift in Sources")
+        )
+        children.append((self.widget_study_attrs_ref_uuid, "StudySessionAttributes.swift"))
 
         # Reference shared HaskellLearning/Resources/Data/flashcards.json via SOURCE_ROOT
         # and bundle directly into HaskellLearningWidgetExtension.appex Resources.
@@ -634,6 +690,8 @@ class XcodeProjectBuilder:
         lines.append("\t\t\tisa = PBXFrameworksBuildPhase;")
         lines.append("\t\t\tbuildActionMask = 2147483647;")
         lines.append("\t\t\tfiles = (")
+        for bf_uuid, comment in self.app_framework_build_files:
+            lines.append(f"\t\t\t\t{bf_uuid} /* {comment} */,")
         lines.append("\t\t\t);")
         lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
         lines.append("\t\t};")
@@ -1142,7 +1200,10 @@ class XcodeProjectBuilder:
             f"  - App Resource entries     : {len(self.discovered_resource_entries)} "
             f"({', '.join(self.discovered_resource_entries)})"
         )
-        print(f"  - Widget Swift sources     : {len(self.discovered_widget_swift_files)}")
+        print(
+            f"  - Widget Swift sources     : {len(self.discovered_widget_swift_files)} "
+            f"(+ 1 shared: {WIDGET_STUDY_SESSION_ATTRS_REL})"
+        )
         print(f"  - Widget Resource entries  : 1 ({WIDGET_FLASHCARDS_REL})")
         print(f"  - App Target UUID          : {self.target_uuid}")
         print(f"  - Widget Target UUID       : {self.widget_target_uuid}")

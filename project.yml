@@ -51,6 +51,7 @@ targets:
     dependencies:
       - target: HaskellLearningWidgetExtension
         embed: true
+      - sdk: ActivityKit.framework
     info:
       path: HaskellLearning/Info.plist
     settings:
@@ -94,11 +95,13 @@ targets:
       - path: HaskellLearningWidget
         excludes:
           - Info.plist
+      - path: HaskellLearning/Models/StudySessionAttributes.swift
       - path: HaskellLearning/Resources/Data/flashcards.json
         buildPhase: resources
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
+      - sdk: ActivityKit.framework
     info:
       path: HaskellLearningWidget/Info.plist
     settings:

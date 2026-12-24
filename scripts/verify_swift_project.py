@@ -53,6 +53,7 @@ from typing import Dict, List, Set, Tuple
 
 
 ALLOWED_IMPORTS: Set[str] = {
+    "ActivityKit",
     "AppIntents",
     "AVFoundation",
     "AVKit",
@@ -79,7 +80,12 @@ REQUIRED_WIDGET_FILES: List[str] = [
     "HaskellLearningWidget/HaskellLearningWidgetBundle.swift",
     "HaskellLearningWidget/DailyHaskellCardWidget.swift",
     "HaskellLearningWidget/DailyCardStore.swift",
+    "HaskellLearningWidget/StudySessionLiveActivity.swift",
     "HaskellLearningWidget/Info.plist",
+]
+
+SHARED_WIDGET_SOURCE_FILES: List[str] = [
+    "HaskellLearning/Models/StudySessionAttributes.swift",
 ]
 
 REMOVED_FILES: List[str] = [
@@ -344,6 +350,10 @@ def audit_swift_files(repo_root: Path, report: AuditReport) -> Tuple[List[Path],
         if not (repo_root / req_rel).is_file():
             report.error(f"Missing required WidgetKit file: {req_rel}")
 
+    for shared_rel in SHARED_WIDGET_SOURCE_FILES:
+        if not (repo_root / shared_rel).is_file():
+            report.error(f"Missing required shared WidgetKit source file: {shared_rel}")
+
     app_root = repo_root / "HaskellLearning"
     widget_root = repo_root / "HaskellLearningWidget"
 
@@ -571,7 +581,7 @@ def audit_xcodeproj(
         total_sources_registered += len(widget_src_names)
         total_resources_registered += len(widget_res_names)
 
-        disk_widget_sources = [p.name for p in widget_swift_files]
+        disk_widget_sources = [p.name for p in widget_swift_files] + list(SHARED_WIDGET_SOURCE_FILES)
         missing_widget = sorted(set(disk_widget_sources) - set(widget_src_names))
         if missing_widget:
             report.error(f"Widget source file(s) missing from PBXSourcesBuildPhase: {', '.join(missing_widget)}")
@@ -583,6 +593,8 @@ def audit_xcodeproj(
             report.error("Widget Info.plist must NOT be in PBXResourcesBuildPhase")
         if not any(r.endswith("flashcards.json") for r in widget_res_names):
             report.error(f"{EXPECTED_WIDGET_TARGET} missing flashcards.json in PBXResourcesBuildPhase")
+        if "ActivityKit.framework in Frameworks" not in content:
+            report.error("project.pbxproj missing ActivityKit.framework in PBXFrameworksBuildPhase")
 
     # Verify Embed Foundation Extensions CopyFilesBuildPhase details
     if not copy_files_section_match:
@@ -779,6 +791,9 @@ def audit_info_plist(repo_root: Path, report: AuditReport) -> None:
 
     if plist.get("UIRequiresFullScreen") is not False:
         report.error("Info.plist: UIRequiresFullScreen must be False for Split View / Stage Manager")
+
+    if plist.get("NSSupportsLiveActivities") is not True:
+        report.error("Info.plist: NSSupportsLiveActivities must be True for Live Activities & Dynamic Island")
 
     scene_manifest = plist.get("UIApplicationSceneManifest") or {}
     if scene_manifest.get("UIApplicationSupportsMultipleScenes") is not True:
