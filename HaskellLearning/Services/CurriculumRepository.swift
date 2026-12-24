@@ -69,6 +69,52 @@ public final class TypeclassLayoutCache: @unchecked Sendable {
         store(computed, forClusterFilter: clusterFilter, nodeCount: nodeCount, edgeCount: edgeCount)
         return computed
     }
+
+    public func cacheKey(
+        mode: TypeclassCanvasPresentationMode,
+        nodeCount: Int,
+        edgeCount: Int
+    ) -> String {
+        "\(mode.cacheKey)::\(nodeCount)::\(edgeCount)"
+    }
+
+    public func cachedLayout(
+        for mode: TypeclassCanvasPresentationMode,
+        nodeCount: Int,
+        edgeCount: Int
+    ) -> PrecomputedTypeclassLayout? {
+        let key = cacheKey(mode: mode, nodeCount: nodeCount, edgeCount: edgeCount)
+        lock.lock()
+        let hit = layoutsByKey[key]
+        lock.unlock()
+        return hit
+    }
+
+    public func store(
+        _ layout: PrecomputedTypeclassLayout,
+        for mode: TypeclassCanvasPresentationMode,
+        nodeCount: Int,
+        edgeCount: Int
+    ) {
+        let key = cacheKey(mode: mode, nodeCount: nodeCount, edgeCount: edgeCount)
+        lock.lock()
+        layoutsByKey[key] = layout
+        lock.unlock()
+    }
+
+    public func layout(
+        for dataset: TypeclassGraphDataset,
+        mode: TypeclassCanvasPresentationMode
+    ) -> PrecomputedTypeclassLayout {
+        let nodeCount = dataset.nodes.count
+        let edgeCount = dataset.edges.count
+        if let hit = cachedLayout(for: mode, nodeCount: nodeCount, edgeCount: edgeCount) {
+            return hit
+        }
+        let computed = TypeclassLayoutEngine.compute(dataset: dataset, mode: mode)
+        store(computed, for: mode, nodeCount: nodeCount, edgeCount: edgeCount)
+        return computed
+    }
 }
 
 // MARK: - Curriculum Repository
@@ -117,6 +163,7 @@ public final class CurriculumRepository {
     @ObservationIgnored private var typeclassOrderedAncestorsById: [String: [String]] = [:]
     @ObservationIgnored private var typeclassCompanionsById: [String: Set<String>] = [:]
     @ObservationIgnored private var typeclassClusterNodeCounts: [String: Int] = [:]
+    @ObservationIgnored private var crossClusterEdgesByNodeId: [String: [CrossClusterEdgeEntry]] = [:]
     @ObservationIgnored private var typedHolesById: [String: TypedHoleChallenge] = [:]
     @ObservationIgnored private var typedHolesByRelatedTypeclass: [String: [TypedHoleChallenge]] = [:]
     @ObservationIgnored private var typeclassLayoutsByFilter: [String: PrecomputedTypeclassLayout] = [:]
@@ -457,6 +504,22 @@ public final class CurriculumRepository {
                     descendantsById[node.id] = desc
                 }
 
+                var crossClusterEdgesByNodeId: [String: [CrossClusterEdgeEntry]] = [:]
+                crossClusterEdgesByNodeId.reserveCapacity(typeclassGraph.nodes.count)
+                for edge in typeclassGraph.edges {
+                    guard let fromNode = typeclassNodesById[edge.from],
+                          let toNode = typeclassNodesById[edge.to],
+                          fromNode.cluster != toNode.cluster else {
+                        continue
+                    }
+                    crossClusterEdgesByNodeId[fromNode.id, default: []].append(
+                        CrossClusterEdgeEntry(edge: edge, neighbor: toNode, isOutgoing: true)
+                    )
+                    crossClusterEdgesByNodeId[toNode.id, default: []].append(
+                        CrossClusterEdgeEntry(edge: edge, neighbor: fromNode, isOutgoing: false)
+                    )
+                }
+
                 let typedHolesById = Dictionary(uniqueKeysWithValues: typeclassGraph.typedHoles.map { ($0.id, $0) })
                 var typedHolesByRelatedTypeclass: [String: [TypedHoleChallenge]] = [:]
                 for hole in typeclassGraph.typedHoles {
@@ -506,6 +569,7 @@ public final class CurriculumRepository {
                     typeclassOrderedAncestorsById: orderedAncestorsById,
                     typeclassCompanionsById: companionsById,
                     typeclassClusterNodeCounts: clusterNodeCounts,
+                    crossClusterEdgesByNodeId: crossClusterEdgesByNodeId,
                     typedHolesById: typedHolesById,
                     typedHolesByRelatedTypeclass: typedHolesByRelatedTypeclass,
                     typeclassLayoutsByFilter: typeclassLayoutsByFilter,
@@ -531,6 +595,7 @@ public final class CurriculumRepository {
             self.typeclassOrderedAncestorsById = loaded.typeclassOrderedAncestorsById
             self.typeclassCompanionsById = loaded.typeclassCompanionsById
             self.typeclassClusterNodeCounts = loaded.typeclassClusterNodeCounts
+            self.crossClusterEdgesByNodeId = loaded.crossClusterEdgesByNodeId
             self.typedHolesById = loaded.typedHolesById
             self.typedHolesByRelatedTypeclass = loaded.typedHolesByRelatedTypeclass
             self.typeclassLayoutsByFilter = loaded.typeclassLayoutsByFilter
@@ -880,6 +945,54 @@ public final class CurriculumRepository {
         let resolved = TypeclassLayoutCache.shared.layout(for: typeclassGraph, clusterFilter: filter)
         typeclassLayoutsByFilter[filter] = resolved
         return resolved
+    }
+
+    /// Backwards-compatible alias forwarding to `precomputedTypeclassLayout(forClusterFilter:)`.
+    public func typeclassLayout(clusterFilter: String = "ALL") -> PrecomputedTypeclassLayout {
+        precomputedTypeclassLayout(forClusterFilter: clusterFilter)
+    }
+
+    /// Mode-aware O(1) typeclass layout lookup supporting both Regular spatial DAGs and Compact phone-width
+    /// cluster / effect-spine canvases, cached by `mode.cacheKey` in `typeclassLayoutsByFilter` and `TypeclassLayoutCache.shared`.
+    public func typeclassLayout(mode: TypeclassCanvasPresentationMode) -> PrecomputedTypeclassLayout {
+        let key = mode.cacheKey
+        if let hit = typeclassLayoutsByFilter[key] {
+            return hit
+        }
+        let resolved = TypeclassLayoutCache.shared.layout(for: typeclassGraph, mode: mode)
+        if !resolved.nodes.isEmpty {
+            typeclassLayoutsByFilter[key] = resolved
+        }
+        return resolved
+    }
+
+    /// Returns all cross-cluster edges (both superclass and conceptual) connecting `nodeId` to a neighbor
+    /// in a different cluster, powering Layer 3 Specimen Sheet "跨簇关联" jumps.
+    public func crossClusterConceptualEdges(
+        for nodeId: String
+    ) -> [(edge: TypeclassEdge, neighbor: TypeclassNode, isOutgoing: Bool)] {
+        if let cached = crossClusterEdgesByNodeId[nodeId] {
+            return cached.map { (edge: $0.edge, neighbor: $0.neighbor, isOutgoing: $0.isOutgoing) }
+        }
+        guard let node = typeclassNodesById[nodeId] else { return [] }
+        var result: [(edge: TypeclassEdge, neighbor: TypeclassNode, isOutgoing: Bool)] = []
+        for edge in typeclassGraph.edges {
+            if edge.from == nodeId,
+               let neighbor = typeclassNodesById[edge.to],
+               neighbor.cluster != node.cluster {
+                result.append((edge: edge, neighbor: neighbor, isOutgoing: true))
+            } else if edge.to == nodeId,
+                      let neighbor = typeclassNodesById[edge.from],
+                      neighbor.cluster != node.cluster {
+                result.append((edge: edge, neighbor: neighbor, isOutgoing: false))
+            }
+        }
+        return result
+    }
+
+    /// Returns the canonical top-down effect spine node IDs present in `typeclassGraph.nodes`.
+    public func effectSpineNodeIds() -> [String] {
+        TypeclassLayoutEngine.canonicalEffectSpineNodeIds.filter { typeclassNodesById[$0] != nil }
     }
 
     public func hackageSignature(id: String) -> HackageSignature? {
@@ -3261,6 +3374,12 @@ private struct PrimaryCoreLoadPayload: Sendable {
     let warnings: [String]
 }
 
+private struct CrossClusterEdgeEntry: Sendable {
+    let edge: TypeclassEdge
+    let neighbor: TypeclassNode
+    let isOutgoing: Bool
+}
+
 private struct SecondaryCoreLoadPayload: Sendable {
     let typeclassGraph: TypeclassGraphDataset
     let fpPatterns: [FPPatternItem]
@@ -3273,6 +3392,7 @@ private struct SecondaryCoreLoadPayload: Sendable {
     let typeclassOrderedAncestorsById: [String: [String]]
     let typeclassCompanionsById: [String: Set<String>]
     let typeclassClusterNodeCounts: [String: Int]
+    let crossClusterEdgesByNodeId: [String: [CrossClusterEdgeEntry]]
     let typedHolesById: [String: TypedHoleChallenge]
     let typedHolesByRelatedTypeclass: [String: [TypedHoleChallenge]]
     let typeclassLayoutsByFilter: [String: PrecomputedTypeclassLayout]

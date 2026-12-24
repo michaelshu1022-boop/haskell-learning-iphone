@@ -1184,7 +1184,7 @@ public struct StudioAppearanceButton: View {
         .hoverEffect(.highlight)
         .accessibilityLabel("设置")
         .accessibilityValue("\(palette.theme.displayName)，字号\(store.readerFontScale.displayName)")
-        .accessibilityHint("切换柔白或墨夜外观、调节全局字号或开启专注阅读")
+        .accessibilityHint("切换柔白或墨夜外观、调节全局字号、开启专注阅读或管理灵动岛进度显示")
 
         if usesRootOverlay {
             triggerButton
@@ -1199,7 +1199,7 @@ public struct StudioAppearanceButton: View {
                     .environment(\.studioFontScale, store.readerFontScale)
                     .environment(\.horizontalSizeClass, horizontalSizeClass)
                     .preferredColorScheme(store.readerAppearance.preferredColorScheme)
-                    .presentationDetents([.height(350)])
+                    .presentationDetents([.height(410)])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(palette.folio)
                 }
@@ -1314,7 +1314,7 @@ public struct StudioAppearancePopover: View {
     public static let fixedWidth: CGFloat = 312
 
     public static func fixedHeight(showsFocusToggle: Bool) -> CGFloat {
-        showsFocusToggle ? 364 : 302
+        showsFocusToggle ? 444 : 382
     }
 
     @Environment(AppStateStore.self) private var store
@@ -1343,6 +1343,17 @@ public struct StudioAppearancePopover: View {
                 guard store.isFocusReadingMode != newValue else { return }
                 StudioHaptics.selection()
                 store.isFocusReadingMode = newValue
+            }
+        )
+    }
+
+    private var liveActivitiesBinding: Binding<Bool> {
+        Binding(
+            get: { store.liveActivitiesEnabled },
+            set: { newValue in
+                guard store.liveActivitiesEnabled != newValue else { return }
+                StudioHaptics.selection()
+                store.liveActivitiesEnabled = newValue
             }
         )
     }
@@ -1402,6 +1413,9 @@ public struct StudioAppearancePopover: View {
             if store.activeMode == .reader && horizontalSizeClass == .regular {
                 focusReadingToggleSection
             }
+
+            // 4. 灵动岛 / 锁屏显示进度 (Live Activities toggle, default ON)
+            liveActivitiesToggleSection
         }
         .padding(.horizontal, isCompactSheetPresentation ? 20 : 16)
         .padding(.vertical, isCompactSheetPresentation ? 14 : 14)
@@ -1592,6 +1606,32 @@ public struct StudioAppearancePopover: View {
         }
         .tint(palette.accent)
         .accessibilityLabel("专注阅读，隐藏侧栏")
+    }
+
+    @ViewBuilder
+    private var liveActivitiesToggleSection: some View {
+        HairlineDivider()
+
+        Toggle(isOn: liveActivitiesBinding) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("灵动岛 / 锁屏显示进度")
+                    .font(.subheadline)
+                    .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold))
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+
+                Text("学习日课或复习时实时显示进度")
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.88)
+            }
+        }
+        .tint(palette.accent)
+        .frame(minHeight: EditorialMetrics.minTapTarget)
+        .accessibilityLabel("灵动岛或锁屏显示进度")
+        .accessibilityHint("学习日课或复习时实时显示进度")
     }
 
     @ViewBuilder

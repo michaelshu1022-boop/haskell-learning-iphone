@@ -224,18 +224,42 @@ public struct DailyLessonLaunchRequest: Equatable, Sendable, Identifiable {
     public let id: UUID
     public let preferredChapterId: Int?
     public let preferredCardId: String?
+    public let preferredStep: String?
+    public let openReviewDirectly: Bool
     public let source: String
 
     public init(
         id: UUID = UUID(),
         preferredChapterId: Int? = nil,
         preferredCardId: String? = nil,
+        preferredStep: String? = nil,
+        openReviewDirectly: Bool = false,
         source: String = "manual"
     ) {
         self.id = id
         self.preferredChapterId = preferredChapterId
         self.preferredCardId = preferredCardId
+        self.preferredStep = preferredStep
+        self.openReviewDirectly = openReviewDirectly
         self.source = source
+    }
+}
+
+// MARK: - Typeclass Focus Request Contract
+
+public struct TypeclassFocusRequest: Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public let nodeId: String
+    public let openCanvas: Bool
+
+    public init(
+        id: UUID = UUID(),
+        nodeId: String,
+        openCanvas: Bool = true
+    ) {
+        self.id = id
+        self.nodeId = nodeId
+        self.openCanvas = openCanvas
     }
 }
 
@@ -527,6 +551,7 @@ public final class AppStateStore {
         static let flashcardReviewRecords = "haskell.flashcardReviewRecords"
         static let unmasteredCheckpointIds = "haskell.unmasteredCheckpointIds"
         static let studyActiveDateKeys = "haskell.studyActiveDateKeys"
+        static let liveActivitiesEnabled = "haskell.liveActivitiesEnabled"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -545,6 +570,7 @@ public final class AppStateStore {
     public var isReaderActivelyScrolling: Bool = false
     public var readerScrollRequest: ReaderScrollRequest? = nil
     public var dailySessionLaunchRequest: DailyLessonLaunchRequest? = nil
+    public var typeclassFocusRequest: TypeclassFocusRequest? = nil
     public var pendingScrollSectionId: String? = nil
     public var prefersReductionPredictMode: Bool = false
 
@@ -620,6 +646,21 @@ public final class AppStateStore {
                     forKey: StorageKey.readerFontScale,
                     debounceMs: 220
                 )
+            }
+        }
+    }
+
+    public var liveActivitiesEnabled: Bool = true {
+        didSet {
+            if oldValue != liveActivitiesEnabled {
+                scheduleSaveBool(
+                    liveActivitiesEnabled,
+                    forKey: StorageKey.liveActivitiesEnabled,
+                    debounceMs: 120
+                )
+                if !liveActivitiesEnabled {
+                    StudySessionActivityController.shared.endAllActivities(immediate: true)
+                }
             }
         }
     }
@@ -824,6 +865,10 @@ public final class AppStateStore {
             self.readerFontScale = ReaderFontScale.fromStored(rawScale)
         }
 
+        if defaults.object(forKey: StorageKey.liveActivitiesEnabled) != nil {
+            self.liveActivitiesEnabled = defaults.bool(forKey: StorageKey.liveActivitiesEnabled)
+        }
+
         let savedChapter = defaults.integer(forKey: StorageKey.activeChapterId)
         if savedChapter >= 1 {
             self.activeChapterId = savedChapter
@@ -1017,7 +1062,13 @@ public final class AppStateStore {
     public func jumpToTypeclass(_ id: String) {
         typeclassSubmode = .graph
         selectedTypeclassId = id
+        typeclassFocusRequest = TypeclassFocusRequest(nodeId: id, openCanvas: true)
         activeMode = .typeclass
+    }
+
+    public func consumeTypeclassFocusRequest(id: UUID) {
+        guard typeclassFocusRequest?.id == id else { return }
+        typeclassFocusRequest = nil
     }
 
     public func jumpToTypedHole(_ id: String) {
@@ -1118,6 +1169,8 @@ public final class AppStateStore {
     public func triggerDailyLesson(
         preferredChapterId: Int? = nil,
         preferredCardId: String? = nil,
+        preferredStep: String? = nil,
+        openReviewDirectly: Bool = false,
         source: String = "widget"
     ) {
         let validatedChapterId: Int?
@@ -1136,12 +1189,32 @@ public final class AppStateStore {
             }
             return raw
         }()
-        if activeMode != .reader {
-            activeMode = .reader
-        }
+        let normalizedStep: String? = {
+            guard let raw = preferredStep?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                  !raw.isEmpty else {
+                return nil
+            }
+            return raw
+        }()
         dailySessionLaunchRequest = DailyLessonLaunchRequest(
             preferredChapterId: validatedChapterId,
             preferredCardId: normalizedCardId,
+            preferredStep: normalizedStep,
+            openReviewDirectly: openReviewDirectly,
+            source: source
+        )
+    }
+
+    public func triggerReviewSession(
+        preferredChapterId: Int? = nil,
+        preferredCardId: String? = nil,
+        source: String = "liveactivity"
+    ) {
+        triggerDailyLesson(
+            preferredChapterId: preferredChapterId,
+            preferredCardId: preferredCardId,
+            preferredStep: nil,
+            openReviewDirectly: true,
             source: source
         )
     }
@@ -1149,6 +1222,64 @@ public final class AppStateStore {
     public func consumeDailyLessonLaunchRequest(id: UUID) {
         guard dailySessionLaunchRequest?.id == id else { return }
         dailySessionLaunchRequest = nil
+    }
+
+    // MARK: - Typeclass Node Learning Progress Resolver (Single Primary State; Zero XP)
+
+    public func typeclassProgressState(
+        for node: TypeclassNode,
+        todayChapterId: Int,
+        todayNodeIds: Set<String>,
+        chapters: [Chapter],
+        typedHoles: [TypedHoleChallenge],
+        flashcards: [FlashcardItem]
+    ) -> TypeclassNodeProgressState {
+        // 1. Today's daily lesson chapter or explicitly mapped today nodes
+        if node.chapterId == todayChapterId || todayNodeIds.contains(node.id) {
+            return .todayRelevant
+        }
+
+        // 2. All related Typed Holes for this typeclass solved
+        let relatedHoles = typedHoles.filter {
+            $0.relatedTypeclass?.caseInsensitiveCompare(node.id) == .orderedSame
+        }
+        if !relatedHoles.isEmpty && relatedHoles.allSatisfy({ solvedTypedHoleIds.contains($0.id) }) {
+            return .holeSolved
+        }
+
+        // 3. Owning chapter completed or at least half of its sections completed
+        if completedChapterIds.contains(node.chapterId) {
+            return .chapterRead
+        }
+        if let chapter = chapters.first(where: { $0.id == node.chapterId }),
+           !chapter.sections.isEmpty,
+           completedSectionCount(for: node.chapterId, sectionIds: chapter.sections.map(\.id)) * 2 >= chapter.sections.count {
+            return .chapterRead
+        }
+
+        // 4. Due flashcards exist in this node's chapter
+        let chapterFlashcards = flashcards.filter { $0.chapterId == node.chapterId }
+        if dueFlashcardCount(in: chapterFlashcards) > 0 {
+            return .dueReview
+        }
+
+        // 5. Default untouched neutral state
+        return .notStarted
+    }
+
+    public func typeclassProgressSignature(
+        todayChapterId: Int,
+        todayNodeIds: Set<String>
+    ) -> String {
+        let sortedTodayNodes = todayNodeIds.sorted().joined(separator: ",")
+        let sortedChapters = completedChapterIds.sorted().map(String.init).joined(separator: ",")
+        let sortedSections = completedSectionKeys.sorted().joined(separator: ",")
+        let sortedHoles = solvedTypedHoleIds.sorted().joined(separator: ",")
+        let reviewDigest = flashcardReviewRecords
+            .sorted { $0.key < $1.key }
+            .map { "\($0.key)=\($0.value.dueDateKey):\($0.value.lastRemembered ? 1 : 0)" }
+            .joined(separator: ",")
+        return "t=\(todayChapterId)|tn=\(sortedTodayNodes)|ch=\(sortedChapters)|sc=\(completedSectionKeys.count):\(sortedSections)|h=\(sortedHoles)|fc=\(flashcardReviewRecords.count):\(reviewDigest)|d=\(Self.todayDateKey())"
     }
 
     // MARK: - Study Progress & Apple Books Reading Helpers
@@ -1814,6 +1945,31 @@ public final class AppStateStore {
         for (key, commit) in commits {
             saveGenerationByKey[key] = (saveGenerationByKey[key] ?? 0) &+ 1
             commit()
+        }
+    }
+
+    private func scheduleSaveBool(
+        _ value: Bool,
+        forKey key: String,
+        debounceMs: UInt64 = 180
+    ) {
+        pendingSaveTasks[key]?.cancel()
+        let generation = (saveGenerationByKey[key] ?? 0) &+ 1
+        saveGenerationByKey[key] = generation
+
+        let userDefaults = defaults
+        pendingSaveCommits[key] = {
+            userDefaults.set(value, forKey: key)
+        }
+
+        pendingSaveTasks[key] = Task(priority: .utility) { [weak self] in
+            if debounceMs > 0 {
+                try? await Task.sleep(nanoseconds: debounceMs * 1_000_000)
+            }
+            guard !Task.isCancelled, let self, self.saveGenerationByKey[key] == generation else { return }
+            userDefaults.set(value, forKey: key)
+            self.pendingSaveTasks.removeValue(forKey: key)
+            self.pendingSaveCommits.removeValue(forKey: key)
         }
     }
 

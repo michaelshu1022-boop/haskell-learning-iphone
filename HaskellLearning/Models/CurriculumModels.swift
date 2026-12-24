@@ -771,7 +771,64 @@ public enum PreparedTypedHoleBuilder {
     }
 }
 
-// MARK: - 4b. Precomputed Off-Main-Thread Typeclass DAG Layout Geometry
+// MARK: - 4b. Typeclass Progress State, Presentation Modes & Precomputed Layout Geometry
+
+/// Single-primary-state learning progress marker for Typeclass Graph nodes (Plan §2.7).
+/// Precedence: `todayRelevant` > `holeSolved` > `chapterRead` > `dueReview` > `notStarted`.
+public enum TypeclassNodeProgressState: String, CaseIterable, Hashable, Sendable {
+    case todayRelevant
+    case holeSolved
+    case chapterRead
+    case dueReview
+    case notStarted
+
+    public var accessibilityLabel: String {
+        switch self {
+        case .todayRelevant: return "今日相关"
+        case .holeSolved: return "已推导"
+        case .chapterRead: return "已读章节"
+        case .dueReview: return "待复习"
+        case .notStarted: return "未开始"
+        }
+    }
+}
+
+/// Presentation mode governing how `TypeclassLayoutEngine` lays out the graph for Regular vs. Compact viewports.
+public enum TypeclassCanvasPresentationMode: Equatable, Hashable, Sendable {
+    case regularAll
+    case regularCluster(String)
+    case compactCluster(clusterId: String, maxCanvasWidth: CGFloat)
+    case compactSpine(maxCanvasWidth: CGFloat)
+
+    /// Floors `maxCanvasWidth` into 8pt buckets (minimum 280pt) so cache lookups stay O(1)
+    /// across minor safe-area / rotation fluctuations while strictly never exceeding `maxCanvasWidth`.
+    public static func quantizedCompactWidth(_ width: CGFloat) -> Int {
+        let clamped = max(280, width.isFinite ? width : 378)
+        return max(280, Int(floor(clamped / 8.0)) * 8)
+    }
+
+    public var cacheKey: String {
+        switch self {
+        case .regularAll:
+            return "ALL"
+        case .regularCluster(let clusterId):
+            return clusterId
+        case .compactCluster(let clusterId, let maxCanvasWidth):
+            return "compact::cluster::\(clusterId)::w\(Self.quantizedCompactWidth(maxCanvasWidth))"
+        case .compactSpine(let maxCanvasWidth):
+            return "compact::spine::w\(Self.quantizedCompactWidth(maxCanvasWidth))"
+        }
+    }
+
+    public var isCompact: Bool {
+        switch self {
+        case .regularAll, .regularCluster:
+            return false
+        case .compactCluster, .compactSpine:
+            return true
+        }
+    }
+}
 
 public struct PrecomputedTypeclassCluster: Identifiable, Equatable, Sendable {
     public let cluster: TypeclassCluster
@@ -884,6 +941,18 @@ public struct PrecomputedTypeclassLayout: Equatable, Sendable {
 
 /// Pure, thread-safe Sugiyama DAG auto-layout engine executed once off-main-thread during repository load.
 public enum TypeclassLayoutEngine {
+    /// Canonical top-down effect spine node ordering for `.compactSpine` and `CurriculumRepository.effectSpineNodeIds()`.
+    public static let canonicalEffectSpineNodeIds: [String] = [
+        "Functor",
+        "Applicative",
+        "Alternative",
+        "Monad",
+        "MonadPlus",
+        "MonadFail",
+        "MonadIO",
+        "MonadTrans"
+    ]
+
     private static let nodeWidth: CGFloat = 156
     private static let nodeHeight: CGFloat = 56
     private static let hGap: CGFloat = 24
@@ -894,6 +963,333 @@ public enum TypeclassLayoutEngine {
     private static let clusterGapX: CGFloat = 38
     private static let clusterGapY: CGFloat = 38
     private static let outerMargin: CGFloat = 32
+
+    /// Unified entry point dispatching Regular modes directly to the preserved 28-node 5-cluster DAG
+    /// and Compact modes to `computeCompact(dataset:mode:)`.
+    public static func compute(
+        dataset: TypeclassGraphDataset,
+        mode: TypeclassCanvasPresentationMode
+    ) -> PrecomputedTypeclassLayout {
+        switch mode {
+        case .regularAll:
+            return compute(dataset: dataset, clusterFilter: "ALL")
+        case .regularCluster(let clusterId):
+            return compute(dataset: dataset, clusterFilter: clusterId)
+        case .compactCluster, .compactSpine:
+            return computeCompact(dataset: dataset, mode: mode)
+        }
+    }
+
+    /// Phone / narrow Split View layout engine guaranteeing `canvasSize.width <= maxCanvasWidth`,
+    /// at most 2 nodes per horizontal row, >= 44pt tap targets (`52pt` height), and intra-canvas edges only.
+    public static func computeCompact(
+        dataset: TypeclassGraphDataset,
+        mode: TypeclassCanvasPresentationMode
+    ) -> PrecomputedTypeclassLayout {
+        let visibleNodes: [TypeclassNode]
+        let clusterMeta: TypeclassCluster
+        let targetWidth: CGFloat
+        let isSpine: Bool
+
+        switch mode {
+        case .regularAll:
+            return compute(dataset: dataset, clusterFilter: "ALL")
+        case .regularCluster(let clusterId):
+            return compute(dataset: dataset, clusterFilter: clusterId)
+        case .compactCluster(let clusterId, let maxCanvasWidth):
+            visibleNodes = dataset.nodes.filter { $0.cluster == clusterId }
+            clusterMeta = dataset.clusters.first(where: { $0.id == clusterId })
+                ?? TypeclassCluster(id: clusterId, labelZh: clusterId, labelEn: clusterId)
+            targetWidth = CGFloat(TypeclassCanvasPresentationMode.quantizedCompactWidth(maxCanvasWidth))
+            isSpine = false
+        case .compactSpine(let maxCanvasWidth):
+            let byId = Dictionary(uniqueKeysWithValues: dataset.nodes.map { ($0.id, $0) })
+            let spineNodes = canonicalEffectSpineNodeIds.compactMap { byId[$0] }
+            visibleNodes = spineNodes.isEmpty
+                ? dataset.nodes.filter { $0.cluster == "container-effect" }
+                : spineNodes
+            clusterMeta = TypeclassCluster(
+                id: "effect-spine",
+                labelZh: "核心效应脊柱",
+                labelEn: "Effect Spine"
+            )
+            targetWidth = CGFloat(TypeclassCanvasPresentationMode.quantizedCompactWidth(maxCanvasWidth))
+            isSpine = true
+        }
+
+        guard !visibleNodes.isEmpty else { return .empty }
+
+        // Compact canvases render ONLY intra-canvas edges (cross-cluster links live in Specimen Sheet).
+        let visibleNodeIds = Set(visibleNodes.map(\.id))
+        let visibleEdges = dataset.edges.filter {
+            visibleNodeIds.contains($0.from) && visibleNodeIds.contains($0.to)
+        }
+
+        let compactOuterMargin: CGFloat = 12
+        let compactClusterPadX: CGFloat = targetWidth >= 340 ? 14 : 10
+        let compactClusterPadTop: CGFloat = 44
+        let compactClusterPadBottom: CGFloat = 16
+        let compactHGap: CGFloat = targetWidth >= 340 ? 16 : 12
+        let compactVGap: CGFloat = 44
+        let compactNodeHeight: CGFloat = 52
+
+        let maxTwoColNodeWidth = floor(
+            (targetWidth - compactOuterMargin * 2 - compactClusterPadX * 2 - compactHGap) / 2.0
+        )
+        let compactNodeWidth = min(148, max(108, maxTwoColNodeWidth))
+
+        let rows = buildCompactRows(
+            clusterId: clusterMeta.id,
+            isSpine: isSpine,
+            nodes: visibleNodes,
+            edges: visibleEdges
+        )
+
+        let maxCountInRow = min(2, max(1, rows.map(\.count).max() ?? 1))
+        let contentWidth = CGFloat(maxCountInRow) * compactNodeWidth + CGFloat(max(0, maxCountInRow - 1)) * compactHGap
+        let maxClusterWidth = targetWidth - compactOuterMargin * 2
+        let minHeaderWidth = min(maxClusterWidth, 220)
+        let clusterWidth = min(maxClusterWidth, max(contentWidth + compactClusterPadX * 2, minHeaderWidth))
+        let innerWidth = max(contentWidth, clusterWidth - compactClusterPadX * 2)
+
+        let contentHeight = CGFloat(rows.count) * compactNodeHeight + CGFloat(max(0, rows.count - 1)) * compactVGap
+        let clusterHeight = compactClusterPadTop + contentHeight + compactClusterPadBottom
+        let clusterRect = CGRect(
+            x: compactOuterMargin,
+            y: compactOuterMargin,
+            width: clusterWidth,
+            height: clusterHeight
+        )
+        let canvasSize = CGSize(
+            width: clusterWidth + compactOuterMargin * 2,
+            height: clusterHeight + compactOuterMargin * 2
+        )
+
+        var laidOutNodes: [PrecomputedTypeclassNode] = []
+        laidOutNodes.reserveCapacity(visibleNodes.count)
+        var nodesById: [String: PrecomputedTypeclassNode] = [:]
+        nodesById.reserveCapacity(visibleNodes.count)
+
+        for (rowIdx, row) in rows.enumerated() {
+            let y = clusterRect.minY + compactClusterPadTop + CGFloat(rowIdx) * (compactNodeHeight + compactVGap)
+            let rowWidth = CGFloat(row.count) * compactNodeWidth + CGFloat(max(0, row.count - 1)) * compactHGap
+            let startX = clusterRect.minX + compactClusterPadX + (innerWidth - rowWidth) * 0.5
+
+            for (colIdx, node) in row.enumerated() {
+                let x = startX + CGFloat(colIdx) * (compactNodeWidth + compactHGap)
+                let rect = CGRect(x: x, y: y, width: compactNodeWidth, height: compactNodeHeight)
+                let norm = CGPoint(
+                    x: min(max(rect.midX / canvasSize.width, 0.05), 0.95),
+                    y: min(max(rect.midY / canvasSize.height, 0.05), 0.95)
+                )
+                let laid = PrecomputedTypeclassNode(
+                    node: node,
+                    rect: rect,
+                    layer: rowIdx,
+                    normalizedCenter: norm
+                )
+                laidOutNodes.append(laid)
+                nodesById[laid.id] = laid
+            }
+        }
+
+        let laidOutEdges = routeEdges(
+            edges: visibleEdges,
+            nodesById: nodesById,
+            allNodes: laidOutNodes,
+            compactCanvasBounds: CGRect(origin: .zero, size: canvasSize)
+        )
+
+        return PrecomputedTypeclassLayout(
+            layoutKey: "\(mode.cacheKey)::\(laidOutNodes.count)::\(laidOutEdges.count)",
+            canvasSize: canvasSize,
+            clusters: [PrecomputedTypeclassCluster(cluster: clusterMeta, rect: clusterRect)],
+            nodes: laidOutNodes,
+            nodesById: nodesById,
+            edges: laidOutEdges
+        )
+    }
+
+    private static func buildCompactRows(
+        clusterId: String,
+        isSpine: Bool,
+        nodes: [TypeclassNode],
+        edges: [TypeclassEdge]
+    ) -> [[TypeclassNode]] {
+        let curatedTemplate: [[String]]? = {
+            if isSpine {
+                return [
+                    ["Functor"],
+                    ["Applicative"],
+                    ["Alternative", "Monad"],
+                    ["MonadPlus", "MonadFail"],
+                    ["MonadTrans", "MonadIO"]
+                ]
+            }
+            switch clusterId {
+            case "container-effect":
+                return [
+                    ["Functor"],
+                    ["Applicative"],
+                    ["Alternative", "Monad"],
+                    ["MonadPlus", "MonadFail"],
+                    ["MonadFix"]
+                ]
+            case "value-algebra":
+                return [
+                    ["Eq", "Semigroup"],
+                    ["Ord", "Monoid"],
+                    ["Show"]
+                ]
+            case "traversal-dual":
+                return [
+                    ["Foldable", "Bifunctor"],
+                    ["Traversable", "Bifoldable"],
+                    ["Bitraversable", "Contravariant"]
+                ]
+            case "mtl-effects":
+                return [
+                    ["MonadTrans", "MonadIO"],
+                    ["MonadReader", "MonadState"],
+                    ["MonadWriter", "MonadError"]
+                ]
+            case "generalised-morphism":
+                return [
+                    ["Category", "Profunctor"],
+                    ["Arrow", "Comonad"]
+                ]
+            default:
+                return nil
+            }
+        }()
+
+        if let template = curatedTemplate {
+            let nodesById = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
+            var rows: [[TypeclassNode]] = []
+            var placedIds: Set<String> = []
+            for templateRow in template {
+                let resolved = templateRow.compactMap { nid -> TypeclassNode? in
+                    guard let node = nodesById[nid], placedIds.insert(nid).inserted else { return nil }
+                    return node
+                }
+                if !resolved.isEmpty {
+                    rows.append(resolved)
+                }
+            }
+            let remaining = nodes.filter { !placedIds.contains($0.id) }
+            if !remaining.isEmpty {
+                rows.append(contentsOf: foldTopologicalRowsMaxTwo(nodes: remaining, edges: edges))
+            }
+            return rows
+        }
+
+        return foldTopologicalRowsMaxTwo(nodes: nodes, edges: edges)
+    }
+
+    private static func foldTopologicalRowsMaxTwo(
+        nodes: [TypeclassNode],
+        edges: [TypeclassEdge]
+    ) -> [[TypeclassNode]] {
+        guard !nodes.isEmpty else { return [] }
+
+        let nodeIds = Set(nodes.map(\.id))
+        let indexById = Dictionary(uniqueKeysWithValues: nodes.enumerated().map { ($0.element.id, $0.offset) })
+        var parents: [String: [String]] = [:]
+        var children: [String: [String]] = [:]
+        var inDegree: [String: Int] = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, 0) })
+        var incidentIds: Set<String> = []
+
+        for edge in edges {
+            guard nodeIds.contains(edge.from), nodeIds.contains(edge.to), edge.from != edge.to else {
+                continue
+            }
+            incidentIds.insert(edge.from)
+            incidentIds.insert(edge.to)
+            if edge.relation == "superclass" {
+                children[edge.from, default: []].append(edge.to)
+                parents[edge.to, default: []].append(edge.from)
+                inDegree[edge.to, default: 0] += 1
+            }
+        }
+
+        var layerOf: [String: Int] = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, 0) })
+        var queue = nodes.filter { (inDegree[$0.id] ?? 0) == 0 }.map(\.id)
+
+        while !queue.isEmpty {
+            let u = queue.removeFirst()
+            let uLayer = layerOf[u] ?? 0
+            for v in children[u] ?? [] {
+                layerOf[v] = max(layerOf[v] ?? 0, uLayer + 1)
+                let nextDeg = (inDegree[v] ?? 1) - 1
+                inDegree[v] = nextDeg
+                if nextDeg == 0 {
+                    queue.append(v)
+                }
+            }
+        }
+
+        let maxLayer = layerOf.values.max() ?? 0
+        var layers: [[TypeclassNode]] = Array(repeating: [], count: maxLayer + 1)
+        for node in nodes {
+            layers[layerOf[node.id] ?? 0].append(node)
+        }
+
+        // Keep connected roots together on Row 0 when Layer 0 overflows 2 nodes, deferring isolated nodes cleanly.
+        var trailingIsolated: [TypeclassNode] = []
+        if !layers.isEmpty && layers[0].count > 2 {
+            let connected = layers[0].filter { incidentIds.contains($0.id) }
+            let isolated = layers[0].filter { !incidentIds.contains($0.id) }
+            if !connected.isEmpty && !isolated.isEmpty {
+                layers[0] = connected
+                trailingIsolated = isolated
+            }
+        }
+
+        if layers.count > 1 {
+            var orderIndex: [String: CGFloat] = [:]
+            func refreshIndices() {
+                for row in layers {
+                    for (idx, n) in row.enumerated() {
+                        orderIndex[n.id] = CGFloat(idx)
+                    }
+                }
+            }
+            refreshIndices()
+
+            for _ in 0..<2 {
+                for l in 1..<layers.count {
+                    layers[l].sort { a, b in
+                        let pa = parents[a.id] ?? []
+                        let pb = parents[b.id] ?? []
+                        let ba = pa.isEmpty ? (orderIndex[a.id] ?? 0) : pa.compactMap { orderIndex[$0] }.reduce(0, +) / CGFloat(pa.count)
+                        let bb = pb.isEmpty ? (orderIndex[b.id] ?? 0) : pb.compactMap { orderIndex[$0] }.reduce(0, +) / CGFloat(pb.count)
+                        if abs(ba - bb) > 0.01 { return ba < bb }
+                        return (indexById[a.id] ?? 0) < (indexById[b.id] ?? 0)
+                    }
+                    refreshIndices()
+                }
+            }
+        }
+
+        var folded: [[TypeclassNode]] = []
+        for layer in layers where !layer.isEmpty {
+            var idx = 0
+            while idx < layer.count {
+                let end = min(idx + 2, layer.count)
+                folded.append(Array(layer[idx..<end]))
+                idx = end
+            }
+        }
+        if !trailingIsolated.isEmpty {
+            var idx = 0
+            while idx < trailingIsolated.count {
+                let end = min(idx + 2, trailingIsolated.count)
+                folded.append(Array(trailingIsolated[idx..<end]))
+                idx = end
+            }
+        }
+        return folded
+    }
 
     public static func compute(
         dataset: TypeclassGraphDataset,
@@ -1251,7 +1647,8 @@ public enum TypeclassLayoutEngine {
     private static func routeEdges(
         edges: [TypeclassEdge],
         nodesById: [String: PrecomputedTypeclassNode],
-        allNodes: [PrecomputedTypeclassNode]
+        allNodes: [PrecomputedTypeclassNode],
+        compactCanvasBounds: CGRect? = nil
     ) -> [PrecomputedTypeclassEdge] {
         var edgeSides: [String: (fromSide: PortSide, toSide: PortSide)] = [:]
         var portBuckets: [PortKey: [(edgeId: String, sortCoord: CGFloat)]] = [:]
@@ -1326,7 +1723,9 @@ public enum TypeclassLayoutEngine {
             let end = portPoint(on: dst.rect, side: sides.toSide, fraction: fracs.toFrac)
 
             let dist = hypot(end.x - start.x, end.y - start.y)
-            let handle = min(max(dist * 0.35, 34), 130)
+            let handle: CGFloat = compactCanvasBounds == nil
+                ? min(max(dist * 0.35, 34), 130)
+                : min(max(dist * 0.32, 22), 72)
 
             var c1 = offsetPoint(start, along: sides.fromSide, distance: handle)
             var c2 = offsetPoint(end, along: sides.toSide, distance: handle)
@@ -1337,7 +1736,8 @@ public enum TypeclassLayoutEngine {
                 c1: c1,
                 c2: c2,
                 end: end,
-                obstacles: obstacles
+                obstacles: obstacles,
+                compactCanvasBounds: compactCanvasBounds
             )
             c1 = clearance.c1
             c2 = clearance.c2
@@ -1354,7 +1754,8 @@ public enum TypeclassLayoutEngine {
                     c2: c2,
                     end: end,
                     allNodes: allNodes,
-                    placedLabels: &placedLabelRects
+                    placedLabels: &placedLabelRects,
+                    compactCanvasBounds: compactCanvasBounds
                 )
             }
 
@@ -1413,8 +1814,21 @@ public enum TypeclassLayoutEngine {
         c1: CGPoint,
         c2: CGPoint,
         end: CGPoint,
-        obstacles: [PrecomputedTypeclassNode]
+        obstacles: [PrecomputedTypeclassNode],
+        compactCanvasBounds: CGRect? = nil
     ) -> (c1: CGPoint, c2: CGPoint) {
+        func clampPoint(_ pt: CGPoint) -> CGPoint {
+            guard let bounds = compactCanvasBounds else { return pt }
+            let inset: CGFloat = 6
+            return CGPoint(
+                x: min(max(pt.x, bounds.minX + inset), bounds.maxX - inset),
+                y: min(max(pt.y, bounds.minY + inset), bounds.maxY - inset)
+            )
+        }
+
+        let base1 = clampPoint(c1)
+        let base2 = clampPoint(c2)
+
         func hitCount(_ a: CGPoint, _ b: CGPoint) -> Int {
             var hits = 0
             for step in 1...7 {
@@ -1428,8 +1842,8 @@ public enum TypeclassLayoutEngine {
             return hits
         }
 
-        if hitCount(c1, c2) == 0 {
-            return (c1, c2)
+        if hitCount(base1, base2) == 0 {
+            return (base1, base2)
         }
 
         let dx = end.x - start.x
@@ -1438,15 +1852,19 @@ public enum TypeclassLayoutEngine {
         let nx = -dy / len
         let ny = dx / len
 
-        var best = (c1, c2)
-        var bestHits = hitCount(c1, c2)
+        var best = (base1, base2)
+        var bestHits = hitCount(base1, base2)
 
-        for mag in [CGFloat(50), 90, 140] {
+        let magnitudes: [CGFloat] = compactCanvasBounds == nil
+            ? [50, 90, 140]
+            : [28, 52, 82, 114]
+
+        for mag in magnitudes {
             for sign in [CGFloat(1), -1] {
                 let shiftX = nx * mag * sign
                 let shiftY = ny * mag * sign
-                let cand1 = CGPoint(x: c1.x + shiftX, y: c1.y + shiftY)
-                let cand2 = CGPoint(x: c2.x + shiftX, y: c2.y + shiftY)
+                let cand1 = clampPoint(CGPoint(x: base1.x + shiftX, y: base1.y + shiftY))
+                let cand2 = clampPoint(CGPoint(x: base2.x + shiftX, y: base2.y + shiftY))
                 let h = hitCount(cand1, cand2)
                 if h < bestHits {
                     bestHits = h
@@ -1465,7 +1883,8 @@ public enum TypeclassLayoutEngine {
         c2: CGPoint,
         end: CGPoint,
         allNodes: [PrecomputedTypeclassNode],
-        placedLabels: inout [CGRect]
+        placedLabels: inout [CGRect],
+        compactCanvasBounds: CGRect? = nil
     ) -> CGPoint {
         let estW = max(56, CGFloat(label.count) * 11.0 + 16)
         let estH: CGFloat = 21
@@ -1478,11 +1897,16 @@ public enum TypeclassLayoutEngine {
         let nx = -dy / len
         let ny = dx / len
 
+        let safeBounds = compactCanvasBounds?.insetBy(dx: 6, dy: 6)
+
         for t in candidateTs {
             let base = cubicPoint(start: start, c1: c1, c2: c2, end: end, t: t)
             for off in normalOffsets {
                 let pt = CGPoint(x: base.x + nx * off, y: base.y + ny * off)
                 let rect = CGRect(x: pt.x - estW * 0.5, y: pt.y - estH * 0.5, width: estW, height: estH)
+                if let safeBounds, !safeBounds.contains(rect) {
+                    continue
+                }
                 let hitsNode = allNodes.contains { $0.rect.insetBy(dx: -6, dy: -6).intersects(rect) }
                 let hitsLabel = placedLabels.contains { $0.insetBy(dx: -4, dy: -4).intersects(rect) }
                 if !hitsNode && !hitsLabel {
@@ -1492,7 +1916,17 @@ public enum TypeclassLayoutEngine {
             }
         }
 
-        let fallback = cubicPoint(start: start, c1: c1, c2: c2, end: end, t: 0.5)
+        var fallback = cubicPoint(start: start, c1: c1, c2: c2, end: end, t: 0.5)
+        if let safeBounds {
+            let minX = min(safeBounds.midX, safeBounds.minX + estW * 0.5)
+            let maxX = max(safeBounds.midX, safeBounds.maxX - estW * 0.5)
+            let minY = min(safeBounds.midY, safeBounds.minY + estH * 0.5)
+            let maxY = max(safeBounds.midY, safeBounds.maxY - estH * 0.5)
+            fallback = CGPoint(
+                x: min(max(fallback.x, minX), maxX),
+                y: min(max(fallback.y, minY), maxY)
+            )
+        }
         placedLabels.append(CGRect(x: fallback.x - estW * 0.5, y: fallback.y - estH * 0.5, width: estW, height: estH))
         return fallback
     }

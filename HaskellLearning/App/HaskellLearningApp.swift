@@ -87,6 +87,7 @@ struct HaskellLearningApp: App {
                 clampedChapter = nil
             }
             let cardId = queryValue("card", "flashcard")
+            let step = queryValue("step")
             let source = queryValue("source") ?? "widget"
             if !repository.isCoreLoaded {
                 Task { @MainActor in
@@ -95,6 +96,31 @@ struct HaskellLearningApp: App {
             }
             performInstant {
                 store.triggerDailyLesson(
+                    preferredChapterId: clampedChapter,
+                    preferredCardId: cardId,
+                    preferredStep: step,
+                    source: source
+                )
+            }
+
+        case "review":
+            let rawChapterId = queryValue("chapter", "id") ?? args.first
+            let clampedChapter: Int?
+            if let rawChapterId, let parsedChapterId = Int(rawChapterId) {
+                let maxId = max(repository.chapters.last?.id ?? 20, 20)
+                clampedChapter = min(max(parsedChapterId, 1), maxId)
+            } else {
+                clampedChapter = nil
+            }
+            let cardId = queryValue("card", "flashcard")
+            let source = queryValue("source") ?? "liveactivity"
+            if !repository.isCoreLoaded {
+                Task { @MainActor in
+                    await repository.loadCoreDatasetsIfNeeded()
+                }
+            }
+            performInstant {
+                store.triggerReviewSession(
                     preferredChapterId: clampedChapter,
                     preferredCardId: cardId,
                     source: source
@@ -335,6 +361,10 @@ private struct EditorialSceneContainer<Content: View>: View {
             .tint(EditorialAdaptiveColors.accent)
             .modifier(ScenePreferredColorSchemeModifier(store: store))
             .task {
+                StudySessionActivityController.shared.cleanupStaleOrExpiredActivities()
+                if !store.liveActivitiesEnabled {
+                    StudySessionActivityController.shared.endAllActivities(immediate: true)
+                }
                 await repository.loadCoreDatasetsIfNeeded()
                 if store.activeMode != .reader {
                     await repository.ensureCoreSecondaryLoaded()
@@ -346,7 +376,12 @@ private struct EditorialSceneContainer<Content: View>: View {
                 #endif
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active {
+                if phase == .active {
+                    StudySessionActivityController.shared.cleanupStaleOrExpiredActivities()
+                    if !store.liveActivitiesEnabled {
+                        StudySessionActivityController.shared.endAllActivities(immediate: true)
+                    }
+                } else {
                     store.flushPendingSaves()
                 }
             }
