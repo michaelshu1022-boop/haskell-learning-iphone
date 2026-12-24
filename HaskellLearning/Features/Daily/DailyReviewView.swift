@@ -1,0 +1,1737 @@
+import Foundation
+import SwiftUI
+
+// MARK: - Review Mode & Session Models
+
+private enum DailyReviewTab: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case flashcards
+    case checkpoints
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .flashcards: return "到期闪卡"
+        case .checkpoints: return "待巩固检查点"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .flashcards: return "rectangle.on.rectangle.angled"
+        case .checkpoints: return "checkmark.shield"
+        }
+    }
+}
+
+private struct ReviewFlashcardEntry: Identifiable, Hashable, Sendable {
+    let instanceId: UUID
+    let card: FlashcardItem
+    let isRequeuedPass: Bool
+
+    var id: UUID { instanceId }
+
+    init(
+        instanceId: UUID = UUID(),
+        card: FlashcardItem,
+        isRequeuedPass: Bool = false
+    ) {
+        self.instanceId = instanceId
+        self.card = card
+        self.isRequeuedPass = isRequeuedPass
+    }
+}
+
+private struct ReviewCheckpointEntry: Identifiable, Hashable, Sendable {
+    let id: String
+    let chapterId: Int
+    let chapterNumber: String
+    let chapterTitle: String
+    let stageLabel: String
+    let quiz: QuizQuestion
+    let isUnmasteredMistake: Bool
+    let isUnsolved: Bool
+
+    init(
+        chapter: Chapter,
+        quiz: QuizQuestion,
+        isUnmasteredMistake: Bool,
+        isUnsolved: Bool
+    ) {
+        self.id = quiz.id
+        self.chapterId = chapter.id
+        self.chapterNumber = chapter.formattedNumber
+        self.chapterTitle = chapter.title
+        self.stageLabel = chapter.stageLabel
+        self.quiz = quiz
+        self.isUnmasteredMistake = isUnmasteredMistake
+        self.isUnsolved = isUnsolved
+    }
+}
+
+// MARK: - Daily Review View (Spaced Flashcards + Unmastered Checkpoints)
+
+public struct DailyReviewView: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.dismiss) private var dismiss
+
+    public let preferredChapterId: Int?
+    public let preferredCardId: String?
+    public let onOpenChapterInReader: ((Int) -> Void)?
+    public let onDismiss: (() -> Void)?
+
+    // Active mode & hydration state
+    @State private var activeTab: DailyReviewTab = .flashcards
+    @State private var didInitializeQueues: Bool = false
+
+    // Flashcard session state
+    @State private var flashcardQueue: [ReviewFlashcardEntry] = []
+    @State private var flashcardIndex: Int = 0
+    @State private var isCardFlipped: Bool = false
+    @State private var showPromptReferenceOnBack: Bool = false
+    @State private var reviewedCardIds: Set<String> = []
+    @State private var rememberedCardIds: Set<String> = []
+    @State private var requeuedCardIds: Set<String> = []
+    @State private var needsReinforceCardIds: Set<String> = []
+    @State private var isFlashcardSessionFinished: Bool = false
+
+    // Checkpoint retry session state
+    @State private var checkpointQueue: [ReviewCheckpointEntry] = []
+    @State private var checkpointIndex: Int = 0
+    @State private var selectedOptionIndex: Int? = nil
+    @State private var wrongAttemptedIndices: Set<Int> = []
+    @State private var isCurrentCheckpointSolved: Bool = false
+    @State private var solvedCheckpointIdsInSession: Set<String> = []
+    @State private var checkpointWrongShakeCount: CGFloat = 0
+    @State private var isCheckpointSessionFinished: Bool = false
+
+    // Celebration overlay state
+    @State private var celebrationPresented: Bool = false
+    @State private var celebrationKind: StudioCelebrationKind = .verification
+    @State private var celebrationTitle: String = ""
+    @State private var celebrationSubtitle: String? = nil
+
+    private static let optionLabels: [String] = ["A", "B", "C", "D", "E", "F"]
+
+    public init(
+        preferredChapterId: Int? = nil,
+        preferredCardId: String? = nil,
+        onOpenChapterInReader: ((Int) -> Void)? = nil,
+        onDismiss: (() -> Void)? = nil
+    ) {
+        self.preferredChapterId = preferredChapterId
+        self.preferredCardId = preferredCardId
+        self.onOpenChapterInReader = onOpenChapterInReader
+        self.onDismiss = onDismiss
+    }
+
+    private var dailyPrimaryInk: Color {
+        Color(hex: 0x3A2400)
+    }
+
+    private var normalizedPreferredCardId: String? {
+        guard let raw = preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            return nil
+        }
+        return raw
+    }
+
+    private var currentFlashcardEntry: ReviewFlashcardEntry? {
+        guard !isFlashcardSessionFinished, flashcardQueue.indices.contains(flashcardIndex) else {
+            return nil
+        }
+        return flashcardQueue[flashcardIndex]
+    }
+
+    private var currentCheckpointEntry: ReviewCheckpointEntry? {
+        guard !isCheckpointSessionFinished, checkpointQueue.indices.contains(checkpointIndex) else {
+            return nil
+        }
+        return checkpointQueue[checkpointIndex]
+    }
+
+    private var shouldShowModeStrip: Bool {
+        !flashcardQueue.isEmpty && !checkpointQueue.isEmpty
+    }
+
+    private var headerProgressText: String {
+        switch activeTab {
+        case .flashcards:
+            guard !flashcardQueue.isEmpty else { return "0 / 0" }
+            if isFlashcardSessionFinished {
+                return "\(flashcardQueue.count) / \(flashcardQueue.count)"
+            }
+            return "\(min(flashcardIndex + 1, flashcardQueue.count)) / \(flashcardQueue.count)"
+        case .checkpoints:
+            guard !checkpointQueue.isEmpty else { return "0 / 0" }
+            if isCheckpointSessionFinished {
+                return "\(checkpointQueue.count) / \(checkpointQueue.count)"
+            }
+            return "\(min(checkpointIndex + 1, checkpointQueue.count)) / \(checkpointQueue.count)"
+        }
+    }
+
+    private var isActiveTabCompleted: Bool {
+        switch activeTab {
+        case .flashcards:
+            return isFlashcardSessionFinished || flashcardQueue.isEmpty
+        case .checkpoints:
+            return isCheckpointSessionFinished || checkpointQueue.isEmpty
+        }
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            topNavigationHeader
+
+            if shouldShowModeStrip {
+                modeStripBar
+            }
+
+            HairlineDivider()
+
+            Group {
+                if !repository.isCoreLoaded && !didInitializeQueues {
+                    loadingPlaceholder
+                } else {
+                    switch activeTab {
+                    case .flashcards:
+                        flashcardsTabBody
+                    case .checkpoints:
+                        checkpointsTabBody
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(palette.canvas.ignoresSafeArea())
+        .studioCelebrationOverlay(
+            isPresented: $celebrationPresented,
+            kind: celebrationKind,
+            title: celebrationTitle,
+            subtitle: celebrationSubtitle
+        )
+        .task {
+            if !repository.isCoreLoaded {
+                await repository.loadCoreDatasetsIfNeeded()
+            }
+            initializeQueuesIfNeeded(force: false)
+        }
+        .onAppear {
+            if repository.isCoreLoaded {
+                initializeQueuesIfNeeded(force: false)
+            }
+        }
+        .onChange(of: repository.isCoreLoaded) { _, loaded in
+            if loaded {
+                initializeQueuesIfNeeded(force: false)
+            }
+        }
+        .onChange(of: preferredCardId) { _, _ in
+            if repository.isCoreLoaded {
+                initializeQueuesIfNeeded(force: true)
+            }
+        }
+    }
+
+    // MARK: - Top Navigation Header & Mode Strip
+
+    private var topNavigationHeader: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 10) {
+                DuolingoTactileIconView(
+                    kind: activeTab == .flashcards ? .daily : .reduction,
+                    isActive: true,
+                    isDark: palette.isDark,
+                    size: 30
+                )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("概念复习")
+                        .font(
+                            EditorialFonts.scaled(
+                                18,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .heavy),
+                                design: .serif,
+                                scale: fontScale
+                            )
+                        )
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+
+                    Text(activeTab == .flashcards ? "间隔重复闪卡" : "检查点错题巩固")
+                        .font(EditorialFonts.scaled(11.5, weight: .medium, scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Text(headerProgressText)
+                .font(EditorialFonts.scaledCode(12.5, weight: .bold, scale: fontScale).monospacedDigit())
+                .foregroundStyle(isActiveTabCompleted ? palette.verified : palette.accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isActiveTabCompleted ? palette.verifiedTint : palette.accentTint)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            (isActiveTabCompleted ? palette.verified : palette.accent).opacity(0.28),
+                            lineWidth: 0.75
+                        )
+                )
+                .contentTransition(.numericText())
+                .accessibilityLabel("复习进度 \(headerProgressText)")
+                .accessibilityIdentifier("dailyReviewProgressPill")
+
+            Button {
+                StudioHaptics.selection()
+                handleDismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(palette.secondaryInk)
+                    .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                    .background(
+                        Circle()
+                            .fill(palette.folio)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(palette.hairline, lineWidth: 0.75)
+                            )
+                    )
+                    .contentShape(Circle())
+            }
+            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.92, pressedOpacity: 0.76))
+            .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+            .accessibilityLabel("关闭概念复习")
+            .accessibilityIdentifier("dailyReviewCloseButton")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(palette.elevatedSurface)
+    }
+
+    private var modeStripBar: some View {
+        HStack {
+            StudioLiquidSegmentedControl(
+                options: DailyReviewTab.allCases,
+                selection: activeTab,
+                style: .fullWidth,
+                accessibilityTitle: "概念复习模式",
+                title: { $0.title },
+                systemImage: { $0.systemImage },
+                badge: { tabBadgeText(for: $0) },
+                accessibilityId: { "dailyReviewMode-\($0.rawValue)" }
+            ) { nextTab in
+                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                    activeTab = nextTab
+                }
+            }
+            .frame(maxWidth: EditorialMetrics.proseFocusedWidth)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+        .background(palette.elevatedSurface)
+    }
+
+    private func tabBadgeText(for tab: DailyReviewTab) -> String? {
+        switch tab {
+        case .flashcards:
+            let remaining = isFlashcardSessionFinished ? 0 : max(flashcardQueue.count - flashcardIndex, 0)
+            return remaining > 0 ? "\(remaining)" : "完成"
+        case .checkpoints:
+            let remaining = isCheckpointSessionFinished ? 0 : max(checkpointQueue.count - checkpointIndex, 0)
+            return remaining > 0 ? "\(remaining)" : "完成"
+        }
+    }
+
+    private var loadingPlaceholder: some View {
+        EditorialLottieLoadingView(
+            title: "正在整理复习队列…",
+            subtitle: "按到期闪卡与薄弱检查点编排本轮复习",
+            glyphSize: 78
+        )
+    }
+
+    // MARK: - Tab 1: Spaced Flashcard Interactive Flip Flow
+
+    @ViewBuilder
+    private var flashcardsTabBody: some View {
+        if let entry = currentFlashcardEntry {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        flashcardProgressTrack
+
+                        flashcardFolioCard(entry: entry)
+                            .id(entry.instanceId)
+
+                        if isCardFlipped {
+                            flashcardReaderLinkRow(chapterId: entry.card.chapterId)
+                        }
+                    }
+                    .frame(maxWidth: EditorialMetrics.proseFocusedWidth, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
+                }
+
+                flashcardBottomFooter(entry: entry)
+            }
+        } else {
+            completionSummaryView(completedTab: .flashcards)
+        }
+    }
+
+    private var flashcardProgressTrack: some View {
+        let total = max(flashcardQueue.count, 1)
+        let ratio = min(max(Double(flashcardIndex) / Double(total), 0.0), 1.0)
+
+        return VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
+
+                    Capsule(style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    DuolingoTactileIconKind.daily.faceColor,
+                                    DuolingoTactileIconKind.reduction.faceColor
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(proxy.size.width * ratio, flashcardIndex > 0 ? 12 : 0))
+                        .animation(
+                            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                            value: flashcardIndex
+                        )
+                }
+            }
+            .frame(height: 6)
+            .accessibilityHidden(true)
+
+            HStack(spacing: 8) {
+                Text("本轮已掌握 \(rememberedCardIds.count) 张")
+                    .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
+                    .foregroundStyle(palette.secondaryInk)
+
+                Spacer(minLength: 4)
+
+                if !needsReinforceCardIds.isEmpty {
+                    Text("待再巩固 \(needsReinforceCardIds.count)")
+                        .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
+                        .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
+                }
+            }
+        }
+    }
+
+    private func flashcardFolioCard(entry: ReviewFlashcardEntry) -> some View {
+        let card = entry.card
+        let isFromWidget = normalizedPreferredCardId.map {
+            card.id.caseInsensitiveCompare($0) == .orderedSame
+        } ?? false
+        let existingRecord = store.flashcardReviewRecords[card.id]
+        let cardBevel: Color = isCardFlipped
+            ? palette.verified.opacity(palette.isDark ? 0.34 : 0.22)
+            : DuolingoTactileIconKind.daily.lipColor.opacity(palette.isDark ? 0.34 : 0.24)
+
+        return VStack(alignment: .leading, spacing: 16) {
+            // Card top metadata strip
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text("第 \(String(format: "%02d", card.chapterId)) 章 · \(card.stageLabel)")
+                        .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
+                        .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
+                        )
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    Text(card.category)
+                        .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.linen)
+                        )
+                        .lineLimit(1)
+                }
+
+                if isFromWidget || entry.isRequeuedPass || existingRecord != nil {
+                    HStack(spacing: 8) {
+                        if isFromWidget {
+                            HStack(spacing: 4) {
+                                Image(systemName: "square.grid.2x2.fill")
+                                    .font(.caption2.weight(.bold))
+                                    .accessibilityHidden(true)
+                                Text("来自桌面小组件")
+                                    .font(EditorialFonts.scaled(11, weight: .bold, scale: fontScale))
+                            }
+                            .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark))
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(
+                                        DuolingoTactileIconKind.daily.lipColor.opacity(0.32),
+                                        lineWidth: 0.75
+                                    )
+                            )
+                            .accessibilityIdentifier("dailyReviewWidgetSourcePill")
+                        }
+
+                        if entry.isRequeuedPass {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.caption2.weight(.bold))
+                                    .accessibilityHidden(true)
+                                Text("本轮再巩固")
+                                    .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                            }
+                            .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(DuolingoTactileIconKind.workshop.tintFill(isDark: palette.isDark))
+                            )
+                        }
+
+                        if let record = existingRecord, record.reviewCount > 0 {
+                            Text("已复习 \(record.reviewCount) 次 · 间隔 \(record.intervalDays) 天")
+                                .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(palette.mutedInk)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+            }
+
+            // Card Title
+            Text(card.frontTitle)
+                .font(
+                    EditorialFonts.scaled(
+                        21,
+                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .heavy),
+                        design: .serif,
+                        scale: fontScale
+                    )
+                )
+                .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !isCardFlipped {
+                flashcardFrontFace(card: card)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .opacity.combined(with: .scale(scale: 0.985))
+                    )
+            } else {
+                flashcardBackFace(card: card)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .opacity.combined(with: .move(edge: .bottom))
+                    )
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .craftTactileCard(
+            palette: palette,
+            cornerRadius: StudioRadius.lg,
+            bevelColor: cardBevel
+        )
+        .animation(
+            EditorialMotion.resolve(EditorialMotion.cardFlip, reduceMotion: reduceMotion),
+            value: isCardFlipped
+        )
+    }
+
+    private func flashcardFrontFace(card: FlashcardItem) -> some View {
+        let trimmedFrontCode = card.frontCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        return VStack(alignment: .leading, spacing: 14) {
+            EditorialInlineText(
+                card.frontPrompt,
+                font: EditorialFonts.readerBody(scale: fontScale),
+                color: palette.ink,
+                codePointSize: fontScale.codePointSize,
+                lineSpacing: fontScale.lineSpacing * 0.72
+            )
+
+            if !trimmedFrontCode.isEmpty {
+                CodePlateView(
+                    code: trimmedFrontCode,
+                    languageLabel: "Haskell",
+                    showLineNumbers: false
+                )
+            }
+
+            HStack(spacing: 6) {
+                Image(systemName: "hand.tap")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.mutedInk)
+                    .accessibilityHidden(true)
+                Text("先在心中回忆推导，再点击下方按钮翻转核对解析")
+                    .font(EditorialFonts.scaled(12.5, scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private func flashcardBackFace(card: FlashcardItem) -> some View {
+        let trimmedBackCode = card.backCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let trimmedIntuition = card.intuitionNote.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return VStack(alignment: .leading, spacing: 14) {
+            // Compact toggle to glance back at the original prompt if desired
+            Button {
+                StudioHaptics.selection()
+                EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                    showPromptReferenceOnBack.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "text.bubble")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.secondaryInk)
+                        .accessibilityHidden(true)
+                    Text(showPromptReferenceOnBack ? "收起题面" : "回顾题面")
+                        .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                    EditorialDisclosureChevron(isExpanded: showPromptReferenceOnBack, tint: palette.secondaryInk)
+                    Spacer(minLength: 0)
+                    Text("背面解析")
+                        .font(EditorialFonts.scaledCode(11, weight: .bold, scale: fontScale))
+                        .foregroundStyle(palette.verified)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.verifiedTint)
+                        )
+                }
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showPromptReferenceOnBack {
+                EditorialInlineText(
+                    card.frontPrompt,
+                    font: EditorialFonts.scaled(14, scale: fontScale),
+                    color: palette.secondaryInk,
+                    codePointSize: 13,
+                    lineSpacing: 3.5
+                )
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .fill(palette.canvas)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                )
+            }
+
+            HairlineDivider()
+
+            EditorialInlineText(
+                card.backAnswer,
+                font: EditorialFonts.readerBody(scale: fontScale),
+                color: palette.ink,
+                codePointSize: fontScale.codePointSize,
+                lineSpacing: fontScale.lineSpacing * 0.72
+            )
+
+            if !trimmedBackCode.isEmpty {
+                CodePlateView(
+                    title: "Haskell 参考代码",
+                    code: trimmedBackCode,
+                    languageLabel: "Haskell",
+                    showLineNumbers: true,
+                    railColor: palette.verified
+                )
+            }
+
+            if !trimmedIntuition.isEmpty {
+                calmIntuitionCallout(note: trimmedIntuition)
+            }
+        }
+    }
+
+    private func calmIntuitionCallout(note: String) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            Rectangle()
+                .fill(palette.accent)
+                .frame(width: 3.5)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Image(systemName: "lightbulb.min")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(palette.accent)
+                        .accessibilityHidden(true)
+                    Text("核心直觉")
+                        .font(
+                            EditorialFonts.scaled(
+                                12.5,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                scale: fontScale
+                            )
+                        )
+                        .foregroundStyle(palette.accent)
+                }
+
+                EditorialInlineText(
+                    note,
+                    font: EditorialFonts.scaled(14, scale: fontScale),
+                    color: palette.ink,
+                    codePointSize: 13,
+                    lineSpacing: 3.5
+                )
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(
+            ZStack {
+                palette.canvas
+                palette.accentTint.opacity(palette.isDark ? 0.45 : 0.65)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                .strokeBorder(palette.accent.opacity(palette.isHighContrast ? 0.55 : 0.22), lineWidth: 0.75)
+        )
+    }
+
+    @ViewBuilder
+    private func flashcardReaderLinkRow(chapterId: Int) -> some View {
+        if let onOpenChapterInReader {
+            Button {
+                StudioHaptics.selection()
+                onOpenChapterInReader(chapterId)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "book.pages")
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                    Text("去第 \(String(format: "%02d", chapterId)) 章精读")
+                        .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
+                    Image(systemName: "arrow.up.right")
+                        .font(.caption2.weight(.bold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(palette.accent)
+                .padding(.horizontal, 12)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(palette.accentTint.opacity(0.65))
+                )
+                .contentShape(Capsule(style: .continuous))
+            }
+            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.97, pressedOpacity: 0.85))
+            .accessibilityIdentifier("dailyReviewOpenChapter-\(chapterId)")
+        }
+    }
+
+    private func flashcardBottomFooter(entry: ReviewFlashcardEntry) -> some View {
+        let nextIntervalDays = previewNextIntervalDays(for: entry.card.id)
+        let secondaryLip = palette.isDark ? Color(hex: 0x263144) : Color(hex: 0xD6D2C9)
+        let secondaryFace = palette.isDark ? Color(hex: 0x1A2232) : palette.folio
+
+        return VStack(spacing: 0) {
+            HairlineDivider(structural: true)
+
+            Group {
+                if !isCardFlipped {
+                    Button {
+                        StudioHaptics.tap()
+                        EditorialMotion.perform(EditorialMotion.cardFlip, reduceMotion: reduceMotion) {
+                            isCardFlipped = true
+                            showPromptReferenceOnBack = false
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.subheadline.weight(.bold))
+                                .accessibilityHidden(true)
+                            Text("翻转查看解析")
+                                .font(EditorialFonts.scaled(15.5, weight: .bold, scale: fontScale))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(
+                        DuolingoTactileButtonStyle(
+                            kind: .daily,
+                            foregroundColor: dailyPrimaryInk,
+                            cornerRadius: 14,
+                            lipHeight: 3.5
+                        )
+                    )
+                    .accessibilityIdentifier("dailyReviewFlipButton")
+                } else {
+                    HStack(spacing: 12) {
+                        Button {
+                            handleFlashcardReview(entry: entry, remembered: false)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.subheadline.weight(.semibold))
+                                    .accessibilityHidden(true)
+                                Text("再巩固")
+                                    .font(EditorialFonts.scaled(15, weight: .semibold, scale: fontScale))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(
+                            DuolingoTactileButtonStyle(
+                                faceColor: secondaryFace,
+                                lipColor: secondaryLip,
+                                foregroundColor: palette.ink,
+                                cornerRadius: 14,
+                                lipHeight: 3.5
+                            )
+                        )
+                        .accessibilityLabel("再巩固，稍后再次复习这张卡片")
+                        .accessibilityIdentifier("dailyReviewNeedsReinforceButton")
+
+                        Button {
+                            handleFlashcardReview(entry: entry, remembered: true)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark")
+                                    .font(.subheadline.weight(.bold))
+                                    .accessibilityHidden(true)
+                                Text("已掌握")
+                                    .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
+                                    .lineLimit(1)
+                                Text("+\(nextIntervalDays)天")
+                                    .font(EditorialFonts.scaledCode(11.5, weight: .bold, scale: fontScale).monospacedDigit())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        Capsule(style: .continuous)
+                                            .fill(Color.white.opacity(0.22))
+                                    )
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(
+                            DuolingoTactileButtonStyle(
+                                kind: .reduction,
+                                foregroundColor: .white,
+                                cornerRadius: 14,
+                                lipHeight: 3.5
+                            )
+                        )
+                        .accessibilityLabel("已掌握，\(nextIntervalDays) 天后再次复习")
+                        .accessibilityIdentifier("dailyReviewMasteredButton")
+                    }
+                }
+            }
+            .frame(maxWidth: EditorialMetrics.proseFocusedWidth)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+        }
+        .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+    }
+
+    // MARK: - Tab 2: Unmastered Checkpoints Retry Flow
+
+    @ViewBuilder
+    private var checkpointsTabBody: some View {
+        if let entry = currentCheckpointEntry {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        checkpointProgressTrack
+
+                        checkpointCard(entry: entry)
+                            .id(entry.id)
+
+                        flashcardReaderLinkRow(chapterId: entry.chapterId)
+                    }
+                    .frame(maxWidth: EditorialMetrics.proseFocusedWidth, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
+                }
+
+                checkpointBottomFooter(entry: entry)
+            }
+        } else {
+            completionSummaryView(completedTab: .checkpoints)
+        }
+    }
+
+    private var checkpointProgressTrack: some View {
+        let total = max(checkpointQueue.count, 1)
+        let ratio = min(max(Double(checkpointIndex) / Double(total), 0.0), 1.0)
+
+        return VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
+
+                    Capsule(style: .continuous)
+                        .fill(DuolingoTactileIconKind.reduction.faceColor)
+                        .frame(width: max(proxy.size.width * ratio, checkpointIndex > 0 ? 12 : 0))
+                        .animation(
+                            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                            value: checkpointIndex
+                        )
+                }
+            }
+            .frame(height: 6)
+            .accessibilityHidden(true)
+
+            HStack(spacing: 8) {
+                Text("本轮已攻克 \(solvedCheckpointIdsInSession.count) 题")
+                    .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
+                    .foregroundStyle(palette.secondaryInk)
+
+                Spacer(minLength: 4)
+
+                let remainingMistakes = store.unmasteredCheckpointIds.count
+                if remainingMistakes > 0 {
+                    Text("错题队列剩余 \(remainingMistakes) 题")
+                        .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
+                        .foregroundStyle(palette.vermilion)
+                }
+            }
+        }
+    }
+
+    private func checkpointCard(entry: ReviewCheckpointEntry) -> some View {
+        let quiz = entry.quiz
+        let trimmedCodeCheck = quiz.codeCheck?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let bevelColor: Color? = isCurrentCheckpointSolved
+            ? palette.verified.opacity(palette.isDark ? 0.36 : 0.24)
+            : nil
+
+        return VStack(alignment: .leading, spacing: 14) {
+            // Chapter context + status pill
+            HStack(spacing: 8) {
+                Text("第 \(entry.chapterNumber) 章 · \(entry.chapterTitle)")
+                    .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
+                    .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
+                    )
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                if entry.isUnmasteredMistake {
+                    Text("待攻克错题")
+                        .font(EditorialFonts.scaled(11, weight: .bold, scale: fontScale))
+                        .foregroundStyle(palette.vermilion)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.vermilionTint)
+                        )
+                        .lineLimit(1)
+                } else if entry.isUnsolved {
+                    Text("章节检查点")
+                        .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.accentTint)
+                        )
+                        .lineLimit(1)
+                } else {
+                    Text("经典巩固")
+                        .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.verified)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.verifiedTint)
+                        )
+                        .lineLimit(1)
+                }
+            }
+
+            // Question text
+            EditorialInlineText(
+                quiz.question,
+                font: EditorialFonts.scaled(
+                    17,
+                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                    scale: fontScale
+                ),
+                color: palette.ink,
+                codePointSize: fontScale.codePointSize,
+                lineSpacing: 4
+            )
+
+            if !trimmedCodeCheck.isEmpty {
+                CodePlateView(
+                    code: trimmedCodeCheck,
+                    languageLabel: "Haskell",
+                    showLineNumbers: false
+                )
+            }
+
+            // Tappable 44pt+ option cards
+            VStack(spacing: 10) {
+                ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
+                    checkpointOptionRow(
+                        entry: entry,
+                        optionIndex: idx,
+                        optionText: optionText
+                    )
+                }
+            }
+            .modifier(EditorialShakeEffect(animatableData: checkpointWrongShakeCount))
+
+            // Conversational inline feedback
+            if let chosen = selectedOptionIndex {
+                if chosen == quiz.correctIndex {
+                    CompactInlineFeedbackCallout(
+                        tone: .verified,
+                        shortMessage: "回答正确！这个概念检查点已经攻克。",
+                        whyTitle: "为什么？",
+                        detailedExplanation: quiz.explanation,
+                        initiallyExpanded: false
+                    )
+                    .id("verified-\(quiz.id)")
+                } else {
+                    let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let shortMsg = hintLine.isEmpty
+                        ? "这个选项还不准确，再结合题意试一次。"
+                        : "再想想看：\(hintLine)"
+                    CompactInlineFeedbackCallout(
+                        tone: .error,
+                        shortMessage: shortMsg,
+                        whyTitle: "为什么？",
+                        detailedExplanation: quiz.explanation,
+                        initiallyExpanded: false
+                    )
+                    .id("error-\(quiz.id)-\(chosen)")
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .craftTactileCard(
+            palette: palette,
+            cornerRadius: StudioRadius.lg,
+            bevelColor: bevelColor
+        )
+    }
+
+    private func checkpointOptionRow(
+        entry: ReviewCheckpointEntry,
+        optionIndex: Int,
+        optionText: String
+    ) -> some View {
+        let quiz = entry.quiz
+        let isSelected = selectedOptionIndex == optionIndex
+        let isCorrectOption = optionIndex == quiz.correctIndex
+        let wasRuledOut = wrongAttemptedIndices.contains(optionIndex)
+
+        let borderColor: Color = {
+            if isSelected && isCorrectOption {
+                return palette.verified
+            }
+            if isSelected || wasRuledOut {
+                return palette.vermilion.opacity(isSelected ? 1.0 : 0.45)
+            }
+            return palette.hairline
+        }()
+
+        let fillColor: Color = {
+            if isSelected && isCorrectOption {
+                return palette.verifiedTint
+            }
+            if isSelected {
+                return palette.vermilionTint
+            }
+            if wasRuledOut {
+                return palette.vermilionTint.opacity(0.45)
+            }
+            return palette.canvas
+        }()
+
+        let badgeInk: Color = {
+            if isSelected && isCorrectOption { return palette.verified }
+            if isSelected || wasRuledOut { return palette.vermilion }
+            return palette.secondaryInk
+        }()
+
+        let labelChar = optionIndex < Self.optionLabels.count
+            ? Self.optionLabels[optionIndex]
+            : "\(optionIndex + 1)"
+
+        return Button {
+            handleCheckpointSelection(optionIndex, for: entry)
+        } label: {
+            HStack(alignment: .top, spacing: 11) {
+                ZStack {
+                    Circle()
+                        .fill(palette.folio)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(borderColor, lineWidth: isSelected ? 1.4 : 1.0)
+                        )
+
+                    if isSelected && isCorrectOption {
+                        Image(systemName: "checkmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(palette.verified)
+                    } else if isSelected || wasRuledOut {
+                        Image(systemName: "xmark")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(palette.vermilion)
+                    } else {
+                        Text(labelChar)
+                            .font(EditorialFonts.scaledCode(12, weight: .bold, scale: fontScale))
+                            .foregroundStyle(badgeInk)
+                    }
+                }
+                .frame(width: 26, height: 26)
+                .padding(.top, 1)
+
+                EditorialInlineText(
+                    optionText,
+                    font: EditorialFonts.scaled(14.5, scale: fontScale),
+                    color: (wasRuledOut && !isSelected) ? palette.secondaryInk : palette.ink,
+                    codePointSize: 13.5,
+                    lineSpacing: 3
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .frame(minHeight: EditorialMetrics.minTapTarget)
+            .background(
+                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                    .fill(fillColor)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                            .strokeBorder(borderColor, lineWidth: isSelected ? 1.35 : 0.75)
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.92))
+        .disabled(isCurrentCheckpointSolved)
+        .accessibilityLabel("选项 \(labelChar)：\(optionText)")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier("dailyReviewCheckpointOption-\(optionIndex)")
+    }
+
+    private func checkpointBottomFooter(entry: ReviewCheckpointEntry) -> some View {
+        let isLast = checkpointIndex + 1 >= checkpointQueue.count
+        let ctaTitle = isLast ? "完成检查点巩固" : "下一题"
+
+        return VStack(spacing: 0) {
+            HairlineDivider(structural: true)
+
+            HStack(spacing: 12) {
+                Button {
+                    advanceToNextCheckpoint()
+                } label: {
+                    HStack(spacing: 7) {
+                        Text(isCurrentCheckpointSolved ? ctaTitle : "答对后解锁下一题")
+                            .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
+                        if isCurrentCheckpointSolved {
+                            Image(systemName: isLast ? "checkmark.seal.fill" : "arrow.right")
+                                .font(.caption.weight(.bold))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: .reduction,
+                        foregroundColor: .white,
+                        cornerRadius: 14,
+                        lipHeight: 3.5
+                    )
+                )
+                .disabled(!isCurrentCheckpointSolved)
+                .accessibilityIdentifier("dailyReviewNextCheckpointButton")
+            }
+            .frame(maxWidth: EditorialMetrics.proseFocusedWidth)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+        }
+        .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+    }
+
+    // MARK: - Completion Summary State
+
+    private func completionSummaryView(completedTab: DailyReviewTab) -> some View {
+        let streakDays = store.currentStudyStreakDays
+        let hasOtherUnfinishedTab: Bool = {
+            switch completedTab {
+            case .flashcards:
+                return !checkpointQueue.isEmpty && !isCheckpointSessionFinished
+            case .checkpoints:
+                return !flashcardQueue.isEmpty && !isFlashcardSessionFinished
+            }
+        }()
+        let remainingDueCards = store.dueFlashcardCount(
+            in: repository.flashcards,
+            preferredChapterId: preferredChapterId
+        )
+
+        return VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 18) {
+                    VStack(spacing: 10) {
+                        StudioVerificationLottieBadge(size: 44, isPlaying: !reduceMotion)
+                            .padding(.top, 8)
+
+                        Text(completedTab == .flashcards ? "本轮闪卡复习完成" : "检查点巩固完成")
+                            .font(
+                                EditorialFonts.scaled(
+                                    23,
+                                    weight: .bold,
+                                    design: .serif,
+                                    scale: fontScale
+                                )
+                            )
+                            .foregroundStyle(palette.ink)
+                            .multilineTextAlignment(.center)
+
+                        Text(
+                            completedTab == .flashcards
+                                ? "你的间隔重复调度已更新，核心概念将按 1 → 3 → 7 → 14 天节奏自动回访。"
+                                : "已攻克的检查点已从待巩固队列移除，并同步记录到精读章节。"
+                        )
+                        .font(EditorialFonts.scaledFootnote(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                        // Calm continuous study continuity pill (Zero XP / Zero Leagues)
+                        HStack(spacing: 6) {
+                            Image(systemName: "flame.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
+                                .accessibilityHidden(true)
+                            Text("连续学习 \(max(streakDays, 0)) 天")
+                                .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark))
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(DuolingoTactileIconKind.daily.lipColor.opacity(0.32), lineWidth: 0.75)
+                        )
+                        .padding(.top, 2)
+                        .accessibilityIdentifier("dailyReviewStreakPill")
+                    }
+
+                    // Reviewed summary metrics card
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("本轮复习记录")
+                            .font(
+                                EditorialFonts.scaled(
+                                    13,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .foregroundStyle(palette.secondaryInk)
+
+                        HStack(spacing: 12) {
+                            summaryMetricTile(
+                                value: "\(rememberedCardIds.count)",
+                                label: "已掌握闪卡",
+                                tint: palette.verified,
+                                fill: palette.verifiedTint
+                            )
+
+                            summaryMetricTile(
+                                value: "\(solvedCheckpointIdsInSession.count)",
+                                label: "攻克检查点",
+                                tint: palette.accent,
+                                fill: palette.accentTint
+                            )
+                        }
+
+                        if !needsReinforceCardIds.isEmpty {
+                            HairlineDivider()
+
+                            HStack(spacing: 8) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
+                                    .accessibilityHidden(true)
+                                Text("另有 \(needsReinforceCardIds.count) 张闪卡保留在今日待巩固队列，可随时再来一轮。")
+                                    .font(EditorialFonts.scaled(13, scale: fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .craftTactileCard(
+                        palette: palette,
+                        cornerRadius: StudioRadius.md,
+                        bevelColor: palette.verified.opacity(palette.isDark ? 0.34 : 0.22)
+                    )
+
+                    if hasOtherUnfinishedTab {
+                        Button {
+                            StudioHaptics.selection()
+                            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                                activeTab = completedTab == .flashcards ? .checkpoints : .flashcards
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(
+                                    systemName: completedTab == .flashcards
+                                        ? DailyReviewTab.checkpoints.systemImage
+                                        : DailyReviewTab.flashcards.systemImage
+                                )
+                                .font(.subheadline.weight(.semibold))
+                                .accessibilityHidden(true)
+                                Text(
+                                    completedTab == .flashcards
+                                        ? "继续巩固检查点（\(max(checkpointQueue.count - checkpointIndex, 0)) 题）"
+                                        : "继续复习到期闪卡（\(max(flashcardQueue.count - flashcardIndex, 0)) 张）"
+                                )
+                                .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
+                            }
+                            .foregroundStyle(palette.accent)
+                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
+                            .background(
+                                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                                    .fill(palette.accentTint.opacity(0.75))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                                            .strokeBorder(palette.accent.opacity(0.28), lineWidth: 0.75)
+                                    )
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.88))
+                    }
+
+                    if completedTab == .flashcards && remainingDueCards > 0 {
+                        Button {
+                            StudioHaptics.selection()
+                            reloadFlashcardDeck()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.caption.weight(.bold))
+                                    .accessibilityHidden(true)
+                                Text("再练一轮到期闪卡（剩余 \(remainingDueCards) 张）")
+                                    .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
+                            }
+                            .foregroundStyle(palette.secondaryInk)
+                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(maxWidth: EditorialMetrics.proseFocusedWidth)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 20)
+                .frame(maxWidth: .infinity)
+            }
+
+            // Pinned completion CTA
+            VStack(spacing: 0) {
+                HairlineDivider(structural: true)
+
+                Button {
+                    StudioHaptics.impact()
+                    handleDismiss()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.subheadline.weight(.bold))
+                            .accessibilityHidden(true)
+                        Text("完成复习 · 返回今日")
+                            .font(EditorialFonts.scaled(15.5, weight: .bold, scale: fontScale))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: .daily,
+                        foregroundColor: dailyPrimaryInk,
+                        cornerRadius: 14,
+                        lipHeight: 3.5
+                    )
+                )
+                .frame(maxWidth: EditorialMetrics.proseFocusedWidth)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("dailyReviewFinishButton")
+            }
+            .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+        }
+    }
+
+    private func summaryMetricTile(
+        value: String,
+        label: String,
+        tint: Color,
+        fill: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value)
+                .font(EditorialFonts.scaled(24, weight: .bold, design: .serif, scale: fontScale).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(label)
+                .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
+                .foregroundStyle(palette.secondaryInk)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                .fill(fill.opacity(palette.isDark ? 0.55 : 0.72))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                .strokeBorder(tint.opacity(0.24), lineWidth: 0.75)
+        )
+    }
+
+    // MARK: - Queue Construction & Review Actions
+
+    private func initializeQueuesIfNeeded(force: Bool) {
+        guard force || !didInitializeQueues else { return }
+        guard repository.isCoreLoaded else { return }
+
+        let dueCards = store.dueFlashcards(
+            from: repository.flashcards,
+            preferredChapterId: preferredChapterId,
+            preferredCardId: normalizedPreferredCardId,
+            limit: 8
+        )
+        flashcardQueue = dueCards.map { ReviewFlashcardEntry(card: $0, isRequeuedPass: false) }
+        flashcardIndex = 0
+        isCardFlipped = false
+        showPromptReferenceOnBack = false
+        isFlashcardSessionFinished = dueCards.isEmpty
+
+        let builtCheckpoints = buildCheckpointQueue(limit: 8)
+        checkpointQueue = builtCheckpoints
+        checkpointIndex = 0
+        resetCurrentCheckpointInteractionState()
+        isCheckpointSessionFinished = builtCheckpoints.isEmpty
+
+        if normalizedPreferredCardId != nil {
+            activeTab = .flashcards
+        } else if !dueCards.isEmpty {
+            activeTab = .flashcards
+        } else if !builtCheckpoints.isEmpty {
+            activeTab = .checkpoints
+        } else {
+            activeTab = .flashcards
+        }
+
+        didInitializeQueues = true
+    }
+
+    private func reloadFlashcardDeck() {
+        let dueCards = store.dueFlashcards(
+            from: repository.flashcards,
+            preferredChapterId: preferredChapterId,
+            preferredCardId: nil,
+            limit: 8
+        )
+        flashcardQueue = dueCards.map { ReviewFlashcardEntry(card: $0, isRequeuedPass: false) }
+        flashcardIndex = 0
+        isCardFlipped = false
+        showPromptReferenceOnBack = false
+        requeuedCardIds.removeAll()
+        isFlashcardSessionFinished = dueCards.isEmpty
+    }
+
+    private func buildCheckpointQueue(limit: Int) -> [ReviewCheckpointEntry] {
+        guard !repository.chapters.isEmpty, limit > 0 else { return [] }
+
+        let focusChapterId = preferredChapterId ?? store.activeChapterId
+        let unmasteredIds = store.unmasteredCheckpointIds
+        let solvedIds = store.solvedCheckpointIds
+
+        var prioritizedChapters: Set<Int> = [focusChapterId, store.activeChapterId]
+        prioritizedChapters.formUnion(store.completedChapterIds)
+
+        var unmasteredEntries: [ReviewCheckpointEntry] = []
+        var unsolvedRelevantEntries: [ReviewCheckpointEntry] = []
+        var unsolvedOtherEntries: [ReviewCheckpointEntry] = []
+        var refresherEntries: [ReviewCheckpointEntry] = []
+
+        for chapter in repository.chapters {
+            for quiz in chapter.quizzes {
+                let isUnmastered = unmasteredIds.contains(quiz.id)
+                let isUnsolved = !solvedIds.contains(quiz.id)
+                let entry = ReviewCheckpointEntry(
+                    chapter: chapter,
+                    quiz: quiz,
+                    isUnmasteredMistake: isUnmastered,
+                    isUnsolved: isUnsolved
+                )
+
+                if isUnmastered {
+                    unmasteredEntries.append(entry)
+                } else if isUnsolved && prioritizedChapters.contains(chapter.id) {
+                    unsolvedRelevantEntries.append(entry)
+                } else if isUnsolved {
+                    unsolvedOtherEntries.append(entry)
+                } else if prioritizedChapters.contains(chapter.id) {
+                    refresherEntries.append(entry)
+                }
+            }
+        }
+
+        let sortByFocusThenChapter: (ReviewCheckpointEntry, ReviewCheckpointEntry) -> Bool = { lhs, rhs in
+            let lhsFocus = lhs.chapterId == focusChapterId
+            let rhsFocus = rhs.chapterId == focusChapterId
+            if lhsFocus != rhsFocus { return lhsFocus }
+            if lhs.chapterId != rhs.chapterId { return lhs.chapterId < rhs.chapterId }
+            return lhs.id < rhs.id
+        }
+
+        unmasteredEntries.sort(by: sortByFocusThenChapter)
+        unsolvedRelevantEntries.sort(by: sortByFocusThenChapter)
+        unsolvedOtherEntries.sort(by: sortByFocusThenChapter)
+        refresherEntries.sort(by: sortByFocusThenChapter)
+
+        var ordered: [ReviewCheckpointEntry] = []
+        ordered.reserveCapacity(limit)
+        var seenIds: Set<String> = []
+
+        func appendFrom(_ source: [ReviewCheckpointEntry]) {
+            for item in source where ordered.count < limit {
+                if seenIds.insert(item.id).inserted {
+                    ordered.append(item)
+                }
+            }
+        }
+
+        appendFrom(unmasteredEntries)
+        appendFrom(unsolvedRelevantEntries)
+        if ordered.count < min(limit, 5) {
+            appendFrom(unsolvedOtherEntries)
+        }
+        if ordered.isEmpty {
+            appendFrom(refresherEntries)
+        }
+
+        return ordered
+    }
+
+    private func previewNextIntervalDays(for cardId: String) -> Int {
+        guard let existing = store.flashcardReviewRecords[cardId], existing.lastRemembered else {
+            return 1
+        }
+        switch existing.intervalDays {
+        case ..<1: return 1
+        case 1..<3: return 3
+        case 3..<7: return 7
+        default: return 14
+        }
+    }
+
+    private func handleFlashcardReview(entry: ReviewFlashcardEntry, remembered: Bool) {
+        let card = entry.card
+        let expectedNextInterval = previewNextIntervalDays(for: card.id)
+
+        store.recordFlashcardReview(cardId: card.id, remembered: remembered)
+        reviewedCardIds.insert(card.id)
+
+        if remembered {
+            StudioHaptics.success()
+            rememberedCardIds.insert(card.id)
+            needsReinforceCardIds.remove(card.id)
+            store.showHud(
+                icon: "checkmark.circle.fill",
+                message: "已掌握 · \(expectedNextInterval) 天后回访",
+                badge: "+\(expectedNextInterval)d",
+                tone: .jade
+            )
+        } else {
+            StudioHaptics.selection()
+            needsReinforceCardIds.insert(card.id)
+            let hasMoreCardsAhead = flashcardIndex + 1 < flashcardQueue.count
+            if hasMoreCardsAhead && requeuedCardIds.insert(card.id).inserted {
+                flashcardQueue.append(
+                    ReviewFlashcardEntry(card: card, isRequeuedPass: true)
+                )
+                store.showHud(
+                    icon: "arrow.triangle.2.circlepath",
+                    message: "已加入本轮稍后再巩固",
+                    badge: "再巩固",
+                    tone: .accent
+                )
+            } else {
+                store.showHud(
+                    icon: "bookmark.fill",
+                    message: "已保留在今日待巩固队列",
+                    badge: "今日到期",
+                    tone: .accent
+                )
+            }
+        }
+
+        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+            isCardFlipped = false
+            showPromptReferenceOnBack = false
+            if flashcardIndex + 1 < flashcardQueue.count {
+                flashcardIndex += 1
+            } else {
+                isFlashcardSessionFinished = true
+            }
+        }
+
+        if isFlashcardSessionFinished {
+            triggerCelebration(
+                kind: .verification,
+                title: "本轮闪卡复习完成！",
+                subtitle: "已掌握 \(rememberedCardIds.count) 张核心概念卡"
+            )
+        }
+    }
+
+    private func handleCheckpointSelection(_ optionIndex: Int, for entry: ReviewCheckpointEntry) {
+        guard !isCurrentCheckpointSolved else { return }
+        let quiz = entry.quiz
+        let isCorrect = optionIndex == quiz.correctIndex
+
+        selectedOptionIndex = optionIndex
+
+        if isCorrect {
+            store.recordQuizAnswer(optionIndex, for: quiz.id, isCorrect: true)
+            store.markCheckpointSolved(quiz.id)
+            solvedCheckpointIdsInSession.insert(quiz.id)
+
+            StudioHaptics.success()
+            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                isCurrentCheckpointSolved = true
+            }
+
+            triggerCelebration(
+                kind: .verification,
+                title: "检查点已攻克！",
+                subtitle: "第 \(entry.chapterNumber) 章 · 已记录掌握"
+            )
+            store.showHud(
+                icon: "checkmark.circle.fill",
+                message: "检查点已攻克",
+                badge: "第 \(entry.chapterNumber) 章",
+                tone: .jade
+            )
+        } else {
+            store.recordQuizAnswer(optionIndex, for: quiz.id, isCorrect: false)
+            wrongAttemptedIndices.insert(optionIndex)
+            StudioHaptics.softError()
+            if !reduceMotion {
+                withAnimation(EditorialMotion.gentleShake) {
+                    checkpointWrongShakeCount += 1
+                }
+            }
+        }
+    }
+
+    private func advanceToNextCheckpoint() {
+        guard isCurrentCheckpointSolved else { return }
+        StudioHaptics.impact()
+        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+            if checkpointIndex + 1 < checkpointQueue.count {
+                checkpointIndex += 1
+                resetCurrentCheckpointInteractionState()
+            } else {
+                isCheckpointSessionFinished = true
+            }
+        }
+    }
+
+    private func resetCurrentCheckpointInteractionState() {
+        selectedOptionIndex = nil
+        wrongAttemptedIndices = []
+        isCurrentCheckpointSolved = false
+        checkpointWrongShakeCount = 0
+    }
+
+    private func triggerCelebration(kind: StudioCelebrationKind, title: String, subtitle: String?) {
+        celebrationKind = kind
+        celebrationTitle = title
+        celebrationSubtitle = subtitle
+        celebrationPresented = false
+        Task { @MainActor in
+            celebrationPresented = true
+        }
+    }
+
+    private func handleDismiss() {
+        if let onDismiss {
+            onDismiss()
+        } else {
+            dismiss()
+        }
+    }
+}
