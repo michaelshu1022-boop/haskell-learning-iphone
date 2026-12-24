@@ -29,6 +29,7 @@
 		6F00FDA3BFD6500A969F1DEE /* TypeclassDockAndSheetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF9244EB5C3E42D6BD1E1511 /* TypeclassDockAndSheetViews.swift */; };
 		72D4C8FD9C30CC9E5F4BEF18 /* Data in Resources */ = {isa = PBXBuildFile; fileRef = 8401AF19002BBB9FA24248DF /* Data */; };
 		774A2DFB0C4EF6E4ECDDA16D /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E91A1EF5FAE8666A7E8423CE /* SwiftUI.framework */; };
+		7EA06E0ACB147A7D0E8B7268 /* ReductVisualEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0B4CB4D8A7B3EAD5173EC7 /* ReductVisualEngine.swift */; };
 		823CDDFD0A9A67FDFFACB86A /* InteractivePlaygroundsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1579A401DC2BAD1F1DF2293 /* InteractivePlaygroundsView.swift */; };
 		8DA27341C4143EC40D38BD96 /* ChapterReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B95D905A2960590FA0162CB /* ChapterReaderView.swift */; };
 		9CE60C21A5D15970649D85D6 /* DuolingoTactileIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF53F255B458CA42C4E00C73 /* DuolingoTactileIcons.swift */; };
@@ -39,6 +40,7 @@
 		AB6E066A42AC2AF14D8A307B /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0527A146495E614A75E0C755 /* WidgetKit.framework */; };
 		AE5E20C8211271F616AD9DEF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 79D37305239A646FA4F36396 /* Assets.xcassets */; };
 		AEC2BA98775C8EB3BFAAB630 /* EditorialConceptMediaCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19F8100EE98E317C2F2B5E3D /* EditorialConceptMediaCard.swift */; };
+		AF40F7FAC215062BE3DD10E6 /* ReductionScenarioCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65824C89E8B42F70172B028B /* ReductionScenarioCache.swift */; };
 		AFB922490577C07C6364FECB /* EditorialTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D766D33DDB9871688F7CA89 /* EditorialTheme.swift */; };
 		B239B042755655D3337B5189 /* MonographLeafViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E8269D95D31FDE92A033A34 /* MonographLeafViews.swift */; };
 		B71B21377BBEFE0367787AFE /* ReductionLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3F25C44092BBF32F49298C /* ReductionLabView.swift */; };
@@ -52,6 +54,7 @@
 		E10D4908DB7298058B27D415 /* StrudelSongStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C1816D5BA3D285E92CB481 /* StrudelSongStudioView.swift */; };
 		E6314BEDABE289F2C95FE6CE /* HackageExplorerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DADCEF52A04DC946D651AD /* HackageExplorerView.swift */; };
 		EF04DF50F3A62410E0E91C2C /* flashcards.json in Resources */ = {isa = PBXBuildFile; fileRef = 0FC1339F1F1970401C365128 /* flashcards.json */; };
+		EF2CDAE2A2B6EC8774893BB2 /* ReductionStageSubViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A19AECD6B84F4377B7A405A /* ReductionStageSubViews.swift */; };
 		F4393CB554D6C66905162C11 /* LottieEvaluator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33116BFF811BE462D497C51D /* LottieEvaluator.swift */; };
 		F48DB72383E248E7E64025C0 /* LottiePlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8959008FBEC11925AFD6120 /* LottiePlayerView.swift */; };
 		FDD1D726D7C685C20A1BA94C /* ChapterSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4134D5F2402EA400082EE00E /* ChapterSidebarView.swift */; };
@@ -103,9 +106,11 @@
 		3E8269D95D31FDE92A033A34 /* MonographLeafViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonographLeafViews.swift; sourceTree = "<group>"; };
 		4134D5F2402EA400082EE00E /* ChapterSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterSidebarView.swift; sourceTree = "<group>"; };
 		437C1FEC92A08E19BA750EAB /* HaskellLearning.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HaskellLearning.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4A19AECD6B84F4377B7A405A /* ReductionStageSubViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionStageSubViews.swift; sourceTree = "<group>"; };
 		5279F3F1144578D23050E18D /* GeckoTypeDiagram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeckoTypeDiagram.swift; sourceTree = "<group>"; };
 		5DA8A1276A1FBA8686A9522D /* HaskellLearningApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaskellLearningApp.swift; sourceTree = "<group>"; };
 		61220C417036802245067220 /* StrudelRhythmLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelRhythmLabView.swift; sourceTree = "<group>"; };
+		65824C89E8B42F70172B028B /* ReductionScenarioCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionScenarioCache.swift; sourceTree = "<group>"; };
 		724FD09C4A93DECEC13CF3F2 /* HaskellLearningWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaskellLearningWidgetBundle.swift; sourceTree = "<group>"; };
 		7444E44C7E5ADFC6277ACD30 /* DailyCardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyCardStore.swift; sourceTree = "<group>"; };
 		756B71D353556C509340C0FB /* EnsoDataflowLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnsoDataflowLabView.swift; sourceTree = "<group>"; };
@@ -132,6 +137,7 @@
 		E0C1816D5BA3D285E92CB481 /* StrudelSongStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSongStudioView.swift; sourceTree = "<group>"; };
 		E1C59906DBB5EA3E1A543B00 /* TypedHolesWorkbenchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypedHolesWorkbenchView.swift; sourceTree = "<group>"; };
 		E91A1EF5FAE8666A7E8423CE /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		EF0B4CB4D8A7B3EAD5173EC7 /* ReductVisualEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductVisualEngine.swift; sourceTree = "<group>"; };
 		F8959008FBEC11925AFD6120 /* LottiePlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LottiePlayerView.swift; sourceTree = "<group>"; };
 		FF53F255B458CA42C4E00C73 /* DuolingoTactileIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuolingoTactileIcons.swift; sourceTree = "<group>"; };
 		FF9244EB5C3E42D6BD1E1511 /* TypeclassDockAndSheetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassDockAndSheetViews.swift; sourceTree = "<group>"; };
@@ -256,7 +262,10 @@
 				A1579A401DC2BAD1F1DF2293 /* InteractivePlaygroundsView.swift */,
 				DBE42798A57C8C27DC895EA1 /* OpticsLensLabView.swift */,
 				9C3F25C44092BBF32F49298C /* ReductionLabView.swift */,
+				65824C89E8B42F70172B028B /* ReductionScenarioCache.swift */,
+				4A19AECD6B84F4377B7A405A /* ReductionStageSubViews.swift */,
 				CA5F481C70D4360530A10C94 /* ReductionStepperView.swift */,
+				EF0B4CB4D8A7B3EAD5173EC7 /* ReductVisualEngine.swift */,
 				61220C417036802245067220 /* StrudelRhythmLabView.swift */,
 				E0C1816D5BA3D285E92CB481 /* StrudelSongStudioView.swift */,
 			);
@@ -473,7 +482,10 @@
 				823CDDFD0A9A67FDFFACB86A /* InteractivePlaygroundsView.swift in Sources */,
 				677B39348F1A720D1A0FFA54 /* OpticsLensLabView.swift in Sources */,
 				B71B21377BBEFE0367787AFE /* ReductionLabView.swift in Sources */,
+				AF40F7FAC215062BE3DD10E6 /* ReductionScenarioCache.swift in Sources */,
+				EF2CDAE2A2B6EC8774893BB2 /* ReductionStageSubViews.swift in Sources */,
 				DE89A8BBCF50C7A0DC177109 /* ReductionStepperView.swift in Sources */,
+				7EA06E0ACB147A7D0E8B7268 /* ReductVisualEngine.swift in Sources */,
 				5421AA61CA5F922DF48ADBA6 /* StrudelRhythmLabView.swift in Sources */,
 				E10D4908DB7298058B27D415 /* StrudelSongStudioView.swift in Sources */,
 				3828105D2553228D8EDE0EA8 /* GeckoTypeDiagram.swift in Sources */,
