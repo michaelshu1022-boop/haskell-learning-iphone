@@ -92,8 +92,20 @@ public struct DailyReadingTask: Equatable, Sendable {
     public let previewParagraphs: [String]
     public let extraParagraphs: [String]
     public let keySnippet: CodeSnippet?
+    public let pitfall: PitfallCallout?
+    public let derivation: SectionDerivation?
+    public let imperativeContrast: ImperativeContrast?
     public let takeawayQuiz: QuizQuestion?
+    public let exercise: ChapterExercise?
+    public let exerciseIndex: Int?
     public let takeawayNotes: [String]
+
+    public var quiz: QuizQuestion? { takeawayQuiz }
+
+    public var exerciseCheckpointId: String? {
+        guard let exerciseIndex else { return nil }
+        return "exercise-\(chapter.id)-\(exerciseIndex)"
+    }
 
     public init(
         taskId: String,
@@ -104,7 +116,12 @@ public struct DailyReadingTask: Equatable, Sendable {
         previewParagraphs: [String],
         extraParagraphs: [String],
         keySnippet: CodeSnippet?,
+        pitfall: PitfallCallout? = nil,
+        derivation: SectionDerivation? = nil,
+        imperativeContrast: ImperativeContrast? = nil,
         takeawayQuiz: QuizQuestion?,
+        exercise: ChapterExercise? = nil,
+        exerciseIndex: Int? = nil,
         takeawayNotes: [String]
     ) {
         self.taskId = taskId
@@ -115,8 +132,33 @@ public struct DailyReadingTask: Equatable, Sendable {
         self.previewParagraphs = previewParagraphs
         self.extraParagraphs = extraParagraphs
         self.keySnippet = keySnippet
+        self.pitfall = pitfall
+        self.derivation = derivation
+        self.imperativeContrast = imperativeContrast
         self.takeawayQuiz = takeawayQuiz
+        self.exercise = exercise
+        self.exerciseIndex = exerciseIndex
         self.takeawayNotes = takeawayNotes
+    }
+}
+
+/// Preview descriptor for tomorrow's next uncompleted reading slice shown on the Result screen.
+public struct DailyTomorrowSlice: Equatable, Sendable {
+    public let chapter: Chapter
+    public let section: ChapterSection
+    public let sectionIndex: Int
+    public let totalSections: Int
+
+    public init(
+        chapter: Chapter,
+        section: ChapterSection,
+        sectionIndex: Int,
+        totalSections: Int
+    ) {
+        self.chapter = chapter
+        self.section = section
+        self.sectionIndex = sectionIndex
+        self.totalSections = totalSections
     }
 }
 
@@ -265,6 +307,8 @@ public struct DailyLessonPlan: Equatable, Sendable {
         self.referenceTask = referenceTask
     }
 
+    public var chapter: Chapter { targetChapter }
+
     public var allTaskIds: [String] {
         [readingTask.taskId, practiceTask.taskId, referenceTask.taskId]
     }
@@ -346,6 +390,72 @@ public struct DailyLessonPlan: Equatable, Sendable {
         )
     }
 
+    /// Pure deterministic computation of tomorrow's next uncompleted `(chapter, section)` slice.
+    @MainActor
+    public static func nextTomorrowSlice(
+        repository: CurriculumRepository,
+        store: AppStateStore,
+        after plan: DailyLessonPlan
+    ) -> DailyTomorrowSlice? {
+        guard !repository.chapters.isEmpty else { return nil }
+
+        let currentChapter = plan.targetChapter
+        let currentSectionId = plan.readingTask.section.id
+        let currentSections = currentChapter.sections
+
+        if let currentIdx = currentSections.firstIndex(where: { $0.id == currentSectionId }) {
+            let remainingIndices = currentSections.indices.dropFirst(currentIdx + 1)
+            if let nextIdx = remainingIndices.first(where: { idx in
+                !store.isSectionCompleted(chapterId: currentChapter.id, sectionId: currentSections[idx].id)
+            }) {
+                return DailyTomorrowSlice(
+                    chapter: currentChapter,
+                    section: currentSections[nextIdx],
+                    sectionIndex: nextIdx + 1,
+                    totalSections: max(currentSections.count, 1)
+                )
+            }
+            if let earlierIdx = currentSections.indices.prefix(currentIdx).first(where: { idx in
+                !store.isSectionCompleted(chapterId: currentChapter.id, sectionId: currentSections[idx].id)
+            }) {
+                return DailyTomorrowSlice(
+                    chapter: currentChapter,
+                    section: currentSections[earlierIdx],
+                    sectionIndex: earlierIdx + 1,
+                    totalSections: max(currentSections.count, 1)
+                )
+            }
+        }
+
+        let chapters = repository.chapters
+        let startChapterIdx = chapters.firstIndex(where: { $0.id == currentChapter.id }) ?? 0
+        for offset in 1...chapters.count {
+            let candidate = chapters[(startChapterIdx + offset) % chapters.count]
+            guard !candidate.sections.isEmpty else { continue }
+            if let uncompletedIdx = candidate.sections.firstIndex(where: {
+                !store.isSectionCompleted(chapterId: candidate.id, sectionId: $0.id)
+            }) {
+                return DailyTomorrowSlice(
+                    chapter: candidate,
+                    section: candidate.sections[uncompletedIdx],
+                    sectionIndex: uncompletedIdx + 1,
+                    totalSections: candidate.sections.count
+                )
+            }
+        }
+
+        let nextChapter = chapters[(startChapterIdx + 1) % chapters.count]
+        if let firstSec = nextChapter.sections.first {
+            return DailyTomorrowSlice(
+                chapter: nextChapter,
+                section: firstSec,
+                sectionIndex: 1,
+                totalSections: nextChapter.sections.count
+            )
+        }
+        return nil
+    }
+
     @MainActor
     private static func resolveTargetChapter(
         repository: CurriculumRepository,
@@ -360,8 +470,11 @@ public struct DailyLessonPlan: Equatable, Sendable {
 
         // Prefer the active chapter if it isn't fully completed yet or already has a completed task today.
         if let active = repository.chapter(id: store.activeChapterId) {
-            let prefix = "::ch\(active.id)"
-            let hasTodayProgress = todayCompleted.contains { $0.contains(prefix) }
+            let legacyPrefix = "::ch\(active.id)"
+            let canonicalReadPrefix = "daily-read-\(active.id)-"
+            let hasTodayProgress = todayCompleted.contains {
+                $0.contains(legacyPrefix) || $0.hasPrefix(canonicalReadPrefix)
+            }
             let hasUnfinishedSection = active.sections.contains {
                 !store.isSectionCompleted(chapterId: active.id, sectionId: $0.id)
             }
@@ -389,10 +502,17 @@ public struct DailyLessonPlan: Equatable, Sendable {
         todayCompleted: Set<String>,
         daySeed: Int
     ) -> DailyReadingTask {
-        let readingPrefix = "daily::reading::ch\(chapter.id)::"
-        let completedTodaySectionId: String? = todayCompleted
-            .first(where: { $0.hasPrefix(readingPrefix) })
-            .map { String($0.dropFirst(readingPrefix.count)) }
+        let canonicalPrefix = "daily-read-\(chapter.id)-"
+        let legacyPrefix = "daily::reading::ch\(chapter.id)::"
+        let completedTodaySectionId: String? = {
+            if let hit = todayCompleted.first(where: { $0.hasPrefix(canonicalPrefix) }) {
+                return String(hit.dropFirst(canonicalPrefix.count))
+            }
+            if let legacyHit = todayCompleted.first(where: { $0.hasPrefix(legacyPrefix) }) {
+                return String(legacyHit.dropFirst(legacyPrefix.count))
+            }
+            return nil
+        }()
 
         let sections = chapter.sections
         let chosenIndex: Int = {
@@ -452,6 +572,12 @@ public struct DailyLessonPlan: Equatable, Sendable {
             return chapter.quizzes[quizIndex]
         }()
 
+        let selectedExercisePair: (exercise: ChapterExercise, index: Int)? = {
+            guard !chapter.exercises.isEmpty else { return nil }
+            let exIdx = abs(chosenIndex) % chapter.exercises.count
+            return (chapter.exercises[exIdx], exIdx)
+        }()
+
         var notes: [String] = []
         if let sectionPoints = chosenSection.keyPoints, !sectionPoints.isEmpty {
             notes = Array(sectionPoints.prefix(2))
@@ -462,7 +588,7 @@ public struct DailyLessonPlan: Equatable, Sendable {
         }
 
         return DailyReadingTask(
-            taskId: "\(readingPrefix)\(chosenSection.id)",
+            taskId: AppStateStore.dailyReadingTaskId(chapterId: chapter.id, sectionId: chosenSection.id),
             chapter: chapter,
             section: chosenSection,
             sectionIndex: chosenIndex + 1,
@@ -470,7 +596,12 @@ public struct DailyLessonPlan: Equatable, Sendable {
             previewParagraphs: previewParagraphs,
             extraParagraphs: extraParagraphs,
             keySnippet: keySnippet,
+            pitfall: chosenSection.pitfall,
+            derivation: chosenSection.derivation,
+            imperativeContrast: chosenSection.imperativeContrast,
             takeawayQuiz: takeawayQuiz,
+            exercise: selectedExercisePair?.exercise,
+            exerciseIndex: selectedExercisePair?.index,
             takeawayNotes: notes
         )
     }
@@ -662,6 +793,7 @@ public struct DailyLessonHomeView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public let launchRequest: DailyLessonLaunchRequest?
     public let onConsumeLaunchRequest: (UUID) -> Void
@@ -670,6 +802,9 @@ public struct DailyLessonHomeView: View {
 
     @State private var selectedChapterOverride: Int? = nil
     @State private var activeSession: DailySessionPresentation? = nil
+    @State private var showReviewSheet: Bool = false
+    @State private var activeReviewCardId: String? = nil
+    @State private var activeReviewChapterId: Int? = nil
 
     public init(
         launchRequest: DailyLessonLaunchRequest? = nil,
@@ -681,6 +816,10 @@ public struct DailyLessonHomeView: View {
         self.onConsumeLaunchRequest = onConsumeLaunchRequest
         self.onOpenChapterInReader = onOpenChapterInReader
         self.onOpenStudioTab = onOpenStudioTab
+    }
+
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular
     }
 
     private var activePlan: DailyLessonPlan? {
@@ -697,6 +836,30 @@ public struct DailyLessonHomeView: View {
 
     private var dailyPrimaryInk: Color {
         Color(hex: 0x3A2400)
+    }
+
+    private var compactReviewPresented: Binding<Bool> {
+        Binding(
+            get: { showReviewSheet && !isRegularWidth },
+            set: { presented in
+                if !presented {
+                    showReviewSheet = false
+                    activeReviewCardId = nil
+                }
+            }
+        )
+    }
+
+    private var regularReviewPresented: Binding<Bool> {
+        Binding(
+            get: { showReviewSheet && isRegularWidth },
+            set: { presented in
+                if !presented {
+                    showReviewSheet = false
+                    activeReviewCardId = nil
+                }
+            }
+        )
     }
 
     public var body: some View {
@@ -747,6 +910,35 @@ public struct DailyLessonHomeView: View {
                 .tint(palette.accent)
             }
         }
+        .fullScreenCover(isPresented: compactReviewPresented) {
+            reviewPresentationContent
+        }
+        .sheet(isPresented: regularReviewPresented) {
+            reviewPresentationContent
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var reviewPresentationContent: some View {
+        DailyReviewView(
+            preferredChapterId: activeReviewChapterId ?? activePlan?.targetChapter.id,
+            preferredCardId: activeReviewCardId,
+            onOpenChapterInReader: { chapterId in
+                showReviewSheet = false
+                activeReviewCardId = nil
+                onOpenChapterInReader(chapterId, nil)
+            },
+            onDismiss: {
+                showReviewSheet = false
+                activeReviewCardId = nil
+            }
+        )
+        .environment(store)
+        .environment(repository)
+        .environment(\.editorialPalette, palette)
+        .environment(\.studioFontScale, fontScale)
+        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        .tint(palette.accent)
     }
 
     private var loadingPlaceholder: some View {
@@ -764,32 +956,46 @@ public struct DailyLessonHomeView: View {
         let completedCount = store.todayCompletedCount(among: plan.allTaskIds)
         let firstUnfinished = plan.firstUnfinishedStep(completedTaskIds: completedSet)
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                homeHeader(plan: plan)
+        return VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    homeHeader(plan: plan)
 
-                todayProgressCard(
-                    plan: plan,
-                    completedCount: completedCount
-                )
+                    todayProgressCard(
+                        plan: plan,
+                        completedCount: completedCount
+                    )
 
-                todayPathSection(
-                    plan: plan,
-                    completedSet: completedSet,
-                    firstUnfinished: firstUnfinished
-                )
+                    reviewEntryCard(plan: plan)
+
+                    todayPathSection(
+                        plan: plan,
+                        completedSet: completedSet,
+                        firstUnfinished: firstUnfinished
+                    )
+
+                    studioQuickLinksCard(plan: plan)
+                }
+                .dailyAdaptiveColumn(isRegular: isRegularWidth)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 22)
+            }
+
+            // Pinned primary CTA bar strictly above CompactDuolingoTabBar (zero scrolling needed on Screen 1)
+            VStack(spacing: 0) {
+                HairlineDivider(structural: true)
 
                 primaryDailyCTAButton(
                     plan: plan,
                     completedCount: completedCount,
                     firstUnfinished: firstUnfinished
                 )
-
-                studioQuickLinksCard(plan: plan)
+                .dailyAdaptiveColumn(isRegular: isRegularWidth)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 32)
+            .background(palette.elevatedSurface)
         }
     }
 
@@ -879,6 +1085,7 @@ public struct DailyLessonHomeView: View {
         completedCount: Int
     ) -> some View {
         let fraction = CGFloat(min(max(completedCount, 0), 3)) / 3.0
+        let streakDays = store.currentStudyStreakDays
         let statusLine: String = {
             switch completedCount {
             case 0: return "读一小节、做一道推导，稳步打磨函数式直觉"
@@ -888,7 +1095,7 @@ public struct DailyLessonHomeView: View {
             }
         }()
 
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 14) {
                 // Circular tactile progress ring
                 ZStack {
@@ -918,15 +1125,15 @@ public struct DailyLessonHomeView: View {
                             .foregroundStyle(palette.ink)
                     }
                 }
-                .frame(width: 54, height: 54)
+                .frame(width: 52, height: 52)
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         Text("今日 \(completedCount) / 3 项")
                             .font(
                                 EditorialFonts.scaled(
-                                    16.5,
+                                    16,
                                     weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
                                     scale: fontScale
                                 )
@@ -945,6 +1152,11 @@ public struct DailyLessonHomeView: View {
                                         .fill(palette.jadeTint)
                                 )
                         }
+
+                        Spacer(minLength: 4)
+
+                        // Calm Craft × Duolingo streak badge (zero XP, zero leagues, flame-free amber spark/calendar)
+                        studyStreakChip(days: streakDays)
                     }
 
                     Text(statusLine)
@@ -963,7 +1175,7 @@ public struct DailyLessonHomeView: View {
 
             HairlineDivider()
 
-            // 20-Chapter Mastery Color-Dot Matrix (Zero XP / Zero Streaks / Zero Achievements)
+            // 20-Chapter Mastery Color-Dot Matrix (Zero XP / Zero Leagues)
             DailyChapterMasteryMatrixView(
                 chapters: repository.chapters,
                 activeChapterId: plan.targetChapter.id,
@@ -976,7 +1188,7 @@ public struct DailyLessonHomeView: View {
                 }
             )
         }
-        .padding(16)
+        .padding(14)
         .craftTactileCard(
             palette: palette,
             cornerRadius: StudioRadius.lg,
@@ -984,6 +1196,130 @@ public struct DailyLessonHomeView: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dailyProgressCard")
+    }
+
+    private func studyStreakChip(days: Int) -> some View {
+        let isActiveStreak = days > 0
+        let label = isActiveStreak ? "连续学习 \(days) 天" : "今天开始第 1 天"
+        let iconName = isActiveStreak ? "sparkles" : "calendar"
+
+        return HStack(spacing: 4) {
+            Image(systemName: iconName)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(
+                    isActiveStreak
+                        ? DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
+                        : palette.secondaryInk
+                )
+                .accessibilityHidden(true)
+
+            Text(label)
+                .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                .foregroundStyle(
+                    isActiveStreak
+                        ? DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
+                        : palette.secondaryInk
+                )
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3.5)
+        .background(
+            Capsule(style: .continuous)
+                .fill(
+                    isActiveStreak
+                        ? DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark)
+                        : palette.folio
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            isActiveStreak
+                                ? DuolingoTactileIconKind.daily.lipColor.opacity(palette.isDark ? 0.42 : 0.28)
+                                : palette.hairline,
+                            lineWidth: 0.75
+                        )
+                )
+        )
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("dailyStudyStreakChip")
+    }
+
+    private func reviewEntryCard(plan: DailyLessonPlan) -> some View {
+        let dueCount = store.dueFlashcardCount(
+            in: repository.flashcards,
+            preferredChapterId: plan.targetChapter.id
+        )
+        let unmasteredCount = store.unmasteredCheckpointIds.count
+        let hasItems = dueCount > 0 || unmasteredCount > 0
+
+        return HStack(alignment: .center, spacing: 12) {
+            DuolingoTactileIconView(
+                kind: .reduction,
+                isActive: hasItems,
+                isDark: palette.isDark,
+                size: 36
+            )
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text("概念复习")
+                        .font(
+                            EditorialFonts.scaled(
+                                15,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                scale: fontScale
+                            )
+                        )
+                        .foregroundStyle(palette.ink)
+
+                    Text("间隔记忆")
+                        .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(DuolingoTactileIconKind.reduction.foregroundAccent(isDark: palette.isDark))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DuolingoTactileIconKind.reduction.tintFill(isDark: palette.isDark))
+                        )
+                }
+
+                Text("到期闪卡 \(dueCount) 张 · 待巩固检查点 \(unmasteredCount) 道")
+                    .font(EditorialFonts.scaled(12.5, scale: fontScale).monospacedDigit())
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                StudioHaptics.impact()
+                activeReviewCardId = nil
+                activeReviewChapterId = plan.targetChapter.id
+                showReviewSheet = true
+            } label: {
+                Text("开始复习")
+                    .font(EditorialFonts.scaled(12.5, weight: .bold, scale: fontScale))
+                    .lineLimit(1)
+            }
+            .buttonStyle(
+                DuolingoTactileButtonStyle(
+                    kind: .reduction,
+                    foregroundColor: .white,
+                    cornerRadius: 11,
+                    lipHeight: 2.5,
+                    compact: true
+                )
+            )
+            .accessibilityIdentifier("dailyReviewEntryButton")
+        }
+        .padding(14)
+        .craftTactileCard(
+            palette: palette,
+            cornerRadius: StudioRadius.md,
+            bevelColor: DuolingoTactileIconKind.reduction.lipColor.opacity(palette.isDark ? 0.32 : 0.20)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("dailyReviewEntryCard")
     }
 
     private func todayPathSection(
@@ -1273,6 +1609,15 @@ public struct DailyLessonHomeView: View {
         if let preferred = request.preferredChapterId {
             selectedChapterOverride = preferred
         }
+        if let rawCardId = request.preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawCardId.isEmpty {
+            activeSession = nil
+            activeReviewChapterId = request.preferredChapterId ?? selectedChapterOverride ?? activePlan?.targetChapter.id
+            activeReviewCardId = rawCardId
+            showReviewSheet = true
+            onConsumeLaunchRequest(request.id)
+            return
+        }
         if let plan = DailyLessonPlan.build(
             repository: repository,
             store: store,
@@ -1293,6 +1638,7 @@ public struct DailyLessonSessionView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public let plan: DailyLessonPlan
     public let initialStep: DailyLessonStep
@@ -1305,6 +1651,8 @@ public struct DailyLessonSessionView: View {
     @State private var celebrationKind: StudioCelebrationKind = .verification
     @State private var celebrationTitle: String = ""
     @State private var celebrationSubtitle: String? = nil
+    @State private var showReviewInSession: Bool = false
+    @State private var showChapterCompletionPrompt: Bool = false
 
     public init(
         plan: DailyLessonPlan,
@@ -1321,11 +1669,44 @@ public struct DailyLessonSessionView: View {
         self._currentStep = State(initialValue: initialStep)
     }
 
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular
+    }
+
+    private var compactSessionReviewPresented: Binding<Bool> {
+        Binding(
+            get: { showReviewInSession && !isRegularWidth },
+            set: { presented in
+                if !presented { showReviewInSession = false }
+            }
+        )
+    }
+
+    private var regularSessionReviewPresented: Binding<Bool> {
+        Binding(
+            get: { showReviewInSession && isRegularWidth },
+            set: { presented in
+                if !presented { showReviewInSession = false }
+            }
+        )
+    }
+
+    private var areAllChapterSectionsCompleted: Bool {
+        let allIds = plan.targetChapter.sections.map(\.id)
+        guard !allIds.isEmpty else { return false }
+        return store.completedSectionCount(for: plan.targetChapter.id, sectionIds: allIds) >= allIds.count
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
             sessionTopBar
 
             HairlineDivider()
+
+            if showChapterCompletionPrompt && currentStep != .result && !store.isChapterCompleted(plan.targetChapter.id) {
+                chapterCompletionPromptBanner
+                HairlineDivider()
+            }
 
             Group {
                 switch currentStep {
@@ -1335,12 +1716,18 @@ public struct DailyLessonSessionView: View {
                         onOpenInReader: {
                             onOpenChapterInReader(plan.targetChapter.id, plan.readingTask.section.id)
                         },
+                        onCelebration: { kind, title, subtitle in
+                            triggerCelebration(kind: kind, title: title, subtitle: subtitle)
+                        },
                         onComplete: {
                             store.markSectionCompleted(
                                 chapterId: plan.targetChapter.id,
                                 sectionId: plan.readingTask.section.id
                             )
                             store.markDailyTaskCompleted(plan.readingTask.taskId)
+                            if areAllChapterSectionsCompleted && !store.isChapterCompleted(plan.targetChapter.id) {
+                                showChapterCompletionPrompt = true
+                            }
                             triggerCelebration(
                                 kind: .verification,
                                 title: "精读切片完成",
@@ -1410,6 +1797,12 @@ public struct DailyLessonSessionView: View {
                         },
                         onRevisitStep: { step in
                             advanceStep(to: step)
+                        },
+                        onOpenReview: {
+                            showReviewInSession = true
+                        },
+                        onMarkChapterCompleted: {
+                            markTargetChapterCompleted()
                         }
                     )
                 }
@@ -1422,6 +1815,101 @@ public struct DailyLessonSessionView: View {
             kind: celebrationKind,
             title: celebrationTitle,
             subtitle: celebrationSubtitle
+        )
+        .fullScreenCover(isPresented: compactSessionReviewPresented) {
+            sessionReviewPresentationContent
+        }
+        .sheet(isPresented: regularSessionReviewPresented) {
+            sessionReviewPresentationContent
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var sessionReviewPresentationContent: some View {
+        DailyReviewView(
+            preferredChapterId: plan.targetChapter.id,
+            preferredCardId: nil,
+            onOpenChapterInReader: { chapterId in
+                showReviewInSession = false
+                onOpenChapterInReader(chapterId, nil)
+            },
+            onDismiss: {
+                showReviewInSession = false
+            }
+        )
+        .environment(store)
+        .environment(repository)
+        .environment(\.editorialPalette, palette)
+        .environment(\.studioFontScale, fontScale)
+        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        .tint(palette.accent)
+    }
+
+    private var chapterCompletionPromptBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.jade)
+                .accessibilityHidden(true)
+
+            Text("第 \(plan.targetChapter.formattedNumber) 章全部小节已勾选！标记本章已精读")
+                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                markTargetChapterCompleted()
+            } label: {
+                Text("标记精读")
+                    .font(EditorialFonts.scaled(12, weight: .bold, scale: fontScale))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(palette.jade)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("dailyBannerMarkChapterCompletedButton")
+
+            Button {
+                StudioHaptics.selection()
+                showChapterCompletionPrompt = false
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.mutedInk)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("稍后再标记")
+        }
+        .dailyAdaptiveColumn(isRegular: isRegularWidth)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(palette.jadeTint)
+    }
+
+    private func markTargetChapterCompleted() {
+        if !store.isChapterCompleted(plan.targetChapter.id) {
+            store.toggleChapterCompleted(plan.targetChapter.id, chapterTitle: plan.targetChapter.title)
+        }
+        store.recordStudyActivity()
+        showChapterCompletionPrompt = false
+        StudioHaptics.success()
+        triggerCelebration(
+            kind: .chapterComplete,
+            title: "第 \(plan.targetChapter.formattedNumber) 章已精读",
+            subtitle: plan.targetChapter.title
+        )
+        store.showHud(
+            icon: "checkmark.seal.fill",
+            message: "第 \(plan.targetChapter.formattedNumber) 章已标记精读",
+            badge: "完成",
+            tone: .jade
         )
     }
 
@@ -1470,6 +1958,7 @@ public struct DailyLessonSessionView: View {
                 .foregroundStyle(currentStep == .result ? palette.jade : palette.secondaryInk)
                 .frame(minWidth: 36, alignment: .trailing)
         }
+        .dailyAdaptiveColumn(isRegular: isRegularWidth)
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
         .background(palette.elevatedSurface)
@@ -1511,38 +2000,68 @@ public struct DailyLessonResultView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public let plan: DailyLessonPlan
     public let onEnterChapterReader: () -> Void
     public let onReturnHome: () -> Void
     public let onRevisitStep: (DailyLessonStep) -> Void
+    public let onOpenReview: (() -> Void)?
+    public let onMarkChapterCompleted: (() -> Void)?
 
     @State private var didAnnounceResult: Bool = false
+    @State private var showFallbackReviewSheet: Bool = false
 
     public init(
         plan: DailyLessonPlan,
         onEnterChapterReader: @escaping () -> Void,
         onReturnHome: @escaping () -> Void,
-        onRevisitStep: @escaping (DailyLessonStep) -> Void = { _ in }
+        onRevisitStep: @escaping (DailyLessonStep) -> Void = { _ in },
+        onOpenReview: (() -> Void)? = nil,
+        onMarkChapterCompleted: (() -> Void)? = nil
     ) {
         self.plan = plan
         self.onEnterChapterReader = onEnterChapterReader
         self.onReturnHome = onReturnHome
         self.onRevisitStep = onRevisitStep
+        self.onOpenReview = onOpenReview
+        self.onMarkChapterCompleted = onMarkChapterCompleted
+    }
+
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular
     }
 
     private var dailyPrimaryInk: Color {
         Color(hex: 0x3A2400)
     }
 
+    private var shouldPromptChapterCompletion: Bool {
+        let allIds = plan.targetChapter.sections.map(\.id)
+        guard !allIds.isEmpty else { return false }
+        return store.completedSectionCount(for: plan.targetChapter.id, sectionIds: allIds) >= allIds.count
+            && !store.isChapterCompleted(plan.targetChapter.id)
+    }
+
     public var body: some View {
         let completedSet = store.todayCompletedTaskIds()
         let completedCount = store.todayCompletedCount(among: plan.allTaskIds)
         let isFullComplete = completedCount >= 3
+        let streakDays = store.currentStudyStreakDays
+        let tomorrowSlice = DailyLessonPlan.nextTomorrowSlice(
+            repository: repository,
+            store: store,
+            after: plan
+        )
+        let dueCount = store.dueFlashcardCount(
+            in: repository.flashcards,
+            preferredChapterId: plan.targetChapter.id
+        )
+        let unmasteredCount = store.unmasteredCheckpointIds.count
 
         VStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 16) {
                     // Celebration Seal & Headline
                     VStack(spacing: 10) {
                         if isFullComplete {
@@ -1567,8 +2086,98 @@ public struct DailyLessonResultView: View {
                             .font(EditorialFonts.scaledFootnote(fontScale))
                             .foregroundStyle(palette.secondaryInk)
                             .multilineTextAlignment(.center)
+
+                        // Calm updated streak chip (Zero XP / Zero Leagues)
+                        HStack(spacing: 5) {
+                            Image(systemName: streakDays > 0 ? "sparkles" : "calendar")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
+                                .accessibilityHidden(true)
+                            Text(streakDays > 0 ? "连续学习 \(streakDays) 天" : "今天开始第 1 天")
+                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark))
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(
+                                            DuolingoTactileIconKind.daily.lipColor.opacity(palette.isDark ? 0.40 : 0.25),
+                                            lineWidth: 0.75
+                                        )
+                                )
+                        )
+                        .accessibilityIdentifier("dailyResultStreakBadge")
                     }
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 12)
+
+                    // Inline Chapter Completion Prompt when all sections of current chapter are checked off
+                    if shouldPromptChapterCompletion {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(palette.jade)
+                                Text("第 \(plan.targetChapter.formattedNumber) 章全部小节已勾选！标记本章已精读")
+                                    .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
+                                    .foregroundStyle(palette.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            Button {
+                                if let onMarkChapterCompleted {
+                                    onMarkChapterCompleted()
+                                } else {
+                                    if !store.isChapterCompleted(plan.targetChapter.id) {
+                                        store.toggleChapterCompleted(
+                                            plan.targetChapter.id,
+                                            chapterTitle: plan.targetChapter.title
+                                        )
+                                    }
+                                    store.recordStudyActivity()
+                                    StudioHaptics.success()
+                                    store.showHud(
+                                        icon: "checkmark.seal.fill",
+                                        message: "第 \(plan.targetChapter.formattedNumber) 章已标记精读",
+                                        badge: "完成",
+                                        tone: .jade
+                                    )
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.caption.weight(.bold))
+                                    Text("标记第 \(plan.targetChapter.formattedNumber) 章已精读")
+                                        .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(
+                                DuolingoTactileButtonStyle(
+                                    kind: .reduction,
+                                    foregroundColor: .white,
+                                    cornerRadius: 12,
+                                    lipHeight: 3,
+                                    compact: true
+                                )
+                            )
+                            .accessibilityIdentifier("dailyResultMarkChapterCompletedButton")
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                                .fill(palette.jadeTint)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                                        .strokeBorder(palette.jade.opacity(0.35), lineWidth: 1)
+                                )
+                        )
+                    }
 
                     // Completed Tasks Summary Card
                     VStack(alignment: .leading, spacing: 12) {
@@ -1607,6 +2216,119 @@ public struct DailyLessonResultView: View {
                         bevelColor: palette.jade.opacity(palette.isDark ? 0.36 : 0.24)
                     )
 
+                    // Tomorrow's Next Uncompleted Reading Slice Preview
+                    if let tomorrow = tomorrowSlice {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "sunrise.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                                    .accessibilityHidden(true)
+                                Text("明日切片预告")
+                                    .font(
+                                        EditorialFonts.scaled(
+                                            13,
+                                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                            scale: fontScale
+                                        )
+                                    )
+                                    .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+
+                                Spacer(minLength: 6)
+
+                                Text("第 \(tomorrow.chapter.formattedNumber) 章 · \(tomorrow.sectionIndex)/\(tomorrow.totalSections) 节")
+                                    .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                                    .foregroundStyle(palette.mutedInk)
+                            }
+
+                            Text(tomorrow.section.heading)
+                                .font(
+                                    EditorialFonts.scaled(
+                                        15.5,
+                                        weight: .bold,
+                                        design: .serif,
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Text("《\(tomorrow.chapter.title)》· 保持每天一小节的稳定节奏")
+                                .font(EditorialFonts.scaledFootnote(fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .craftTactileCard(
+                            palette: palette,
+                            cornerRadius: StudioRadius.lg,
+                            bevelColor: DuolingoTactileIconKind.reader.lipColor.opacity(palette.isDark ? 0.30 : 0.18)
+                        )
+                        .accessibilityIdentifier("dailyResultTomorrowSliceCard")
+                    }
+
+                    // Review Suggestion Card with 1-tap Review CTA
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack(spacing: 7) {
+                            DuolingoTactileIconView(
+                                kind: .reduction,
+                                isActive: true,
+                                isDark: palette.isDark,
+                                size: 24
+                            )
+                            Text("复习建议")
+                                .font(
+                                    EditorialFonts.scaled(
+                                        13.5,
+                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(palette.ink)
+                        }
+
+                        Text("今日有 \(dueCount) 张到期概念卡 / \(unmasteredCount) 个待巩固检查点")
+                            .font(EditorialFonts.scaled(13.5, scale: fontScale).monospacedDigit())
+                            .foregroundStyle(palette.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Button {
+                            StudioHaptics.impact()
+                            if let onOpenReview {
+                                onOpenReview()
+                            } else {
+                                showFallbackReviewSheet = true
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "rectangle.stack.fill")
+                                    .font(.caption.weight(.bold))
+                                    .accessibilityHidden(true)
+                                Text("顺手复习（约 2 分钟）")
+                                    .font(EditorialFonts.scaled(14, weight: .bold, scale: fontScale))
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(
+                            DuolingoTactileButtonStyle(
+                                kind: .reduction,
+                                foregroundColor: .white,
+                                cornerRadius: 13,
+                                lipHeight: 3
+                            )
+                        )
+                        .accessibilityIdentifier("dailyResultReviewButton")
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .craftTactileCard(
+                        palette: palette,
+                        cornerRadius: StudioRadius.lg,
+                        bevelColor: DuolingoTactileIconKind.reduction.lipColor.opacity(palette.isDark ? 0.32 : 0.20)
+                    )
+                    .accessibilityIdentifier("dailyResultReviewSuggestionCard")
+
                     // Updated 20-Chapter Mastery Matrix
                     VStack(alignment: .leading, spacing: 10) {
                         DailyChapterMasteryMatrixView(
@@ -1621,6 +2343,7 @@ public struct DailyLessonResultView: View {
                     .padding(16)
                     .craftTactileCard(palette: palette, cornerRadius: StudioRadius.lg)
                 }
+                .dailyAdaptiveColumn(isRegular: isRegularWidth)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
             }
@@ -1666,11 +2389,31 @@ public struct DailyLessonResultView: View {
                     .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.78))
                     .accessibilityIdentifier("dailyResultReturnHomeButton")
                 }
+                .dailyAdaptiveColumn(isRegular: isRegularWidth)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 10)
             }
             .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+        }
+        .sheet(isPresented: $showFallbackReviewSheet) {
+            DailyReviewView(
+                preferredChapterId: plan.targetChapter.id,
+                preferredCardId: nil,
+                onOpenChapterInReader: { _ in
+                    showFallbackReviewSheet = false
+                    onEnterChapterReader()
+                },
+                onDismiss: {
+                    showFallbackReviewSheet = false
+                }
+            )
+            .environment(store)
+            .environment(repository)
+            .environment(\.editorialPalette, palette)
+            .environment(\.studioFontScale, fontScale)
+            .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+            .tint(palette.accent)
         }
         .onAppear {
             guard !didAnnounceResult else { return }
@@ -1726,7 +2469,7 @@ public struct DailyLessonResultView: View {
     }
 }
 
-// MARK: - Step 1: Inline Micro-Reading Slice + Takeaway Check
+// MARK: - Step 1: Inline Micro-Reading Slice + Craft Callouts + Mastery Gate
 
 private struct DailyReadingStepView: View {
     @Environment(AppStateStore.self) private var store
@@ -1734,188 +2477,568 @@ private struct DailyReadingStepView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let task: DailyReadingTask
     let onOpenInReader: () -> Void
+    let onCelebration: (StudioCelebrationKind, String, String?) -> Void
     let onComplete: () -> Void
 
     @State private var showExtraParagraphs: Bool = false
+    @State private var showPitfallCodeContrast: Bool = false
+    @State private var showDerivation: Bool = false
+    @State private var showImperativeContrast: Bool = false
+    @State private var showExerciseHint: Bool = false
+    @State private var showExerciseSolution: Bool = false
     @State private var selectedOptionIndex: Int? = nil
+    @State private var exerciseVerified: Bool = false
     @State private var takeawayConfirmed: Bool = false
     @State private var wrongShakeCount: CGFloat = 0
+    @State private var gateNudgeActive: Bool = false
 
     private static let optionLabels: [String] = ["A", "B", "C", "D", "E", "F"]
+    private static let masteryGateAnchorId: String = "dailyReadingMasteryGateAnchor"
+
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular
+    }
+
+    private var isQuizPassed: Bool {
+        guard let quiz = task.takeawayQuiz else { return false }
+        return selectedOptionIndex == quiz.correctIndex || store.isCheckpointSolved(quiz.id)
+    }
+
+    private var isExercisePassed: Bool {
+        guard let exercise = task.exercise, let checkpointId = task.exerciseCheckpointId else { return false }
+        return exerciseVerified || store.isCheckpointSolved(checkpointId) || store.isExerciseCompleted(exercise.id)
+    }
 
     private var isCheckSatisfied: Bool {
-        if let quiz = task.takeawayQuiz {
-            return selectedOptionIndex == quiz.correctIndex
+        if task.takeawayQuiz != nil {
+            return isQuizPassed
         }
-        return takeawayConfirmed
+        if task.exercise != nil {
+            return isExercisePassed
+        }
+        if !task.takeawayNotes.isEmpty {
+            return takeawayConfirmed
+        }
+        return true
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Header eyebrow & section title
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Text("步骤 1 · 精读切片")
-                                .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
-                                .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
-                                )
-
-                            Text("第 \(task.chapter.formattedNumber) 章 · \(task.sectionIndex)/\(task.totalSections) 节")
-                                .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
-                                .foregroundStyle(palette.mutedInk)
-                        }
-
-                        Text(task.section.heading)
-                            .font(
-                                EditorialFonts.scaled(
-                                    22,
-                                    weight: .bold,
-                                    design: .serif,
-                                    scale: fontScale
-                                )
-                            )
-                            .foregroundStyle(palette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    // Monograph prose slice (zero cartoon skin over prose!)
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(Array(task.previewParagraphs.enumerated()), id: \.offset) { _, paragraph in
-                            EditorialInlineText(
-                                paragraph,
-                                font: EditorialFonts.readerBody(scale: fontScale),
-                                color: palette.ink,
-                                codePointSize: fontScale.codePointSize,
-                                lineSpacing: fontScale.lineSpacing
-                            )
-                        }
-
-                        if !task.extraParagraphs.isEmpty {
-                            if showExtraParagraphs {
-                                ForEach(Array(task.extraParagraphs.enumerated()), id: \.offset) { _, paragraph in
-                                    EditorialInlineText(
-                                        paragraph,
-                                        font: EditorialFonts.readerBody(scale: fontScale),
-                                        color: palette.ink,
-                                        codePointSize: fontScale.codePointSize,
-                                        lineSpacing: fontScale.lineSpacing
+        ScrollViewReader { scrollProxy in
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        // Header eyebrow & section title
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Text("步骤 1 · 精读切片")
+                                    .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
+                                    .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        Capsule(style: .continuous)
+                                            .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
                                     )
-                                }
+
+                                Text("第 \(task.chapter.formattedNumber) 章 · \(task.sectionIndex)/\(task.totalSections) 节")
+                                    .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
+                                    .foregroundStyle(palette.mutedInk)
                             }
 
+                            Text(task.section.heading)
+                                .font(
+                                    EditorialFonts.scaled(
+                                        22,
+                                        weight: .bold,
+                                        design: .serif,
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        // Monograph prose slice (strictly Craft paper-clean, zero cartoon skin over prose!)
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(task.previewParagraphs.enumerated()), id: \.offset) { _, paragraph in
+                                EditorialInlineText(
+                                    paragraph,
+                                    font: EditorialFonts.readerBody(scale: fontScale),
+                                    color: palette.ink,
+                                    codePointSize: fontScale.codePointSize,
+                                    lineSpacing: fontScale.lineSpacing
+                                )
+                            }
+
+                            if !task.extraParagraphs.isEmpty {
+                                if showExtraParagraphs {
+                                    ForEach(Array(task.extraParagraphs.enumerated()), id: \.offset) { _, paragraph in
+                                        EditorialInlineText(
+                                            paragraph,
+                                            font: EditorialFonts.readerBody(scale: fontScale),
+                                            color: palette.ink,
+                                            codePointSize: fontScale.codePointSize,
+                                            lineSpacing: fontScale.lineSpacing
+                                        )
+                                    }
+                                }
+
+                                Button {
+                                    StudioHaptics.selection()
+                                    EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                                        showExtraParagraphs.toggle()
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Text(showExtraParagraphs ? "收起展开段落" : "展开本节其余 \(task.extraParagraphs.count) 段")
+                                            .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
+                                            .foregroundStyle(palette.accent)
+                                        EditorialDisclosureChevron(isExpanded: showExtraParagraphs, tint: palette.accent)
+                                    }
+                                    .frame(minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        // Key code snippet via CodePlateView (soft-wraps cleanly on Compact iPhone)
+                        if let snippet = task.keySnippet {
+                            CodePlateView(
+                                snippet: snippet,
+                                showLineNumbers: true
+                            )
+                        }
+
+                        // Calm Craft Pitfall Callout + optional collapsible wrong/right code contrast
+                        if let pitfall = task.pitfall {
+                            pitfallSectionView(pitfall)
+                        }
+
+                        // Calm Craft Equational Derivation Disclosure
+                        if let derivation = task.derivation, !derivation.steps.isEmpty {
+                            derivationDisclosureCard(derivation)
+                        }
+
+                        // Calm Craft Imperative vs Haskell Contrast Disclosure
+                        if let contrast = task.imperativeContrast {
+                            imperativeContrastDisclosureCard(contrast)
+                        }
+
+                        // Primary Inline Mastery Check (Quiz or fallback takeaways)
+                        takeawayCheckCard
+
+                        // Chapter Exercise Micro-Challenge Card (serves as mastery gate when chapter has no quiz)
+                        if let exercise = task.exercise, let exerciseIndex = task.exerciseIndex {
+                            exerciseChallengeCard(
+                                exercise: exercise,
+                                index: exerciseIndex,
+                                isMasteryGate: task.takeawayQuiz == nil
+                            )
+                            .id(task.takeawayQuiz == nil ? Self.masteryGateAnchorId : "dailyReadingExerciseCard")
+                        }
+
+                        // Subtle optional link to full chapter reader
+                        Button {
+                            StudioHaptics.selection()
+                            onOpenInReader()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "book.pages")
+                                    .font(.caption.weight(.semibold))
+                                Text("打开完整精读章节")
+                                    .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption2.weight(.bold))
+                            }
+                            .foregroundStyle(palette.secondaryInk)
+                            .frame(minHeight: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .dailyAdaptiveColumn(isRegular: isRegularWidth)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+                }
+
+                // Pinned Bottom Mastery-Gated Tactile CTA Bar
+                VStack(spacing: 0) {
+                    HairlineDivider(structural: true)
+
+                    Group {
+                        if isCheckSatisfied {
+                            Button {
+                                StudioHaptics.success()
+                                onComplete()
+                            } label: {
+                                HStack(spacing: 7) {
+                                    Text("检验通过 · 进入下一步")
+                                        .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
+                                    Image(systemName: "arrow.right")
+                                        .font(.caption.weight(.bold))
+                                        .accessibilityHidden(true)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(
+                                DuolingoTactileButtonStyle(
+                                    kind: .reader,
+                                    foregroundColor: .white,
+                                    cornerRadius: 14,
+                                    lipHeight: 3.5
+                                )
+                            )
+                            .accessibilityIdentifier("dailyReadingCompleteButton")
+                        } else {
                             Button {
                                 StudioHaptics.selection()
-                                EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
-                                    showExtraParagraphs.toggle()
+                                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                                    scrollProxy.scrollTo(Self.masteryGateAnchorId, anchor: .center)
                                 }
+                                triggerGateNudge()
                             } label: {
-                                HStack(spacing: 6) {
-                                    Text(showExtraParagraphs ? "收起展开段落" : "展开本节其余 \(task.extraParagraphs.count) 段")
-                                        .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
-                                        .foregroundStyle(palette.accent)
-                                    EditorialDisclosureChevron(isExpanded: showExtraParagraphs, tint: palette.accent)
+                                HStack(spacing: 7) {
+                                    Image(systemName: "lock.fill")
+                                        .font(.caption.weight(.bold))
+                                        .accessibilityHidden(true)
+                                    Text("请先通过上方检验（解锁下一步）")
+                                        .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
                                 }
-                                .frame(minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
-                                .contentShape(Rectangle())
+                                .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(
+                                DuolingoTactileButtonStyle(
+                                    faceColor: palette.folio,
+                                    lipColor: palette.hairline,
+                                    foregroundColor: palette.secondaryInk,
+                                    cornerRadius: 14,
+                                    lipHeight: 3
+                                )
+                            )
+                            .accessibilityIdentifier("dailyReadingLockedGateButton")
                         }
                     }
+                    .dailyAdaptiveColumn(isRegular: isRegularWidth)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                }
+                .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+            }
+        }
+        .onAppear {
+            if let quiz = task.takeawayQuiz {
+                if let saved = store.quizAnswers[quiz.id] {
+                    selectedOptionIndex = saved
+                } else if store.isCheckpointSolved(quiz.id) {
+                    selectedOptionIndex = quiz.correctIndex
+                }
+            }
+            if let exercise = task.exercise, let checkpointId = task.exerciseCheckpointId {
+                exerciseVerified = store.isCheckpointSolved(checkpointId) || store.isExerciseCompleted(exercise.id)
+            }
+        }
+    }
 
-                    // Key code snippet via CodePlateView (soft-wraps cleanly on Compact iPhone)
-                    if let snippet = task.keySnippet {
-                        CodePlateView(
-                            snippet: snippet,
-                            showLineNumbers: true
-                        )
-                    }
+    private func triggerGateNudge() {
+        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+            gateNudgeActive = true
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 650_000_000)
+            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                gateNudgeActive = false
+            }
+        }
+    }
 
-                    // Quick inline takeaway check
-                    takeawayCheckCard
+    // MARK: Calm Craft Collapsible Blocks (Pitfall / Derivation / Imperative Contrast)
 
-                    // Subtle optional link to full chapter reader
+    @ViewBuilder
+    private func pitfallSectionView(_ pitfall: PitfallCallout) -> some View {
+        let wrongCode = pitfall.wrongCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let rightCode = pitfall.rightCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let hasCodeContrast = !wrongCode.isEmpty || !rightCode.isEmpty
+
+        VStack(alignment: .leading, spacing: 10) {
+            CompactInlineFeedbackCallout(
+                tone: .warning,
+                shortMessage: pitfall.title,
+                whyTitle: "为什么？展开避坑说明",
+                detailedExplanation: pitfall.body,
+                initiallyExpanded: false
+            )
+
+            if hasCodeContrast {
+                VStack(alignment: .leading, spacing: 10) {
                     Button {
                         StudioHaptics.selection()
-                        onOpenInReader()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "book.pages")
-                                .font(.caption.weight(.semibold))
-                            Text("打开完整精读章节")
-                                .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption2.weight(.bold))
+                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                            showPitfallCodeContrast.toggle()
                         }
-                        .foregroundStyle(palette.secondaryInk)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "chevron.left.forwardslash.chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.warn)
+                            Text(showPitfallCodeContrast ? "收起反例与正解对照" : "展开反例 vs 正解代码对照")
+                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(palette.ink)
+                            Spacer(minLength: 4)
+                            EditorialDisclosureChevron(isExpanded: showPitfallCodeContrast, tint: palette.warn)
+                        }
                         .frame(minHeight: EditorialMetrics.minTapTarget)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
-            }
 
-            // Pinned Bottom Tactile CTA Bar
-            VStack(spacing: 0) {
-                HairlineDivider(structural: true)
-
-                Button {
-                    StudioHaptics.success()
-                    onComplete()
-                } label: {
-                    HStack(spacing: 7) {
-                        Text(isCheckSatisfied ? "完成精读 · 进入动手练习" : "标记本节已读 · 进入下一步")
-                            .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
-                        Image(systemName: "arrow.right")
-                            .font(.caption.weight(.bold))
-                            .accessibilityHidden(true)
+                    if showPitfallCodeContrast {
+                        VStack(alignment: .leading, spacing: 10) {
+                            if !wrongCode.isEmpty {
+                                CodePlateView(
+                                    title: "常见误写（反例）",
+                                    code: wrongCode,
+                                    showLineNumbers: false,
+                                    railColor: palette.vermilion
+                                )
+                            }
+                            if !rightCode.isEmpty {
+                                CodePlateView(
+                                    title: "推荐写法（正解）",
+                                    code: rightCode,
+                                    showLineNumbers: false,
+                                    railColor: palette.jade
+                                )
+                            }
+                        }
                     }
-                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(
-                    DuolingoTactileButtonStyle(
-                        kind: .reader,
-                        foregroundColor: .white,
-                        cornerRadius: 14,
-                        lipHeight: 3.5
-                    )
+                .padding(.horizontal, 13)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .fill(palette.folio)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.75)
+                        )
                 )
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .accessibilityIdentifier("dailyReadingCompleteButton")
-            }
-            .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
-        }
-        .onAppear {
-            if let quiz = task.takeawayQuiz,
-               let saved = store.quizAnswers[quiz.id] {
-                selectedOptionIndex = saved
             }
         }
     }
+
+    @ViewBuilder
+    private func derivationDisclosureCard(_ derivation: SectionDerivation) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                StudioHaptics.selection()
+                EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                    showDerivation.toggle()
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 8) {
+                    Image(systemName: "equal.square")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(showDerivation ? "收起等式推导（\(derivation.steps.count) 步）" : "展开等式推导（\(derivation.steps.count) 步）")
+                            .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
+                            .foregroundStyle(palette.ink)
+
+                        if !derivation.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text(derivation.title)
+                                .font(EditorialFonts.scaled(12, scale: fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineLimit(2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    EditorialDisclosureChevron(isExpanded: showDerivation, tint: palette.accent)
+                }
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showDerivation {
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(derivation.steps.enumerated()), id: \.offset) { idx, step in
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(idx == 0 ? "起" : "=")
+                                    .font(EditorialFonts.scaledCode(11.5, weight: .bold, scale: fontScale))
+                                    .foregroundStyle(idx == 0 ? palette.secondaryInk : palette.accent)
+                                    .frame(width: 18, alignment: .center)
+
+                                Text(HaskellSyntaxHighlighter.highlight(step.expression))
+                                    .font(EditorialFonts.scaledCode(13.5, weight: .medium, scale: fontScale))
+                                    .lineSpacing(4)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                    .fill(palette.codeWell)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                            .strokeBorder(palette.hairline, lineWidth: 0.6)
+                                    )
+                            )
+
+                            if !step.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                EditorialInlineText(
+                                    step.note,
+                                    font: EditorialFonts.scaled(12.5, scale: fontScale),
+                                    color: palette.secondaryInk,
+                                    codePointSize: 12,
+                                    lineSpacing: 2.5
+                                )
+                                .padding(.leading, 4)
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                .fill(palette.folio)
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                )
+        )
+        .accessibilityIdentifier("dailyReadingDerivationCard")
+    }
+
+    @ViewBuilder
+    private func imperativeContrastDisclosureCard(_ contrast: ImperativeContrast) -> some View {
+        let imperativeHeader = contrast.imperativeLabel?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? (contrast.imperativeLabel ?? "命令式写法")
+            : "命令式写法"
+
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                StudioHaptics.selection()
+                EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                    showImperativeContrast.toggle()
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 8) {
+                    Image(systemName: "arrow.left.arrow.right.square")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .accessibilityHidden(true)
+
+                    Text(showImperativeContrast ? "收起命令式 vs Haskell 对照：\(contrast.title)" : "展开命令式 vs Haskell 对照：\(contrast.title)")
+                        .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    EditorialDisclosureChevron(isExpanded: showImperativeContrast, tint: palette.accent)
+                }
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showImperativeContrast {
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    CodePlateView(
+                        title: imperativeHeader,
+                        code: contrast.imperative,
+                        languageLabel: imperativeHeader,
+                        showLineNumbers: false,
+                        railColor: palette.vermilion
+                    )
+
+                    CodePlateView(
+                        title: "Haskell 纯函数式",
+                        code: contrast.haskell,
+                        languageLabel: "Haskell",
+                        showLineNumbers: false,
+                        railColor: palette.jade
+                    )
+
+                    if !contrast.insight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        HStack(alignment: .top, spacing: 8) {
+                            Rectangle()
+                                .fill(palette.accent)
+                                .frame(width: 2.5)
+                                .clipShape(Capsule())
+
+                            EditorialInlineText(
+                                contrast.insight,
+                                font: EditorialFonts.scaled(13.5, scale: fontScale),
+                                color: palette.secondaryInk,
+                                codePointSize: 12.5,
+                                lineSpacing: 3
+                            )
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                    }
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                .fill(palette.folio)
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                )
+        )
+        .accessibilityIdentifier("dailyReadingImperativeContrastCard")
+    }
+
+    // MARK: Inline Quiz / Takeaway Mastery Gate Card
 
     @ViewBuilder
     private var takeawayCheckCard: some View {
         if let quiz = task.takeawayQuiz {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 6) {
-                    Image(systemName: "checkmark.bubble.fill")
+                    Image(systemName: isQuizPassed ? "checkmark.seal.fill" : "checkmark.bubble.fill")
                         .font(.subheadline)
-                        .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                        .foregroundStyle(isQuizPassed ? palette.verified : DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
                     Text("随堂小检验")
                         .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
-                        .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                        .foregroundStyle(isQuizPassed ? palette.verified : DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+
+                    Spacer(minLength: 4)
+
+                    Text(isQuizPassed ? "已解锁下一步" : "必过检查点")
+                        .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
+                        .foregroundStyle(isQuizPassed ? palette.verified : DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isQuizPassed ? palette.verifiedTint : DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
+                        )
                 }
 
                 EditorialInlineText(
@@ -1947,7 +3070,19 @@ private struct DailyReadingStepView: View {
                             selectedOptionIndex = idx
                             store.recordQuizAnswer(idx, for: quiz.id, isCorrect: isCorrect)
                             if isCorrect {
+                                store.markCheckpointSolved(quiz.id)
                                 StudioHaptics.success()
+                                onCelebration(
+                                    .verification,
+                                    "检验通过",
+                                    "第 \(task.chapter.formattedNumber) 章检查点已掌握"
+                                )
+                                store.showHud(
+                                    icon: "checkmark.circle.fill",
+                                    message: "随堂检验通过 · 已解锁下一步",
+                                    badge: "已掌握",
+                                    tone: .jade
+                                )
                             } else {
                                 StudioHaptics.softError()
                                 if !reduceMotion {
@@ -2016,8 +3151,15 @@ private struct DailyReadingStepView: View {
                 }
             }
             .padding(15)
-            .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
-        } else if !task.takeawayNotes.isEmpty {
+            .craftTactileCard(
+                palette: palette,
+                cornerRadius: StudioRadius.md,
+                bevelColor: gateNudgeActive
+                    ? DuolingoTactileIconKind.reader.faceColor.opacity(0.65)
+                    : (isQuizPassed ? palette.verified.opacity(0.32) : nil)
+            )
+            .id(Self.masteryGateAnchorId)
+        } else if task.exercise == nil && !task.takeawayNotes.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text("本节核心要点")
                     .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
@@ -2056,8 +3198,207 @@ private struct DailyReadingStepView: View {
                 .buttonStyle(.plain)
             }
             .padding(15)
-            .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
+            .craftTactileCard(
+                palette: palette,
+                cornerRadius: StudioRadius.md,
+                bevelColor: gateNudgeActive ? DuolingoTactileIconKind.reader.faceColor.opacity(0.65) : nil
+            )
+            .id(Self.masteryGateAnchorId)
         }
+    }
+
+    // MARK: Inline Chapter Exercise Micro-Challenge Card
+
+    @ViewBuilder
+    private func exerciseChallengeCard(
+        exercise: ChapterExercise,
+        index: Int,
+        isMasteryGate: Bool
+    ) -> some View {
+        let verified = isExercisePassed
+        let checkpointId = "exercise-\(task.chapter.id)-\(index)"
+        let trimmedHint = exercise.hint.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSolution = exercise.solution.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                if verified {
+                    StudioVerificationLottieBadge(size: 22, isPlaying: !reduceMotion)
+                } else {
+                    Image(systemName: "pencil.and.outline")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                }
+
+                Text("精练习题微挑战")
+                    .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
+                    .foregroundStyle(verified ? palette.verified : palette.accent)
+
+                Text("第 \(index + 1)/\(max(task.chapter.exercises.count, 1)) 题")
+                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale).monospacedDigit())
+                    .foregroundStyle(palette.mutedInk)
+
+                Spacer(minLength: 4)
+
+                if verified {
+                    Text("已验证")
+                        .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
+                        .foregroundStyle(palette.verified)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.verifiedTint)
+                        )
+                } else if isMasteryGate {
+                    Text("必过检验")
+                        .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
+                        .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
+                        )
+                }
+            }
+
+            EditorialInlineText(
+                exercise.prompt,
+                font: EditorialFonts.scaled(
+                    14.5,
+                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold),
+                    scale: fontScale
+                ),
+                color: palette.ink,
+                codePointSize: 13,
+                lineSpacing: 3.5
+            )
+
+            // Collapsible hint & solution disclosures (Craft calm paper style)
+            VStack(alignment: .leading, spacing: 6) {
+                if !trimmedHint.isEmpty {
+                    Button {
+                        StudioHaptics.selection()
+                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                            showExerciseHint.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "lightbulb")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                            Text(showExerciseHint ? "收起提示" : "查看提示")
+                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(palette.accent)
+                            EditorialDisclosureChevron(isExpanded: showExerciseHint, tint: palette.accent)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if showExerciseHint {
+                        EditorialInlineText(
+                            trimmedHint,
+                            font: EditorialFonts.scaled(13, scale: fontScale),
+                            color: palette.secondaryInk,
+                            codePointSize: 12.5,
+                            lineSpacing: 3
+                        )
+                        .padding(11)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                .fill(palette.canvas)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                                )
+                        )
+                    }
+                }
+
+                if !trimmedSolution.isEmpty {
+                    Button {
+                        StudioHaptics.selection()
+                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                            showExerciseSolution.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "doc.text.magnifyingglass")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.secondaryInk)
+                            Text(showExerciseSolution ? "收起参考解答" : "核对参考解答")
+                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                            EditorialDisclosureChevron(isExpanded: showExerciseSolution, tint: palette.secondaryInk)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if showExerciseSolution {
+                        CodePlateView(
+                            title: "参考解答",
+                            code: trimmedSolution,
+                            showLineNumbers: false,
+                            railColor: palette.jade
+                        )
+                    }
+                }
+            }
+
+            Button {
+                exerciseVerified = true
+                store.markCheckpointSolved(checkpointId)
+                store.markExerciseCompleted(exercise.id)
+                StudioHaptics.success()
+                onCelebration(
+                    .verification,
+                    "习题验证通过",
+                    "第 \(task.chapter.formattedNumber) 章精练习题已掌握"
+                )
+                store.showHud(
+                    icon: "checkmark.circle.fill",
+                    message: "已独立验证本章精练习题",
+                    badge: "已掌握",
+                    tone: .jade
+                )
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: verified ? "checkmark.circle.fill" : "checkmark.shield")
+                        .font(.caption.weight(.bold))
+                        .accessibilityHidden(true)
+                    Text(verified ? "已独立验证此题" : "我已独立验证此题")
+                        .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(
+                DuolingoTactileButtonStyle(
+                    kind: verified ? .reduction : .reader,
+                    foregroundColor: .white,
+                    cornerRadius: 12,
+                    lipHeight: 3,
+                    compact: true
+                )
+            )
+            .accessibilityIdentifier("dailyReadingVerifyExerciseButton")
+        }
+        .padding(15)
+        .craftTactileCard(
+            palette: palette,
+            cornerRadius: StudioRadius.md,
+            bevelColor: (isMasteryGate && gateNudgeActive)
+                ? DuolingoTactileIconKind.reader.faceColor.opacity(0.65)
+                : (verified ? palette.verified.opacity(0.32) : nil)
+        )
+        .accessibilityIdentifier("dailyReadingExerciseChallengeCard")
     }
 }
 
@@ -2069,6 +3410,7 @@ private struct DailyPracticeStepView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let task: DailyPracticeTask
     let onOpenFullStudio: (AppMode) -> Void
@@ -2143,6 +3485,7 @@ private struct DailyPracticeStepView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
             }
@@ -2603,6 +3946,7 @@ private struct DailyPracticeStepView: View {
                     typedHolePrimaryCTA
                 }
             }
+            .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
@@ -2746,6 +4090,7 @@ private struct DailyReferenceStepView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let task: DailyReferenceTask
     let onOpenFullReference: (AppMode) -> Void
@@ -2833,6 +4178,7 @@ private struct DailyReferenceStepView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
             }
@@ -2877,6 +4223,7 @@ private struct DailyReferenceStepView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
@@ -3074,7 +4421,7 @@ private struct DailyProgressPillBar: View {
 }
 
 /// 20-chapter tactile mastery dot matrix powered exclusively by persisted chapter/section/bookmark progress
-/// (strictly zero XP, zero streaks, zero achievements).
+/// (strictly zero XP, zero leagues, zero achievements).
 private struct DailyChapterMasteryMatrixView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
@@ -3206,5 +4553,16 @@ private struct DailyChapterMasteryMatrixView: View {
                 .font(EditorialFonts.scaled(10.5, weight: .medium, scale: fontScale))
                 .foregroundStyle(palette.mutedInk)
         }
+    }
+}
+
+// MARK: - iPad Regular Adaptive Column Helper
+
+private extension View {
+    /// Caps reading and card columns cleanly at `780pt` centered on iPad Regular while keeping full-bleed on iPhone Compact.
+    func dailyAdaptiveColumn(isRegular: Bool, maxWidth: CGFloat = 780) -> some View {
+        self
+            .frame(maxWidth: isRegular ? maxWidth : .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
     }
 }
