@@ -218,6 +218,24 @@ public struct ReaderScrollRequest: Equatable, Sendable {
     }
 }
 
+// MARK: - Daily Lesson Launch Request Contract
+
+public struct DailyLessonLaunchRequest: Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public let preferredChapterId: Int?
+    public let source: String
+
+    public init(
+        id: UUID = UUID(),
+        preferredChapterId: Int? = nil,
+        source: String = "manual"
+    ) {
+        self.id = id
+        self.preferredChapterId = preferredChapterId
+        self.source = source
+    }
+}
+
 // MARK: - Cross-Column Workspace Selection Enums
 
 public enum TypeclassSubmode: String, CaseIterable, Identifiable, Hashable, Sendable {
@@ -458,6 +476,8 @@ public final class AppStateStore {
         static let strudelStudioDraftJSON = "haskell.strudelStudioDraftJSON"
         static let strudelStudioSlotsJSON = "haskell.strudelStudioSlotsJSON"
         static let completedExerciseIds = "haskell.completedExerciseIds"
+        static let completedSectionKeys = "haskell.completedSectionKeys"
+        static let dailyCompletedTasksByDate = "haskell.dailyCompletedTasksByDate"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -475,6 +495,7 @@ public final class AppStateStore {
     public var isAppearancePopoverPresented: Bool = false
     public var isReaderActivelyScrolling: Bool = false
     public var readerScrollRequest: ReaderScrollRequest? = nil
+    public var dailySessionLaunchRequest: DailyLessonLaunchRequest? = nil
     public var pendingScrollSectionId: String? = nil
     public var prefersReductionPredictMode: Bool = false
 
@@ -672,6 +693,29 @@ public final class AppStateStore {
         }
     }
 
+    public var completedSectionKeys: Set<String> = [] {
+        didSet {
+            if oldValue != completedSectionKeys {
+                scheduleSaveJSON(
+                    Array(completedSectionKeys).sorted(),
+                    forKey: StorageKey.completedSectionKeys
+                )
+            }
+        }
+    }
+
+    public var dailyCompletedTasksByDate: [String: [String]] = [:] {
+        didSet {
+            if oldValue != dailyCompletedTasksByDate {
+                let pruned = Self.prunedDailyCompletedTasks(dailyCompletedTasksByDate, maxDays: 14)
+                scheduleSaveJSON(
+                    pruned,
+                    forKey: StorageKey.dailyCompletedTasksByDate
+                )
+            }
+        }
+    }
+
     // MARK: Floating HUD Toast State
     public var activeHudToast: StudioHudToast? = nil
 
@@ -787,6 +831,20 @@ public final class AppStateStore {
             forKey: StorageKey.completedExerciseIds
         ) {
             self.completedExerciseIds = Set(exercises)
+        }
+        if let sections: [String] = Self.loadJSON(
+            [String].self,
+            from: defaults,
+            forKey: StorageKey.completedSectionKeys
+        ) {
+            self.completedSectionKeys = Set(sections)
+        }
+        if let dailyTasks: [String: [String]] = Self.loadJSON(
+            [String: [String]].self,
+            from: defaults,
+            forKey: StorageKey.dailyCompletedTasksByDate
+        ) {
+            self.dailyCompletedTasksByDate = Self.prunedDailyCompletedTasks(dailyTasks, maxDays: 14)
         }
 
         #if DEBUG
@@ -949,6 +1007,30 @@ public final class AppStateStore {
         activeMode = .reduction
     }
 
+    public func triggerDailyLesson(preferredChapterId: Int? = nil, source: String = "widget") {
+        let validatedChapterId: Int?
+        if let preferredChapterId, (1...20).contains(preferredChapterId) {
+            validatedChapterId = preferredChapterId
+            if activeChapterId != preferredChapterId {
+                activeChapterId = preferredChapterId
+            }
+        } else {
+            validatedChapterId = nil
+        }
+        if activeMode != .reader {
+            activeMode = .reader
+        }
+        dailySessionLaunchRequest = DailyLessonLaunchRequest(
+            preferredChapterId: validatedChapterId,
+            source: source
+        )
+    }
+
+    public func consumeDailyLessonLaunchRequest(id: UUID) {
+        guard dailySessionLaunchRequest?.id == id else { return }
+        dailySessionLaunchRequest = nil
+    }
+
     // MARK: - Study Progress & Apple Books Reading Helpers
 
     public func isChapterCompleted(_ chapterId: Int) -> Bool {
@@ -1109,6 +1191,126 @@ public final class AppStateStore {
 
     public func isExerciseCompleted(_ id: String) -> Bool {
         completedExerciseIds.contains(id)
+    }
+
+    // MARK: - Section Checklist Helpers
+
+    public static func sectionChecklistKey(chapterId: Int, sectionId: String) -> String {
+        "\(chapterId)::\(sectionId)"
+    }
+
+    public func isSectionCompleted(chapterId: Int, sectionId: String) -> Bool {
+        guard chapterId >= 1, !sectionId.isEmpty else { return false }
+        return completedSectionKeys.contains(Self.sectionChecklistKey(chapterId: chapterId, sectionId: sectionId))
+    }
+
+    @discardableResult
+    public func toggleSectionCompleted(chapterId: Int, sectionId: String) -> Bool {
+        guard chapterId >= 1, !sectionId.isEmpty else { return false }
+        let key = Self.sectionChecklistKey(chapterId: chapterId, sectionId: sectionId)
+        if completedSectionKeys.contains(key) {
+            completedSectionKeys.remove(key)
+            return false
+        } else {
+            completedSectionKeys.insert(key)
+            return true
+        }
+    }
+
+    public func markSectionCompleted(chapterId: Int, sectionId: String) {
+        guard chapterId >= 1, !sectionId.isEmpty else { return }
+        let key = Self.sectionChecklistKey(chapterId: chapterId, sectionId: sectionId)
+        if !completedSectionKeys.contains(key) {
+            completedSectionKeys.insert(key)
+        }
+    }
+
+    public func completedSectionCount(for chapterId: Int, sectionIds: [String]) -> Int {
+        guard chapterId >= 1, !sectionIds.isEmpty else { return 0 }
+        var count = 0
+        var seen: Set<String> = []
+        for sectionId in sectionIds where !sectionId.isEmpty {
+            if seen.insert(sectionId).inserted,
+               completedSectionKeys.contains(Self.sectionChecklistKey(chapterId: chapterId, sectionId: sectionId)) {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // MARK: - Daily Lesson Progress Helpers (Lightweight Per-Day Task Set)
+
+    public static func todayDateKey(now: Date = Date()) -> String {
+        let comps = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        return String(
+            format: "%04d-%02d-%02d",
+            comps.year ?? 2026,
+            comps.month ?? 1,
+            comps.day ?? 1
+        )
+    }
+
+    public func todayCompletedTaskIds(now: Date = Date()) -> Set<String> {
+        let dayKey = Self.todayDateKey(now: now)
+        return Set(dailyCompletedTasksByDate[dayKey] ?? [])
+    }
+
+    public func isDailyTaskCompleted(_ taskId: String, now: Date = Date()) -> Bool {
+        guard !taskId.isEmpty else { return false }
+        return todayCompletedTaskIds(now: now).contains(taskId)
+    }
+
+    public func markDailyTaskCompleted(_ taskId: String, now: Date = Date()) {
+        guard !taskId.isEmpty else { return }
+        let dayKey = Self.todayDateKey(now: now)
+        var updated = dailyCompletedTasksByDate
+        var tasks = updated[dayKey] ?? []
+        guard !tasks.contains(taskId) else { return }
+        tasks.append(taskId)
+        updated[dayKey] = tasks
+        if updated.count > 14 {
+            updated = Self.prunedDailyCompletedTasks(updated, maxDays: 14)
+        }
+        dailyCompletedTasksByDate = updated
+    }
+
+    public func todayCompletedCount(among taskIds: [String], now: Date = Date()) -> Int {
+        guard !taskIds.isEmpty else { return 0 }
+        let completed = todayCompletedTaskIds(now: now)
+        var count = 0
+        var seen: Set<String> = []
+        for taskId in taskIds where !taskId.isEmpty {
+            if seen.insert(taskId).inserted, completed.contains(taskId) {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private static func prunedDailyCompletedTasks(
+        _ map: [String: [String]],
+        maxDays: Int = 14
+    ) -> [String: [String]] {
+        let sortedKeys = map.keys
+            .filter { !$0.isEmpty }
+            .sorted(by: >)
+            .prefix(max(maxDays, 1))
+        var result: [String: [String]] = [:]
+        result.reserveCapacity(sortedKeys.count)
+        for key in sortedKeys {
+            guard let rawTasks = map[key], !rawTasks.isEmpty else { continue }
+            var deduped: [String] = []
+            var seen: Set<String> = []
+            for taskId in rawTasks where !taskId.isEmpty {
+                if seen.insert(taskId).inserted {
+                    deduped.append(taskId)
+                }
+            }
+            if !deduped.isEmpty {
+                result[key] = deduped
+            }
+        }
+        return result
     }
 
     // MARK: - Raycast Floating HUD Toast Trigger (1.6s Tactile Auto-Dismiss)

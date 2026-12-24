@@ -15,7 +15,7 @@ private extension Color {
 
 // MARK: - Original Option B (Duolingo 轻立体积木) Icon Taxonomy
 
-/// Semantic icon taxonomy for the 6 core `λ Haskell` navigation & tool badges,
+/// Semantic icon taxonomy for the `λ Haskell` navigation & tool badges,
 /// strictly implementing Original Option B (`Duolingo 轻立体积木`, 48×48 geometric vectors).
 public enum DuolingoTactileIconKind: String, CaseIterable, Hashable, Sendable, Identifiable {
     case reader
@@ -24,6 +24,7 @@ public enum DuolingoTactileIconKind: String, CaseIterable, Hashable, Sendable, I
     case workshop
     case reference
     case settings
+    case daily
 
     public var id: String { rawValue }
 
@@ -36,6 +37,7 @@ public enum DuolingoTactileIconKind: String, CaseIterable, Hashable, Sendable, I
         case .workshop: return Color(duolingoHex: 0xFF9600)
         case .reference: return Color(duolingoHex: 0xFF4B4B)
         case .settings: return Color(duolingoHex: 0x6B7A90)
+        case .daily: return Color(duolingoHex: 0xFFC800)
         }
     }
 
@@ -48,6 +50,7 @@ public enum DuolingoTactileIconKind: String, CaseIterable, Hashable, Sendable, I
         case .workshop: return Color(duolingoHex: 0xD67600)
         case .reference: return Color(duolingoHex: 0xD43131)
         case .settings: return Color(duolingoHex: 0x4E5B6E)
+        case .daily: return Color(duolingoHex: 0xD99B00)
         }
     }
 
@@ -66,6 +69,8 @@ public enum DuolingoTactileIconKind: String, CaseIterable, Hashable, Sendable, I
             return Color(duolingoHex: isDark ? 0x3A191B : 0xFFECEC)
         case .settings:
             return Color(duolingoHex: isDark ? 0x222938 : 0xEEF1F5)
+        case .daily:
+            return Color(duolingoHex: isDark ? 0x3A2F0C : 0xFFF7DB)
         }
     }
 
@@ -78,6 +83,7 @@ public enum DuolingoTactileIconKind: String, CaseIterable, Hashable, Sendable, I
         case .workshop: return Color(duolingoHex: 0xFFB443)
         case .reference: return Color(duolingoHex: 0xFF7A7A)
         case .settings: return Color(duolingoHex: 0xA5B4CA)
+        case .daily: return Color(duolingoHex: 0xFFD84A)
         }
     }
 
@@ -94,6 +100,7 @@ public enum DuolingoTactileIconKind: String, CaseIterable, Hashable, Sendable, I
         case .workshop: return "交互工坊"
         case .reference: return "速查"
         case .settings: return "设置"
+        case .daily: return "今日日课"
         }
     }
 }
@@ -149,6 +156,8 @@ public struct DuolingoTactileIconView: View {
                 Self.drawReference(in: &context, isActive: isActive, isDark: isDark)
             case .settings:
                 Self.drawSettings(in: &context, isActive: isActive, isDark: isDark)
+            case .daily:
+                Self.drawDaily(in: &context, isActive: isActive, isDark: isDark)
             }
         }
         .frame(width: size, height: size)
@@ -657,6 +666,107 @@ public struct DuolingoTactileIconView: View {
         context.fill(circlePath(cx: 24, cy: 22, r: 8.3), with: .color(ringFace))
         context.fill(circlePath(cx: 24, cy: 22, r: 4.2), with: .color(axleColor))
     }
+
+    // MARK: - 7. Daily (今日日课 · 暖金 2.5D 日课积木块 + 四芒星光与完成对勾)
+
+    private static func drawDaily(in context: inout GraphicsContext, isActive: Bool, isDark: Bool) {
+        let lipColor: Color = isActive
+            ? Color(duolingoHex: 0xD99B00)
+            : Color(duolingoHex: isDark ? 0x1B212E : 0xCBD2DC)
+        let faceColor: Color = isActive
+            ? Color(duolingoHex: 0xFFC800)
+            : Color(duolingoHex: isDark ? 0x2F394B : 0xE5E8EE)
+        let topRibbonColor: Color = isActive
+            ? Color(duolingoHex: 0xFFE055, opacity: 0.55)
+            : Color(duolingoHex: isDark ? 0x3A455A : 0xEEF1F6, opacity: 0.72)
+        let gleamOpacity: Double = isActive ? 0.48 : (isDark ? 0.16 : 0.58)
+        let glyphShadow: Color = isActive
+            ? Color(duolingoHex: 0xB87E00, opacity: 0.30)
+            : Color(duolingoHex: isDark ? 0x181E2A : 0xA8B3C5, opacity: 0.30)
+        let glyphInk: Color = isActive
+            ? Color.white
+            : Color(duolingoHex: isDark ? 0x8F9BB0 : 0x8E99AB)
+        let dotInk: Color = isActive
+            ? Color(duolingoHex: 0xFFF7DB)
+            : Color(duolingoHex: isDark ? 0x9CA9BE : 0x9CA7BC)
+
+        // 2.5D bottom press-lip & warm golden daily-lesson card face
+        context.fill(
+            roundedRectPath(x: 4.5, y: 8.8, width: 39, height: 35.2, radius: 12),
+            with: .color(lipColor)
+        )
+        context.fill(
+            roundedRectPath(x: 4.5, y: 4.2, width: 39, height: 35.2, radius: 12),
+            with: .color(faceColor)
+        )
+
+        // Subtle luminous top bevel band & specular gleam
+        context.fill(
+            roundedRectPath(x: 7.5, y: 6.4, width: 33, height: 6.0, radius: 3.0),
+            with: .color(topRibbonColor)
+        )
+        context.fill(
+            roundedRectPath(x: 10.4, y: 7.5, width: 11.4, height: 3.0, radius: 1.5),
+            with: .color(Color.white.opacity(gleamOpacity))
+        )
+
+        // Helper for crisp 4-point daily-spark star
+        func fourPointStarPath(cx: CGFloat, cy: CGFloat, radius: CGFloat) -> Path {
+            let waist = radius * 0.24
+            var p = Path()
+            p.move(to: CGPoint(x: cx, y: cy - radius))
+            p.addCurve(
+                to: CGPoint(x: cx + radius, y: cy),
+                control1: CGPoint(x: cx + waist, y: cy - waist),
+                control2: CGPoint(x: cx + waist, y: cy - waist)
+            )
+            p.addCurve(
+                to: CGPoint(x: cx, y: cy + radius),
+                control1: CGPoint(x: cx + waist, y: cy + waist),
+                control2: CGPoint(x: cx + waist, y: cy + waist)
+            )
+            p.addCurve(
+                to: CGPoint(x: cx - radius, y: cy),
+                control1: CGPoint(x: cx - waist, y: cy + waist),
+                control2: CGPoint(x: cx - waist, y: cy + waist)
+            )
+            p.addCurve(
+                to: CGPoint(x: cx, y: cy - radius),
+                control1: CGPoint(x: cx - waist, y: cy - waist),
+                control2: CGPoint(x: cx - waist, y: cy - waist)
+            )
+            p.closeSubpath()
+            return p
+        }
+
+        // Embossed shadow & crisp white 4-point spark
+        context.fill(fourPointStarPath(cx: 19.6, cy: 21.8, radius: 8.8), with: .color(glyphShadow))
+        context.fill(fourPointStarPath(cx: 19.6, cy: 20.6, radius: 8.8), with: .color(glyphInk))
+
+        // Companion accent sparkle dot
+        context.fill(circlePath(cx: 32.8, cy: 14.2, r: 2.2), with: .color(dotInk))
+
+        // Embossed shadow & crisp white daily check mark
+        var checkShadow = Path()
+        checkShadow.move(to: CGPoint(x: 24.4, y: 29.8))
+        checkShadow.addLine(to: CGPoint(x: 28.6, y: 33.8))
+        checkShadow.addLine(to: CGPoint(x: 36.8, y: 24.8))
+        context.stroke(
+            checkShadow,
+            with: .color(glyphShadow),
+            style: StrokeStyle(lineWidth: 3.9, lineCap: .round, lineJoin: .round)
+        )
+
+        var checkPath = Path()
+        checkPath.move(to: CGPoint(x: 24.4, y: 28.6))
+        checkPath.addLine(to: CGPoint(x: 28.6, y: 32.6))
+        checkPath.addLine(to: CGPoint(x: 36.8, y: 23.6))
+        context.stroke(
+            checkPath,
+            with: .color(glyphInk),
+            style: StrokeStyle(lineWidth: 3.9, lineCap: .round, lineJoin: .round)
+        )
+    }
 }
 
 // MARK: - Duolingo × Craft Reusable Mobile Tactile Styling Helpers
@@ -814,5 +924,342 @@ public extension View {
                 bevelColor: bevelColor
             )
         )
+    }
+}
+
+// MARK: - Compact Duolingo × Craft Next-Step & Inline Feedback Components
+
+/// Compact Duolingo × Craft next-step task card with a single prominent tactile primary CTA
+/// and an optional calm secondary skip button (`>= 44pt` HIG tap targets).
+public struct CompactNextStepTaskCard: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    public let eyebrow: String
+    public let title: String
+    public let subtitle: String
+    public let iconKind: DuolingoTactileIconKind
+    public let primaryTitle: String
+    public let skipTitle: String
+    public let onPrimary: () -> Void
+    public let onSkip: (() -> Void)?
+
+    public init(
+        eyebrow: String = "下一步建议",
+        title: String,
+        subtitle: String,
+        iconKind: DuolingoTactileIconKind,
+        primaryTitle: String,
+        skipTitle: String = "先留在这里",
+        onPrimary: @escaping () -> Void,
+        onSkip: (() -> Void)? = nil
+    ) {
+        self.eyebrow = eyebrow
+        self.title = title
+        self.subtitle = subtitle
+        self.iconKind = iconKind
+        self.primaryTitle = primaryTitle
+        self.skipTitle = skipTitle
+        self.onPrimary = onPrimary
+        self.onSkip = onSkip
+    }
+
+    private var primaryForegroundColor: Color {
+        iconKind == .daily ? Color(duolingoHex: 0x3A2400) : .white
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                DuolingoTactileIconView(
+                    kind: iconKind,
+                    isActive: true,
+                    isDark: palette.isDark,
+                    size: 32
+                )
+                .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    if !eyebrow.isEmpty {
+                        Text(eyebrow)
+                            .font(
+                                EditorialFonts.scaled(
+                                    11.5,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .foregroundStyle(iconKind.foregroundAccent(isDark: palette.isDark))
+                            .lineLimit(1)
+                    }
+
+                    EditorialInlineText(
+                        title,
+                        font: EditorialFonts.scaled(
+                            16,
+                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                            scale: fontScale
+                        ),
+                        color: palette.ink,
+                        codePointSize: 14,
+                        lineSpacing: 2,
+                        showCodeBackground: false
+                    )
+
+                    if !subtitle.isEmpty {
+                        EditorialInlineText(
+                            subtitle,
+                            font: EditorialFonts.scaled(13.5, scale: fontScale),
+                            color: palette.secondaryInk,
+                            codePointSize: 12.5,
+                            lineSpacing: 3
+                        )
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            VStack(spacing: 8) {
+                Button {
+                    StudioHaptics.impact()
+                    onPrimary()
+                } label: {
+                    HStack(spacing: 7) {
+                        Text(primaryTitle)
+                            .font(
+                                EditorialFonts.scaled(
+                                    14.5,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .lineLimit(1)
+                        Image(systemName: "arrow.right")
+                            .font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: iconKind,
+                        foregroundColor: primaryForegroundColor
+                    )
+                )
+
+                if let onSkip {
+                    Button {
+                        StudioHaptics.selection()
+                        onSkip()
+                    } label: {
+                        Text(skipTitle)
+                            .font(
+                                EditorialFonts.scaled(
+                                    13.5,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold),
+                                    scale: fontScale
+                                )
+                            )
+                            .foregroundStyle(palette.secondaryInk)
+                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.78))
+                }
+            }
+        }
+        .padding(16)
+        .craftTactileCard(
+            palette: palette,
+            cornerRadius: StudioRadius.md,
+            bevelColor: iconKind.lipColor.opacity(palette.isDark ? 0.36 : 0.22)
+        )
+    }
+}
+
+/// Semantic tone for `CompactInlineFeedbackCallout`.
+public enum FeedbackTone: String, CaseIterable, Hashable, Sendable {
+    case error
+    case warning
+    case verified
+    case info
+
+    var systemImage: String {
+        switch self {
+        case .error: return "exclamationmark.circle.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        case .verified: return "checkmark.circle.fill"
+        case .info: return "info.circle.fill"
+        }
+    }
+}
+
+/// Conversational Craft × Duolingo compact inline feedback callout with a `3.5pt` semantic left rail
+/// and a `44pt`-tall progressive `"为什么？"` disclosure toggle for deep explanations.
+public struct CompactInlineFeedbackCallout: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    public let tone: FeedbackTone
+    public let shortMessage: String
+    public let whyTitle: String
+    public let detailedExplanation: String?
+    public let initiallyExpanded: Bool
+
+    @State private var isExpanded: Bool
+
+    public init(
+        tone: FeedbackTone,
+        shortMessage: String,
+        whyTitle: String = "为什么？",
+        detailedExplanation: String? = nil,
+        initiallyExpanded: Bool = false
+    ) {
+        self.tone = tone
+        self.shortMessage = shortMessage
+        self.whyTitle = whyTitle
+        self.detailedExplanation = detailedExplanation
+        self.initiallyExpanded = initiallyExpanded
+        self._isExpanded = State(initialValue: initiallyExpanded)
+    }
+
+    private var trimmedDetail: String? {
+        guard let raw = detailedExplanation?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            return nil
+        }
+        return raw
+    }
+
+    private var railColor: Color {
+        switch tone {
+        case .error:
+            return palette.vermilion
+        case .warning:
+            return Color(duolingoHex: palette.isDark ? 0xFFB833 : 0xD98200)
+        case .verified:
+            return palette.verified
+        case .info:
+            return palette.accent
+        }
+    }
+
+    private var surfaceTint: Color {
+        switch tone {
+        case .error:
+            return palette.vermilionTint
+        case .warning:
+            return Color(duolingoHex: palette.isDark ? 0x34260B : 0xFFF7E3)
+        case .verified:
+            return palette.verifiedTint
+        case .info:
+            return palette.accentTint
+        }
+    }
+
+    public var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Rectangle()
+                .fill(railColor)
+                .frame(width: 3.5)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: tone.systemImage)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(railColor)
+                        .padding(.top, 3)
+                        .accessibilityHidden(true)
+
+                    EditorialInlineText(
+                        shortMessage,
+                        font: EditorialFonts.scaled(
+                            14.5,
+                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold),
+                            scale: fontScale
+                        ),
+                        color: palette.ink,
+                        codePointSize: 13.5,
+                        lineSpacing: 3.5
+                    )
+                }
+
+                if let detail = trimmedDetail {
+                    Button {
+                        StudioHaptics.selection()
+                        withAnimation(
+                            EditorialMotion.resolve(
+                                .spring(response: 0.28, dampingFraction: 0.84),
+                                reduceMotion: reduceMotion
+                            )
+                        ) {
+                            isExpanded.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(isExpanded ? "收起解析" : whyTitle)
+                                .font(
+                                    EditorialFonts.scaled(
+                                        13,
+                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(railColor)
+
+                            EditorialDisclosureChevron(isExpanded: isExpanded, tint: railColor)
+
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isExpanded ? "收起详细解析" : whyTitle)
+                    .accessibilityHint(isExpanded ? "轻点折叠详细说明" : "轻点展开详细原理解析")
+
+                    if isExpanded {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HairlineDivider()
+
+                            EditorialInlineText(
+                                detail,
+                                font: EditorialFonts.scaled(13.5, scale: fontScale),
+                                color: palette.secondaryInk,
+                                codePointSize: 12.5,
+                                lineSpacing: 4
+                            )
+                        }
+                        .transition(
+                            reduceMotion
+                                ? .opacity
+                                : .opacity.combined(with: .move(edge: .top))
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(
+            ZStack {
+                palette.folio
+                surfaceTint.opacity(palette.isDark ? 0.48 : 0.62)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                .strokeBorder(
+                    railColor.opacity(palette.isHighContrast ? 0.58 : 0.24),
+                    lineWidth: palette.isHighContrast ? 1.15 : 0.6
+                )
+        )
+        .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
     }
 }

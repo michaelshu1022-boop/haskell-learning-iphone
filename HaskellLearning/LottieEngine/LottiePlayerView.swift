@@ -549,6 +549,259 @@ public struct StudioEmptyStateLottieView: View {
     }
 }
 
+// MARK: - Unified Celebration Banner Overlay (0% Idle CPU)
+
+/// Semantic celebration banner kind pairing a one-shot Lottie seal with Craft × Duolingo copy.
+public enum StudioCelebrationKind: Equatable, Sendable {
+    case verification
+    case normalForm
+    case chapterComplete
+
+    public var autoDismissDuration: TimeInterval {
+        switch self {
+        case .verification, .normalForm:
+            return 1.25
+        case .chapterComplete:
+            return 1.75
+        }
+    }
+}
+
+/// Non-blocking celebratory banner overlay that briefly mounts a one-shot `.playOnce` Lottie seal
+/// (`StudioVerificationLottieBadge` / `StudioNormalFormSealLottie` / `StudioChapterCompleteSealLottie`),
+/// respects `accessibilityReduceMotion`, and auto-dismisses & unmounts completely so idle CPU returns to `0.0%`.
+public struct StudioCelebrationOverlayModifier: ViewModifier {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    @Binding public var isPresented: Bool
+    public let kind: StudioCelebrationKind
+    public let title: String
+    public let subtitle: String?
+
+    @State private var isBannerMounted: Bool = false
+    @State private var isBannerVisible: Bool = false
+    @State private var celebrationNonce: Int = 0
+    @State private var dismissTask: Task<Void, Never>? = nil
+
+    public init(
+        isPresented: Binding<Bool>,
+        kind: StudioCelebrationKind,
+        title: String,
+        subtitle: String? = nil
+    ) {
+        self._isPresented = isPresented
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+    }
+
+    private var accentColor: Color {
+        switch kind {
+        case .verification:
+            return palette.verified
+        case .normalForm:
+            return palette.jade
+        case .chapterComplete:
+            return DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
+        }
+    }
+
+    private var bevelColor: Color {
+        switch kind {
+        case .verification:
+            return palette.verified.opacity(palette.isDark ? 0.42 : 0.28)
+        case .normalForm:
+            return palette.jade.opacity(palette.isDark ? 0.42 : 0.28)
+        case .chapterComplete:
+            return DuolingoTactileIconKind.daily.lipColor.opacity(palette.isDark ? 0.46 : 0.30)
+        }
+    }
+
+    public func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if isBannerMounted {
+                    celebrationPill
+                        .padding(.top, horizontalSizeClass == .compact ? 12 : 16)
+                        .padding(.horizontal, 16)
+                        .opacity(isBannerVisible ? 1.0 : 0.0)
+                        .offset(y: (isBannerVisible || reduceMotion) ? 0 : -14)
+                        .scaleEffect((isBannerVisible || reduceMotion) ? 1.0 : 0.94)
+                        .allowsHitTesting(false)
+                }
+            }
+            .onAppear {
+                if isPresented {
+                    presentBanner()
+                }
+            }
+            .onChange(of: isPresented) { _, newValue in
+                if newValue {
+                    presentBanner()
+                } else {
+                    dismissBanner(updateBinding: false)
+                }
+            }
+            .onDisappear {
+                teardownImmediately()
+            }
+    }
+
+    private var celebrationPill: some View {
+        HStack(spacing: 10) {
+            celebrationSeal
+                .id(celebrationNonce)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(1)
+
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(EditorialFonts.scaledCaption(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 18)
+        .padding(.vertical, 9)
+        .background {
+            ZStack {
+                Capsule(style: .continuous)
+                    .fill(bevelColor)
+                    .offset(y: 2.5)
+
+                Capsule(style: .continuous)
+                    .fill(palette.elevatedSurface)
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(
+                                accentColor.opacity(palette.isHighContrast ? 0.65 : 0.30),
+                                lineWidth: palette.isHighContrast ? 1.15 : 0.75
+                            )
+                    )
+            }
+        }
+        .padding(.bottom, 2.5)
+        .shadow(
+            color: Color.black.opacity(palette.isDark ? 0.36 : 0.10),
+            radius: 10,
+            x: 0,
+            y: 4
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(subtitle.map { "\(title)，\($0)" } ?? title)
+        .accessibilityAddTraits(.isStaticText)
+    }
+
+    @ViewBuilder
+    private var celebrationSeal: some View {
+        switch kind {
+        case .verification:
+            StudioVerificationLottieBadge(size: 30, isPlaying: !reduceMotion)
+        case .normalForm:
+            StudioNormalFormSealLottie(size: 30, isPlaying: !reduceMotion)
+        case .chapterComplete:
+            StudioChapterCompleteSealLottie(size: 36, isPlaying: !reduceMotion)
+        }
+    }
+
+    private func presentBanner() {
+        dismissTask?.cancel()
+        dismissTask = nil
+
+        celebrationNonce &+= 1
+        isBannerMounted = true
+
+        EditorialMotion.perform(EditorialMotion.hudPop, reduceMotion: reduceMotion) {
+            isBannerVisible = true
+        }
+
+        let holdDurationNs = UInt64((kind.autoDismissDuration * 1_000_000_000.0).rounded())
+        dismissTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: holdDurationNs)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            await finishDismissal(updateBinding: true)
+        }
+    }
+
+    private func dismissBanner(updateBinding: Bool) {
+        guard isBannerMounted || isBannerVisible else { return }
+        dismissTask?.cancel()
+        dismissTask = Task { @MainActor in
+            await finishDismissal(updateBinding: updateBinding)
+        }
+    }
+
+    @MainActor
+    private func finishDismissal(updateBinding: Bool) async {
+        EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+            isBannerVisible = false
+        }
+
+        if !reduceMotion {
+            do {
+                try await Task.sleep(nanoseconds: 200_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+        }
+
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            isBannerMounted = false
+            if updateBinding && isPresented {
+                isPresented = false
+            }
+        }
+        dismissTask = nil
+    }
+
+    private func teardownImmediately() {
+        dismissTask?.cancel()
+        dismissTask = nil
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            isBannerVisible = false
+            isBannerMounted = false
+        }
+    }
+}
+
+public extension View {
+    /// Briefly presents a non-blocking Craft × Duolingo celebratory banner pill backed by a
+    /// one-shot `.playOnce` Lottie seal, automatically unmounting after `1.25s` / `1.75s` (0.0% idle CPU).
+    func studioCelebrationOverlay(
+        isPresented: Binding<Bool>,
+        kind: StudioCelebrationKind,
+        title: String,
+        subtitle: String? = nil
+    ) -> some View {
+        modifier(
+            StudioCelebrationOverlayModifier(
+                isPresented: isPresented,
+                kind: kind,
+                title: title,
+                subtitle: subtitle
+            )
+        )
+    }
+}
+
 // MARK: - Native Lottie Engine Status
 
 public enum LottieEngineBackend: Sendable {

@@ -812,6 +812,7 @@ public struct StudioLiquidFilterChipBar<Item: Hashable & Identifiable>: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.isDirectorySearchAnimating) private var isDirectorySearchAnimating
 
     public let items: [Item]
     public let selection: Item.ID
@@ -963,6 +964,7 @@ public struct StudioLiquidFilterChipBar<Item: Hashable & Identifiable>: View {
                 }
             }
         }
+        .allowsHitTesting(!isDirectorySearchAnimating)
     }
 
     private func chipButton(for item: Item, scrollProxy: ScrollViewProxy) -> some View {
@@ -974,6 +976,7 @@ public struct StudioLiquidFilterChipBar<Item: Hashable & Identifiable>: View {
         let hasMeasuredFrame = (chipFrames[item.id]?.width ?? 0) > 1
 
         return Button {
+            guard !isDirectorySearchAnimating else { return }
             selectChip(item, scrollProxy: scrollProxy)
         } label: {
             HStack(spacing: 4) {
@@ -1819,6 +1822,53 @@ public extension View {
     }
 }
 
+// MARK: - Directory Search Transition Guard (P2 #9: Prevent Accidental Filter Chip Taps)
+
+private struct DirectorySearchAnimatingKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+public extension EnvironmentValues {
+    /// `true` while a directory search field is mid-transition (focus/blur/clear animation, ~280ms),
+    /// guarding nearby filter chips (`StudioLiquidFilterChipBar` & `StudioSidebarFilterStrip`)
+    /// from accidental taps during keyboard or cancel layout shifts.
+    var isDirectorySearchAnimating: Bool {
+        get { self[DirectorySearchAnimatingKey.self] }
+        set { self[DirectorySearchAnimatingKey.self] = newValue }
+    }
+}
+
+public extension View {
+    /// Marks this subtree as undergoing a directory search focus/cancel transition,
+    /// temporarily disabling hit-testing on nested `StudioLiquidFilterChipBar` and `StudioSidebarFilterStrip`.
+    func directorySearchAnimating(_ isAnimating: Bool) -> some View {
+        environment(\.isDirectorySearchAnimating, isAnimating)
+    }
+}
+
+/// Lightweight coordinator that owns transient search transition state (`~280ms`) and injects
+/// `\.isDirectorySearchAnimating` into its subtree so directory filter chips cannot be tapped
+/// accidentally during search keyboard/cancel transitions.
+public struct StudioSearchTransitionGuard<Content: View>: View {
+    @State private var isSearchAnimating: Bool = false
+    private let content: (@escaping (Bool) -> Void) -> Content
+
+    public init(
+        @ViewBuilder content: @escaping (_ onFocusTransitionChange: @escaping (Bool) -> Void) -> Content
+    ) {
+        self.content = content
+    }
+
+    public var body: some View {
+        content { animating in
+            if isSearchAnimating != animating {
+                isSearchAnimating = animating
+            }
+        }
+        .environment(\.isDirectorySearchAnimating, isSearchAnimating)
+    }
+}
+
 /// Lightweight, pinned native Apple-style search field for all 5 workspace sidebars.
 /// Replaces `.searchable` / `UISearchController` so keep-alive tab switches never tear down
 /// navigation search bars and typing never triggers `List` header relayout.
@@ -1843,22 +1893,56 @@ public struct StudioSidebarSearchField: View {
     @State private var easterEggOpacity: Double = 0.0
     @State private var unmountTask: Task<Void, Never>? = nil
     @State private var interactionNonce: Int = 0
+    @State private var focusTransitionTask: Task<Void, Never>? = nil
+    @State private var isFocusTransitionActive: Bool = false
 
     @Binding public var text: String
     public let prompt: String
     public let accessibilityIdentifier: String?
     public let isActiveWorkspace: Bool
+    public let onFocusTransitionChange: ((Bool) -> Void)?
 
     public init(
         text: Binding<String>,
         prompt: String,
         accessibilityIdentifier: String? = nil,
-        isActiveWorkspace: Bool = true
+        isActiveWorkspace: Bool = true,
+        onFocusTransitionChange: ((Bool) -> Void)? = nil
     ) {
         self._text = text
         self.prompt = prompt
         self.accessibilityIdentifier = accessibilityIdentifier
         self.isActiveWorkspace = isActiveWorkspace
+        self.onFocusTransitionChange = onFocusTransitionChange
+    }
+
+    private func triggerFocusTransitionGuard() {
+        guard let onFocusTransitionChange else { return }
+        focusTransitionTask?.cancel()
+        if !isFocusTransitionActive {
+            isFocusTransitionActive = true
+            onFocusTransitionChange(true)
+        }
+        focusTransitionTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 280_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            isFocusTransitionActive = false
+            onFocusTransitionChange(false)
+            focusTransitionTask = nil
+        }
+    }
+
+    private func cancelFocusTransitionGuard() {
+        focusTransitionTask?.cancel()
+        focusTransitionTask = nil
+        if isFocusTransitionActive {
+            isFocusTransitionActive = false
+            onFocusTransitionChange?(false)
+        }
     }
 
     private struct IdleTriggerKey: Equatable {
@@ -2018,6 +2102,7 @@ public struct StudioSidebarSearchField: View {
                 Button {
                     StudioHaptics.selection()
                     dismissEasterEggImmediately()
+                    triggerFocusTransitionGuard()
                     text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -2115,6 +2200,7 @@ public struct StudioSidebarSearchField: View {
             }
         }
         .onChange(of: isFocused) { _, focused in
+            triggerFocusTransitionGuard()
             if focused {
                 dismissEasterEggImmediately()
             }
@@ -2130,6 +2216,7 @@ public struct StudioSidebarSearchField: View {
             }
         }
         .onDisappear {
+            cancelFocusTransitionGuard()
             unmountEasterEggImmediately()
         }
         .task(id: idleTriggerKey) {
@@ -2399,6 +2486,7 @@ public struct StudioSidebarFilterChip: View {
 /// Horizontal scrollable strip of unified sidebar filter chips with pure-GPU spring pill transitions.
 public struct StudioSidebarFilterStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isDirectorySearchAnimating) private var isDirectorySearchAnimating
 
     public let options: [StudioSidebarFilterOption]
     @Binding public var selection: String
@@ -2418,6 +2506,7 @@ public struct StudioSidebarFilterStrip: View {
                         systemImage: option.systemImage,
                         isSelected: selection == option.id
                     ) {
+                        guard !isDirectorySearchAnimating else { return }
                         selection = option.id
                     }
                 }
@@ -2444,6 +2533,7 @@ public struct StudioSidebarFilterStrip: View {
                 .frame(width: 24)
             }
         )
+        .allowsHitTesting(!isDirectorySearchAnimating)
     }
 }
 

@@ -1037,11 +1037,14 @@ public struct CodePlateView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var codeScrollSpaceId: UUID = UUID()
     @State private var codeViewportWidth: CGFloat = 0
     @State private var codeContentWidth: CGFloat = 0
     @State private var codeContentMaxX: CGFloat = 0
+    @State private var compactForceSingleLine: Bool = false
 
     public let title: String?
     public let code: String
@@ -1130,11 +1133,19 @@ public struct CodePlateView: View {
         (1...lineCount).map(String.init).joined(separator: "\n")
     }
 
+    private var isCompactWidth: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private var usesSoftWrapping: Bool {
+        isCompactWidth && !compactForceSingleLine
+    }
+
     public var body: some View {
         let resolvedFont = codeFont ?? EditorialFonts.scaledCodeBody(fontScale)
         let resolvedLineSpacing = 4.5 * fontScale.codeScaleMultiplier
         let resolvedRail = railColor ?? palette.subtleCodeRail
-        let shouldShowGutter = showLineNumbers && lineCount >= 2
+        let shouldShowGutter = showLineNumbers && lineCount >= 2 && !usesSoftWrapping
         let highlighted = languageLabel.lowercased().contains("haskell")
             ? HaskellSyntaxHighlighter.highlight(visibleCode)
             : AttributedString(visibleCode)
@@ -1147,11 +1158,11 @@ public struct CodePlateView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
-                // Quiet architectural title bar (shown when a title, typeQuery lookup pill, or non-default language label adds meaning)
+                // Quiet architectural title bar (shown when a title, typeQuery lookup pill, compact wrap state pill, or non-default language label adds meaning)
                 let hasHeaderTitle = title != nil && !(title?.isEmpty ?? true)
                 let lookupQuery = (onLookupTypeQuery != nil) ? normalizedTypeQuery : nil
                 let isDefaultHaskell = languageLabel.lowercased().contains("haskell")
-                if hasHeaderTitle || lookupQuery != nil || !isDefaultHaskell {
+                if hasHeaderTitle || lookupQuery != nil || !isDefaultHaskell || isCompactWidth {
                     codeHeaderBar(
                         hasHeaderTitle: hasHeaderTitle,
                         lookupQuery: lookupQuery,
@@ -1227,6 +1238,10 @@ public struct CodePlateView: View {
                 typeQueryLookupButton(query: query, action: onLookupTypeQuery)
             }
 
+            if isCompactWidth {
+                compactWrapToggleButton
+            }
+
             if !languageLabel.isEmpty, hasHeaderTitle, !isDefaultHaskell {
                 Text(languageLabel)
                     .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
@@ -1235,10 +1250,49 @@ public struct CodePlateView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, lookupQuery != nil ? 3 : 9)
+        .padding(.vertical, (lookupQuery != nil || isCompactWidth) ? 3 : 9)
         .background(palette.codeHeader)
 
         HairlineDivider()
+    }
+
+    private var compactWrapToggleButton: some View {
+        Button {
+            StudioHaptics.selection()
+            EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                compactForceSingleLine.toggle()
+            }
+        } label: {
+            HStack(spacing: 3.5) {
+                Image(systemName: compactForceSingleLine ? "arrow.left.and.right" : "text.alignleft")
+                    .font(.system(size: 10, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(compactForceSingleLine ? "单行" : "已换行")
+                    .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(compactForceSingleLine ? palette.accent : palette.secondaryInk)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(
+                compactForceSingleLine ? palette.accentTint : palette.linen,
+                in: Capsule(style: .continuous)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        (compactForceSingleLine ? palette.accent : palette.hairline)
+                            .opacity(palette.isHighContrast ? 0.65 : 0.35),
+                        lineWidth: palette.isHighContrast ? 1.0 : 0.5
+                    )
+            )
+            .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
+        .hoverEffect(.highlight)
+        .accessibilityLabel(compactForceSingleLine ? "切换为自动换行" : "切换为单行横向滚动")
+        .accessibilityHint("轻点切换代码块在窄屏下的换行方式")
     }
 
     private func typeQueryLookupButton(query: String, action: @escaping (String) -> Void) -> some View {
@@ -1275,64 +1329,78 @@ public struct CodePlateView: View {
         .accessibilityHint("轻点跳转到 Hackage 类型检索")
     }
 
+    @ViewBuilder
     private func codeSurfaceRow(
         highlighted: AttributedString,
         resolvedFont: Font,
         resolvedLineSpacing: CGFloat,
         shouldShowGutter: Bool
     ) -> some View {
-        let showsOverflowHint =
-            codeViewportWidth > 1 &&
-            codeContentWidth > codeViewportWidth + 6 &&
-            codeContentMaxX > codeViewportWidth + 6
+        if usesSoftWrapping {
+            // Compact phone-width default: soft-wrap code cleanly inside phone width with zero horizontal scrolling.
+            Text(highlighted)
+                .font(resolvedFont)
+                .foregroundStyle(palette.codeInk)
+                .lineSpacing(resolvedLineSpacing)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+        } else {
+            let showsOverflowHint =
+                codeViewportWidth > 1 &&
+                codeContentWidth > codeViewportWidth + 6 &&
+                codeContentMaxX > codeViewportWidth + 6
 
-        return HStack(alignment: .top, spacing: 0) {
-            if shouldShowGutter {
-                lineNumberGutter(resolvedFont: resolvedFont, resolvedLineSpacing: resolvedLineSpacing)
-            }
-
-            // Horizontally scrollable code well (text remains selectable on long-press)
-            ScrollView(.horizontal, showsIndicators: true) {
-                Text(highlighted)
-                    .font(resolvedFont)
-                    .foregroundStyle(palette.codeInk)
-                    .lineSpacing(resolvedLineSpacing)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.leading, shouldShowGutter ? 14 : 18)
-                    .padding(.trailing, 18)
-                    .padding(.vertical, 15)
-                    .onGeometryChange(for: CGRect.self) { proxy in
-                        proxy.frame(in: .named(codeScrollSpaceId))
-                    } action: { newFrame in
-                        if abs(codeContentWidth - newFrame.width) >= 1 {
-                            codeContentWidth = newFrame.width
-                        }
-                        if abs(codeContentMaxX - newFrame.maxX) >= 1 {
-                            codeContentMaxX = newFrame.maxX
-                        }
-                    }
-            }
-            .coordinateSpace(name: codeScrollSpaceId)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.width
-            } action: { newWidth in
-                if abs(codeViewportWidth - newWidth) >= 1 {
-                    codeViewportWidth = newWidth
+            HStack(alignment: .top, spacing: 0) {
+                if shouldShowGutter {
+                    lineNumberGutter(resolvedFont: resolvedFont, resolvedLineSpacing: resolvedLineSpacing)
                 }
+
+                // Horizontally scrollable code well (text remains selectable on long-press)
+                ScrollView(.horizontal, showsIndicators: true) {
+                    Text(highlighted)
+                        .font(resolvedFont)
+                        .foregroundStyle(palette.codeInk)
+                        .lineSpacing(resolvedLineSpacing)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.leading, shouldShowGutter ? 14 : 18)
+                        .padding(.trailing, 18)
+                        .padding(.vertical, 15)
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named(codeScrollSpaceId))
+                        } action: { newFrame in
+                            if abs(codeContentWidth - newFrame.width) >= 1 {
+                                codeContentWidth = newFrame.width
+                            }
+                            if abs(codeContentMaxX - newFrame.maxX) >= 1 {
+                                codeContentMaxX = newFrame.maxX
+                            }
+                        }
+                }
+                .coordinateSpace(name: codeScrollSpaceId)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    if abs(codeViewportWidth - newWidth) >= 1 {
+                        codeViewportWidth = newWidth
+                    }
+                }
+                .overlay(alignment: .trailing) {
+                    StudioHorizontalOverflowHintView(
+                        fadeColor: palette.codeWell,
+                        tintColor: palette.codeMuted,
+                        isVisible: showsOverflowHint,
+                        showPill: true,
+                        fadeWidth: 28
+                    )
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .overlay(alignment: .trailing) {
-                StudioHorizontalOverflowHintView(
-                    fadeColor: palette.codeWell,
-                    tintColor: palette.codeMuted,
-                    isVisible: showsOverflowHint,
-                    showPill: true,
-                    fadeWidth: 28
-                )
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -1399,6 +1467,9 @@ public struct PitfallCalloutView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var isWhyExpanded: Bool = false
 
     public let title: String
     public let bodyText: String
@@ -1426,11 +1497,63 @@ public struct PitfallCalloutView: View {
         )
     }
 
+    private var isCompactWidth: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private var compactProgressiveBody: (lead: String, remainder: String?, usesLineLimitFold: Bool) {
+        let trimmed = bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isCompactWidth else {
+            return (trimmed, nil, false)
+        }
+
+        let chars = Array(trimmed)
+        let n = chars.count
+        var inBackticks = false
+        var splitIndex: Int? = nil
+
+        var i = 0
+        while i < n {
+            let c = chars[i]
+            if c == "`" {
+                inBackticks.toggle()
+            } else if !inBackticks {
+                let isCJKStop = (c == "。" || c == "！" || c == "？")
+                let isNewlineStop = (c == "\n")
+                let isASCIIStop = (c == "." || c == "!" || c == "?")
+                    && i >= 14
+                    && (i + 1 < n && chars[i + 1].isWhitespace)
+                if isCJKStop || isNewlineStop || isASCIIStop {
+                    splitIndex = i + 1
+                    break
+                }
+            }
+            i += 1
+        }
+
+        if let splitIndex, splitIndex < n {
+            let lead = String(chars[0..<splitIndex]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let remainder = String(chars[splitIndex..<n]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !lead.isEmpty && !remainder.isEmpty {
+                return (lead, remainder, false)
+            }
+        }
+
+        if n > 70 {
+            return (trimmed, nil, true)
+        }
+
+        return (trimmed, nil, false)
+    }
+
     public var body: some View {
+        let progressive = compactProgressiveBody
+        let needsCompactDisclosure = isCompactWidth && (progressive.remainder != nil || progressive.usesLineLimitFold)
+
         HStack(alignment: .top, spacing: 0) {
             Rectangle()
                 .fill(palette.vermilion)
-                .frame(width: 2.5)
+                .frame(width: isCompactWidth ? 3.0 : 2.5)
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 7) {
@@ -1453,13 +1576,83 @@ public struct PitfallCalloutView: View {
                     )
                 }
 
-                EditorialInlineText(
-                    bodyText,
-                    font: EditorialFonts.scaledBody(fontScale),
-                    color: palette.secondaryInk,
-                    codePointSize: 14.5,
-                    lineSpacing: 5
-                )
+                if needsCompactDisclosure {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let remainder = progressive.remainder {
+                            EditorialInlineText(
+                                progressive.lead,
+                                font: EditorialFonts.scaledBody(fontScale),
+                                color: palette.secondaryInk,
+                                codePointSize: 14.5,
+                                lineSpacing: 4.5
+                            )
+
+                            if isWhyExpanded {
+                                EditorialInlineText(
+                                    remainder,
+                                    font: EditorialFonts.scaledBody(fontScale),
+                                    color: palette.secondaryInk,
+                                    codePointSize: 14.5,
+                                    lineSpacing: 4.5
+                                )
+                                .transition(
+                                    reduceMotion
+                                        ? .opacity
+                                        : .opacity.combined(with: .move(edge: .top))
+                                )
+                            }
+                        } else {
+                            EditorialInlineText(
+                                progressive.lead,
+                                font: EditorialFonts.scaledBody(fontScale),
+                                color: palette.secondaryInk,
+                                codePointSize: 14.5,
+                                lineSpacing: 4.5,
+                                lineLimit: isWhyExpanded ? nil : 2
+                            )
+                        }
+
+                        Button {
+                            StudioHaptics.selection()
+                            withAnimation(
+                                EditorialMotion.resolve(
+                                    .spring(response: 0.28, dampingFraction: 0.84),
+                                    reduceMotion: reduceMotion
+                                )
+                            ) {
+                                isWhyExpanded.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(isWhyExpanded ? "收起原因" : "为什么？")
+                                    .font(
+                                        EditorialFonts.scaled(
+                                            13,
+                                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                            scale: fontScale
+                                        )
+                                    )
+                                    .foregroundStyle(palette.vermilion)
+
+                                EditorialDisclosureChevron(isExpanded: isWhyExpanded, tint: palette.vermilion)
+
+                                Spacer(minLength: 0)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isWhyExpanded ? "收起完整易错原因" : "为什么？展开完整易错原因")
+                    }
+                } else {
+                    EditorialInlineText(
+                        bodyText,
+                        font: EditorialFonts.scaledBody(fontScale),
+                        color: palette.secondaryInk,
+                        codePointSize: 14.5,
+                        lineSpacing: 5
+                    )
+                }
 
                 if hasContrastCode {
                     contrastCodeSection

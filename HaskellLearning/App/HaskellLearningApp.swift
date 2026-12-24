@@ -77,6 +77,25 @@ struct HaskellLearningApp: App {
         }
 
         switch route {
+        case "daily":
+            let rawChapterId = queryValue("chapter", "id") ?? args.first
+            let clampedChapter: Int?
+            if let rawChapterId, let parsedChapterId = Int(rawChapterId) {
+                let maxId = max(repository.chapters.last?.id ?? 20, 20)
+                clampedChapter = min(max(parsedChapterId, 1), maxId)
+            } else {
+                clampedChapter = nil
+            }
+            let source = queryValue("source") ?? "widget"
+            if !repository.isCoreLoaded {
+                Task { @MainActor in
+                    await repository.loadCoreDatasetsIfNeeded()
+                }
+            }
+            performInstant {
+                store.triggerDailyLesson(preferredChapterId: clampedChapter, source: source)
+            }
+
         case "chapter":
             let rawChapterId = args.first ?? queryValue("id")
             guard let rawChapterId, let chapterId = Int(rawChapterId) else { return }

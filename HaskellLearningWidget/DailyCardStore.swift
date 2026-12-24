@@ -51,6 +51,13 @@ public struct DailyFlashcard: Codable, Hashable, Sendable, Identifiable {
             ?? URL(string: "haskelllearning://chapter/1")!
     }
 
+    /// Deep-link URL handled by `HaskellLearningApp` to enter Today's unfinished daily task.
+    public var dailyURL: URL {
+        let encodedId = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id
+        return URL(string: "haskelllearning://daily?chapter=\(chapterId)&card=\(encodedId)")
+            ?? chapterURL
+    }
+
     // MARK: Precomputed Display Snippets (Zero Heavy Logic in Widget View)
 
     /// Concise 1–2 line Haskell signature/code preview tailored for `.systemSmall`.

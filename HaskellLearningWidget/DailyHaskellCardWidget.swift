@@ -435,7 +435,7 @@ public struct DailyHaskellCardWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetURL(entry.card.chapterURL)
+        .widgetURL(entry.card.dailyURL)
         .containerBackground(for: .widget) {
             if isFullColor && effectiveFamily != .accessoryRectangular {
                 palette.canvas
