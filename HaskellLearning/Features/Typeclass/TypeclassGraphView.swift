@@ -1676,11 +1676,19 @@ public struct TypeclassDetailView: View {
             if store.debugOpenTypeclassSheet && store.typeclassSubmode != .graph {
                 store.typeclassSubmode = .graph
             }
+            if store.typeclassFocusRequest != nil {
+                mountSubmodeWithoutAnimation(.graph)
+            }
             recordMountedSubmode(store.typeclassSubmode)
             scheduleBackgroundPrewarmIfNeeded()
         }
         .onChange(of: store.typeclassSubmode) { _, newMode in
             recordMountedSubmode(newMode)
+        }
+        .onChange(of: store.typeclassFocusRequest?.id) { _, newId in
+            if newId != nil {
+                mountSubmodeWithoutAnimation(.graph)
+            }
         }
     }
 
@@ -1945,6 +1953,8 @@ struct TypeclassGraphStageHost: View {
 
     // Full-bleed graph camera & spatial sheet state
     @State private var showConceptualEdges: Bool = true
+    @State private var compactCanvasTarget: CompactGraphCanvasTarget = .spine
+    @State private var wasRegularCanvasVisible: Bool = false
     @State private var lastHandledFocusToken: Int = 0
     @State private var presentedSheet: TypeclassSheetDestination? = nil
     @State private var sheetDetent: PresentationDetent = TypeclassGraphStageHost.sheetMediumDetent
@@ -1959,9 +1969,35 @@ struct TypeclassGraphStageHost: View {
         repository.typeclassGraph
     }
 
+    /// Unified Compact layout routing (Steps 2 & 4):
+    /// iPhone portrait/landscape OR iPad narrow Split View / Slide Over `< 600pt` automatically uses
+    /// phone-width single-cluster / effect-spine layouts (`compact::...`), while iPad Regular `>= 600pt`
+    /// preserves the full 28-node 5-cluster spatial DAG.
+    private var useCompactGraphLayout: Bool {
+        (horizontalSizeClass == .compact)
+            || (verticalSizeClass == .compact)
+            || (stageWidth > 0 && stageWidth < 600)
+    }
+
+    private var activeLayoutMode: TypeclassCanvasPresentationMode {
+        if useCompactGraphLayout {
+            let maxW = max(280, (stageWidth > 0 ? stageWidth : 390) - 24)
+            switch compactCanvasTarget {
+            case .spine:
+                return .compactSpine(maxCanvasWidth: maxW)
+            case .cluster(let clusterId):
+                return .compactCluster(clusterId: clusterId, maxCanvasWidth: maxW)
+            }
+        } else {
+            return studio.selectedClusterFilter == "ALL"
+                ? .regularAll
+                : .regularCluster(studio.selectedClusterFilter)
+        }
+    }
+
     private var layoutCacheKey: String {
         TypeclassLayoutCache.shared.cacheKey(
-            clusterFilter: studio.selectedClusterFilter,
+            mode: activeLayoutMode,
             nodeCount: dataset.nodes.count,
             edgeCount: dataset.edges.count
         )
@@ -1971,7 +2007,7 @@ struct TypeclassGraphStageHost: View {
     /// NEVER computes `TypeclassLayoutEngine.compute` synchronously on `@MainActor` inside `body`!
     private var resolvedLayout: PrecomputedTypeclassLayout? {
         if let hit = TypeclassLayoutCache.shared.cachedLayout(
-            forClusterFilter: studio.selectedClusterFilter,
+            for: activeLayoutMode,
             nodeCount: dataset.nodes.count,
             edgeCount: dataset.edges.count
         ) {
@@ -1981,7 +2017,17 @@ struct TypeclassGraphStageHost: View {
     }
 
     var body: some View {
-        graphStudioStage(isGraphActive: isGraphActive)
+        let progress = TypeclassProgressResolver.resolve(
+            dataset: dataset,
+            store: store,
+            repository: repository
+        )
+
+        graphStudioStage(
+            isGraphActive: isGraphActive,
+            nodeProgressStates: progress.states,
+            progressSignature: progress.signature
+        )
             .background {
                 if presentedSheet != nil {
                     WorkspaceActiveModeGuard(owningMode: .typeclass) {
@@ -1997,8 +2043,22 @@ struct TypeclassGraphStageHost: View {
             .sheet(item: $presentedSheet) { _ in
                 TypeclassSpecimenSheetHost(
                     dataset: dataset,
+                    nodeProgressStates: progress.states,
+                    isCompactLayout: useCompactGraphLayout,
                     onSelectRelatedNode: { targetId in
-                        selectNode(targetId, focusOnCanvas: true, forceCenter: true)
+                        if useCompactGraphLayout,
+                           let targetNode = repository.typeclassNode(id: targetId),
+                           case .cluster(let activeCid) = compactCanvasTarget,
+                           targetNode.cluster != activeCid {
+                            compactCanvasTarget = .cluster(targetNode.cluster)
+                        }
+                        selectNode(targetId, focusOnCanvas: !useCompactGraphLayout, forceCenter: true)
+                    },
+                    onSelectCrossClusterNode: { neighbor in
+                        jumpToCrossClusterNeighbor(neighbor)
+                    },
+                    onViewInCluster: { targetNode in
+                        viewNodeInClusterCanvas(targetNode)
                     },
                     onOpenChapter: { chapterId in
                         dismissStudioKeyboard()
@@ -2019,6 +2079,14 @@ struct TypeclassGraphStageHost: View {
                         dismissStudioKeyboard()
                         presentedSheet = nil
                         store.jumpToTypedHole(holeId)
+                    },
+                    onStartChapterReview: { chapterId in
+                        dismissStudioKeyboard()
+                        presentedSheet = nil
+                        store.triggerReviewSession(
+                            preferredChapterId: chapterId,
+                            source: "typeclass_specimen"
+                        )
                     }
                 )
                 .environment(\.editorialPalette, palette)
@@ -2034,6 +2102,9 @@ struct TypeclassGraphStageHost: View {
                 camera.reduceMotion = reduceMotion
                 camera.isDetailSheetOpen = (presentedSheet != nil)
                 camera.isGraphActive = isGraphActive
+                if !useCompactGraphLayout {
+                    wasRegularCanvasVisible = true
+                }
                 if let layout = resolvedLayout {
                     camera.layout = layout
                 }
@@ -2046,6 +2117,7 @@ struct TypeclassGraphStageHost: View {
                 }
                 #endif
                 consumeDebugSheetFlagIfNeeded()
+                consumeStoreTypeclassFocusRequestIfNeeded()
                 consumeFocusRequestIfNeeded()
             }
             .onDisappear {
@@ -2071,17 +2143,42 @@ struct TypeclassGraphStageHost: View {
                     presentedSheet = nil
                 }
             }
+            .onChange(of: useCompactGraphLayout) { wasCompact, isNowCompact in
+                if !isNowCompact {
+                    wasRegularCanvasVisible = true
+                } else if !wasCompact && wasRegularCanvasVisible {
+                    // iPad Regular shrunk into narrow Split View / Slide Over (< 600pt):
+                    // seamlessly pivot to the matching Compact cluster / spine canvas and keep it visible.
+                    let nextTarget: CompactGraphCanvasTarget = {
+                        if studio.selectedClusterFilter != "ALL" {
+                            return .cluster(studio.selectedClusterFilter)
+                        }
+                        if let selId = store.selectedTypeclassId,
+                           let node = repository.typeclassNode(id: selId) {
+                            return .cluster(node.cluster)
+                        }
+                        return .spine
+                    }()
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        compactCanvasTarget = nextTarget
+                        showFullscreenGraphCanvas = true
+                    }
+                }
+            }
             .task(id: layoutCacheKey) {
                 let currentDataset = dataset
                 guard !currentDataset.nodes.isEmpty else { return }
-                let filter = studio.selectedClusterFilter
+                let mode = activeLayoutMode
                 let key = layoutCacheKey
 
                 if let hit = TypeclassLayoutCache.shared.cachedLayout(
-                    forClusterFilter: filter,
+                    for: mode,
                     nodeCount: currentDataset.nodes.count,
                     edgeCount: currentDataset.edges.count
                 ) {
+                    _ = repository.typeclassLayout(mode: mode)
                     if asyncLayoutByKey[key] == nil {
                         var tx = Transaction()
                         tx.disablesAnimations = true
@@ -2092,12 +2189,13 @@ struct TypeclassGraphStageHost: View {
                     return
                 }
 
-                // Cold miss: compute DAG layout strictly off-main-thread without blocking `@MainActor`
+                // Cold miss: compute DAG / compact cluster layout strictly off-main-thread
                 let isVisible = store.activeMode == .typeclass && isGraphActive
                 let computed = await Task.detached(priority: isVisible ? .userInitiated : .utility) {
-                    TypeclassLayoutCache.shared.layout(for: currentDataset, clusterFilter: filter)
+                    TypeclassLayoutCache.shared.layout(for: currentDataset, mode: mode)
                 }.value
                 guard !Task.isCancelled else { return }
+                _ = repository.typeclassLayout(mode: mode)
 
                 var tx = Transaction()
                 tx.disablesAnimations = true
@@ -2108,54 +2206,48 @@ struct TypeclassGraphStageHost: View {
             .onChange(of: resolvedLayout?.layoutKey) { _, _ in
                 guard let layout = resolvedLayout else { return }
                 camera.handleLayoutChange(layout)
-                ensureReadableCompactLandscapeScaleIfNeeded()
             }
             .onChange(of: studio.focusRequestToken) { _, _ in
                 consumeFocusRequestIfNeeded()
             }
-            .onChange(of: showFullscreenGraphCanvas) { _, isFullscreen in
-                if isFullscreen {
-                    ensureReadableCompactLandscapeScaleIfNeeded()
-                }
+            .onChange(of: store.typeclassFocusRequest?.id) { _, _ in
+                consumeStoreTypeclassFocusRequestIfNeeded()
             }
-            .onChange(of: verticalSizeClass) { _, nextVertical in
-                if nextVertical == .compact && showFullscreenGraphCanvas {
-                    ensureReadableCompactLandscapeScaleIfNeeded()
+            .onChange(of: dataset.nodes.count) { _, newCount in
+                if newCount > 0 {
+                    consumeStoreTypeclassFocusRequestIfNeeded()
                 }
             }
     }
 
     // MARK: - Full-Bleed Architectural Graph Stage
 
-    private var isCompactPhoneExperience: Bool {
-        horizontalSizeClass == .compact || verticalSizeClass == .compact
-    }
-
     @ViewBuilder
-    private func graphStudioStage(isGraphActive: Bool) -> some View {
+    private func graphStudioStage(
+        isGraphActive: Bool,
+        nodeProgressStates: [String: TypeclassNodeProgressState],
+        progressSignature: String
+    ) -> some View {
         if dataset.nodes.isEmpty {
             ContentUnavailableView(
                 "正在载入 Typeclassopedia 代数图谱",
                 systemImage: "point.3.connected.trianglepath.dotted",
                 description: Text("核心类型类节点与超类关系即将就绪。")
             )
-        } else if isCompactPhoneExperience && !showFullscreenGraphCanvas {
-            // Compact iPhone Default (Evaluation §3): 「今日相关类型类」curated 3–4 node list
+        } else if useCompactGraphLayout && !showFullscreenGraphCanvas {
+            // Layer 1 Compact Default (Plan §2.2): 「今日地图」
             TypeclassCompactCuratedNodesView(
                 dataset: dataset,
+                nodeProgressStates: nodeProgressStates,
                 onSelectNodeAndOpenSheet: { nodeId in
                     selectNode(nodeId, focusOnCanvas: false, forceCenter: false)
                     openDetailSheet()
                 },
-                onEnterFullscreenGraph: {
-                    if reduceMotion {
-                        showFullscreenGraphCanvas = true
-                    } else {
-                        withAnimation(EditorialMotion.snappy) {
-                            showFullscreenGraphCanvas = true
-                        }
-                    }
-                    ensureReadableCompactLandscapeScaleIfNeeded()
+                onOpenClusterCanvas: { clusterId, focusNodeId in
+                    openCompactClusterCanvas(clusterId: clusterId, focusNodeId: focusNodeId)
+                },
+                onOpenSpineCanvas: {
+                    openCompactSpineCanvas()
                 },
                 onSwitchToTypedHoles: {
                     var tx = Transaction()
@@ -2168,63 +2260,66 @@ struct TypeclassGraphStageHost: View {
         } else if let layout = resolvedLayout {
             let isSheetOpen = presentedSheet != nil
             let isCompactLandscape = verticalSizeClass == .compact
-            let isCompactPortrait = !isCompactLandscape && horizontalSizeClass == .compact
 
-            if isCompactLandscape {
-                // Compact Landscape Fullscreen Canvas (P1 #3):
-                // Top slim 34pt floating pills ("返回列表" + "Typed Holes" + zoom controls),
-                // Canvas gets maximum height, slim specimen card sits cleanly in VStack above Tab Bar.
+            if useCompactGraphLayout && isCompactLandscape {
+                // Layer 2 Compact Landscape Cluster / Spine Canvas:
+                // Clean VStack keeps top switcher+camera bar above canvas and slim specimen card below
+                // so the canvas itself has 0 overlapping chrome and fits horizontally with zero clipping.
                 VStack(spacing: 0) {
-                    ZStack(alignment: .top) {
-                        TypeclassGraphStageView(
-                            layout: layout,
-                            camera: camera,
-                            showConceptualEdges: showConceptualEdges,
-                            isGraphActive: isGraphActive,
-                            onTapNode: { nodeId in
-                                handleNodeTap(nodeId)
-                            }
-                        )
+                    if !isSheetOpen {
+                        VStack(spacing: 0) {
+                            HStack(spacing: 6) {
+                                TypeclassCompactClusterSwitcherBar(
+                                    dataset: dataset,
+                                    activeTarget: compactCanvasTarget,
+                                    slimLandscape: true,
+                                    onBackToTodayMap: {
+                                        exitFullscreenGraphCanvas()
+                                    },
+                                    onSelectTarget: { nextTarget in
+                                        selectCompactCanvasTarget(nextTarget)
+                                    }
+                                )
 
-                        HStack(spacing: 6) {
-                            TypeclassCompactCanvasTopPill(
-                                title: "返回列表",
-                                systemImage: "chevron.left",
-                                isAccent: false,
-                                slim: true,
-                                accessibilityIdentifier: "typeclass_back_to_curated_list"
-                            ) {
-                                exitFullscreenGraphCanvas()
-                            }
-
-                            TypeclassCompactCanvasTopPill(
-                                title: "Typed Holes",
-                                systemImage: "questionmark.square.dashed",
-                                isAccent: true,
-                                slim: true,
-                                accessibilityIdentifier: "typeclass_landscape_switch_holes"
-                            ) {
-                                var tx = Transaction()
-                                tx.disablesAnimations = true
-                                withTransaction(tx) {
-                                    store.typeclassSubmode = .typedHoles
+                                TypeclassCompactCanvasTopPill(
+                                    title: "Holes",
+                                    systemImage: "questionmark.square.dashed",
+                                    isAccent: true,
+                                    slim: true,
+                                    accessibilityIdentifier: "typeclass_landscape_switch_holes"
+                                ) {
+                                    var tx = Transaction()
+                                    tx.disablesAnimations = true
+                                    withTransaction(tx) {
+                                        store.typeclassSubmode = .typedHoles
+                                    }
                                 }
+
+                                TypeclassCompactMobileCameraBar(
+                                    layout: layout,
+                                    camera: camera,
+                                    showConceptualEdges: $showConceptualEdges,
+                                    slimLandscape: true
+                                )
                             }
+                            .padding(.trailing, 10)
+                            .background(palette.canvas)
 
-                            Spacer(minLength: 4)
-
-                            TypeclassCompactMobileCameraBar(
-                                layout: layout,
-                                camera: camera,
-                                showConceptualEdges: $showConceptualEdges,
-                                slimLandscape: true
-                            )
+                            HairlineDivider()
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.top, 6)
-                        .opacity(isSheetOpen ? 0 : 1)
-                        .allowsHitTesting(!isSheetOpen)
                     }
+
+                    TypeclassGraphStageView(
+                        layout: layout,
+                        camera: camera,
+                        showConceptualEdges: showConceptualEdges,
+                        isGraphActive: isGraphActive,
+                        nodeProgressStates: nodeProgressStates,
+                        progressSignature: progressSignature,
+                        onTapNode: { nodeId in
+                            handleNodeTap(nodeId)
+                        }
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                     if !isSheetOpen {
@@ -2243,36 +2338,40 @@ struct TypeclassGraphStageHost: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if isCompactPortrait {
-                // Compact Portrait Fullscreen Canvas (P1 #4):
-                // VStack(spacing: 0) keeps Canvas above and tactile dock cleanly underneath with 12pt bottom margin
-                // so the 44pt+ 「详情」 CTA is 100% clear of the Tab Bar.
+            } else if useCompactGraphLayout {
+                // Layer 2 Compact Portrait / Narrow iPad Split View (< 600pt) Cluster / Spine Canvas:
+                // Clean VStack puts switcher bar above canvas and tactile camera + specimen dock below
+                // so the canvas centers truly in its exact frame with zero duplicate inset and zero clipping.
                 VStack(spacing: 0) {
-                    ZStack(alignment: .topLeading) {
-                        TypeclassGraphStageView(
-                            layout: layout,
-                            camera: camera,
-                            showConceptualEdges: showConceptualEdges,
-                            isGraphActive: isGraphActive,
-                            onTapNode: { nodeId in
-                                handleNodeTap(nodeId)
-                            }
-                        )
+                    if !isSheetOpen {
+                        VStack(spacing: 0) {
+                            TypeclassCompactClusterSwitcherBar(
+                                dataset: dataset,
+                                activeTarget: compactCanvasTarget,
+                                slimLandscape: false,
+                                onBackToTodayMap: {
+                                    exitFullscreenGraphCanvas()
+                                },
+                                onSelectTarget: { nextTarget in
+                                    selectCompactCanvasTarget(nextTarget)
+                                }
+                            )
 
-                        TypeclassCompactCanvasTopPill(
-                            title: "返回节点列表",
-                            systemImage: "chevron.left",
-                            isAccent: false,
-                            slim: false,
-                            accessibilityIdentifier: "typeclass_back_to_curated_list"
-                        ) {
-                            exitFullscreenGraphCanvas()
+                            HairlineDivider()
                         }
-                        .padding(.leading, 12)
-                        .padding(.top, 8)
-                        .opacity(isSheetOpen ? 0 : 1)
-                        .allowsHitTesting(!isSheetOpen)
                     }
+
+                    TypeclassGraphStageView(
+                        layout: layout,
+                        camera: camera,
+                        showConceptualEdges: showConceptualEdges,
+                        isGraphActive: isGraphActive,
+                        nodeProgressStates: nodeProgressStates,
+                        progressSignature: progressSignature,
+                        onTapNode: { nodeId in
+                            handleNodeTap(nodeId)
+                        }
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                     if !isSheetOpen {
@@ -2302,18 +2401,44 @@ struct TypeclassGraphStageHost: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // Regular iPad Full-Bleed GPU Graph Stage (100% preserved)
+                // Regular iPad Full-Bleed 28-Node 5-Cluster Spatial DAG (100% preserved)
+                // + Step 4 top floating 5-cluster quick chips synced with sidebar filter
                 ZStack {
                     TypeclassGraphStageView(
                         layout: layout,
                         camera: camera,
                         showConceptualEdges: showConceptualEdges,
                         isGraphActive: isGraphActive,
+                        nodeProgressStates: nodeProgressStates,
+                        progressSignature: progressSignature,
                         onTapNode: { nodeId in
                             handleNodeTap(nodeId)
                         }
                     )
                     .ignoresSafeArea(edges: .bottom)
+
+                    // Top floating 5-Cluster Quick Chip Bar (`全部 28` + 5 clusters)
+                    VStack {
+                        TypeclassRegularClusterChipBar(
+                            dataset: dataset,
+                            selectedClusterFilter: studio.selectedClusterFilter,
+                            onSelectCluster: { newFilter in
+                                selectRegularClusterFilter(newFilter)
+                            }
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
+                        .frame(maxWidth: .infinity, alignment: .center)
+
+                        Spacer(minLength: 0)
+                    }
+                    .opacity(isSheetOpen ? 0 : 1)
+                    .allowsHitTesting(!isSheetOpen)
+                    .accessibilityHidden(isSheetOpen)
+                    .animation(
+                        EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
+                        value: isSheetOpen
+                    )
 
                     // Floating Spatial Specimen Card + Camera Control Pill (smooth weighted spring hide/reveal with sheet)
                     VStack {
@@ -2349,21 +2474,172 @@ struct TypeclassGraphStageHost: View {
         }
     }
 
-    private func ensureReadableCompactLandscapeScaleIfNeeded() {
-        guard verticalSizeClass == .compact, showFullscreenGraphCanvas, isGraphActive else { return }
-        let targetId = store.selectedTypeclassId
-            ?? repository.typeclassNode(id: "Monad")?.id
-            ?? repository.typeclassNode(id: "Functor")?.id
-            ?? dataset.nodes.first?.id
-        guard let targetId else { return }
-        Task { @MainActor in
-            // Allow UIScrollView layout & initial fit to settle, then enforce readable >= 0.78 scale (focusNode uses >= 0.94)
-            try? await Task.sleep(nanoseconds: 140_000_000)
-            guard !Task.isCancelled, verticalSizeClass == .compact, showFullscreenGraphCanvas, isGraphActive else { return }
-            if camera.hud.zoomPercent < 78 {
-                camera.focusNode(targetId, forceCenter: true)
+    private func openCompactClusterCanvas(clusterId: String, focusNodeId: String?) {
+        let resolvedNodeId: String? = {
+            if let focusNodeId, repository.typeclassNode(id: focusNodeId) != nil {
+                return focusNodeId
+            }
+            if let currentId = store.selectedTypeclassId,
+               let currentNode = repository.typeclassNode(id: currentId),
+               currentNode.cluster == clusterId {
+                return currentId
+            }
+            return dataset.nodes.first(where: { $0.cluster == clusterId })?.id
+        }()
+
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            compactCanvasTarget = .cluster(clusterId)
+            if let resolvedNodeId, store.selectedTypeclassId != resolvedNodeId {
+                store.selectedTypeclassId = resolvedNodeId
             }
         }
+        if reduceMotion {
+            showFullscreenGraphCanvas = true
+        } else {
+            withAnimation(EditorialMotion.snappy) {
+                showFullscreenGraphCanvas = true
+            }
+        }
+    }
+
+    private func openCompactSpineCanvas() {
+        let spineIds = repository.effectSpineNodeIds()
+        let spineSet = Set(spineIds)
+        let resolvedNodeId: String? = {
+            if let currentId = store.selectedTypeclassId, spineSet.contains(currentId) {
+                return currentId
+            }
+            return spineSet.contains("Monad") ? "Monad" : spineIds.first
+        }()
+
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            compactCanvasTarget = .spine
+            if let resolvedNodeId, store.selectedTypeclassId != resolvedNodeId {
+                store.selectedTypeclassId = resolvedNodeId
+            }
+        }
+        if reduceMotion {
+            showFullscreenGraphCanvas = true
+        } else {
+            withAnimation(EditorialMotion.snappy) {
+                showFullscreenGraphCanvas = true
+            }
+        }
+    }
+
+    private func selectCompactCanvasTarget(_ nextTarget: CompactGraphCanvasTarget) {
+        guard compactCanvasTarget != nextTarget else { return }
+        let targetNodeId: String? = {
+            switch nextTarget {
+            case .spine:
+                let spineIds = repository.effectSpineNodeIds()
+                if let currentId = store.selectedTypeclassId, spineIds.contains(currentId) {
+                    return currentId
+                }
+                return spineIds.contains("Monad") ? "Monad" : spineIds.first
+            case .cluster(let clusterId):
+                if let currentId = store.selectedTypeclassId,
+                   let currentNode = repository.typeclassNode(id: currentId),
+                   currentNode.cluster == clusterId {
+                    return currentId
+                }
+                return dataset.nodes.first(where: { $0.cluster == clusterId })?.id
+            }
+        }()
+
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            compactCanvasTarget = nextTarget
+            if let targetNodeId, store.selectedTypeclassId != targetNodeId {
+                store.selectedTypeclassId = targetNodeId
+            }
+        }
+    }
+
+    private func selectRegularClusterFilter(_ newFilter: String) {
+        guard studio.selectedClusterFilter != newFilter else { return }
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            studio.selectedClusterFilter = newFilter
+        }
+    }
+
+    private func viewNodeInClusterCanvas(_ node: TypeclassNode) {
+        dismissStudioKeyboard()
+        presentedSheet = nil
+        if useCompactGraphLayout {
+            openCompactClusterCanvas(clusterId: node.cluster, focusNodeId: node.id)
+        } else {
+            selectNode(node.id, focusOnCanvas: true, forceCenter: true)
+        }
+    }
+
+    private func jumpToCrossClusterNeighbor(_ neighbor: TypeclassNode) {
+        if useCompactGraphLayout {
+            dismissStudioKeyboard()
+            presentedSheet = nil
+            openCompactClusterCanvas(clusterId: neighbor.cluster, focusNodeId: neighbor.id)
+        } else {
+            selectNode(neighbor.id, focusOnCanvas: true, forceCenter: true)
+        }
+    }
+
+    private func consumeStoreTypeclassFocusRequestIfNeeded() {
+        guard let request = store.typeclassFocusRequest else { return }
+        guard !dataset.nodes.isEmpty else { return }
+
+        guard let node = repository.typeclassNode(id: request.nodeId) else {
+            store.consumeTypeclassFocusRequest(id: request.id)
+            return
+        }
+
+        let alreadyOnTargetCluster: Bool = {
+            if case .cluster(let activeCid) = compactCanvasTarget, activeCid == node.cluster {
+                return true
+            }
+            return false
+        }()
+
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            if store.typeclassSubmode != .graph {
+                store.typeclassSubmode = .graph
+            }
+            if store.selectedTypeclassId != node.id {
+                store.selectedTypeclassId = node.id
+            }
+            if useCompactGraphLayout {
+                compactCanvasTarget = .cluster(node.cluster)
+                if request.openCanvas {
+                    showFullscreenGraphCanvas = true
+                }
+            } else if studio.selectedClusterFilter != "ALL" && studio.selectedClusterFilter != node.cluster {
+                studio.selectedClusterFilter = "ALL"
+            }
+        }
+
+        if useCompactGraphLayout {
+            if alreadyOnTargetCluster, let layout = resolvedLayout, layout.nodesById[node.id] != nil {
+                camera.layout = layout
+                camera.fitToScreen(animated: isGraphActive)
+            }
+        } else {
+            if let layout = resolvedLayout, layout.nodesById[node.id] != nil {
+                camera.layout = layout
+                camera.focusNode(node.id, forceCenter: true)
+            } else {
+                camera.queuePendingFocus(nodeId: node.id, forceCenter: true)
+            }
+        }
+
+        store.consumeTypeclassFocusRequest(id: request.id)
     }
 
     // MARK: - Floating Spatial Specimen Dock + Camera Pill (Single-Tier Width Routing — Zero Multi-Glass Cloning)
@@ -2526,8 +2802,20 @@ struct TypeclassGraphStageHost: View {
                 store.typeclassSubmode = .graph
             }
         }
-        if isCompactPhoneExperience && forceCenter && !showFullscreenGraphCanvas {
-            showFullscreenGraphCanvas = true
+        if useCompactGraphLayout {
+            if let node = repository.typeclassNode(id: nodeId) {
+                let alreadyInLayout = resolvedLayout?.nodesById[nodeId] != nil
+                if !alreadyInLayout {
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        compactCanvasTarget = .cluster(node.cluster)
+                    }
+                }
+            }
+            if forceCenter && !showFullscreenGraphCanvas {
+                showFullscreenGraphCanvas = true
+            }
         }
         if let layout = resolvedLayout, layout.nodesById[nodeId] != nil {
             camera.layout = layout

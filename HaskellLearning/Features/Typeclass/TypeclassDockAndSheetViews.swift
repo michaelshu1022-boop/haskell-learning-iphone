@@ -1,5 +1,471 @@
 import SwiftUI
 
+// MARK: - Shared Compact Canvas Target, Cluster Labels & Single-Primary Progress Resolver
+
+enum CompactGraphCanvasTarget: Equatable, Hashable, Sendable {
+    case spine
+    case cluster(String)
+
+    var chipId: String {
+        switch self {
+        case .spine: return "SPINE"
+        case .cluster(let clusterId): return clusterId
+        }
+    }
+
+    init(chipId: String) {
+        if chipId == "SPINE" {
+            self = .spine
+        } else {
+            self = .cluster(chipId)
+        }
+    }
+}
+
+enum TypeclassClusterChipLabel {
+    static func compactTitle(for cluster: TypeclassCluster) -> String {
+        switch cluster.id {
+        case "value-algebra": return "值代数"
+        case "container-effect": return "容器效应"
+        case "mtl-effects": return "MTL"
+        case "traversal-dual": return "遍历对偶"
+        case "generalised-morphism": return "范畴态射"
+        default: return cluster.labelZh
+        }
+    }
+
+    static func regularTitle(for cluster: TypeclassCluster) -> String {
+        switch cluster.id {
+        case "value-algebra": return "代数"
+        case "container-effect": return "效应脊柱"
+        case "mtl-effects": return "MTL"
+        case "traversal-dual": return "遍历/对偶"
+        case "generalised-morphism": return "范畴/态射"
+        default: return cluster.labelZh
+        }
+    }
+}
+
+@MainActor
+enum TypeclassProgressResolver {
+    static let canonicalTodayFallbackIds: [String] = ["Functor", "Applicative", "Monad", "Foldable"]
+
+    static func todayCuratedNodes(
+        dataset: TypeclassGraphDataset,
+        repository: CurriculumRepository,
+        activeChapterId: Int
+    ) -> (nodes: [TypeclassNode], matchedActiveChapter: Bool) {
+        let allNodes = dataset.nodes
+        guard !allNodes.isEmpty else { return ([], false) }
+
+        let directMatches = allNodes.filter { $0.chapterId == activeChapterId }
+        var chosen: [TypeclassNode] = []
+        var seen: Set<String> = []
+
+        func appendNode(_ node: TypeclassNode) {
+            guard chosen.count < 4, seen.insert(node.id).inserted else { return }
+            chosen.append(node)
+        }
+
+        if !directMatches.isEmpty {
+            let directIds = Set(directMatches.map(\.id))
+            for priorityId in canonicalTodayFallbackIds where directIds.contains(priorityId) {
+                if let match = directMatches.first(where: { $0.id == priorityId }) {
+                    appendNode(match)
+                }
+            }
+            for node in directMatches {
+                appendNode(node)
+            }
+
+            if chosen.count < 3 {
+                let seedNodes = chosen
+                for seed in seedNodes {
+                    for relatedId in seed.superclasses + seed.subclasses + (seed.companions ?? []) {
+                        if let related = repository.typeclassNode(id: relatedId) {
+                            appendNode(related)
+                        }
+                    }
+                }
+            }
+        }
+
+        if chosen.count < 3 {
+            for fallbackId in canonicalTodayFallbackIds {
+                if let node = repository.typeclassNode(id: fallbackId) {
+                    appendNode(node)
+                }
+            }
+        }
+
+        if chosen.count < 3 {
+            for node in allNodes {
+                appendNode(node)
+            }
+        }
+
+        return (chosen, !directMatches.isEmpty)
+    }
+
+    static func resolve(
+        dataset: TypeclassGraphDataset,
+        store: AppStateStore,
+        repository: CurriculumRepository
+    ) -> (states: [String: TypeclassNodeProgressState], signature: String, todayNodeIds: Set<String>) {
+        let curated = todayCuratedNodes(
+            dataset: dataset,
+            repository: repository,
+            activeChapterId: store.activeChapterId
+        )
+        let todayIds = Set(curated.nodes.map(\.id))
+        let signature = store.typeclassProgressSignature(
+            todayChapterId: store.activeChapterId,
+            todayNodeIds: todayIds
+        )
+        var states: [String: TypeclassNodeProgressState] = [:]
+        states.reserveCapacity(dataset.nodes.count)
+        let chapters = repository.chapters
+        let holes = dataset.typedHoles
+        let flashcards = repository.flashcards
+        for node in dataset.nodes {
+            states[node.id] = store.typeclassProgressState(
+                for: node,
+                todayChapterId: store.activeChapterId,
+                todayNodeIds: todayIds,
+                chapters: chapters,
+                typedHoles: holes,
+                flashcards: flashcards
+            )
+        }
+        return (states, signature, todayIds)
+    }
+}
+
+/// Calm single-primary-state badge used in Layer 1 cards and Layer 3 Specimen Sheet header (zero XP / zero stacking).
+struct TypeclassProgressStatusPill: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+
+    let state: TypeclassNodeProgressState
+    let showNotStarted: Bool
+
+    init(state: TypeclassNodeProgressState, showNotStarted: Bool = false) {
+        self.state = state
+        self.showNotStarted = showNotStarted
+    }
+
+    var body: some View {
+        if state != .notStarted || showNotStarted {
+            pillBody
+        }
+    }
+
+    @ViewBuilder
+    private var pillBody: some View {
+        let style: (fg: Color, bg: Color, border: Color) = {
+            switch state {
+            case .todayRelevant:
+                return (palette.accent, palette.accentTint, palette.accent.opacity(0.32))
+            case .holeSolved:
+                return (palette.jade, palette.jadeTint, palette.jade.opacity(0.32))
+            case .chapterRead:
+                return (palette.jade, palette.jadeTint.opacity(0.82), palette.jade.opacity(0.24))
+            case .dueReview:
+                return (palette.warn, palette.warnTint, palette.warn.opacity(0.32))
+            case .notStarted:
+                return (palette.mutedInk, palette.linen, palette.hairline)
+            }
+        }()
+
+        HStack(spacing: 4) {
+            switch state {
+            case .todayRelevant:
+                Circle()
+                    .strokeBorder(style.fg, lineWidth: 1.5)
+                    .frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
+            case .holeSolved:
+                Image(systemName: "checkmark")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(style.fg)
+                    .accessibilityHidden(true)
+            case .chapterRead:
+                Circle()
+                    .fill(style.fg)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+            case .dueReview:
+                Circle()
+                    .fill(style.fg)
+                    .frame(width: 5.5, height: 5.5)
+                    .accessibilityHidden(true)
+            case .notStarted:
+                Circle()
+                    .fill(palette.structuralRule.opacity(0.55))
+                    .frame(width: 5, height: 5)
+                    .accessibilityHidden(true)
+            }
+
+            Text(state.accessibilityLabel)
+                .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                .foregroundStyle(style.fg)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 7.5)
+        .padding(.vertical, 2.5)
+        .background(Capsule().fill(style.bg))
+        .overlay(Capsule().strokeBorder(style.border, lineWidth: palette.isHighContrast ? 1.0 : 0.6))
+        .accessibilityLabel("学习进度：\(state.accessibilityLabel)")
+    }
+}
+
+/// Compact progress dot strip rendered on Layer 1 Cluster & Spine cards (1 tiny dot per node, zero clutter).
+struct TypeclassClusterProgressDots: View {
+    @Environment(\.editorialPalette) private var palette
+
+    let nodeIds: [String]
+    let nodeProgressStates: [String: TypeclassNodeProgressState]
+
+    init(nodeIds: [String], nodeProgressStates: [String: TypeclassNodeProgressState]) {
+        self.nodeIds = nodeIds
+        self.nodeProgressStates = nodeProgressStates
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(nodeIds, id: \.self) { id in
+                let state = nodeProgressStates[id] ?? .notStarted
+                dotView(for: state)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func dotView(for state: TypeclassNodeProgressState) -> some View {
+        switch state {
+        case .todayRelevant:
+            Circle()
+                .fill(palette.accent)
+                .frame(width: 6.5, height: 6.5)
+        case .holeSolved:
+            Circle()
+                .fill(palette.jade)
+                .frame(width: 6.5, height: 6.5)
+        case .chapterRead:
+            Circle()
+                .fill(palette.jade.opacity(0.68))
+                .frame(width: 6, height: 6)
+        case .dueReview:
+            Circle()
+                .fill(palette.warn)
+                .frame(width: 6, height: 6)
+        case .notStarted:
+            Circle()
+                .fill(palette.structuralRule.opacity(0.45))
+                .frame(width: 5.5, height: 5.5)
+        }
+    }
+}
+
+/// Layer 2 Compact top switcher bar: `"今日地图"` back pill + scrollable `效应脊柱` & 5-cluster chip bar.
+struct TypeclassCompactClusterSwitcherBar: View {
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    let dataset: TypeclassGraphDataset
+    let activeTarget: CompactGraphCanvasTarget
+    let slimLandscape: Bool
+    let onBackToTodayMap: () -> Void
+    let onSelectTarget: (CompactGraphCanvasTarget) -> Void
+
+    init(
+        dataset: TypeclassGraphDataset,
+        activeTarget: CompactGraphCanvasTarget,
+        slimLandscape: Bool,
+        onBackToTodayMap: @escaping () -> Void,
+        onSelectTarget: @escaping (CompactGraphCanvasTarget) -> Void
+    ) {
+        self.dataset = dataset
+        self.activeTarget = activeTarget
+        self.slimLandscape = slimLandscape
+        self.onBackToTodayMap = onBackToTodayMap
+        self.onSelectTarget = onSelectTarget
+    }
+
+    private var switcherItems: [StudioSidebarFilterOption] {
+        let spineCount = repository.effectSpineNodeIds().count
+        var options: [StudioSidebarFilterOption] = [
+            StudioSidebarFilterOption(
+                id: "SPINE",
+                title: "效应脊柱",
+                count: spineCount > 0 ? spineCount : nil,
+                systemImage: nil
+            )
+        ]
+        var seen: Set<String> = ["SPINE"]
+        for cluster in dataset.clusters {
+            let count = repository.typeclassClusterNodeCount(for: cluster.id)
+            guard count > 0, seen.insert(cluster.id).inserted else { continue }
+            options.append(
+                StudioSidebarFilterOption(
+                    id: cluster.id,
+                    title: TypeclassClusterChipLabel.compactTitle(for: cluster),
+                    count: count,
+                    systemImage: nil
+                )
+            )
+        }
+        return options
+    }
+
+    var body: some View {
+        let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
+        let bevelTint = effectiveDark
+            ? Color(red: 0.145, green: 0.165, blue: 0.285)
+            : Color(red: 0.855, green: 0.835, blue: 0.935)
+
+        HStack(spacing: 8) {
+            Button {
+                StudioHaptics.selection()
+                onBackToTodayMap()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: slimLandscape ? 11 : 12, weight: .bold))
+                        .accessibilityHidden(true)
+
+                    Text("今日地图")
+                        .font(
+                            EditorialFonts.scaled(
+                                slimLandscape ? 12 : 12.5,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                scale: fontScale
+                            )
+                        )
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .foregroundStyle(palette.ink)
+                .padding(.horizontal, slimLandscape ? 9 : 10)
+                .frame(minHeight: slimLandscape ? 30 : 34)
+                .craftTactileCard(
+                    palette: palette,
+                    cornerRadius: 10,
+                    bevelColor: bevelTint
+                )
+                .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: slimLandscape ? 36 : EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.86))
+            .accessibilityIdentifier("typeclass_back_to_curated_list")
+            .accessibilityLabel("返回今日地图")
+
+            StudioLiquidFilterChipBar(
+                items: switcherItems,
+                selection: activeTarget.chipId,
+                title: \.title,
+                badgeCount: \.count,
+                icon: nil,
+                accessibilityId: { "typeclass_compact_target_\($0.id)" },
+                onSelect: { option in
+                    onSelectTarget(CompactGraphCanvasTarget(chipId: option.id))
+                }
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, slimLandscape ? 2 : 4)
+        .background(palette.canvas)
+    }
+}
+
+/// Step 4 Regular iPad top floating 5-cluster quick chip bar (`全部 28` + 5 clusters) synced with sidebar filter.
+struct TypeclassRegularClusterChipBar: View {
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    let dataset: TypeclassGraphDataset
+    let selectedClusterFilter: String
+    let onSelectCluster: (String) -> Void
+
+    init(
+        dataset: TypeclassGraphDataset,
+        selectedClusterFilter: String,
+        onSelectCluster: @escaping (String) -> Void
+    ) {
+        self.dataset = dataset
+        self.selectedClusterFilter = selectedClusterFilter
+        self.onSelectCluster = onSelectCluster
+    }
+
+    private var options: [StudioSidebarFilterOption] {
+        var list: [StudioSidebarFilterOption] = [
+            StudioSidebarFilterOption(
+                id: "ALL",
+                title: "全部",
+                count: dataset.nodes.count,
+                systemImage: nil
+            )
+        ]
+        var seen: Set<String> = ["ALL"]
+        for cluster in dataset.clusters {
+            let count = repository.typeclassClusterNodeCount(for: cluster.id)
+            guard count > 0, seen.insert(cluster.id).inserted else { continue }
+            list.append(
+                StudioSidebarFilterOption(
+                    id: cluster.id,
+                    title: TypeclassClusterChipLabel.regularTitle(for: cluster),
+                    count: count,
+                    systemImage: nil
+                )
+            )
+        }
+        return list
+    }
+
+    var body: some View {
+        let barContent = StudioLiquidFilterChipBar(
+            items: options,
+            selection: selectedClusterFilter,
+            title: \.title,
+            badgeCount: \.count,
+            icon: nil,
+            accessibilityId: { "typeclass_regular_quick_cluster_\($0.id)" },
+            onSelect: { option in
+                onSelectCluster(option.id)
+            }
+        )
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+
+        Group {
+            if reduceTransparency {
+                barContent
+                    .background(palette.elevatedSurface, in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(palette.structuralRule, lineWidth: palette.isHighContrast ? 1.25 : 0.75)
+                    )
+            } else if #available(iOS 26.0, *) {
+                barContent
+                    .glassEffect(.regular, in: Capsule())
+            } else {
+                barContent
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(palette.hairline, lineWidth: 0.5)
+                    )
+            }
+        }
+    }
+}
+
 // MARK: - Compact iPhone Submode Switcher & Floating Spatial Specimen / Camera Docks
 
 /// Compact iPhone top segmented switcher (`代数图谱` | `Typed Holes`) with Original Option B
@@ -119,26 +585,41 @@ struct TypeclassSpecimenSheetHost: View {
     @Environment(CurriculumRepository.self) private var repository
 
     let dataset: TypeclassGraphDataset
+    let nodeProgressStates: [String: TypeclassNodeProgressState]
+    let isCompactLayout: Bool
     let onSelectRelatedNode: (String) -> Void
+    let onSelectCrossClusterNode: (TypeclassNode) -> Void
+    let onViewInCluster: (TypeclassNode) -> Void
     let onOpenChapter: (Int) -> Void
     let onOpenHackage: (String) -> Void
     let onOpenPattern: (String) -> Void
     let onOpenTypedHole: (String) -> Void
+    let onStartChapterReview: (Int) -> Void
 
     init(
         dataset: TypeclassGraphDataset,
+        nodeProgressStates: [String: TypeclassNodeProgressState] = [:],
+        isCompactLayout: Bool = false,
         onSelectRelatedNode: @escaping (String) -> Void,
+        onSelectCrossClusterNode: @escaping (TypeclassNode) -> Void,
+        onViewInCluster: @escaping (TypeclassNode) -> Void,
         onOpenChapter: @escaping (Int) -> Void,
         onOpenHackage: @escaping (String) -> Void,
         onOpenPattern: @escaping (String) -> Void,
-        onOpenTypedHole: @escaping (String) -> Void
+        onOpenTypedHole: @escaping (String) -> Void,
+        onStartChapterReview: @escaping (Int) -> Void
     ) {
         self.dataset = dataset
+        self.nodeProgressStates = nodeProgressStates
+        self.isCompactLayout = isCompactLayout
         self.onSelectRelatedNode = onSelectRelatedNode
+        self.onSelectCrossClusterNode = onSelectCrossClusterNode
+        self.onViewInCluster = onViewInCluster
         self.onOpenChapter = onOpenChapter
         self.onOpenHackage = onOpenHackage
         self.onOpenPattern = onOpenPattern
         self.onOpenTypedHole = onOpenTypedHole
+        self.onStartChapterReview = onStartChapterReview
     }
 
     private var selectedNode: TypeclassNode? {
@@ -152,6 +633,12 @@ struct TypeclassSpecimenSheetHost: View {
         let node = selectedNode
         let orderedAncestors = node.map { repository.typeclassOrderedAncestors(for: $0.id) } ?? []
         let descendantsCount = node.map { repository.typeclassDescendants(for: $0.id).count } ?? 0
+        let progressState: TypeclassNodeProgressState = node.map { nodeProgressStates[$0.id] ?? .notStarted } ?? .notStarted
+        let dueCount: Int = {
+            guard let node, node.chapterId > 0 else { return 0 }
+            let chapterCards = repository.flashcards.filter { $0.chapterId == node.chapterId }
+            return store.dueFlashcardCount(in: chapterCards)
+        }()
 
         TypeclassSpecimenSheetView(
             node: node,
@@ -159,11 +646,17 @@ struct TypeclassSpecimenSheetHost: View {
             repository: repository,
             orderedAncestors: orderedAncestors,
             activeDescendantsCount: descendantsCount,
+            progressState: progressState,
+            dueFlashcardCount: dueCount,
+            isCompactLayout: isCompactLayout,
             onSelectRelatedNode: onSelectRelatedNode,
+            onSelectCrossClusterNode: onSelectCrossClusterNode,
+            onViewInCluster: onViewInCluster,
             onOpenChapter: onOpenChapter,
             onOpenHackage: onOpenHackage,
             onOpenPattern: onOpenPattern,
-            onOpenTypedHole: onOpenTypedHole
+            onOpenTypedHole: onOpenTypedHole,
+            onStartChapterReview: onStartChapterReview
         )
     }
 }
@@ -742,15 +1235,7 @@ struct TypeclassCompactMobileCameraBar: View {
                 Button {
                     StudioHaptics.selection()
                     zoomOutBounceCount &+= 1
-                    if slimLandscape {
-                        let currentScale = CGFloat(camera.hud.zoomPercent) / 100.0
-                        let delta = max(-0.2, 0.78 - currentScale)
-                        if delta < -0.01 {
-                            camera.zoomBy(delta)
-                        }
-                    } else {
-                        camera.zoomBy(-0.2)
-                    }
+                    camera.zoomBy(-0.2)
                 } label: {
                     Image(systemName: "minus")
                         .font(.caption.weight(.bold))
@@ -1121,10 +1606,12 @@ struct TypeclassCompactCanvasTopPill: View {
     }
 }
 
-/// Compact iPhone default view for the Typeclass studio (Evaluation §3):
-/// Single-column Craft × Duolingo **「今日相关类型类」** list showing 3–4 curated nodes relevant to
-/// today's active chapter (falling back smoothly to `Functor`, `Applicative`, `Monad`, `Foldable`),
-/// with tap-to-open `TypeclassSpecimenSheetView` and a prominent bottom CTA into the fullscreen GPU graph.
+/// Layer 1 Compact「今日地图」(Plan §2.2):
+/// - Section A: 「今日相关类型类」(3–4 nodes) with single-primary progress state visual,
+///   tap to open Specimen Sheet, and crisp `"在簇中查看"` action opening Layer 2 on `node.cluster`.
+/// - Section B: 「效应脊柱（Functor → Monad）」card + all 5 algebraic cluster cards with
+///   node counts and compact progress dots opening Layer 2 cluster/spine canvases.
+/// - Quick switch to `Typed Holes` preserved.
 struct TypeclassCompactCuratedNodesView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
@@ -1135,19 +1622,25 @@ struct TypeclassCompactCuratedNodesView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     let dataset: TypeclassGraphDataset
+    let nodeProgressStates: [String: TypeclassNodeProgressState]
     let onSelectNodeAndOpenSheet: (String) -> Void
-    let onEnterFullscreenGraph: () -> Void
+    let onOpenClusterCanvas: (String, String?) -> Void
+    let onOpenSpineCanvas: () -> Void
     let onSwitchToTypedHoles: () -> Void
 
     init(
         dataset: TypeclassGraphDataset,
+        nodeProgressStates: [String: TypeclassNodeProgressState],
         onSelectNodeAndOpenSheet: @escaping (String) -> Void,
-        onEnterFullscreenGraph: @escaping () -> Void,
+        onOpenClusterCanvas: @escaping (String, String?) -> Void,
+        onOpenSpineCanvas: @escaping () -> Void,
         onSwitchToTypedHoles: @escaping () -> Void
     ) {
         self.dataset = dataset
+        self.nodeProgressStates = nodeProgressStates
         self.onSelectNodeAndOpenSheet = onSelectNodeAndOpenSheet
-        self.onEnterFullscreenGraph = onEnterFullscreenGraph
+        self.onOpenClusterCanvas = onOpenClusterCanvas
+        self.onOpenSpineCanvas = onOpenSpineCanvas
         self.onSwitchToTypedHoles = onSwitchToTypedHoles
     }
 
@@ -1156,78 +1649,18 @@ struct TypeclassCompactCuratedNodesView: View {
     }
 
     private var curatedResult: (nodes: [TypeclassNode], matchedActiveChapter: Bool) {
-        let allNodes = dataset.nodes
-        guard !allNodes.isEmpty else { return ([], false) }
-
-        let canonicalPriority = ["Functor", "Applicative", "Monad", "Foldable"]
-        let activeChapterId = store.activeChapterId
-        let directMatches = allNodes.filter { $0.chapterId == activeChapterId }
-
-        var chosen: [TypeclassNode] = []
-        var seen: Set<String> = []
-
-        func appendNode(_ node: TypeclassNode) {
-            guard chosen.count < 4, seen.insert(node.id).inserted else { return }
-            chosen.append(node)
-        }
-
-        if !directMatches.isEmpty {
-            // Prioritize canonical spine nodes first if a chapter maps to many typeclasses (e.g. Ch. 11)
-            let directIds = Set(directMatches.map(\.id))
-            for priorityId in canonicalPriority where directIds.contains(priorityId) {
-                if let match = directMatches.first(where: { $0.id == priorityId }) {
-                    appendNode(match)
-                }
-            }
-            for node in directMatches {
-                appendNode(node)
-            }
-
-            // If chapter only defines 1-2 nodes (e.g. Ch. 6 Category or Ch. 14 Comonad), include immediate lineage
-            if chosen.count < 3 {
-                let seedNodes = chosen
-                for seed in seedNodes {
-                    for relatedId in seed.superclasses + seed.subclasses + (seed.companions ?? []) {
-                        if let related = repository.typeclassNode(id: relatedId) {
-                            appendNode(related)
-                        }
-                    }
-                }
-            }
-        } else if let selectedId = store.selectedTypeclassId,
-                  !canonicalPriority.contains(selectedId),
-                  let selectedNode = repository.typeclassNode(id: selectedId) {
-            appendNode(selectedNode)
-        }
-
-        // Smooth fallback to Functor / Applicative / Monad / Foldable
-        if chosen.count < 3 {
-            for fallbackId in canonicalPriority {
-                if let node = repository.typeclassNode(id: fallbackId) {
-                    appendNode(node)
-                }
-            }
-        }
-
-        if chosen.count < 3 {
-            for node in allNodes {
-                appendNode(node)
-            }
-        }
-
-        return (chosen, !directMatches.isEmpty)
+        TypeclassProgressResolver.todayCuratedNodes(
+            dataset: dataset,
+            repository: repository,
+            activeChapterId: store.activeChapterId
+        )
     }
 
     private func categoryBadgeTitle(for node: TypeclassNode) -> String {
-        switch node.cluster {
-        case "value-algebra": return "代数"
-        case "container-effect": return "效应脊柱"
-        case "mtl-effects": return "MTL"
-        case "traversal-dual": return "遍历/对偶"
-        case "generalised-morphism": return "范畴/态射"
-        default:
-            return repository.typeclassCluster(id: node.cluster)?.labelZh ?? "核心"
+        if let cluster = repository.typeclassCluster(id: node.cluster) {
+            return TypeclassClusterChipLabel.compactTitle(for: cluster)
         }
+        return "核心"
     }
 
     private func keySignaturePreview(for node: TypeclassNode) -> String {
@@ -1247,6 +1680,13 @@ struct TypeclassCompactCuratedNodesView: View {
             .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? node.kind
     }
 
+    private func learnedCount(for nodeIds: [String]) -> Int {
+        nodeIds.reduce(0) { acc, id in
+            let state = nodeProgressStates[id] ?? .notStarted
+            return acc + ((state == .holeSolved || state == .chapterRead) ? 1 : 0)
+        }
+    }
+
     var body: some View {
         let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
         let isCompactLandscape = verticalSizeClass == .compact
@@ -1257,64 +1697,113 @@ struct TypeclassCompactCuratedNodesView: View {
             ? Color(red: 0.145, green: 0.165, blue: 0.285)
             : Color(red: 0.855, green: 0.835, blue: 0.935)
         let curated = curatedResult
+        let spineNodeIds = repository.effectSpineNodeIds()
 
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: isCompactLandscape ? 12 : 16) {
-                    // Header: 今日相关类型类
-                    HStack(alignment: .center, spacing: 10) {
-                        DuolingoTactileIconView(
-                            kind: .graph,
-                            isActive: true,
-                            isDark: effectiveDark,
-                            size: isCompactLandscape ? 28 : 32
-                        )
+                VStack(alignment: .leading, spacing: isCompactLandscape ? 14 : 18) {
+                    // Section A — 今日相关类型类 (3–4 nodes)
+                    VStack(alignment: .leading, spacing: isCompactLandscape ? 9 : 12) {
+                        HStack(alignment: .center, spacing: 10) {
+                            DuolingoTactileIconView(
+                                kind: .graph,
+                                isActive: true,
+                                isDark: effectiveDark,
+                                size: isCompactLandscape ? 28 : 32
+                            )
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text("今日相关类型类")
-                                    .font(
-                                        EditorialFonts.scaled(
-                                            isCompactLandscape ? 16 : 18,
-                                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                            scale: fontScale
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text("今日相关类型类")
+                                        .font(
+                                            EditorialFonts.scaled(
+                                                isCompactLandscape ? 16 : 18,
+                                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                                scale: fontScale
+                                            )
                                         )
-                                    )
-                                    .foregroundStyle(palette.ink)
+                                        .foregroundStyle(palette.ink)
 
-                                Text("\(curated.nodes.count) 节点")
-                                    .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
-                                    .foregroundStyle(graphAccent)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(graphTint))
+                                    Text("\(curated.nodes.count) 节点")
+                                        .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                                        .foregroundStyle(graphAccent)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().fill(graphTint))
+                                }
+
+                                Text(curatedHeaderSubtitle(matchedActiveChapter: curated.matchedActiveChapter))
+                                    .font(EditorialFonts.scaledCaption(fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .lineLimit(1)
                             }
 
-                            Text(curatedHeaderSubtitle(matchedActiveChapter: curated.matchedActiveChapter))
-                                .font(EditorialFonts.scaledCaption(fontScale))
-                                .foregroundStyle(palette.secondaryInk)
-                                .lineLimit(1)
+                            Spacer(minLength: 0)
                         }
+                        .padding(.top, isCompactLandscape ? 2 : 4)
 
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.top, isCompactLandscape ? 2 : 4)
-
-                    // Curated 3–4 node cards
-                    VStack(spacing: isCompactLandscape ? 9 : 12) {
-                        ForEach(curated.nodes) { node in
-                            curatedNodeCard(
-                                node: node,
-                                effectiveDark: effectiveDark,
-                                graphKind: graphKind,
-                                graphAccent: graphAccent,
-                                graphTint: graphTint,
-                                bevelTint: bevelTint
-                            )
+                        VStack(spacing: isCompactLandscape ? 9 : 12) {
+                            ForEach(curated.nodes) { node in
+                                curatedNodeCard(
+                                    node: node,
+                                    progressState: nodeProgressStates[node.id] ?? .notStarted,
+                                    effectiveDark: effectiveDark,
+                                    graphKind: graphKind,
+                                    graphAccent: graphAccent,
+                                    graphTint: graphTint,
+                                    bevelTint: bevelTint
+                                )
+                            }
                         }
                     }
 
-                    // Secondary quick path to Typed Holes (keeps single primary CTA in pinned bottom dock)
+                    // Section B — 效应脊柱 & 五大代数簇入口
+                    VStack(alignment: .leading, spacing: isCompactLandscape ? 9 : 11) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("效应脊柱与五大代数簇")
+                                .font(
+                                    EditorialFonts.scaled(
+                                        isCompactLandscape ? 15 : 16.5,
+                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(palette.ink)
+
+                            Spacer(minLength: 4)
+
+                            Text("共 \(dataset.nodes.count) 节点")
+                                .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(palette.mutedInk)
+                        }
+
+                        // Highlighted Effect Spine entry card
+                        spineEntryCard(
+                            spineNodeIds: spineNodeIds,
+                            effectiveDark: effectiveDark,
+                            graphKind: graphKind,
+                            graphAccent: graphAccent,
+                            graphTint: graphTint,
+                            bevelTint: bevelTint
+                        )
+
+                        // All 5 Cluster Cards with node counts and compact progress dots
+                        VStack(spacing: isCompactLandscape ? 8 : 10) {
+                            ForEach(dataset.clusters) { cluster in
+                                let clusterNodes = dataset.nodes.filter { $0.cluster == cluster.id }
+                                if !clusterNodes.isEmpty {
+                                    clusterEntryCard(
+                                        cluster: cluster,
+                                        nodeIds: clusterNodes.map(\.id),
+                                        effectiveDark: effectiveDark,
+                                        bevelTint: bevelTint
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Secondary quick path to Typed Holes
                     Button {
                         StudioHaptics.selection()
                         onSwitchToTypedHoles()
@@ -1376,14 +1865,14 @@ struct TypeclassCompactCuratedNodesView: View {
 
                 Button {
                     StudioHaptics.impact()
-                    onEnterFullscreenGraph()
+                    onOpenSpineCanvas()
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "point.3.connected.trianglepath.dotted")
                             .font(.system(size: 14, weight: .bold))
                             .accessibilityHidden(true)
 
-                        Text("进入全屏代数图谱")
+                        Text("打开效应脊柱图谱")
                             .font(
                                 EditorialFonts.scaled(
                                     15,
@@ -1393,7 +1882,7 @@ struct TypeclassCompactCuratedNodesView: View {
                             )
                             .lineLimit(1)
 
-                        Text("(\(dataset.nodes.count))")
+                        Text("(\(spineNodeIds.count))")
                             .font(EditorialFonts.scaledCode(12.5, weight: .semibold, scale: fontScale).monospacedDigit())
                             .opacity(0.88)
                     }
@@ -1411,7 +1900,7 @@ struct TypeclassCompactCuratedNodesView: View {
                 .padding(.top, isCompactLandscape ? 6 : 10)
                 .padding(.bottom, isCompactLandscape ? 6 : 12)
                 .accessibilityIdentifier("typeclass_enter_fullscreen_graph_cta")
-                .accessibilityLabel("进入全屏代数图谱，浏览全部 \(dataset.nodes.count) 个类型类节点")
+                .accessibilityLabel("打开效应脊柱图谱，从 Functor 到 Monad 完整浏览")
             }
             .background(palette.canvas)
         }
@@ -1421,16 +1910,18 @@ struct TypeclassCompactCuratedNodesView: View {
 
     private func curatedHeaderSubtitle(matchedActiveChapter: Bool) -> String {
         if matchedActiveChapter, let chapter = activeChapter {
-            return "配合第 \(chapter.formattedNumber) 章《\(chapter.title)》精读 · 轻点卡片查定律"
+            return "配合第 \(chapter.formattedNumber) 章《\(chapter.title)》精读 · 点卡片查定律或进簇图"
         }
         if let chapter = activeChapter {
-            return "核心代数脊柱（衔接第 \(chapter.formattedNumber) 章）· 轻点卡片查定律"
+            return "核心代数脊柱（衔接第 \(chapter.formattedNumber) 章）· 点卡片查定律或进簇图"
         }
-        return "核心代数脊柱 · 轻点任一卡片查看最小定义与定律"
+        return "核心代数脊柱 · 轻点卡片查看最小定义与定律"
     }
 
+    @ViewBuilder
     private func curatedNodeCard(
         node: TypeclassNode,
+        progressState: TypeclassNodeProgressState,
         effectiveDark: Bool,
         graphKind: DuolingoTactileIconKind,
         graphAccent: Color,
@@ -1442,83 +1933,294 @@ struct TypeclassCompactCuratedNodesView: View {
         let signaturePreview = keySignaturePreview(for: node)
         let categoryTitle = categoryBadgeTitle(for: node)
 
-        return Button {
-            StudioHaptics.tap()
-            onSelectNodeAndOpenSheet(node.id)
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .center, spacing: 7) {
-                    Capsule()
-                        .fill(graphKind.faceColor)
-                        .frame(width: 3.5, height: 16)
-                        .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                StudioHaptics.tap()
+                onSelectNodeAndOpenSheet(node.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 7) {
+                        Capsule()
+                            .fill(progressState == .todayRelevant ? palette.accent : graphKind.faceColor)
+                            .frame(width: 3.5, height: 16)
+                            .accessibilityHidden(true)
 
-                    Text(node.id)
-                        .font(EditorialFonts.scaledCode(16.5, weight: .bold, scale: fontScale))
-                        .foregroundStyle(palette.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        Text(node.id)
+                            .font(EditorialFonts.scaledCode(16.5, weight: .bold, scale: fontScale))
+                            .foregroundStyle(palette.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
 
-                    Text(categoryTitle)
-                        .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(graphAccent)
-                        .lineLimit(1)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(Capsule().fill(graphTint))
+                        Text(categoryTitle)
+                            .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                            .foregroundStyle(graphAccent)
+                            .lineLimit(1)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(graphTint))
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        graphKind.faceColor.opacity(effectiveDark ? 0.35 : 0.22),
+                                        lineWidth: 0.6
+                                    )
+                            )
+
+                        Spacer(minLength: 4)
+
+                        TypeclassProgressStatusPill(state: progressState, showNotStarted: false)
+                    }
+
+                    Text(summary)
+                        .font(EditorialFonts.scaledFootnote(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Text(signaturePreview)
+                        .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale))
+                        .foregroundStyle(palette.codeInk)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                .fill(palette.codeWell)
+                        )
                         .overlay(
-                            Capsule()
-                                .strokeBorder(
-                                    graphKind.faceColor.opacity(effectiveDark ? 0.35 : 0.22),
-                                    lineWidth: 0.6
+                            RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.5)
+                        )
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.99, pressedOpacity: 0.92))
+            .accessibilityIdentifier("typeclass_curated_node_\(node.id)")
+            .accessibilityLabel("\(node.id)，\(categoryTitle)，\(progressState.accessibilityLabel)，\(summary)")
+            .accessibilityHint("轻点查看 \(node.id) 的定律与定义详情")
+
+            HStack(spacing: 8) {
+                Text(node.kindShort)
+                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                Button {
+                    StudioHaptics.selection()
+                    onOpenClusterCanvas(node.cluster, node.id)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .font(.system(size: 11, weight: .semibold))
+                            .accessibilityHidden(true)
+
+                        Text("在簇中查看")
+                            .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(palette.accent)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 32)
+                    .background(Capsule().fill(palette.accentTint))
+                    .overlay(Capsule().strokeBorder(palette.accent.opacity(0.28), lineWidth: 0.6))
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.84))
+                .accessibilityIdentifier("typeclass_view_in_cluster_\(node.id)")
+                .accessibilityLabel("在\(categoryTitle)簇画布中查看 \(node.id)")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .craftTactileCard(
+            palette: palette,
+            cornerRadius: StudioRadius.md,
+            bevelColor: isSelected ? graphKind.lipColor.opacity(effectiveDark ? 0.55 : 0.36) : bevelTint
+        )
+        .overlay {
+            if progressState == .todayRelevant {
+                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                    .strokeBorder(palette.accent.opacity(effectiveDark ? 0.85 : 0.75), lineWidth: 1.75)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func spineEntryCard(
+        spineNodeIds: [String],
+        effectiveDark: Bool,
+        graphKind: DuolingoTactileIconKind,
+        graphAccent: Color,
+        graphTint: Color,
+        bevelTint: Color
+    ) -> some View {
+        let learned = learnedCount(for: spineNodeIds)
+
+        Button {
+            StudioHaptics.selection()
+            onOpenSpineCanvas()
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 7) {
+                        Text("效应脊柱")
+                            .font(
+                                EditorialFonts.scaled(
+                                    15,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                    scale: fontScale
                                 )
+                            )
+                            .foregroundStyle(palette.ink)
+
+                        Text("Functor → Monad")
+                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(palette.accentTint))
+                    }
+
+                    Text("主干超类链：Functor · Applicative · Alternative · Monad 等 \(spineNodeIds.count) 节点")
+                        .font(EditorialFonts.scaledCaption(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(2)
+
+                    HStack(spacing: 8) {
+                        TypeclassClusterProgressDots(
+                            nodeIds: spineNodeIds,
+                            nodeProgressStates: nodeProgressStates
                         )
 
-                    Spacer(minLength: 4)
-
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isSelected ? graphAccent : palette.mutedInk)
-                        .accessibilityHidden(true)
+                        if learned > 0 {
+                            Text("已学 \(learned)/\(spineNodeIds.count)")
+                                .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(palette.jade)
+                        }
+                    }
+                    .padding(.top, 2)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(summary)
-                    .font(EditorialFonts.scaledFootnote(fontScale))
-                    .foregroundStyle(palette.secondaryInk)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                Text(signaturePreview)
-                    .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale))
-                    .foregroundStyle(palette.codeInk)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                            .fill(palette.codeWell)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                            .strokeBorder(palette.hairline, lineWidth: 0.5)
-                    )
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(graphAccent)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
             .craftTactileCard(
                 palette: palette,
                 cornerRadius: StudioRadius.md,
-                bevelColor: isSelected ? graphKind.lipColor.opacity(effectiveDark ? 0.55 : 0.36) : bevelTint
+                bevelColor: bevelTint
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                    .strokeBorder(graphKind.faceColor.opacity(effectiveDark ? 0.42 : 0.28), lineWidth: 1.0)
+                    .allowsHitTesting(false)
             )
         }
         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.90))
-        .accessibilityIdentifier("typeclass_curated_node_\(node.id)")
-        .accessibilityLabel("\(node.id)，\(categoryTitle)，\(summary)，签名 \(signaturePreview)")
-        .accessibilityHint("轻点查看 \(node.id) 的定律与定义详情")
+        .accessibilityIdentifier("typeclass_today_map_spine_card")
+        .accessibilityLabel("效应脊柱画布，Functor 到 Monad 共 \(spineNodeIds.count) 个节点，已学 \(learned) 个")
+    }
+
+    @ViewBuilder
+    private func clusterEntryCard(
+        cluster: TypeclassCluster,
+        nodeIds: [String],
+        effectiveDark: Bool,
+        bevelTint: Color
+    ) -> some View {
+        let learned = learnedCount(for: nodeIds)
+        let hasToday = nodeIds.contains { nodeProgressStates[$0] == .todayRelevant }
+
+        Button {
+            StudioHaptics.selection()
+            onOpenClusterCanvas(cluster.id, nil)
+        } label: {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 6) {
+                        Text(cluster.labelZh)
+                            .font(
+                                EditorialFonts.scaled(
+                                    14.5,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .foregroundStyle(palette.ink)
+                            .lineLimit(1)
+
+                        Text("\(nodeIds.count) 节点")
+                            .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale).monospacedDigit())
+                            .foregroundStyle(palette.mutedInk)
+
+                        if hasToday {
+                            Text("今日")
+                                .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(palette.accent)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(Capsule().fill(palette.accentTint))
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        TypeclassClusterProgressDots(
+                            nodeIds: nodeIds,
+                            nodeProgressStates: nodeProgressStates
+                        )
+
+                        if learned > 0 {
+                            Text("已学 \(learned)/\(nodeIds.count)")
+                                .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(palette.jade)
+                        } else {
+                            Text(cluster.labelEn)
+                                .font(EditorialFonts.scaledCode(10.5, weight: .regular, scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.mutedInk)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+            .craftTactileCard(
+                palette: palette,
+                cornerRadius: StudioRadius.md,
+                bevelColor: bevelTint
+            )
+            .overlay {
+                if hasToday {
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .strokeBorder(palette.accent.opacity(effectiveDark ? 0.52 : 0.36), lineWidth: 1.0)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.90))
+        .accessibilityIdentifier("typeclass_today_map_cluster_\(cluster.id)")
+        .accessibilityLabel("\(cluster.labelZh)，共 \(nodeIds.count) 个类型类，已学 \(learned) 个\(hasToday ? "，含今日相关" : "")")
     }
 }
 
@@ -1536,11 +2238,17 @@ struct TypeclassSpecimenSheetView: View {
     let repository: CurriculumRepository
     let orderedAncestors: [String]
     let activeDescendantsCount: Int
+    let progressState: TypeclassNodeProgressState
+    let dueFlashcardCount: Int
+    let isCompactLayout: Bool
     let onSelectRelatedNode: (String) -> Void
+    let onSelectCrossClusterNode: (TypeclassNode) -> Void
+    let onViewInCluster: (TypeclassNode) -> Void
     let onOpenChapter: (Int) -> Void
     let onOpenHackage: (String) -> Void
     let onOpenPattern: (String) -> Void
     let onOpenTypedHole: (String) -> Void
+    let onStartChapterReview: (Int) -> Void
 
     @State private var relatedHoles: [TypedHoleChallenge] = []
     @State private var relatedPatterns: [FPPatternItem] = []
@@ -1551,22 +2259,34 @@ struct TypeclassSpecimenSheetView: View {
         repository: CurriculumRepository,
         orderedAncestors: [String],
         activeDescendantsCount: Int,
+        progressState: TypeclassNodeProgressState = .notStarted,
+        dueFlashcardCount: Int = 0,
+        isCompactLayout: Bool = false,
         onSelectRelatedNode: @escaping (String) -> Void,
+        onSelectCrossClusterNode: @escaping (TypeclassNode) -> Void,
+        onViewInCluster: @escaping (TypeclassNode) -> Void,
         onOpenChapter: @escaping (Int) -> Void,
         onOpenHackage: @escaping (String) -> Void,
         onOpenPattern: @escaping (String) -> Void,
-        onOpenTypedHole: @escaping (String) -> Void
+        onOpenTypedHole: @escaping (String) -> Void,
+        onStartChapterReview: @escaping (Int) -> Void
     ) {
         self.node = node
         self.dataset = dataset
         self.repository = repository
         self.orderedAncestors = orderedAncestors
         self.activeDescendantsCount = activeDescendantsCount
+        self.progressState = progressState
+        self.dueFlashcardCount = dueFlashcardCount
+        self.isCompactLayout = isCompactLayout
         self.onSelectRelatedNode = onSelectRelatedNode
+        self.onSelectCrossClusterNode = onSelectCrossClusterNode
+        self.onViewInCluster = onViewInCluster
         self.onOpenChapter = onOpenChapter
         self.onOpenHackage = onOpenHackage
         self.onOpenPattern = onOpenPattern
         self.onOpenTypedHole = onOpenTypedHole
+        self.onStartChapterReview = onStartChapterReview
     }
 
 
@@ -1593,12 +2313,14 @@ struct TypeclassSpecimenSheetView: View {
                             // 2. GeckoGraph Visual Polymorphism Blueprint & Core Class Definition (Above the Fold)
                             specimenBlueprintAndCoreSection(node: node)
 
-                            // 3. Interactive Wrapping Lineage Matrix & Minimal Complete Definition
+                            // 3. Interactive Wrapping Lineage Matrix & Cross-Cluster Conceptual Jumps
                             specimenLineageMatrixSection(
                                 node: node,
                                 hasExtendedDescendants: hasExtendedDescendants,
                                 lineageLabelWidth: lineageLabelWidth
                             )
+
+                            specimenCrossClusterSection(node: node)
 
                             if !node.minimalDefinition.isEmpty {
                                 monographCodePlate(
@@ -1702,16 +2424,51 @@ struct TypeclassSpecimenSheetView: View {
                 .accessibilityLabel("关闭类型类详情")
             }
 
-            Text(node.id)
-                .font(EditorialFonts.scaledCode(28, weight: .bold, scale: fontScale))
-                .foregroundStyle(palette.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+            HStack(alignment: .center, spacing: 10) {
+                Text(node.id)
+                    .font(EditorialFonts.scaledCode(28, weight: .bold, scale: fontScale))
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
 
-            Text(node.kind)
-                .font(EditorialFonts.scaledCodeCaption(fontScale))
-                .foregroundStyle(palette.mutedInk)
-                .fixedSize(horizontal: false, vertical: true)
+                TypeclassProgressStatusPill(state: progressState, showNotStarted: true)
+
+                Spacer(minLength: 4)
+            }
+
+            HStack(alignment: .center, spacing: 8) {
+                Text(node.kind)
+                    .font(EditorialFonts.scaledCodeCaption(fontScale))
+                    .foregroundStyle(palette.mutedInk)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 4)
+
+                Button {
+                    StudioHaptics.selection()
+                    onViewInCluster(node)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .font(.system(size: 11, weight: .semibold))
+                            .accessibilityHidden(true)
+
+                        Text(isCompactLayout ? "在簇中查看" : "在图谱定位")
+                            .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(palette.accent)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 32)
+                    .background(Capsule().fill(palette.accentTint))
+                    .overlay(Capsule().strokeBorder(palette.accent.opacity(0.28), lineWidth: 0.6))
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.955, pressedOpacity: 0.84))
+                .accessibilityIdentifier("typeclass_sheet_view_in_cluster_\(node.id)")
+                .accessibilityLabel(isCompactLayout ? "在所属簇画布中查看 \(node.id)" : "在图谱中定位 \(node.id)")
+            }
 
             EditorialInlineText(
                 node.intuition,
@@ -1784,6 +2541,97 @@ struct TypeclassSpecimenSheetView: View {
                             tone: .neutral,
                             labelWidth: lineageLabelWidth
                         )
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.canvas, in: RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                    .strokeBorder(palette.hairline, lineWidth: 0.5)
+            )
+            .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
+        }
+    }
+
+    @ViewBuilder
+    private func specimenCrossClusterSection(node: TypeclassNode) -> some View {
+        let crossEdges = repository.crossClusterConceptualEdges(for: node.id)
+        if !crossEdges.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("跨簇关联")
+                        .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.ink)
+
+                    Text("\(crossEdges.count)")
+                        .font(EditorialFonts.scaledCode(11.5, scale: fontScale).monospacedDigit())
+                        .foregroundStyle(palette.mutedInk)
+
+                    Spacer(minLength: 4)
+
+                    Text(isCompactLayout ? "轻点切到目标簇" : "轻点定位节点")
+                        .font(EditorialFonts.scaledCaption(fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                }
+
+                TypeclassChipFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+                    ForEach(Array(crossEdges.enumerated()), id: \.offset) { _, entry in
+                        let neighbor = entry.neighbor
+                        let clusterShort = repository.typeclassCluster(id: neighbor.cluster)
+                            .map { TypeclassClusterChipLabel.compactTitle(for: $0) } ?? neighbor.cluster
+                        let relationHint: String = {
+                            if let label = entry.edge.label, !label.isEmpty {
+                                return label
+                            }
+                            return entry.isOutgoing ? "→" : "←"
+                        }()
+
+                        Button {
+                            StudioHaptics.selection()
+                            onSelectCrossClusterNode(neighbor)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text(relationHint)
+                                    .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale))
+                                    .foregroundStyle(palette.mutedInk)
+                                    .lineLimit(1)
+
+                                Text(neighbor.id)
+                                    .font(
+                                        EditorialFonts.scaledCode(
+                                            12.5,
+                                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                            scale: fontScale
+                                        )
+                                    )
+                                    .foregroundStyle(palette.accent)
+                                    .lineLimit(1)
+
+                                Text("· \(clusterShort)")
+                                    .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .frame(minHeight: 34)
+                            .background(Capsule().fill(palette.linen))
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                                        lineWidth: palette.isHighContrast ? 1.0 : 0.65
+                                    )
+                            )
+                            .frame(minHeight: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.955, pressedOpacity: 0.82))
+                        .hoverEffect(.highlight)
+                        .accessibilityIdentifier("typeclass_cross_cluster_jump_\(neighbor.id)")
+                        .accessibilityLabel("跨簇关联 \(neighbor.id)，所属 \(clusterShort)，关系 \(relationHint)")
                     }
                 }
             }
@@ -1969,6 +2817,52 @@ struct TypeclassSpecimenSheetView: View {
                     onOpenHackage(node.id)
                 }
                 .accessibilityLabel("在 Hackage 中检索 \(node.id)")
+
+                if dueFlashcardCount > 0 && node.chapterId > 0 {
+                    Button {
+                        StudioHaptics.tap()
+                        onStartChapterReview(node.chapterId)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(palette.warn)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
+
+                            Text("去复习本章闪卡（\(dueFlashcardCount) 张到期）")
+                                .font(
+                                    EditorialFonts.scaled(
+                                        12.5,
+                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(palette.warn)
+                                .lineLimit(1)
+
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(palette.warn.opacity(0.85))
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .background(Capsule().fill(palette.warnTint))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    palette.warn.opacity(palette.isHighContrast ? 0.65 : 0.30),
+                                    lineWidth: palette.isHighContrast ? 1.15 : 0.7
+                                )
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.84))
+                    .hoverEffect(.highlight)
+                    .accessibilityIdentifier("typeclass_sheet_review_chapter_\(node.chapterId)")
+                    .accessibilityLabel("去复习第 \(node.chapterId) 章闪卡，共 \(dueFlashcardCount) 张到期")
+                }
 
                 if let firstHole = relatedHoles.first {
                     StudioCrossLinkPill(

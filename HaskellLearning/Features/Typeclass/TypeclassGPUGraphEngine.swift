@@ -5,55 +5,82 @@ import UIKit
 // MARK: - Shared Pure Camera Geometry Helpers
 
 private enum TypeclassCameraGeometry {
-    static let minZoomLimit: CGFloat = 0.35
+    static let minZoomLimit: CGFloat = 0.22
     static let maxZoomLimit: CGFloat = 2.40
 
-    static func dockMetrics(for viewport: CGSize) -> (topInset: CGFloat, bottomInset: CGFloat, sideInset: CGFloat) {
+    static func dockMetrics(
+        for viewport: CGSize,
+        isCompactCanvasMode: Bool = false
+    ) -> (topInset: CGFloat, bottomInset: CGFloat, sideInset: CGFloat) {
+        if isCompactCanvasMode {
+            // Compact cluster / spine canvas lives in a VStack with top switcher above
+            // and tactile dock below — never subtract a fake floating bottom overlay inset.
+            return (topInset: 10, bottomInset: 10, sideInset: 12)
+        }
         if viewport.height < 500 {
-            // Compact iPhone landscape slim 1-row dock
             return (topInset: 10, bottomInset: 82, sideInset: 12)
         } else if viewport.width >= 660 {
-            return (topInset: 12, bottomInset: 108, sideInset: 12)
+            // Regular iPad: clear top 5-cluster quick chip bar + bottom floating specimen/camera dock
+            return (topInset: 54, bottomInset: 108, sideInset: 12)
         } else {
-            // Compact iPhone portrait 2-row Craft × Duolingo camera bar + specimen card
-            return (topInset: 12, bottomInset: 186, sideInset: 10)
+            return (topInset: 52, bottomInset: 136, sideInset: 12)
         }
     }
 
-    static func usableCenter(for viewport: CGSize) -> CGPoint {
-        let m = dockMetrics(for: viewport)
-        let cy = m.topInset + max(120, viewport.height - m.topInset - m.bottomInset) * 0.5
+    static func usableCenter(
+        for viewport: CGSize,
+        isCompactCanvasMode: Bool = false
+    ) -> CGPoint {
+        let m = dockMetrics(for: viewport, isCompactCanvasMode: isCompactCanvasMode)
+        let cy = m.topInset + max(100, viewport.height - m.topInset - m.bottomInset) * 0.5
         return CGPoint(x: viewport.width * 0.5, y: cy)
     }
 
-    static func computeFitScale(for viewport: CGSize, canvasSize: CGSize) -> CGFloat {
+    static func computeFitScale(
+        for viewport: CGSize,
+        canvasSize: CGSize,
+        isCompactCanvasMode: Bool = false
+    ) -> CGFloat {
         guard viewport.width.isFinite, viewport.height.isFinite,
               viewport.width > 40, viewport.height > 40,
               canvasSize.width.isFinite, canvasSize.height.isFinite,
               canvasSize.width > 10, canvasSize.height > 10 else {
             return 0.78
         }
-        let metrics = dockMetrics(for: viewport)
-        let usableW = max(200, viewport.width - metrics.sideInset * 2)
-        let usableH = max(200, viewport.height - metrics.topInset - metrics.bottomInset)
+        let metrics = dockMetrics(for: viewport, isCompactCanvasMode: isCompactCanvasMode)
+        let usableW = max(120, viewport.width - metrics.sideInset * 2)
+        let usableH = max(120, viewport.height - metrics.topInset - metrics.bottomInset)
         let sx = usableW / canvasSize.width
         let sy = usableH / canvasSize.height
         let candidate = min(sx, sy)
         guard candidate.isFinite else { return 0.78 }
-        return min(max(candidate, 0.40), 1.24)
+        return min(max(candidate, minZoomLimit), 1.24)
     }
 
-    static func fitOffset(for viewport: CGSize, canvasSize: CGSize, scale targetScale: CGFloat) -> CGSize {
-        let center = usableCenter(for: viewport)
+    static func fitOffset(
+        for viewport: CGSize,
+        canvasSize: CGSize,
+        scale targetScale: CGFloat,
+        isCompactCanvasMode: Bool = false
+    ) -> CGSize {
+        let center = usableCenter(for: viewport, isCompactCanvasMode: isCompactCanvasMode)
         return CGSize(
             width: center.x - canvasSize.width * 0.5 * targetScale,
             height: center.y - canvasSize.height * 0.5 * targetScale
         )
     }
 
-    static func fitTransform(for viewport: CGSize, canvasSize: CGSize) -> (scale: CGFloat, offset: CGSize) {
-        let s = computeFitScale(for: viewport, canvasSize: canvasSize)
-        return (s, fitOffset(for: viewport, canvasSize: canvasSize, scale: s))
+    static func fitTransform(
+        for viewport: CGSize,
+        canvasSize: CGSize,
+        isCompactCanvasMode: Bool = false
+    ) -> (scale: CGFloat, offset: CGSize) {
+        let s = computeFitScale(
+            for: viewport,
+            canvasSize: canvasSize,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
+        return (s, fitOffset(for: viewport, canvasSize: canvasSize, scale: s, isCompactCanvasMode: isCompactCanvasMode))
     }
 
     static func sanitizedSize(_ raw: CGSize) -> CGSize {
@@ -65,7 +92,7 @@ private enum TypeclassCameraGeometry {
 
     static func sanitizedScale(_ raw: CGFloat) -> CGFloat {
         guard raw.isFinite else { return 0.78 }
-        return min(max(raw, 0.25), maxZoomLimit)
+        return min(max(raw, minZoomLimit), maxZoomLimit)
     }
 
     static func sanitizedOffset(_ raw: CGSize) -> CGSize {
@@ -136,7 +163,7 @@ final class TypeclassCameraState {
 
     func updateZoomHUD(for targetScale: CGFloat) {
         guard targetScale.isFinite else { return }
-        let clamped = min(max(targetScale, 0.25), 3.0)
+        let clamped = min(max(targetScale, 0.18), 3.0)
         let pct = Int((clamped * 100).rounded())
         if hud.zoomPercent != pct {
             hud.zoomPercent = pct
@@ -209,7 +236,27 @@ struct TypeclassGraphStageView: View {
     let camera: TypeclassCameraState
     let showConceptualEdges: Bool
     let isGraphActive: Bool
+    let nodeProgressStates: [String: TypeclassNodeProgressState]
+    let progressSignature: String
     let onTapNode: (String) -> Void
+
+    init(
+        layout: PrecomputedTypeclassLayout,
+        camera: TypeclassCameraState,
+        showConceptualEdges: Bool,
+        isGraphActive: Bool,
+        nodeProgressStates: [String: TypeclassNodeProgressState] = [:],
+        progressSignature: String = "",
+        onTapNode: @escaping (String) -> Void
+    ) {
+        self.layout = layout
+        self.camera = camera
+        self.showConceptualEdges = showConceptualEdges
+        self.isGraphActive = isGraphActive
+        self.nodeProgressStates = nodeProgressStates
+        self.progressSignature = progressSignature
+        self.onTapNode = onTapNode
+    }
 
     var body: some View {
         TypeclassCanvasViewport(
@@ -217,6 +264,8 @@ struct TypeclassGraphStageView: View {
             camera: camera,
             showConceptualEdges: showConceptualEdges,
             isGraphActive: isGraphActive,
+            nodeProgressStates: nodeProgressStates,
+            progressSignature: progressSignature,
             onTapNode: onTapNode
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -238,7 +287,18 @@ private struct TypeclassCanvasViewport: View {
     let camera: TypeclassCameraState
     let showConceptualEdges: Bool
     let isGraphActive: Bool
+    let nodeProgressStates: [String: TypeclassNodeProgressState]
+    let progressSignature: String
     let onTapNode: (String) -> Void
+
+    private func accessibilityDescription(for node: TypeclassNode) -> String {
+        let clusterName = repository.typeclassCluster(id: node.cluster)?.labelZh ?? node.cluster
+        let superText = node.superclasses.isEmpty
+            ? "无超类"
+            : "超类 \(node.superclasses.joined(separator: "、"))"
+        let progressText = (nodeProgressStates[node.id] ?? .notStarted).accessibilityLabel
+        return "\(node.id)，\(clusterName)，\(superText)，进度 \(progressText)"
+    }
 
     var body: some View {
         if store.activeMode == .typeclass {
@@ -248,6 +308,12 @@ private struct TypeclassCanvasViewport: View {
             let ancestors = selectedId.map { repository.typeclassAncestors(for: $0) } ?? []
             let descendants = selectedId.map { repository.typeclassDescendants(for: $0) } ?? []
             let companions = selectedId.map { repository.typeclassCompanions(for: $0) } ?? []
+            let selectedValue: String = {
+                if let id = selectedId, let node = repository.typeclassNode(id: id) {
+                    return "当前选中 \(accessibilityDescription(for: node))"
+                }
+                return selectedId.map { "当前选中 \($0)" } ?? "未选中节点"
+            }()
 
             TypeclassGPUGraphViewportView(
                 layout: layout,
@@ -257,6 +323,8 @@ private struct TypeclassCanvasViewport: View {
                 descendants: descendants,
                 companions: companions,
                 showConceptualEdges: showConceptualEdges,
+                nodeProgressStates: nodeProgressStates,
+                progressSignature: progressSignature,
                 palette: palette,
                 fontScale: fontScale,
                 reduceMotion: reduceMotion,
@@ -264,10 +332,18 @@ private struct TypeclassCanvasViewport: View {
                 isTypeclassModeActive: true,
                 onTapNode: onTapNode
             )
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel("Haskell Typeclassopedia 代数图谱，共 \(layout.nodes.count) 个类型类节点")
-            .accessibilityValue(selectedId.map { "当前选中 \($0)" } ?? "未选中节点")
+            .accessibilityValue(selectedValue)
             .accessibilityHint("轻点节点查看超类与子类谱系，双击节点打开定律与定义，双指缩放或拖动浏览，双击空白恢复全景")
+            .accessibilityChildren {
+                ForEach(layout.nodes) { item in
+                    Button(item.node.id) {
+                        onTapNode(item.node.id)
+                    }
+                    .accessibilityLabel(accessibilityDescription(for: item.node))
+                    .accessibilityAddTraits(item.node.id == selectedId ? .isSelected : [])
+                }
+            }
         } else {
             // Strictly 0 GPU texture updates and 0 background work while off-tab!
             Color.clear
@@ -1397,6 +1473,7 @@ private struct TypeclassBitmapPaletteSnapshot: Sendable {
     let accentForeground: RGBA
     let jade: RGBA
     let jadeTint: RGBA
+    let warn: RGBA
     let hairline: RGBA
     let structuralRule: RGBA
 
@@ -1417,6 +1494,7 @@ private struct TypeclassBitmapPaletteSnapshot: Sendable {
         self.accentForeground = RGBA(p.accentForeground)
         self.jade = RGBA(p.jade)
         self.jadeTint = RGBA(p.jadeTint)
+        self.warn = RGBA(p.warn)
         self.hairline = RGBA(p.hairline)
         self.structuralRule = RGBA(p.structuralRule)
     }
@@ -1473,10 +1551,11 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         paletteKey: String,
         hasSelection: Bool,
         showConceptualEdges: Bool,
+        progressSignature: String,
         rasterScale: CGFloat
     ) -> String {
         let scaleTag = Int((rasterScale * 100).rounded())
-        return "\(staticGeometryKey)|\(paletteKey)|sel:\(hasSelection ? 1 : 0)|con:\(showConceptualEdges ? 1 : 0)|s:\(scaleTag)"
+        return "\(staticGeometryKey)|\(paletteKey)|sel:\(hasSelection ? 1 : 0)|con:\(showConceptualEdges ? 1 : 0)|pg:\(progressSignature)|s:\(scaleTag)"
     }
 
     static func overlayKey(
@@ -1485,10 +1564,11 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         selectedNodeId: String?,
         showConceptualEdges: Bool,
         reduceMotion: Bool,
+        progressSignature: String,
         rasterScale: CGFloat
     ) -> String {
         let scaleTag = Int((rasterScale * 100).rounded())
-        return "\(staticGeometryKey)|\(paletteKey)|id:\(selectedNodeId ?? "none")|con:\(showConceptualEdges ? 1 : 0)|rm:\(reduceMotion ? 1 : 0)|s:\(scaleTag)"
+        return "\(staticGeometryKey)|\(paletteKey)|id:\(selectedNodeId ?? "none")|con:\(showConceptualEdges ? 1 : 0)|rm:\(reduceMotion ? 1 : 0)|pg:\(progressSignature)|s:\(scaleTag)"
     }
 
     func staticWorldImage(
@@ -1498,6 +1578,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         palette: TypeclassBitmapPaletteSnapshot,
         hasSelection: Bool,
         showConceptualEdges: Bool,
+        nodeProgressStates: [String: TypeclassNodeProgressState],
         rasterScale: CGFloat
     ) -> CGImage? {
         if let hit = staticCache.object(forKey: key as NSString) {
@@ -1509,6 +1590,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
             palette: palette,
             hasSelection: hasSelection,
             showConceptualEdges: showConceptualEdges,
+            nodeProgressStates: nodeProgressStates,
             rasterScale: rasterScale
         ) else {
             return nil
@@ -1526,6 +1608,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         selectedNodeId: String?,
         showConceptualEdges: Bool,
         reduceMotion: Bool,
+        nodeProgressStates: [String: TypeclassNodeProgressState],
         palette: TypeclassBitmapPaletteSnapshot,
         rasterScale: CGFloat
     ) -> TypeclassRenderedOverlayBitmap? {
@@ -1539,6 +1622,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
             selectedNodeId: selectedNodeId,
             showConceptualEdges: showConceptualEdges,
             reduceMotion: reduceMotion,
+            nodeProgressStates: nodeProgressStates,
             palette: palette,
             rasterScale: rasterScale
         ) else {
@@ -1549,7 +1633,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         return built
     }
 
-    // MARK: - Layer 2 Renderer: Static World (Clusters + Base Edges + 24 Neutral Node Cards)
+    // MARK: - Layer 2 Renderer: Static World (Clusters + Base Edges + Neutral Node Cards)
 
     private static func renderStaticWorld(
         canvasSize: CGSize,
@@ -1557,6 +1641,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         palette: TypeclassBitmapPaletteSnapshot,
         hasSelection: Bool,
         showConceptualEdges: Bool,
+        nodeProgressStates: [String: TypeclassNodeProgressState],
         rasterScale: CGFloat
     ) -> CGImage? {
         guard canvasSize.width > 1, canvasSize.height > 1 else { return nil }
@@ -1674,14 +1759,20 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                 : palette.secondaryInk.uiColor(alphaMultiplier: palette.isHighContrast ? 0.96 : (palette.isDark ? 0.86 : 0.84))
 
             for spec in staticGeometry.nodes {
+                let progressState = nodeProgressStates[spec.id] ?? .notStarted
                 cg.saveGState()
                 cg.addPath(spec.cardPath.cgPath)
                 cg.setFillColor(neutralFill)
                 cg.fillPath()
 
                 cg.addPath(spec.cardPath.cgPath)
-                cg.setStrokeColor(neutralStroke)
-                cg.setLineWidth(0.80)
+                if progressState == .todayRelevant {
+                    cg.setStrokeColor(palette.accent.cgColor(alphaMultiplier: palette.isDark ? 0.92 : 0.88))
+                    cg.setLineWidth(1.75)
+                } else {
+                    cg.setStrokeColor(neutralStroke)
+                    cg.setLineWidth(0.80)
+                }
                 cg.strokePath()
                 cg.restoreGState()
 
@@ -1698,6 +1789,15 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                     color: neutralKindColor,
                     at: CGPoint(x: layoutSpec.textLeft, y: layoutSpec.kindCenterY)
                 )
+
+                drawNodeProgressIndicator(
+                    state: progressState,
+                    spec: spec,
+                    isSelected: false,
+                    hasLineageTag: false,
+                    palette: palette,
+                    in: cg
+                )
             }
         }
         return image.cgImage
@@ -1712,6 +1812,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         selectedNodeId: String?,
         showConceptualEdges: Bool,
         reduceMotion: Bool,
+        nodeProgressStates: [String: TypeclassNodeProgressState],
         palette: TypeclassBitmapPaletteSnapshot,
         rasterScale: CGFloat
     ) -> TypeclassRenderedOverlayBitmap? {
@@ -1872,6 +1973,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
             for entry in activeNodes {
                 let spec = entry.spec
                 let role = entry.role
+                let progressState = nodeProgressStates[spec.id] ?? .notStarted
 
                 if role == .selected {
                     cg.saveGState()
@@ -1891,11 +1993,13 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                     cg.fillPath()
 
                     cg.addPath(spec.cardPath.cgPath)
-                    let rimColor = palette.isDark
-                        ? UIColor.white.withAlphaComponent(0.24).cgColor
-                        : palette.accentDeep.cgColor(alphaMultiplier: 0.35)
+                    let rimColor: CGColor = (progressState == .todayRelevant)
+                        ? palette.accentForeground.cgColor(alphaMultiplier: 0.72)
+                        : (palette.isDark
+                            ? UIColor.white.withAlphaComponent(0.24).cgColor
+                            : palette.accentDeep.cgColor(alphaMultiplier: 0.35))
                     cg.setStrokeColor(rimColor)
-                    cg.setLineWidth(1.2)
+                    cg.setLineWidth(progressState == .todayRelevant ? 1.75 : 1.2)
                     cg.strokePath()
 
                     cg.addPath(spec.notchPath.cgPath)
@@ -1915,6 +2019,15 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                         color: palette.accentForeground.uiColor(alphaMultiplier: 0.90),
                         at: CGPoint(x: layoutSpec.textLeft, y: layoutSpec.kindCenterY)
                     )
+
+                    drawNodeProgressIndicator(
+                        state: progressState,
+                        spec: spec,
+                        isSelected: true,
+                        hasLineageTag: false,
+                        palette: palette,
+                        in: cg
+                    )
                     cg.restoreGState()
                     continue
                 }
@@ -1931,8 +2044,8 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                     cg.fillPath()
 
                     cg.addPath(spec.cardPath.cgPath)
-                    cg.setStrokeColor(palette.accent.cgColor(alphaMultiplier: palette.isDark ? 0.80 : 0.74))
-                    cg.setLineWidth(1.45)
+                    cg.setStrokeColor(palette.accent.cgColor(alphaMultiplier: palette.isDark ? 0.86 : 0.82))
+                    cg.setLineWidth(progressState == .todayRelevant ? 1.75 : 1.45)
                     cg.strokePath()
 
                     cg.addPath(spec.notchPath.cgPath)
@@ -1945,8 +2058,13 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                     cg.fillPath()
 
                     cg.addPath(spec.cardPath.cgPath)
-                    cg.setStrokeColor(palette.jade.cgColor(alphaMultiplier: palette.isDark ? 0.76 : 0.70))
-                    cg.setLineWidth(1.35)
+                    if progressState == .todayRelevant {
+                        cg.setStrokeColor(palette.accent.cgColor(alphaMultiplier: palette.isDark ? 0.92 : 0.88))
+                        cg.setLineWidth(1.75)
+                    } else {
+                        cg.setStrokeColor(palette.jade.cgColor(alphaMultiplier: palette.isDark ? 0.76 : 0.70))
+                        cg.setLineWidth(1.35)
+                    }
                     cg.strokePath()
 
                     cg.addPath(spec.notchPath.cgPath)
@@ -1955,8 +2073,13 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
 
                 case .companion:
                     cg.addPath(spec.cardPath.cgPath)
-                    cg.setStrokeColor(palette.secondaryInk.cgColor(alphaMultiplier: palette.isDark ? 0.62 : 0.54))
-                    cg.setLineWidth(1.2)
+                    if progressState == .todayRelevant {
+                        cg.setStrokeColor(palette.accent.cgColor(alphaMultiplier: palette.isDark ? 0.92 : 0.88))
+                        cg.setLineWidth(1.75)
+                    } else {
+                        cg.setStrokeColor(palette.secondaryInk.cgColor(alphaMultiplier: palette.isDark ? 0.62 : 0.54))
+                        cg.setLineWidth(1.2)
+                    }
                     cg.strokePath()
 
                     cg.addPath(spec.notchPath.cgPath)
@@ -1976,6 +2099,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                     at: CGPoint(x: layoutSpec.textLeft, y: layoutSpec.titleCenterY)
                 )
 
+                let hasTag = (layoutSpec.tagPath != nil && layoutSpec.tagCenter != nil)
                 if let tagPath = layoutSpec.tagPath, let tagCenter = layoutSpec.tagCenter {
                     let tagSpec: (label: String, fg: UIColor, bg: CGColor)? = {
                         switch role {
@@ -2005,11 +2129,110 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
                     color: kindColor,
                     at: CGPoint(x: layoutSpec.textLeft, y: layoutSpec.kindCenterY)
                 )
+
+                drawNodeProgressIndicator(
+                    state: progressState,
+                    spec: spec,
+                    isSelected: false,
+                    hasLineageTag: hasTag,
+                    palette: palette,
+                    in: cg
+                )
             }
         }
 
         guard let cgImage = image.cgImage else { return nil }
         return TypeclassRenderedOverlayBitmap(worldFrame: overlayRect, cgImage: cgImage)
+    }
+
+    /// Draws strictly ONE calm primary progress state indicator per node (Plan §2.7):
+    /// - `.todayRelevant`: handled via crisp 1.75pt Studio Indigo card border ring (no extra badge)
+    /// - `.holeSolved`: tiny crisp Jade checkmark glyph in top-trailing corner (bottom-trailing when lineage pill occupies top-trailing)
+    /// - `.chapterRead`: subtle 6pt soft Jade dot
+    /// - `.dueReview`: subtle 5.5pt warm amber dot
+    /// - `.notStarted`: unchanged neutral card
+    private static func drawNodeProgressIndicator(
+        state: TypeclassNodeProgressState,
+        spec: TypeclassCanvasRenderCache.PrecomputedNodeSpec,
+        isSelected: Bool,
+        hasLineageTag: Bool,
+        palette: TypeclassBitmapPaletteSnapshot,
+        in cg: CGContext
+    ) {
+        let center = CGPoint(
+            x: spec.rect.maxX - 10.5,
+            y: hasLineageTag ? (spec.rect.maxY - 10.0) : (spec.rect.minY + 10.5)
+        )
+
+        switch state {
+        case .notStarted, .todayRelevant:
+            return
+
+        case .holeSolved:
+            cg.saveGState()
+            let badgeRadius: CGFloat = 5.6
+            let badgeRect = CGRect(
+                x: center.x - badgeRadius,
+                y: center.y - badgeRadius,
+                width: badgeRadius * 2.0,
+                height: badgeRadius * 2.0
+            )
+            cg.setFillColor(
+                isSelected
+                    ? palette.accentForeground.cgColor(alphaMultiplier: 0.22)
+                    : palette.jadeTint.cgColor(alphaMultiplier: palette.isDark ? 0.85 : 0.92)
+            )
+            cg.fillEllipse(in: badgeRect)
+
+            let checkColor = isSelected
+                ? palette.accentForeground.cgColor(alphaMultiplier: 0.96)
+                : palette.jade.cgColor(alphaMultiplier: 0.96)
+            cg.setStrokeColor(checkColor)
+            cg.setLineWidth(1.45)
+            cg.setLineCap(.round)
+            cg.setLineJoin(.round)
+            cg.beginPath()
+            cg.move(to: CGPoint(x: center.x - 2.6, y: center.y + 0.1))
+            cg.addLine(to: CGPoint(x: center.x - 0.6, y: center.y + 2.1))
+            cg.addLine(to: CGPoint(x: center.x + 2.8, y: center.y - 2.1))
+            cg.strokePath()
+            cg.restoreGState()
+
+        case .chapterRead:
+            cg.saveGState()
+            let diameter: CGFloat = 6.0
+            let dotRect = CGRect(
+                x: center.x - diameter * 0.5,
+                y: center.y - diameter * 0.5,
+                width: diameter,
+                height: diameter
+            )
+            cg.setFillColor(
+                isSelected
+                    ? palette.accentForeground.cgColor(alphaMultiplier: 0.90)
+                    : palette.jade.cgColor(alphaMultiplier: palette.isDark ? 0.88 : 0.80)
+            )
+            cg.fillEllipse(in: dotRect)
+            cg.restoreGState()
+
+        case .dueReview:
+            cg.saveGState()
+            let diameter: CGFloat = 5.5
+            let dotRect = CGRect(
+                x: center.x - diameter * 0.5,
+                y: center.y - diameter * 0.5,
+                width: diameter,
+                height: diameter
+            )
+            if isSelected {
+                let haloRect = dotRect.insetBy(dx: -1.1, dy: -1.1)
+                cg.setFillColor(palette.accentForeground.cgColor(alphaMultiplier: 0.92))
+                cg.fillEllipse(in: haloRect)
+            }
+            cg.setFillColor(palette.warn.cgColor(alphaMultiplier: palette.isDark ? 0.94 : 0.90))
+            cg.fillEllipse(in: dotRect)
+            cg.restoreGState()
+        }
     }
 
     private static func drawLineageBundle(
@@ -2238,6 +2461,13 @@ final class TypeclassGPUGraphPrewarmer {
             }
 
             // Slice 2b: Pre-bake Layer 2 (static 28-node world GPU bitmap for current theme)
+            let progressSnapshot = TypeclassProgressResolver.resolve(
+                dataset: dataset,
+                store: store,
+                repository: repository
+            )
+            let progressStates = progressSnapshot.states
+            let progressSig = progressSnapshot.signature
             let staticGeomKey = "\(allLayout.layoutKey)|\(fontScale.rawValue)"
             let hasSelection = (targetSelectedId != nil)
             let sKey = TypeclassWorldBitmapCache.staticKey(
@@ -2245,6 +2475,7 @@ final class TypeclassGPUGraphPrewarmer {
                 paletteKey: paletteSnapshot.cacheKey,
                 hasSelection: hasSelection,
                 showConceptualEdges: true,
+                progressSignature: progressSig,
                 rasterScale: rasterScale
             )
             await Task.detached(priority: .utility) {
@@ -2255,6 +2486,7 @@ final class TypeclassGPUGraphPrewarmer {
                     palette: paletteSnapshot,
                     hasSelection: hasSelection,
                     showConceptualEdges: true,
+                    nodeProgressStates: progressStates,
                     rasterScale: rasterScale
                 )
             }.value
@@ -2277,6 +2509,7 @@ final class TypeclassGPUGraphPrewarmer {
                     selectedNodeId: targetSelectedId,
                     showConceptualEdges: true,
                     reduceMotion: reduceMotion,
+                    progressSignature: progressSig,
                     rasterScale: rasterScale
                 )
                 await Task.detached(priority: .utility) {
@@ -2297,6 +2530,7 @@ final class TypeclassGPUGraphPrewarmer {
                         selectedNodeId: targetSelectedId,
                         showConceptualEdges: true,
                         reduceMotion: reduceMotion,
+                        nodeProgressStates: progressStates,
                         palette: paletteSnapshot,
                         rasterScale: rasterScale
                     )
@@ -2406,9 +2640,15 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
     private var descendants: Set<String> = []
     private var companions: Set<String> = []
     private var showConceptualEdges: Bool = true
+    private var nodeProgressStates: [String: TypeclassNodeProgressState] = [:]
+    private var progressSignature: String = ""
     private var sourcePalette: EditorialPalette = .light
     private var resolvedPalette: EditorialPalette = .light
     private var fontScale: ReaderFontScale = .standard
+
+    private var isCompactCanvasMode: Bool {
+        layout.layoutKey.hasPrefix("compact::")
+    }
 
     // Lifecycle & camera state
     var isDetailSheetOpen: Bool = false
@@ -2562,6 +2802,8 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         descendants: Set<String>,
         companions: Set<String>,
         showConceptualEdges: Bool,
+        nodeProgressStates: [String: TypeclassNodeProgressState],
+        progressSignature: String,
         palette: EditorialPalette,
         fontScale: ReaderFontScale,
         reduceMotion: Bool,
@@ -2578,6 +2820,8 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         self.descendants = descendants
         self.companions = companions
         self.showConceptualEdges = showConceptualEdges
+        self.nodeProgressStates = nodeProgressStates
+        self.progressSignature = progressSignature
         self.sourcePalette = palette
         self.fontScale = fontScale
         self.reduceMotion = reduceMotion
@@ -2669,7 +2913,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         let safeSize = CGSize(width: max(canvasSize.width, 100), height: max(canvasSize.height, 100))
 
         isProgrammaticCameraUpdate = true
-        scrollView.minimumZoomScale = 0.25
+        scrollView.minimumZoomScale = TypeclassCameraGeometry.minZoomLimit
         scrollView.maximumZoomScale = TypeclassCameraGeometry.maxZoomLimit
         scrollView.zoomScale = 1.0
         worldContainerView.transform = .identity
@@ -2735,15 +2979,20 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
     // MARK: - ScrollView Geometry & Bounds Math
 
     private func minZoom(for size: CGSize) -> CGFloat {
-        let fit = TypeclassCameraGeometry.computeFitScale(for: size, canvasSize: layout.canvasSize)
-        return min(TypeclassCameraGeometry.minZoomLimit, max(0.28, fit * 0.78))
+        let fit = TypeclassCameraGeometry.computeFitScale(
+            for: size,
+            canvasSize: layout.canvasSize,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
+        return min(TypeclassCameraGeometry.minZoomLimit, max(0.18, fit * 0.85))
     }
 
     private func updateScrollViewMetrics(for viewport: CGSize) {
-        let m = TypeclassCameraGeometry.dockMetrics(for: viewport)
-        let minVisibleX = min(max(140, viewport.width * 0.28), 240)
-        let minVisibleTop = max(110, m.topInset + 84)
-        let minVisibleBottom = max(140, m.bottomInset + 64)
+        let compactMode = isCompactCanvasMode
+        let m = TypeclassCameraGeometry.dockMetrics(for: viewport, isCompactCanvasMode: compactMode)
+        let minVisibleX = min(max(120, viewport.width * 0.28), 240)
+        let minVisibleTop = max(90, m.topInset + 64)
+        let minVisibleBottom = max(90, m.bottomInset + 54)
 
         let insetX = max(viewport.width - minVisibleX, 60)
         let insetTop = max(viewport.height - minVisibleBottom, 60)
@@ -2762,13 +3011,14 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
     private func clampedContentOffset(_ proposed: CGPoint, scale targetScale: CGFloat, viewport size: CGSize) -> CGPoint {
         guard size.width > 40, size.height > 40 else { return proposed }
+        let compactMode = isCompactCanvasMode
         let scaledW = layout.canvasSize.width * targetScale
         let scaledH = layout.canvasSize.height * targetScale
-        let m = TypeclassCameraGeometry.dockMetrics(for: size)
+        let m = TypeclassCameraGeometry.dockMetrics(for: size, isCompactCanvasMode: compactMode)
 
-        let minVisibleX = min(max(140, size.width * 0.28), 240)
-        let minVisibleTop = max(110, m.topInset + 84)
-        let minVisibleBottom = max(140, m.bottomInset + 64)
+        let minVisibleX = min(max(120, size.width * 0.28), 240)
+        let minVisibleTop = max(90, m.topInset + 64)
+        let minVisibleBottom = max(90, m.bottomInset + 54)
 
         var minOffX = minVisibleX - size.width
         var maxOffX = scaledW - minVisibleX
@@ -2781,7 +3031,10 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         var minOffY = minVisibleBottom - size.height
         var maxOffY = scaledH - minVisibleTop
         if minOffY > maxOffY {
-            let centerOffY = scaledH * 0.5 - TypeclassCameraGeometry.usableCenter(for: size).y
+            let centerOffY = scaledH * 0.5 - TypeclassCameraGeometry.usableCenter(
+                for: size,
+                isCompactCanvasMode: compactMode
+            ).y
             minOffY = centerOffY
             maxOffY = centerOffY
         }
@@ -2873,6 +3126,8 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         let currentAncestors = ancestors
         let currentDescendants = descendants
         let currentCompanions = companions
+        let currentProgressStates = nodeProgressStates
+        let currentProgressSignature = progressSignature
 
         let staticGeomKey = "\(currentLayout.layoutKey)|\(currentFontScale.rawValue)"
         let sKey = TypeclassWorldBitmapCache.staticKey(
@@ -2880,6 +3135,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
             paletteKey: snapshot.cacheKey,
             hasSelection: hasSelection,
             showConceptualEdges: currentShowConceptual,
+            progressSignature: currentProgressSignature,
             rasterScale: rasterScale
         )
         let oKey = TypeclassWorldBitmapCache.overlayKey(
@@ -2888,6 +3144,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
             selectedNodeId: currentSelectedId,
             showConceptualEdges: currentShowConceptual,
             reduceMotion: currentReduceMotion,
+            progressSignature: currentProgressSignature,
             rasterScale: rasterScale
         )
 
@@ -2946,6 +3203,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
                         palette: snapshot,
                         hasSelection: hasSelection,
                         showConceptualEdges: currentShowConceptual,
+                        nodeProgressStates: currentProgressStates,
                         rasterScale: rasterScale
                     )
                     : nil
@@ -2968,6 +3226,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
                         selectedNodeId: currentSelectedId,
                         showConceptualEdges: currentShowConceptual,
                         reduceMotion: currentReduceMotion,
+                        nodeProgressStates: currentProgressStates,
                         palette: snapshot,
                         rasterScale: rasterScale
                     )
@@ -2985,6 +3244,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
             guard self.layout.layoutKey == currentLayout.layoutKey,
                   self.selectedNodeId == currentSelectedId,
                   self.showConceptualEdges == currentShowConceptual,
+                  self.progressSignature == currentProgressSignature,
                   self.resolvedPalette.cacheKey == snapshot.cacheKey else { return }
 
             self.applyAsyncBakedLayers(
@@ -3073,7 +3333,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
     private func notifyZoomHUD(for targetScale: CGFloat, immediate: Bool = false) {
         guard targetScale.isFinite else { return }
-        let clamped = min(max(targetScale, 0.25), 3.0)
+        let clamped = min(max(targetScale, 0.18), 3.0)
         let pct = Int((clamped * 100).rounded())
         guard pct != lastHUDNotifiedPercent else { return }
         let now = CACurrentMediaTime()
@@ -3203,49 +3463,79 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         fitToViewport(bounds.size, animated: animated)
     }
 
-    /// Smart Readable Initial Zoom:
-    /// - On compact iPhone portrait (`size.width < 600`), frames the active node (`selectedNodeId`,
-    ///   defaulting to `Monad` / `Functor`) at a crisp readable `~92%` (`0.92`) scale instead of
-    ///   shrinking the whole 24-node graph down to illegible ~47%. Full panorama (`全景`) stays 1 tap away.
-    /// - On iPad & wide landscape (`size.width >= 600`), preserves full-panorama `fitToViewport`.
+    /// Smart Initial Camera:
+    /// - For Compact cluster / spine layouts (`layout.layoutKey.hasPrefix("compact::")`), whose width
+    ///   is already sized `<= viewport - 24pt`, fits the entire cluster/spine cleanly (`~0.95–1.0x`) so
+    ///   every node (`Applicative`, `Alternative`, `Monad`, `Ord`, `Contravariant`) is 100% readable on
+    ///   first paint with zero horizontal clipping. If a tall spine on a short viewport would shrink
+    ///   below 0.78× vertically, preserves full horizontal width fit and scrolls vertically to the selected node.
+    /// - On Regular iPad (`>= 600pt`), fits the full 28-node 5-cluster spatial DAG inside the usable viewport.
     private func applyInitialCamera(for size: CGSize, animated: Bool) {
-        guard size.width < 600 else {
-            fitToViewport(size, animated: animated)
+        if isCompactCanvasMode {
+            updateScrollViewMetrics(for: size)
+            let fullFit = TypeclassCameraGeometry.computeFitScale(
+                for: size,
+                canvasSize: layout.canvasSize,
+                isCompactCanvasMode: true
+            )
+            let metrics = TypeclassCameraGeometry.dockMetrics(for: size, isCompactCanvasMode: true)
+            let usableW = max(120, size.width - metrics.sideInset * 2)
+            let widthFit = min(
+                max(usableW / max(layout.canvasSize.width, 1), TypeclassCameraGeometry.minZoomLimit),
+                1.08
+            )
+            let center = TypeclassCameraGeometry.usableCenter(for: size, isCompactCanvasMode: true)
+
+            let targetScale: CGFloat
+            let targetOffset: CGPoint
+            if fullFit >= 0.78 || widthFit <= fullFit + 0.02 {
+                // Entire cluster / spine fits cleanly with readable typography (zero clipping on all 4 edges)
+                targetScale = fullFit
+                targetOffset = CGPoint(
+                    x: layout.canvasSize.width * 0.5 * targetScale - center.x,
+                    y: layout.canvasSize.height * 0.5 * targetScale - center.y
+                )
+            } else {
+                // Tall spine on a short viewport (e.g. compact landscape): fit 100% horizontally (zero left/right clipping)
+                // and scroll vertically so the selected node (or top of spine) is comfortably inside the fold.
+                targetScale = min(max(min(widthFit, 0.96), scrollView.minimumZoomScale), scrollView.maximumZoomScale)
+                let centerX = layout.canvasSize.width * 0.5 * targetScale - center.x
+                let desiredY: CGFloat
+                if let selectedId = selectedNodeId, let targetNode = layout.nodesById[selectedId] {
+                    desiredY = targetNode.center.y * targetScale - center.y
+                } else {
+                    desiredY = -metrics.topInset
+                }
+                let scaledH = layout.canvasSize.height * targetScale
+                let minY = -metrics.topInset
+                let maxY = max(minY, scaledH - (size.height - metrics.bottomInset))
+                let clampedY = min(max(desiredY, minY), maxY)
+                targetOffset = CGPoint(x: centerX, y: clampedY)
+            }
+
+            hasFittedInitial = true
+            if animated && !reduceMotion {
+                startCameraGlide(toScale: targetScale, toOffset: targetOffset, duration: 0.34)
+            } else {
+                cancelCameraAnimation()
+                applyCameraImmediately(scale: targetScale, contentOffset: targetOffset)
+                scheduleZoomAdaptiveRasterCheck(for: targetScale)
+            }
             return
         }
 
-        let focusTarget = selectedNodeId.flatMap { layout.nodesById[$0] }
-            ?? layout.nodesById["Monad"]
-            ?? layout.nodesById["Functor"]
-            ?? layout.nodes.first
-        guard let target = focusTarget else {
-            fitToViewport(size, animated: animated)
-            return
-        }
-
-        updateScrollViewMetrics(for: size)
-        let targetScale = min(max(CGFloat(0.92), scrollView.minimumZoomScale), scrollView.maximumZoomScale)
-        let center = TypeclassCameraGeometry.usableCenter(for: size)
-        let rawOffset = CGPoint(
-            x: target.center.x * targetScale - center.x,
-            y: target.center.y * targetScale - center.y
-        )
-        let targetOffset = clampedContentOffset(rawOffset, scale: targetScale, viewport: size)
-        hasFittedInitial = true
-
-        if animated && !reduceMotion {
-            startCameraGlide(toScale: targetScale, toOffset: targetOffset, duration: 0.36)
-        } else {
-            cancelCameraAnimation()
-            applyCameraImmediately(scale: targetScale, contentOffset: targetOffset)
-            scheduleZoomAdaptiveRasterCheck(for: targetScale)
-        }
+        fitToViewport(size, animated: animated)
     }
 
     private func fitToViewport(_ size: CGSize, animated: Bool) {
+        let compactMode = isCompactCanvasMode
         updateScrollViewMetrics(for: size)
-        let s = TypeclassCameraGeometry.computeFitScale(for: size, canvasSize: layout.canvasSize)
-        let center = TypeclassCameraGeometry.usableCenter(for: size)
+        let s = TypeclassCameraGeometry.computeFitScale(
+            for: size,
+            canvasSize: layout.canvasSize,
+            isCompactCanvasMode: compactMode
+        )
+        let center = TypeclassCameraGeometry.usableCenter(for: size, isCompactCanvasMode: compactMode)
         let targetOffset = CGPoint(
             x: layout.canvasSize.width * 0.5 * s - center.x,
             y: layout.canvasSize.height * 0.5 * s - center.y
@@ -3269,7 +3559,10 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         let oldScale = max(scrollView.zoomScale, 0.001)
         let minZ = minZoom(for: viewport)
         let nextScale = min(max(oldScale + delta, minZ), TypeclassCameraGeometry.maxZoomLimit)
-        let anchor = TypeclassCameraGeometry.usableCenter(for: viewport)
+        let anchor = TypeclassCameraGeometry.usableCenter(
+            for: viewport,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
 
         let worldX = (anchor.x + scrollView.contentOffset.x) / oldScale
         let worldY = (anchor.y + scrollView.contentOffset.y) / oldScale
@@ -3295,16 +3588,21 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
             fitToViewport(viewport, animated: false)
         }
 
+        let compactMode = isCompactCanvasMode
         let currentScale = max(scrollView.zoomScale, 0.001)
         let currentOffset = scrollView.contentOffset
-        let fitScale = TypeclassCameraGeometry.computeFitScale(for: viewport, canvasSize: layout.canvasSize)
+        let fitScale = TypeclassCameraGeometry.computeFitScale(
+            for: viewport,
+            canvasSize: layout.canvasSize,
+            isCompactCanvasMode: compactMode
+        )
 
         if !forceCenter && !isDetailSheetOpen {
             let safeRect = dockSafeRect(
                 for: viewport,
-                extraHorizontalInset: 20,
-                extraTopInset: 18,
-                extraBottomInset: 22
+                extraHorizontalInset: compactMode ? 8 : 20,
+                extraTopInset: compactMode ? 8 : 18,
+                extraBottomInset: compactMode ? 8 : 22
             )
             let nodeRect = nodeScreenRect(for: target, scale: currentScale, contentOffset: currentOffset)
             if safeRect.contains(nodeRect) && currentScale >= max(fitScale * 0.90, 0.54) {
@@ -3316,13 +3614,14 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         let focusScale = resolvedFocusScale(
             currentScale: currentScale,
             fitScale: fitScale,
-            forceCenter: forceCenter
+            forceCenter: forceCenter,
+            isCompactCanvasMode: compactMode
         )
 
         let destX = viewport.width * 0.5
         let destY: CGFloat = isDetailSheetOpen
             ? viewport.height * 0.22
-            : TypeclassCameraGeometry.usableCenter(for: viewport).y
+            : TypeclassCameraGeometry.usableCenter(for: viewport, isCompactCanvasMode: compactMode).y
 
         let rawTarget = CGPoint(
             x: target.center.x * focusScale - destX,
@@ -3344,7 +3643,10 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         extraTopInset: CGFloat,
         extraBottomInset: CGFloat
     ) -> CGRect {
-        let m = TypeclassCameraGeometry.dockMetrics(for: viewport)
+        let m = TypeclassCameraGeometry.dockMetrics(
+            for: viewport,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
         return CGRect(
             x: m.sideInset + extraHorizontalInset,
             y: m.topInset + extraTopInset,
@@ -3369,8 +3671,15 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
     private func resolvedFocusScale(
         currentScale: CGFloat,
         fitScale: CGFloat,
-        forceCenter: Bool
+        forceCenter: Bool,
+        isCompactCanvasMode: Bool
     ) -> CGFloat {
+        if isCompactCanvasMode {
+            if forceCenter || isDetailSheetOpen {
+                return min(max(max(currentScale, fitScale * 1.08), 0.94), 1.16)
+            }
+            return min(max(currentScale, fitScale), 1.04)
+        }
         if forceCenter || isDetailSheetOpen {
             return min(max(max(currentScale, fitScale * 1.22), 0.94), 1.32)
         }
@@ -3568,7 +3877,10 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         let angle = t * Double.pi * 2.0
         let worldFocusX = layout.canvasSize.width * CGFloat(0.5 + 0.36 * sin(angle))
         let worldFocusY = layout.canvasSize.height * CGFloat(0.5 + 0.30 * sin(angle * 2.0))
-        let center = TypeclassCameraGeometry.usableCenter(for: viewport)
+        let center = TypeclassCameraGeometry.usableCenter(
+            for: viewport,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
         let rawOffset = CGPoint(
             x: worldFocusX * targetScale - center.x,
             y: worldFocusY * targetScale - center.y
@@ -3587,6 +3899,8 @@ private struct TypeclassGPUGraphViewportView: UIViewRepresentable {
     let descendants: Set<String>
     let companions: Set<String>
     let showConceptualEdges: Bool
+    let nodeProgressStates: [String: TypeclassNodeProgressState]
+    let progressSignature: String
     let palette: EditorialPalette
     let fontScale: ReaderFontScale
     let reduceMotion: Bool
@@ -3603,6 +3917,8 @@ private struct TypeclassGPUGraphViewportView: UIViewRepresentable {
             descendants: descendants,
             companions: companions,
             showConceptualEdges: showConceptualEdges,
+            nodeProgressStates: nodeProgressStates,
+            progressSignature: progressSignature,
             palette: palette,
             fontScale: fontScale,
             reduceMotion: reduceMotion,
@@ -3622,6 +3938,8 @@ private struct TypeclassGPUGraphViewportView: UIViewRepresentable {
             descendants: descendants,
             companions: companions,
             showConceptualEdges: showConceptualEdges,
+            nodeProgressStates: nodeProgressStates,
+            progressSignature: progressSignature,
             palette: palette,
             fontScale: fontScale,
             reduceMotion: reduceMotion,
