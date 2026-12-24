@@ -734,7 +734,7 @@ struct TypeclassCompactMobileCameraBar: View {
             ? Color(red: 0.145, green: 0.165, blue: 0.285)
             : Color(red: 0.855, green: 0.835, blue: 0.935)
         let actionFont = EditorialFonts.scaled(12, weight: .semibold, scale: fontScale)
-        let tapHeight: CGFloat = slimLandscape ? 38 : 42
+        let tapHeight: CGFloat = slimLandscape ? 34 : 42
 
         HStack(spacing: 4) {
             // Cluster 1: Zoom controls ([−] [zoom%] [+])
@@ -742,20 +742,28 @@ struct TypeclassCompactMobileCameraBar: View {
                 Button {
                     StudioHaptics.selection()
                     zoomOutBounceCount &+= 1
-                    camera.zoomBy(-0.2)
+                    if slimLandscape {
+                        let currentScale = CGFloat(camera.hud.zoomPercent) / 100.0
+                        let delta = max(-0.2, 0.78 - currentScale)
+                        if delta < -0.01 {
+                            camera.zoomBy(delta)
+                        }
+                    } else {
+                        camera.zoomBy(-0.2)
+                    }
                 } label: {
                     Image(systemName: "minus")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(palette.ink)
                         .symbolEffect(.bounce, value: zoomOutBounceCount)
                         .symbolEffectsRemoved(reduceMotion)
-                        .frame(width: 40, height: tapHeight)
+                        .frame(width: slimLandscape ? 34 : 40, height: tapHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
                 .accessibilityLabel("缩小图谱")
 
-                TypeclassZoomPercentReadout(hud: camera.hud, frameWidth: 38)
+                TypeclassZoomPercentReadout(hud: camera.hud, frameWidth: slimLandscape ? 36 : 38)
 
                 Button {
                     StudioHaptics.selection()
@@ -767,7 +775,7 @@ struct TypeclassCompactMobileCameraBar: View {
                         .foregroundStyle(palette.ink)
                         .symbolEffect(.bounce, value: zoomInBounceCount)
                         .symbolEffectsRemoved(reduceMotion)
-                        .frame(width: 40, height: tapHeight)
+                        .frame(width: slimLandscape ? 34 : 40, height: tapHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
@@ -776,7 +784,7 @@ struct TypeclassCompactMobileCameraBar: View {
 
             Rectangle()
                 .fill(palette.hairline)
-                .frame(width: 1, height: 20)
+                .frame(width: 1, height: slimLandscape ? 16 : 20)
                 .accessibilityHidden(true)
 
             if !slimLandscape {
@@ -785,39 +793,41 @@ struct TypeclassCompactMobileCameraBar: View {
 
             // Cluster 2: Navigation ([聚焦] + [全景] + optional conceptual edges icon)
             HStack(spacing: 4) {
-                Button {
-                    StudioHaptics.selection()
-                    focusBounceCount &+= 1
-                    let fallbackId = repository.typeclassNode(id: "Monad")?.id ?? layout.nodes.first?.id
-                    if let targetId = store.selectedTypeclassId ?? fallbackId,
-                       layout.nodesById[targetId] != nil {
-                        camera.focusNode(targetId, forceCenter: true)
-                    } else if let firstId = layout.nodes.first?.id {
-                        camera.focusNode(firstId, forceCenter: true)
+                if !slimLandscape {
+                    Button {
+                        StudioHaptics.selection()
+                        focusBounceCount &+= 1
+                        let fallbackId = repository.typeclassNode(id: "Monad")?.id ?? layout.nodes.first?.id
+                        if let targetId = store.selectedTypeclassId ?? fallbackId,
+                           layout.nodesById[targetId] != nil {
+                            camera.focusNode(targetId, forceCenter: true)
+                        } else if let firstId = layout.nodes.first?.id {
+                            camera.focusNode(firstId, forceCenter: true)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "scope")
+                                .font(.system(size: 12, weight: .semibold))
+                                .symbolEffect(.bounce, value: focusBounceCount)
+                                .symbolEffectsRemoved(reduceMotion)
+                                .accessibilityHidden(true)
+                            Text("聚焦")
+                                .font(actionFont)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                        }
+                        .foregroundStyle(graphAccent)
+                        .padding(.horizontal, 9)
+                        .frame(minWidth: 44, minHeight: tapHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(graphTint)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "scope")
-                            .font(.system(size: 12, weight: .semibold))
-                            .symbolEffect(.bounce, value: focusBounceCount)
-                            .symbolEffectsRemoved(reduceMotion)
-                            .accessibilityHidden(true)
-                        Text("聚焦")
-                            .font(actionFont)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
-                    }
-                    .foregroundStyle(graphAccent)
-                    .padding(.horizontal, 9)
-                    .frame(minWidth: 44, minHeight: tapHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(graphTint)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.82))
+                    .accessibilityLabel("聚焦到当前选中类型类")
                 }
-                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.82))
-                .accessibilityLabel("聚焦到当前选中类型类")
 
                 Button {
                     StudioHaptics.selection()
@@ -826,7 +836,7 @@ struct TypeclassCompactMobileCameraBar: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: slimLandscape ? 11 : 12, weight: .semibold))
                             .symbolEffect(.bounce, value: fitBounceCount)
                             .symbolEffectsRemoved(reduceMotion)
                             .accessibilityHidden(true)
@@ -836,7 +846,7 @@ struct TypeclassCompactMobileCameraBar: View {
                             .minimumScaleFactor(0.78)
                     }
                     .foregroundStyle(palette.ink)
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, slimLandscape ? 8 : 9)
                     .frame(minWidth: 44, minHeight: tapHeight)
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -966,7 +976,13 @@ struct TypeclassCompactMobileSpecimenCard: View {
                             .layoutPriority(1)
                     }
 
-                    if !slimLandscape {
+                    if slimLandscape {
+                        Text(summaryText)
+                            .font(EditorialFonts.scaledCaption(fontScale))
+                            .foregroundStyle(palette.secondaryInk)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    } else {
                         Text(summaryText)
                             .font(EditorialFonts.scaledFootnote(fontScale))
                             .foregroundStyle(palette.secondaryInk)
@@ -1024,6 +1040,485 @@ struct TypeclassCompactMobileSpecimenCard: View {
             )
             .accessibilityElement(children: .contain)
         }
+    }
+}
+
+// MARK: - Compact iPhone Curated Today Nodes View & Fullscreen Canvas Top Pill
+
+/// Clean floating pill (`34pt` slim or `38pt` regular, `>= 44pt` hit target) for compact fullscreen
+/// graph navigation (`"返回节点列表"` / `"返回列表"` / `"Typed Holes"`).
+struct TypeclassCompactCanvasTopPill: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    let title: String
+    let systemImage: String
+    let isAccent: Bool
+    let slim: Bool
+    let accessibilityIdentifier: String
+    let action: () -> Void
+
+    init(
+        title: String,
+        systemImage: String,
+        isAccent: Bool = false,
+        slim: Bool = false,
+        accessibilityIdentifier: String,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.systemImage = systemImage
+        self.isAccent = isAccent
+        self.slim = slim
+        self.accessibilityIdentifier = accessibilityIdentifier
+        self.action = action
+    }
+
+    var body: some View {
+        let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
+        let graphKind = DuolingoTactileIconKind.graph
+        let graphAccent = graphKind.foregroundAccent(isDark: effectiveDark)
+        let bevelTint = effectiveDark
+            ? Color(red: 0.145, green: 0.165, blue: 0.285)
+            : Color(red: 0.855, green: 0.835, blue: 0.935)
+        let pillHeight: CGFloat = slim ? 34 : 38
+
+        Button {
+            StudioHaptics.selection()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: slim ? 11.5 : 12.5, weight: .bold))
+                    .accessibilityHidden(true)
+
+                Text(title)
+                    .font(
+                        EditorialFonts.scaled(
+                            slim ? 12.5 : 13,
+                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                            scale: fontScale
+                        )
+                    )
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .foregroundStyle(isAccent ? graphAccent : palette.ink)
+            .padding(.horizontal, slim ? 11 : 13)
+            .frame(minHeight: pillHeight)
+            .craftTactileCard(
+                palette: palette,
+                cornerRadius: 12,
+                bevelColor: bevelTint
+            )
+            .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.86))
+        .accessibilityIdentifier(accessibilityIdentifier)
+    }
+}
+
+/// Compact iPhone default view for the Typeclass studio (Evaluation §3):
+/// Single-column Craft × Duolingo **「今日相关类型类」** list showing 3–4 curated nodes relevant to
+/// today's active chapter (falling back smoothly to `Functor`, `Applicative`, `Monad`, `Foldable`),
+/// with tap-to-open `TypeclassSpecimenSheetView` and a prominent bottom CTA into the fullscreen GPU graph.
+struct TypeclassCompactCuratedNodesView: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    let dataset: TypeclassGraphDataset
+    let onSelectNodeAndOpenSheet: (String) -> Void
+    let onEnterFullscreenGraph: () -> Void
+    let onSwitchToTypedHoles: () -> Void
+
+    init(
+        dataset: TypeclassGraphDataset,
+        onSelectNodeAndOpenSheet: @escaping (String) -> Void,
+        onEnterFullscreenGraph: @escaping () -> Void,
+        onSwitchToTypedHoles: @escaping () -> Void
+    ) {
+        self.dataset = dataset
+        self.onSelectNodeAndOpenSheet = onSelectNodeAndOpenSheet
+        self.onEnterFullscreenGraph = onEnterFullscreenGraph
+        self.onSwitchToTypedHoles = onSwitchToTypedHoles
+    }
+
+    private var activeChapter: Chapter? {
+        repository.chapter(id: store.activeChapterId)
+    }
+
+    private var curatedResult: (nodes: [TypeclassNode], matchedActiveChapter: Bool) {
+        let allNodes = dataset.nodes
+        guard !allNodes.isEmpty else { return ([], false) }
+
+        let canonicalPriority = ["Functor", "Applicative", "Monad", "Foldable"]
+        let activeChapterId = store.activeChapterId
+        let directMatches = allNodes.filter { $0.chapterId == activeChapterId }
+
+        var chosen: [TypeclassNode] = []
+        var seen: Set<String> = []
+
+        func appendNode(_ node: TypeclassNode) {
+            guard chosen.count < 4, seen.insert(node.id).inserted else { return }
+            chosen.append(node)
+        }
+
+        if !directMatches.isEmpty {
+            // Prioritize canonical spine nodes first if a chapter maps to many typeclasses (e.g. Ch. 11)
+            let directIds = Set(directMatches.map(\.id))
+            for priorityId in canonicalPriority where directIds.contains(priorityId) {
+                if let match = directMatches.first(where: { $0.id == priorityId }) {
+                    appendNode(match)
+                }
+            }
+            for node in directMatches {
+                appendNode(node)
+            }
+
+            // If chapter only defines 1-2 nodes (e.g. Ch. 6 Category or Ch. 14 Comonad), include immediate lineage
+            if chosen.count < 3 {
+                let seedNodes = chosen
+                for seed in seedNodes {
+                    for relatedId in seed.superclasses + seed.subclasses + (seed.companions ?? []) {
+                        if let related = repository.typeclassNode(id: relatedId) {
+                            appendNode(related)
+                        }
+                    }
+                }
+            }
+        } else if let selectedId = store.selectedTypeclassId,
+                  !canonicalPriority.contains(selectedId),
+                  let selectedNode = repository.typeclassNode(id: selectedId) {
+            appendNode(selectedNode)
+        }
+
+        // Smooth fallback to Functor / Applicative / Monad / Foldable
+        if chosen.count < 3 {
+            for fallbackId in canonicalPriority {
+                if let node = repository.typeclassNode(id: fallbackId) {
+                    appendNode(node)
+                }
+            }
+        }
+
+        if chosen.count < 3 {
+            for node in allNodes {
+                appendNode(node)
+            }
+        }
+
+        return (chosen, !directMatches.isEmpty)
+    }
+
+    private func categoryBadgeTitle(for node: TypeclassNode) -> String {
+        switch node.cluster {
+        case "value-algebra": return "代数"
+        case "container-effect": return "效应脊柱"
+        case "mtl-effects": return "MTL"
+        case "traversal-dual": return "遍历/对偶"
+        case "generalised-morphism": return "范畴/态射"
+        default:
+            return repository.typeclassCluster(id: node.cluster)?.labelZh ?? "核心"
+        }
+    }
+
+    private func keySignaturePreview(for node: TypeclassNode) -> String {
+        if let primary = GeckoTypeSignatureParser.extractPrimaryMethod(for: node) {
+            return "\(primary.methodName) :: \(primary.typeSignature)"
+        }
+        let minimalLine = node.minimalDefinition
+            .split(separator: "\n", omittingEmptySubsequences: true)
+            .first
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        if !minimalLine.isEmpty {
+            return minimalLine
+        }
+        return node.coreSignature
+            .split(separator: "\n", omittingEmptySubsequences: true)
+            .first
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? node.kind
+    }
+
+    var body: some View {
+        let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
+        let isCompactLandscape = verticalSizeClass == .compact
+        let graphKind = DuolingoTactileIconKind.graph
+        let graphAccent = graphKind.foregroundAccent(isDark: effectiveDark)
+        let graphTint = graphKind.tintFill(isDark: effectiveDark)
+        let bevelTint = effectiveDark
+            ? Color(red: 0.145, green: 0.165, blue: 0.285)
+            : Color(red: 0.855, green: 0.835, blue: 0.935)
+        let curated = curatedResult
+
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: isCompactLandscape ? 12 : 16) {
+                    // Header: 今日相关类型类
+                    HStack(alignment: .center, spacing: 10) {
+                        DuolingoTactileIconView(
+                            kind: .graph,
+                            isActive: true,
+                            isDark: effectiveDark,
+                            size: isCompactLandscape ? 28 : 32
+                        )
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text("今日相关类型类")
+                                    .font(
+                                        EditorialFonts.scaled(
+                                            isCompactLandscape ? 16 : 18,
+                                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                            scale: fontScale
+                                        )
+                                    )
+                                    .foregroundStyle(palette.ink)
+
+                                Text("\(curated.nodes.count) 节点")
+                                    .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                                    .foregroundStyle(graphAccent)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(graphTint))
+                            }
+
+                            Text(curatedHeaderSubtitle(matchedActiveChapter: curated.matchedActiveChapter))
+                                .font(EditorialFonts.scaledCaption(fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineLimit(1)
+                        }
+
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.top, isCompactLandscape ? 2 : 4)
+
+                    // Curated 3–4 node cards
+                    VStack(spacing: isCompactLandscape ? 9 : 12) {
+                        ForEach(curated.nodes) { node in
+                            curatedNodeCard(
+                                node: node,
+                                effectiveDark: effectiveDark,
+                                graphKind: graphKind,
+                                graphAccent: graphAccent,
+                                graphTint: graphTint,
+                                bevelTint: bevelTint
+                            )
+                        }
+                    }
+
+                    // Secondary quick path to Typed Holes (keeps single primary CTA in pinned bottom dock)
+                    Button {
+                        StudioHaptics.selection()
+                        onSwitchToTypedHoles()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "questionmark.square.dashed")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(graphAccent)
+                                .frame(width: 28, height: 28)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(graphTint)
+                                )
+                                .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("切换到 Typed Holes 类型推导")
+                                    .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
+                                    .foregroundStyle(palette.ink)
+                                    .lineLimit(1)
+
+                                Text("共 \(dataset.typedHoles.count) 道 Hindley-Milner 空洞实战")
+                                    .font(EditorialFonts.scaledCaption(fontScale))
+                                    .foregroundStyle(palette.mutedInk)
+                                    .lineLimit(1)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.mutedInk)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                                .fill(effectiveDark ? palette.elevatedSurface : palette.linen.opacity(0.75))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.75)
+                        )
+                    }
+                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.88))
+                    .accessibilityIdentifier("typeclass_curated_switch_holes")
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, isCompactLandscape ? 10 : 14)
+                .padding(.bottom, 18)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            // Pinned bottom single primary CTA cleanly above the Tab Bar
+            VStack(spacing: 0) {
+                HairlineDivider()
+
+                Button {
+                    StudioHaptics.impact()
+                    onEnterFullscreenGraph()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .font(.system(size: 14, weight: .bold))
+                            .accessibilityHidden(true)
+
+                        Text("进入全屏代数图谱")
+                            .font(
+                                EditorialFonts.scaled(
+                                    15,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .lineLimit(1)
+
+                        Text("(\(dataset.nodes.count))")
+                            .font(EditorialFonts.scaledCode(12.5, weight: .semibold, scale: fontScale).monospacedDigit())
+                            .opacity(0.88)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: .graph,
+                        cornerRadius: 14,
+                        lipHeight: 3,
+                        compact: isCompactLandscape
+                    )
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, isCompactLandscape ? 6 : 10)
+                .padding(.bottom, isCompactLandscape ? 6 : 12)
+                .accessibilityIdentifier("typeclass_enter_fullscreen_graph_cta")
+                .accessibilityLabel("进入全屏代数图谱，浏览全部 \(dataset.nodes.count) 个类型类节点")
+            }
+            .background(palette.canvas)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.canvas)
+    }
+
+    private func curatedHeaderSubtitle(matchedActiveChapter: Bool) -> String {
+        if matchedActiveChapter, let chapter = activeChapter {
+            return "配合第 \(chapter.formattedNumber) 章《\(chapter.title)》精读 · 轻点卡片查定律"
+        }
+        if let chapter = activeChapter {
+            return "核心代数脊柱（衔接第 \(chapter.formattedNumber) 章）· 轻点卡片查定律"
+        }
+        return "核心代数脊柱 · 轻点任一卡片查看最小定义与定律"
+    }
+
+    private func curatedNodeCard(
+        node: TypeclassNode,
+        effectiveDark: Bool,
+        graphKind: DuolingoTactileIconKind,
+        graphAccent: Color,
+        graphTint: Color,
+        bevelTint: Color
+    ) -> some View {
+        let isSelected = (store.selectedTypeclassId == node.id)
+        let summary = TypeclassFloatingSpecimenCardHost.conciseSpecimenSummary(for: node)
+        let signaturePreview = keySignaturePreview(for: node)
+        let categoryTitle = categoryBadgeTitle(for: node)
+
+        return Button {
+            StudioHaptics.tap()
+            onSelectNodeAndOpenSheet(node.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 7) {
+                    Capsule()
+                        .fill(graphKind.faceColor)
+                        .frame(width: 3.5, height: 16)
+                        .accessibilityHidden(true)
+
+                    Text(node.id)
+                        .font(EditorialFonts.scaledCode(16.5, weight: .bold, scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+
+                    Text(categoryTitle)
+                        .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(graphAccent)
+                        .lineLimit(1)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(graphTint))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    graphKind.faceColor.opacity(effectiveDark ? 0.35 : 0.22),
+                                    lineWidth: 0.6
+                                )
+                        )
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isSelected ? graphAccent : palette.mutedInk)
+                        .accessibilityHidden(true)
+                }
+
+                Text(summary)
+                    .font(EditorialFonts.scaledFootnote(fontScale))
+                    .foregroundStyle(palette.secondaryInk)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Text(signaturePreview)
+                    .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale))
+                    .foregroundStyle(palette.codeInk)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                            .fill(palette.codeWell)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                            .strokeBorder(palette.hairline, lineWidth: 0.5)
+                    )
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .craftTactileCard(
+                palette: palette,
+                cornerRadius: StudioRadius.md,
+                bevelColor: isSelected ? graphKind.lipColor.opacity(effectiveDark ? 0.55 : 0.36) : bevelTint
+            )
+        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.90))
+        .accessibilityIdentifier("typeclass_curated_node_\(node.id)")
+        .accessibilityLabel("\(node.id)，\(categoryTitle)，\(summary)，签名 \(signaturePreview)")
+        .accessibilityHint("轻点查看 \(node.id) 的定律与定义详情")
     }
 }
 

@@ -875,14 +875,20 @@ public struct TypeclassSidebarView: View {
         let isGraphSubmode = displayedSubmode == .graph
         let isCompactLandscape = verticalSizeClass == .compact
 
-        VStack(spacing: 0) {
-            // Stationary fixed-height top chrome: never changes vertical height on submode toggle
-            // so BOTH keep-alive sidebar `List`s experience 0.0pt frame jump and 0 UICollectionView relayout.
-            sidebarTopChrome(isGraphSubmode: isGraphSubmode, isCompactLandscape: isCompactLandscape)
+        StudioSearchTransitionGuard { onFocusTransitionChange in
+            VStack(spacing: 0) {
+                // Stationary fixed-height top chrome: never changes vertical height on submode toggle
+                // so BOTH keep-alive sidebar `List`s experience 0.0pt frame jump and 0 UICollectionView relayout.
+                sidebarTopChrome(
+                    isGraphSubmode: isGraphSubmode,
+                    isCompactLandscape: isCompactLandscape,
+                    onFocusTransitionChange: onFocusTransitionChange
+                )
 
-            // Keep-alive sub-tab ZStack: both `代数图谱` and `Typed Holes` sidebar Lists stay
-            // mounted permanently and glide purely on GPU (opacity + 4pt vertical settle, zero List teardown!).
-            sidebarKeepAliveContent(isGraphSubmode: isGraphSubmode)
+                // Keep-alive sub-tab ZStack: both `代数图谱` and `Typed Holes` sidebar Lists stay
+                // mounted permanently and glide purely on GPU (opacity + 4pt vertical settle, zero List teardown!).
+                sidebarKeepAliveContent(isGraphSubmode: isGraphSubmode)
+            }
         }
         .studioSidebarStyle()
         .background {
@@ -915,13 +921,18 @@ public struct TypeclassSidebarView: View {
         }
     }
 
-    private func sidebarTopChrome(isGraphSubmode: Bool, isCompactLandscape: Bool) -> some View {
+    private func sidebarTopChrome(
+        isGraphSubmode: Bool,
+        isCompactLandscape: Bool,
+        onFocusTransitionChange: @escaping (Bool) -> Void
+    ) -> some View {
         VStack(alignment: .leading, spacing: isCompactLandscape ? 6 : 10) {
             TypeclassSidebarSearchBar(
                 text: activeSearchBinding,
                 prompt: isGraphSubmode
                     ? "搜索 Functor、Monad、模块…"
-                    : "搜索空洞类型、概念标签…"
+                    : "搜索空洞类型、概念标签…",
+                onFocusTransitionChange: onFocusTransitionChange
             )
 
             StudioLiquidSegmentedControl(
@@ -1612,6 +1623,7 @@ public struct TypeclassDetailView: View {
     @State private var hasMountedHoles: Bool = false
     @State private var hasPrewarmedGecko: Bool = false
     @State private var stageWidth: CGFloat = 0
+    @State private var showFullscreenGraphCanvas: Bool = false
 
     public init() {}
 
@@ -1621,7 +1633,8 @@ public struct TypeclassDetailView: View {
         let shouldMountGraph = hasMountedGraph || isGraphActive
         let shouldMountHoles = hasMountedHoles || isHolesActive
         let isCompactLandscape = verticalSizeClass == .compact
-        let isCompactMobile = (stageWidth == 0) || (horizontalSizeClass == .compact) || (stageWidth < 600) || isCompactLandscape
+        let isCompactPhone = (horizontalSizeClass == .compact) || isCompactLandscape
+        let isCompactMobile = isCompactPhone || (stageWidth > 0 && stageWidth < 600)
 
         // Decouple viewport measurement from child width via a zero-minimum-width layout probe
         // so wide horizontal stacks can NEVER ratchet or pin `stageWidth` on iPhone portrait.
@@ -1679,8 +1692,12 @@ public struct TypeclassDetailView: View {
         shouldMountGraph: Bool,
         shouldMountHoles: Bool
     ) -> some View {
+        // On compact landscape fullscreen canvas, hide the tall submode top strip so the GPU graph gets
+        // full landscape height; a slim 34pt top pill bar provides 1-tap "返回列表" & "Typed Holes".
+        let hideCompactSubmodeBar = isCompactLandscape && isGraphActive && showFullscreenGraphCanvas
+
         VStack(spacing: 0) {
-            if isCompactMobile {
+            if isCompactMobile && !hideCompactSubmodeBar {
                 TypeclassCompactSubmodeBar(isCompactLandscape: isCompactLandscape)
             }
 
@@ -1694,7 +1711,8 @@ public struct TypeclassDetailView: View {
                     ) {
                         TypeclassGraphStageHost(
                             stageWidth: stageWidth,
-                            isGraphActive: isGraphActive
+                            isGraphActive: isGraphActive,
+                            showFullscreenGraphCanvas: $showFullscreenGraphCanvas
                         )
                     }
                 }
@@ -1735,6 +1753,7 @@ public struct TypeclassDetailView: View {
         TypeclassW24DebugBenchmarkObserver(
             onEnsureGraphMounted: {
                 mountSubmodeWithoutAnimation(.graph)
+                showFullscreenGraphCanvas = true
             },
             onEnsureHolesMounted: {
                 mountSubmodeWithoutAnimation(.typedHoles)
@@ -1905,10 +1924,16 @@ struct TypeclassGraphStageHost: View {
 
     let stageWidth: CGFloat
     let isGraphActive: Bool
+    @Binding var showFullscreenGraphCanvas: Bool
 
-    init(stageWidth: CGFloat, isGraphActive: Bool) {
+    init(
+        stageWidth: CGFloat,
+        isGraphActive: Bool,
+        showFullscreenGraphCanvas: Binding<Bool>
+    ) {
         self.stageWidth = stageWidth
         self.isGraphActive = isGraphActive
+        self._showFullscreenGraphCanvas = showFullscreenGraphCanvas
     }
 
     @State private var studio = TypeclassStudioCoordinator.shared
@@ -2082,13 +2107,28 @@ struct TypeclassGraphStageHost: View {
             .onChange(of: resolvedLayout?.layoutKey) { _, _ in
                 guard let layout = resolvedLayout else { return }
                 camera.handleLayoutChange(layout)
+                ensureReadableCompactLandscapeScaleIfNeeded()
             }
             .onChange(of: studio.focusRequestToken) { _, _ in
                 consumeFocusRequestIfNeeded()
             }
+            .onChange(of: showFullscreenGraphCanvas) { _, isFullscreen in
+                if isFullscreen {
+                    ensureReadableCompactLandscapeScaleIfNeeded()
+                }
+            }
+            .onChange(of: verticalSizeClass) { _, nextVertical in
+                if nextVertical == .compact && showFullscreenGraphCanvas {
+                    ensureReadableCompactLandscapeScaleIfNeeded()
+                }
+            }
     }
 
     // MARK: - Full-Bleed Architectural Graph Stage
+
+    private var isCompactPhoneExperience: Bool {
+        horizontalSizeClass == .compact || verticalSizeClass == .compact
+    }
 
     @ViewBuilder
     private func graphStudioStage(isGraphActive: Bool) -> some View {
@@ -2098,41 +2138,230 @@ struct TypeclassGraphStageHost: View {
                 systemImage: "point.3.connected.trianglepath.dotted",
                 description: Text("核心类型类节点与超类关系即将就绪。")
             )
+        } else if isCompactPhoneExperience && !showFullscreenGraphCanvas {
+            // Compact iPhone Default (Evaluation §3): 「今日相关类型类」curated 3–4 node list
+            TypeclassCompactCuratedNodesView(
+                dataset: dataset,
+                onSelectNodeAndOpenSheet: { nodeId in
+                    selectNode(nodeId, focusOnCanvas: false, forceCenter: false)
+                    openDetailSheet()
+                },
+                onEnterFullscreenGraph: {
+                    if reduceMotion {
+                        showFullscreenGraphCanvas = true
+                    } else {
+                        withAnimation(EditorialMotion.snappy) {
+                            showFullscreenGraphCanvas = true
+                        }
+                    }
+                    ensureReadableCompactLandscapeScaleIfNeeded()
+                },
+                onSwitchToTypedHoles: {
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        store.typeclassSubmode = .typedHoles
+                    }
+                }
+            )
         } else if let layout = resolvedLayout {
             let isSheetOpen = presentedSheet != nil
+            let isCompactLandscape = verticalSizeClass == .compact
+            let isCompactPortrait = !isCompactLandscape && horizontalSizeClass == .compact
 
-            ZStack {
-                TypeclassGraphStageView(
-                    layout: layout,
-                    camera: camera,
-                    showConceptualEdges: showConceptualEdges,
-                    isGraphActive: isGraphActive,
-                    onTapNode: { nodeId in
-                        handleNodeTap(nodeId)
+            if isCompactLandscape {
+                // Compact Landscape Fullscreen Canvas (P1 #3):
+                // Top slim 34pt floating pills ("返回列表" + "Typed Holes" + zoom controls),
+                // Canvas gets maximum height, slim specimen card sits cleanly in VStack above Tab Bar.
+                VStack(spacing: 0) {
+                    ZStack(alignment: .top) {
+                        TypeclassGraphStageView(
+                            layout: layout,
+                            camera: camera,
+                            showConceptualEdges: showConceptualEdges,
+                            isGraphActive: isGraphActive,
+                            onTapNode: { nodeId in
+                                handleNodeTap(nodeId)
+                            }
+                        )
+
+                        HStack(spacing: 6) {
+                            TypeclassCompactCanvasTopPill(
+                                title: "返回列表",
+                                systemImage: "chevron.left",
+                                isAccent: false,
+                                slim: true,
+                                accessibilityIdentifier: "typeclass_back_to_curated_list"
+                            ) {
+                                exitFullscreenGraphCanvas()
+                            }
+
+                            TypeclassCompactCanvasTopPill(
+                                title: "Typed Holes",
+                                systemImage: "questionmark.square.dashed",
+                                isAccent: true,
+                                slim: true,
+                                accessibilityIdentifier: "typeclass_landscape_switch_holes"
+                            ) {
+                                var tx = Transaction()
+                                tx.disablesAnimations = true
+                                withTransaction(tx) {
+                                    store.typeclassSubmode = .typedHoles
+                                }
+                            }
+
+                            Spacer(minLength: 4)
+
+                            TypeclassCompactMobileCameraBar(
+                                layout: layout,
+                                camera: camera,
+                                showConceptualEdges: $showConceptualEdges,
+                                slimLandscape: true
+                            )
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.top, 6)
+                        .opacity(isSheetOpen ? 0 : 1)
+                        .allowsHitTesting(!isSheetOpen)
                     }
-                )
-                .ignoresSafeArea(edges: .bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Floating Spatial Specimen Card + Camera Control Pill (smooth weighted spring hide/reveal with sheet)
-                VStack {
-                    Spacer(minLength: 0)
-                    floatingBottomDock(layout: layout, isSheetOpen: isSheetOpen)
+                    if !isSheetOpen {
+                        TypeclassCompactMobileSpecimenCard(
+                            isSheetOpen: isSheetOpen,
+                            slimLandscape: true,
+                            onOpenDetailSheet: { openDetailSheet() }
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.top, 5)
+                        .padding(.bottom, 6)
+                        .background(palette.canvas)
+                        .overlay(alignment: .top) {
+                            HairlineDivider()
+                        }
+                    }
                 }
-                .opacity(isSheetOpen ? 0 : 1)
-                .offset(y: reduceMotion ? 0 : (isSheetOpen ? 22 : 0))
-                .scaleEffect(reduceMotion ? 1.0 : (isSheetOpen ? 0.96 : 1.0), anchor: .bottom)
-                .allowsHitTesting(!isSheetOpen)
-                .accessibilityHidden(isSheetOpen)
-                .animation(
-                    EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
-                    value: isSheetOpen
-                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if isCompactPortrait {
+                // Compact Portrait Fullscreen Canvas (P1 #4):
+                // VStack(spacing: 0) keeps Canvas above and tactile dock cleanly underneath with 12pt bottom margin
+                // so the 44pt+ 「详情」 CTA is 100% clear of the Tab Bar.
+                VStack(spacing: 0) {
+                    ZStack(alignment: .topLeading) {
+                        TypeclassGraphStageView(
+                            layout: layout,
+                            camera: camera,
+                            showConceptualEdges: showConceptualEdges,
+                            isGraphActive: isGraphActive,
+                            onTapNode: { nodeId in
+                                handleNodeTap(nodeId)
+                            }
+                        )
+
+                        TypeclassCompactCanvasTopPill(
+                            title: "返回节点列表",
+                            systemImage: "chevron.left",
+                            isAccent: false,
+                            slim: false,
+                            accessibilityIdentifier: "typeclass_back_to_curated_list"
+                        ) {
+                            exitFullscreenGraphCanvas()
+                        }
+                        .padding(.leading, 12)
+                        .padding(.top, 8)
+                        .opacity(isSheetOpen ? 0 : 1)
+                        .allowsHitTesting(!isSheetOpen)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    if !isSheetOpen {
+                        VStack(spacing: 8) {
+                            TypeclassCompactMobileCameraBar(
+                                layout: layout,
+                                camera: camera,
+                                showConceptualEdges: $showConceptualEdges,
+                                slimLandscape: false
+                            )
+
+                            TypeclassCompactMobileSpecimenCard(
+                                isSheetOpen: isSheetOpen,
+                                slimLandscape: false,
+                                onOpenDetailSheet: { openDetailSheet() }
+                            )
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        .padding(.bottom, 12)
+                        .background(palette.canvas)
+                        .overlay(alignment: .top) {
+                            HairlineDivider()
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // Regular iPad Full-Bleed GPU Graph Stage (100% preserved)
+                ZStack {
+                    TypeclassGraphStageView(
+                        layout: layout,
+                        camera: camera,
+                        showConceptualEdges: showConceptualEdges,
+                        isGraphActive: isGraphActive,
+                        onTapNode: { nodeId in
+                            handleNodeTap(nodeId)
+                        }
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+
+                    // Floating Spatial Specimen Card + Camera Control Pill (smooth weighted spring hide/reveal with sheet)
+                    VStack {
+                        Spacer(minLength: 0)
+                        floatingBottomDock(layout: layout, isSheetOpen: isSheetOpen)
+                    }
+                    .opacity(isSheetOpen ? 0 : 1)
+                    .offset(y: reduceMotion ? 0 : (isSheetOpen ? 22 : 0))
+                    .scaleEffect(reduceMotion ? 1.0 : (isSheetOpen ? 0.96 : 1.0), anchor: .bottom)
+                    .allowsHitTesting(!isSheetOpen)
+                    .accessibilityHidden(isSheetOpen)
+                    .animation(
+                        EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
+                        value: isSheetOpen
+                    )
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             // Cold layout computing off-main-thread (< 8ms); zero main-thread block on early cold tap
             Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func exitFullscreenGraphCanvas() {
+        if reduceMotion {
+            showFullscreenGraphCanvas = false
+        } else {
+            withAnimation(EditorialMotion.snappy) {
+                showFullscreenGraphCanvas = false
+            }
+        }
+    }
+
+    private func ensureReadableCompactLandscapeScaleIfNeeded() {
+        guard verticalSizeClass == .compact, showFullscreenGraphCanvas, isGraphActive else { return }
+        let targetId = store.selectedTypeclassId
+            ?? repository.typeclassNode(id: "Monad")?.id
+            ?? repository.typeclassNode(id: "Functor")?.id
+            ?? dataset.nodes.first?.id
+        guard let targetId else { return }
+        Task { @MainActor in
+            // Allow UIScrollView layout & initial fit to settle, then enforce readable >= 0.78 scale (focusNode uses >= 0.94)
+            try? await Task.sleep(nanoseconds: 140_000_000)
+            guard !Task.isCancelled, verticalSizeClass == .compact, showFullscreenGraphCanvas, isGraphActive else { return }
+            if camera.hud.zoomPercent < 78 {
+                camera.focusNode(targetId, forceCenter: true)
+            }
         }
     }
 
@@ -2295,6 +2524,9 @@ struct TypeclassGraphStageHost: View {
             withTransaction(transaction) {
                 store.typeclassSubmode = .graph
             }
+        }
+        if isCompactPhoneExperience && forceCenter && !showFullscreenGraphCanvas {
+            showFullscreenGraphCanvas = true
         }
         if let layout = resolvedLayout, layout.nodesById[nodeId] != nil {
             camera.layout = layout
@@ -2583,13 +2815,15 @@ private struct TypeclassSidebarSearchBar: View {
     @Environment(AppStateStore.self) private var store
     @Binding var text: String
     let prompt: String
+    let onFocusTransitionChange: ((Bool) -> Void)?
 
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
             prompt: prompt,
             accessibilityIdentifier: "typeclass_sidebar_search_field",
-            isActiveWorkspace: store.activeMode == .typeclass
+            isActiveWorkspace: store.activeMode == .typeclass,
+            onFocusTransitionChange: onFocusTransitionChange
         )
     }
 }
