@@ -1,5 +1,45 @@
+import Foundation
 import SwiftUI
 import UIKit
+
+// MARK: - Thread-Safe Device Idiom Profile (Swift 6 Strict-Concurrency Safe)
+
+/// Thread-safe, nonisolated device idiom helper usable from background raster/cache queues
+/// without touching `@MainActor`-isolated `UIDevice.current`.
+public enum StudioDeviceProfile {
+    private final class Storage: @unchecked Sendable {
+        let lock = NSLock()
+        var explicitIsPhone: Bool? = nil
+    }
+
+    private static let storage = Storage()
+
+    @MainActor
+    public static func configure(isPhone: Bool) {
+        storage.lock.lock()
+        storage.explicitIsPhone = isPhone
+        storage.lock.unlock()
+    }
+
+    public static var isPhone: Bool {
+        storage.lock.lock()
+        let explicit = storage.explicitIsPhone
+        storage.lock.unlock()
+        if let explicit {
+            return explicit
+        }
+        if let simModel = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
+            return simModel.hasPrefix("iPhone")
+        }
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let machine = Mirror(reflecting: systemInfo.machine).children.reduce(into: "") { acc, elem in
+            guard let val = elem.value as? Int8, val != 0 else { return }
+            acc.append(String(UnicodeScalar(UInt8(val))))
+        }
+        return machine.hasPrefix("iPhone")
+    }
+}
 
 // MARK: - Cached O(n) Theme-Invariant Inline Markdown Renderer (Zero Raw Backticks)
 
@@ -30,11 +70,28 @@ public enum EditorialInlineMarkdown {
         let lock = NSLock()
         var tokenEntries: [String: [InlineToken]] = [:]
         var attributedEntries: [CacheKey: AttributedString] = [:]
+
+        init() {
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: nil
+            ) { [weak self] _ in
+                self?.evictAll()
+            }
+        }
+
+        func evictAll() {
+            lock.lock()
+            tokenEntries.removeAll(keepingCapacity: false)
+            attributedEntries.removeAll(keepingCapacity: false)
+            lock.unlock()
+        }
     }
 
     private static let cache = CacheBox()
-    private static let maxTokenEntries = 2048
-    private static let maxAttributedEntries = 2048
+    private static var maxTokenEntries: Int { StudioDeviceProfile.isPhone ? 768 : 2048 }
+    private static var maxAttributedEntries: Int { StudioDeviceProfile.isPhone ? 768 : 2048 }
 
     /// Theme-invariant inline markdown renderer using dynamic `UIColor`-backed adaptive inline-code colors.
     /// Switching Light (`柔白`) ↔ Dark (`墨夜`) requires ZERO re-parsing and ZERO cache eviction.
@@ -1877,13 +1934,7 @@ public struct EditorialFluidDisclosure<Header: View, Content: View>: View {
         VStack(alignment: .leading, spacing: contentSpacing) {
             Button {
                 StudioHaptics.selection()
-                if reduceMotion || instantBodySwap {
-                    isExpanded.toggle()
-                } else {
-                    withAnimation(EditorialMotion.disclosure) {
-                        isExpanded.toggle()
-                    }
-                }
+                isExpanded.toggle()
             } label: {
                 HStack(alignment: .center, spacing: 10) {
                     header(isExpanded)
@@ -1917,9 +1968,6 @@ public struct EditorialFluidDisclosure<Header: View, Content: View>: View {
                         content()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .transaction { tx in
-                        tx.animation = nil
-                    }
                 }
             } else {
                 EditorialFluidReveal(isExpanded: isExpanded) {
@@ -1932,10 +1980,6 @@ public struct EditorialFluidDisclosure<Header: View, Content: View>: View {
                 }
             }
         }
-        .animation(
-            instantBodySwap ? nil : EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
-            value: isExpanded
-        )
     }
 }
 

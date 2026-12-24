@@ -84,6 +84,57 @@ final class TypeclassStudioCoordinator {
     }
 }
 
+// MARK: - Persistent Compact iPhone Graph Navigation Memory (Survives Reader / Hackage Round-Trips)
+
+public typealias TypeclassCompactCanvasTarget = CompactGraphCanvasTarget
+
+/// Persists iPhone Compact graph state (Layer 2 fullscreen canvas, active cluster/spine target,
+/// selected node, and external-module return breadcrumb) across tab switches and cross-module jumps
+/// (Chapter Reader / Hackage / Patterns / Review) where `CompactRootWorkspaceView` recreates `TypeclassDetailView`.
+@MainActor
+@Observable
+public final class TypeclassCompactNavigationMemory {
+    public static let shared = TypeclassCompactNavigationMemory()
+
+    /// `true` when iPhone Compact Layer 2 fullscreen cluster/spine canvas is presented; `false` for Layer 1 Today Map.
+    public var isCanvasPresented: Bool = false
+
+    /// Active Compact canvas target (`.spine` or `.cluster(clusterId)`).
+    public var activeTarget: TypeclassCompactCanvasTarget = .spine
+
+    /// Last selected Typeclass node ID inside the Compact graph studio.
+    public var lastSelectedNodeId: String? = nil
+
+    /// Set to `true` when jumping from the Typeclass Specimen Sheet into Chapter Reader, Hackage,
+    /// FP Patterns, or Review so `RootShellView` can route back directly to the Graph tab with
+    /// the active cluster and selected node preserved.
+    public var pendingReturnFromExternalModule: Bool = false
+
+    /// Optional concise label for a return pill/button in external modules (e.g. `"返回图谱 · Monad"`).
+    public var returnContextTitle: String? = nil
+
+    private init() {}
+
+    public func recordExternalJump(
+        selectedNodeId: String?,
+        target: TypeclassCompactCanvasTarget,
+        isCanvasPresented: Bool
+    ) {
+        self.isCanvasPresented = isCanvasPresented
+        self.activeTarget = target
+        if let selectedNodeId {
+            self.lastSelectedNodeId = selectedNodeId
+        }
+        self.pendingReturnFromExternalModule = true
+        self.returnContextTitle = selectedNodeId.map { "返回图谱 · \($0)" } ?? "返回图谱"
+    }
+
+    public func consumePendingReturn() {
+        pendingReturnFromExternalModule = false
+        returnContextTitle = nil
+    }
+}
+
 // MARK: - O(1) Precomputed Sidebar Adjacency & Per-Row Isolated Selection Store
 
 private enum TypeclassRowRelation: Int, Equatable {
@@ -1614,6 +1665,8 @@ public struct TypeclassDetailView: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.displayScale) private var displayScale
 
     // Keep-alive sub-tab mount flags: both `TypeclassGraphStageHost` (24-node algebra graph) and
     // `TypedHolesWorkbenchView` (20 Typed Holes) remain cleanly alive inside a single ZStack.
@@ -1623,9 +1676,20 @@ public struct TypeclassDetailView: View {
     @State private var hasMountedHoles: Bool = false
     @State private var hasPrewarmedGecko: Bool = false
     @State private var stageWidth: CGFloat = 0
-    @State private var showFullscreenGraphCanvas: Bool = false
+    @State private var compactNavMemory = TypeclassCompactNavigationMemory.shared
 
     public init() {}
+
+    private var showFullscreenGraphCanvasBinding: Binding<Bool> {
+        Binding(
+            get: { compactNavMemory.isCanvasPresented },
+            set: { newValue in
+                if compactNavMemory.isCanvasPresented != newValue {
+                    compactNavMemory.isCanvasPresented = newValue
+                }
+            }
+        )
+    }
 
     public var body: some View {
         let isGraphActive = store.typeclassSubmode == .graph
@@ -1672,7 +1736,8 @@ public struct TypeclassDetailView: View {
                 TypeclassDetailToolbarContent()
             }
         .onAppear {
-            syncInitialSelections()
+            TypeclassGraphMemoryManager.configureCompactBudget(isCompactMobile)
+            syncInitialSelections(isCompactMobile: isCompactMobile)
             if store.debugOpenTypeclassSheet && store.typeclassSubmode != .graph {
                 store.typeclassSubmode = .graph
             }
@@ -1680,7 +1745,26 @@ public struct TypeclassDetailView: View {
                 mountSubmodeWithoutAnimation(.graph)
             }
             recordMountedSubmode(store.typeclassSubmode)
-            scheduleBackgroundPrewarmIfNeeded()
+            scheduleBackgroundPrewarmIfNeeded(isCompactMobile: isCompactMobile)
+            if isCompactMobile && store.typeclassSubmode == .graph && !compactNavMemory.isCanvasPresented {
+                TypeclassGPUGraphPrewarmer.shared.prewarmCompactForPhone(
+                    store: store,
+                    repository: repository,
+                    target: compactNavMemory.activeTarget,
+                    stageWidth: stageWidth,
+                    isHighContrast: colorSchemeContrast == .increased,
+                    displayScale: displayScale
+                )
+            }
+        }
+        .onDisappear {
+            let isCompactNow = (horizontalSizeClass == .compact)
+                || (verticalSizeClass == .compact)
+                || (stageWidth > 0 && stageWidth < 600)
+            if isCompactNow {
+                TypeclassGPUGraphPrewarmer.shared.cancel()
+                TypeclassGraphMemoryManager.evictCompactCaches()
+            }
         }
         .onChange(of: store.typeclassSubmode) { _, newMode in
             recordMountedSubmode(newMode)
@@ -1703,7 +1787,7 @@ public struct TypeclassDetailView: View {
     ) -> some View {
         // On compact landscape fullscreen canvas, hide the tall submode top strip so the GPU graph gets
         // full landscape height; a slim 34pt top pill bar provides 1-tap "返回列表" & "Typed Holes".
-        let hideCompactSubmodeBar = isCompactLandscape && isGraphActive && showFullscreenGraphCanvas
+        let hideCompactSubmodeBar = isCompactLandscape && isGraphActive && compactNavMemory.isCanvasPresented
 
         VStack(spacing: 0) {
             if isCompactMobile && !hideCompactSubmodeBar {
@@ -1721,7 +1805,7 @@ public struct TypeclassDetailView: View {
                         TypeclassGraphStageHost(
                             stageWidth: stageWidth,
                             isGraphActive: isGraphActive,
-                            showFullscreenGraphCanvas: $showFullscreenGraphCanvas
+                            showFullscreenGraphCanvas: showFullscreenGraphCanvasBinding
                         )
                     }
                 }
@@ -1762,7 +1846,7 @@ public struct TypeclassDetailView: View {
         TypeclassW24DebugBenchmarkObserver(
             onEnsureGraphMounted: {
                 mountSubmodeWithoutAnimation(.graph)
-                showFullscreenGraphCanvas = true
+                compactNavMemory.isCanvasPresented = true
             },
             onEnsureHolesMounted: {
                 mountSubmodeWithoutAnimation(.typedHoles)
@@ -1790,10 +1874,20 @@ public struct TypeclassDetailView: View {
         }
     }
 
-    private func scheduleBackgroundPrewarmIfNeeded() {
+    private func scheduleBackgroundPrewarmIfNeeded(isCompactMobile: Bool) {
         let dataset = repository.typeclassGraph
         guard !hasPrewarmedGecko && !dataset.nodes.isEmpty else { return }
         hasPrewarmedGecko = true
+        if isCompactMobile {
+            // On iPhone Compact, avoid allocating iPad-only 28-node "ALL" layouts & 28 selection
+            // overlay batches; warm ONLY lightweight Gecko type signature parser off-main-thread.
+            Task.detached(priority: .background) {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard !Task.isCancelled else { return }
+                GeckoTypeSignatureParser.prewarm(dataset: dataset)
+            }
+            return
+        }
         let activeFontScale = fontScale
         let adjacencySnapshot: [String: TypeclassCanvasRenderCache.AdjacencySnapshot] = Dictionary(
             uniqueKeysWithValues: dataset.nodes.map { node in
@@ -1852,15 +1946,27 @@ public struct TypeclassDetailView: View {
         }
     }
 
-    private func syncInitialSelections() {
+    private func syncInitialSelections(isCompactMobile: Bool) {
         let dataset = repository.typeclassGraph
+        let restoredNodeId: String? = {
+            guard isCompactMobile,
+                  store.typeclassFocusRequest == nil,
+                  let saved = compactNavMemory.lastSelectedNodeId,
+                  repository.typeclassNode(id: saved) != nil else {
+                return nil
+            }
+            return saved
+        }()
+        let needsRestore = (restoredNodeId != nil && store.selectedTypeclassId != restoredNodeId)
         let needsTC = store.selectedTypeclassId == nil
         let needsHole = store.selectedTypedHoleId == nil
-        guard needsTC || needsHole else { return }
+        guard needsRestore || needsTC || needsHole else { return }
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) {
-            if needsTC {
+            if let restoredNodeId, needsRestore {
+                store.selectedTypeclassId = restoredNodeId
+            } else if needsTC {
                 store.selectedTypeclassId = repository.typeclassNode(id: "Monad")?.id ?? dataset.nodes.first?.id
             }
             if needsHole {
@@ -1946,6 +2052,7 @@ struct TypeclassGraphStageHost: View {
     }
 
     @State private var studio = TypeclassStudioCoordinator.shared
+    @State private var compactNavMemory = TypeclassCompactNavigationMemory.shared
     @State private var camera = TypeclassCameraState()
     @State private var directFocusOwnerId = UUID()
 
@@ -1953,7 +2060,6 @@ struct TypeclassGraphStageHost: View {
 
     // Full-bleed graph camera & spatial sheet state
     @State private var showConceptualEdges: Bool = true
-    @State private var compactCanvasTarget: CompactGraphCanvasTarget = .spine
     @State private var wasRegularCanvasVisible: Bool = false
     @State private var lastHandledFocusToken: Int = 0
     @State private var presentedSheet: TypeclassSheetDestination? = nil
@@ -1962,6 +2068,11 @@ struct TypeclassGraphStageHost: View {
 
     // Zero-latency single-tap selection + double-tap sheet open tracking (non-observable scratch)
     @State private var tapTracker = TypeclassNodeTapTracker()
+
+    private var compactCanvasTarget: CompactGraphCanvasTarget {
+        get { compactNavMemory.activeTarget }
+        nonmutating set { compactNavMemory.activeTarget = newValue }
+    }
 
     // MARK: - O(1) Derived Lookups (Zero Main-Thread Layout or DFS)
 
@@ -2063,16 +2174,37 @@ struct TypeclassGraphStageHost: View {
                     onOpenChapter: { chapterId in
                         dismissStudioKeyboard()
                         presentedSheet = nil
+                        if useCompactGraphLayout {
+                            compactNavMemory.recordExternalJump(
+                                selectedNodeId: store.selectedTypeclassId,
+                                target: compactCanvasTarget,
+                                isCanvasPresented: showFullscreenGraphCanvas
+                            )
+                        }
                         store.jumpToChapter(chapterId)
                     },
                     onOpenHackage: { query in
                         dismissStudioKeyboard()
                         presentedSheet = nil
+                        if useCompactGraphLayout {
+                            compactNavMemory.recordExternalJump(
+                                selectedNodeId: store.selectedTypeclassId,
+                                target: compactCanvasTarget,
+                                isCanvasPresented: showFullscreenGraphCanvas
+                            )
+                        }
                         store.jumpToHackage(query: query)
                     },
                     onOpenPattern: { patternId in
                         dismissStudioKeyboard()
                         presentedSheet = nil
+                        if useCompactGraphLayout {
+                            compactNavMemory.recordExternalJump(
+                                selectedNodeId: store.selectedTypeclassId,
+                                target: compactCanvasTarget,
+                                isCanvasPresented: showFullscreenGraphCanvas
+                            )
+                        }
                         store.jumpToPattern(patternId)
                     },
                     onOpenTypedHole: { holeId in
@@ -2083,6 +2215,13 @@ struct TypeclassGraphStageHost: View {
                     onStartChapterReview: { chapterId in
                         dismissStudioKeyboard()
                         presentedSheet = nil
+                        if useCompactGraphLayout {
+                            compactNavMemory.recordExternalJump(
+                                selectedNodeId: store.selectedTypeclassId,
+                                target: compactCanvasTarget,
+                                isCanvasPresented: showFullscreenGraphCanvas
+                            )
+                        }
                         store.triggerReviewSession(
                             preferredChapterId: chapterId,
                             source: "typeclass_specimen"
@@ -2104,6 +2243,20 @@ struct TypeclassGraphStageHost: View {
                 camera.isGraphActive = isGraphActive
                 if !useCompactGraphLayout {
                     wasRegularCanvasVisible = true
+                } else {
+                    if store.typeclassFocusRequest == nil,
+                       let savedId = compactNavMemory.lastSelectedNodeId,
+                       repository.typeclassNode(id: savedId) != nil,
+                       store.selectedTypeclassId != savedId {
+                        var tx = Transaction()
+                        tx.disablesAnimations = true
+                        withTransaction(tx) {
+                            store.selectedTypeclassId = savedId
+                        }
+                    }
+                    if compactNavMemory.pendingReturnFromExternalModule {
+                        compactNavMemory.consumePendingReturn()
+                    }
                 }
                 if let layout = resolvedLayout {
                     camera.layout = layout
@@ -2139,8 +2292,13 @@ struct TypeclassGraphStageHost: View {
             }
             .onChange(of: isGraphActive) { _, active in
                 camera.isGraphActive = active
-                if !active && presentedSheet != nil {
-                    presentedSheet = nil
+                if !active {
+                    if presentedSheet != nil {
+                        presentedSheet = nil
+                    }
+                    if useCompactGraphLayout {
+                        TypeclassGraphMemoryManager.evictCompactCaches()
+                    }
                 }
             }
             .onChange(of: useCompactGraphLayout) { wasCompact, isNowCompact in
@@ -2472,6 +2630,9 @@ struct TypeclassGraphStageHost: View {
                 showFullscreenGraphCanvas = false
             }
         }
+        if useCompactGraphLayout {
+            TypeclassGraphMemoryManager.evictCompactCaches()
+        }
     }
 
     private func openCompactClusterCanvas(clusterId: String, focusNodeId: String?) {
@@ -2491,8 +2652,11 @@ struct TypeclassGraphStageHost: View {
         tx.disablesAnimations = true
         withTransaction(tx) {
             compactCanvasTarget = .cluster(clusterId)
-            if let resolvedNodeId, store.selectedTypeclassId != resolvedNodeId {
-                store.selectedTypeclassId = resolvedNodeId
+            if let resolvedNodeId {
+                compactNavMemory.lastSelectedNodeId = resolvedNodeId
+                if store.selectedTypeclassId != resolvedNodeId {
+                    store.selectedTypeclassId = resolvedNodeId
+                }
             }
         }
         if reduceMotion {
@@ -2518,8 +2682,11 @@ struct TypeclassGraphStageHost: View {
         tx.disablesAnimations = true
         withTransaction(tx) {
             compactCanvasTarget = .spine
-            if let resolvedNodeId, store.selectedTypeclassId != resolvedNodeId {
-                store.selectedTypeclassId = resolvedNodeId
+            if let resolvedNodeId {
+                compactNavMemory.lastSelectedNodeId = resolvedNodeId
+                if store.selectedTypeclassId != resolvedNodeId {
+                    store.selectedTypeclassId = resolvedNodeId
+                }
             }
         }
         if reduceMotion {
@@ -2555,8 +2722,11 @@ struct TypeclassGraphStageHost: View {
         tx.disablesAnimations = true
         withTransaction(tx) {
             compactCanvasTarget = nextTarget
-            if let targetNodeId, store.selectedTypeclassId != targetNodeId {
-                store.selectedTypeclassId = targetNodeId
+            if let targetNodeId {
+                compactNavMemory.lastSelectedNodeId = targetNodeId
+                if store.selectedTypeclassId != targetNodeId {
+                    store.selectedTypeclassId = targetNodeId
+                }
             }
         }
     }
@@ -2616,6 +2786,7 @@ struct TypeclassGraphStageHost: View {
                 store.selectedTypeclassId = node.id
             }
             if useCompactGraphLayout {
+                compactNavMemory.lastSelectedNodeId = node.id
                 compactCanvasTarget = .cluster(node.cluster)
                 if request.openCanvas {
                     showFullscreenGraphCanvas = true
@@ -2890,6 +3061,9 @@ struct TypeclassGraphStageHost: View {
             }
             if store.selectedTypeclassId != id {
                 store.selectedTypeclassId = id
+            }
+            if useCompactGraphLayout {
+                compactNavMemory.lastSelectedNodeId = id
             }
         }
 

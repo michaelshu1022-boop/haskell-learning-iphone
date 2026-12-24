@@ -306,6 +306,77 @@ public struct SectionCompletionOutcome: Equatable, Sendable {
     }
 }
 
+// MARK: - Compact Cross-Module Return Origin Breadcrumb
+
+public struct CompactReturnOrigin: Equatable, Sendable {
+    public let sourceMode: AppMode
+    public let destinationMode: AppMode
+    public let label: String
+
+    public init(sourceMode: AppMode, destinationMode: AppMode, label: String) {
+        self.sourceMode = sourceMode
+        self.destinationMode = destinationMode
+        self.label = label
+    }
+}
+
+// MARK: - Unified Daily Review Snapshot (Single Source of Truth)
+
+public struct DailyReviewCheckpointEntry: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let chapterId: Int
+    public let chapterNumber: String
+    public let chapterTitle: String
+    public let stageLabel: String
+    public let quiz: QuizQuestion
+    public let isUnmasteredMistake: Bool
+    public let isUnsolved: Bool
+
+    public init(
+        chapter: Chapter,
+        quiz: QuizQuestion,
+        isUnmasteredMistake: Bool,
+        isUnsolved: Bool
+    ) {
+        self.id = quiz.id
+        self.chapterId = chapter.id
+        self.chapterNumber = chapter.formattedNumber
+        self.chapterTitle = chapter.title
+        self.stageLabel = chapter.stageLabel
+        self.quiz = quiz
+        self.isUnmasteredMistake = isUnmasteredMistake
+        self.isUnsolved = isUnsolved
+    }
+}
+
+public struct DailyReviewSnapshot: Equatable, Sendable {
+    public let dueFlashcards: [FlashcardItem]
+    public let dueCheckpoints: [DailyReviewCheckpointEntry]
+    public let flashcardCount: Int
+    public let checkpointCount: Int
+    public let totalCount: Int
+    public let totalDueFlashcardsInScope: Int
+
+    public init(
+        dueFlashcards: [FlashcardItem],
+        dueCheckpoints: [DailyReviewCheckpointEntry],
+        totalDueFlashcardsInScope: Int? = nil
+    ) {
+        self.dueFlashcards = dueFlashcards
+        self.dueCheckpoints = dueCheckpoints
+        self.flashcardCount = dueFlashcards.count
+        self.checkpointCount = dueCheckpoints.count
+        self.totalCount = dueFlashcards.count + dueCheckpoints.count
+        self.totalDueFlashcardsInScope = totalDueFlashcardsInScope ?? dueFlashcards.count
+    }
+
+    public static let empty = DailyReviewSnapshot(
+        dueFlashcards: [],
+        dueCheckpoints: [],
+        totalDueFlashcardsInScope: 0
+    )
+}
+
 // MARK: - Cross-Column Workspace Selection Enums
 
 public enum TypeclassSubmode: String, CaseIterable, Identifiable, Hashable, Sendable {
@@ -571,6 +642,7 @@ public final class AppStateStore {
     public var readerScrollRequest: ReaderScrollRequest? = nil
     public var dailySessionLaunchRequest: DailyLessonLaunchRequest? = nil
     public var typeclassFocusRequest: TypeclassFocusRequest? = nil
+    public var compactReturnOrigin: CompactReturnOrigin? = nil
     public var pendingScrollSectionId: String? = nil
     public var prefersReductionPredictMode: Bool = false
 
@@ -847,6 +919,7 @@ public final class AppStateStore {
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        StudioDeviceProfile.configure(isPhone: UIDevice.current.userInterfaceIdiom == .phone)
         StudioKeyboardResponderTracker.shared.installIfNeeded()
 
         if let rawAppearance = defaults.string(forKey: StorageKey.readerAppearance) {
@@ -1047,23 +1120,82 @@ public final class AppStateStore {
 
     // MARK: - Deep-Link Navigation Helpers
 
+    private func updateCompactReturnOrigin(from previousMode: AppMode, to nextMode: AppMode) {
+        if previousMode == .typeclass,
+           (nextMode == .reader || nextMode == .hackage || nextMode == .patterns) {
+            let nextOrigin = CompactReturnOrigin(
+                sourceMode: .typeclass,
+                destinationMode: nextMode,
+                label: "图谱"
+            )
+            if compactReturnOrigin != nextOrigin {
+                compactReturnOrigin = nextOrigin
+            }
+        } else if previousMode != nextMode, compactReturnOrigin != nil {
+            compactReturnOrigin = nil
+        }
+    }
+
+    public func clearCompactReturnOrigin() {
+        if compactReturnOrigin != nil {
+            compactReturnOrigin = nil
+        }
+    }
+
+    @discardableResult
+    public func returnToCompactOrigin() -> AppMode? {
+        guard let origin = compactReturnOrigin else { return nil }
+        compactReturnOrigin = nil
+        if origin.sourceMode == .typeclass, typeclassSubmode != .graph {
+            typeclassSubmode = .graph
+        }
+        if activeMode != origin.sourceMode {
+            activeMode = origin.sourceMode
+        }
+        return origin.sourceMode
+    }
+
     public func jumpToReduction(_ id: String) {
-        reductionSubmode = .equational
-        selectedReductionId = id
-        activeMode = .reduction
+        let previousMode = activeMode
+        if reductionSubmode != .equational {
+            reductionSubmode = .equational
+        }
+        if selectedReductionId != id {
+            selectedReductionId = id
+        }
+        updateCompactReturnOrigin(from: previousMode, to: .reduction)
+        if activeMode != .reduction {
+            activeMode = .reduction
+        }
     }
 
     public func jumpToPlayground(_ kind: InteractivePlaygroundKind) {
-        reductionSubmode = .playgrounds
-        selectedPlayground = kind
-        activeMode = .reduction
+        let previousMode = activeMode
+        if reductionSubmode != .playgrounds {
+            reductionSubmode = .playgrounds
+        }
+        if selectedPlayground != kind {
+            selectedPlayground = kind
+        }
+        updateCompactReturnOrigin(from: previousMode, to: .reduction)
+        if activeMode != .reduction {
+            activeMode = .reduction
+        }
     }
 
     public func jumpToTypeclass(_ id: String) {
-        typeclassSubmode = .graph
-        selectedTypeclassId = id
+        let previousMode = activeMode
+        if typeclassSubmode != .graph {
+            typeclassSubmode = .graph
+        }
+        if selectedTypeclassId != id {
+            selectedTypeclassId = id
+        }
         typeclassFocusRequest = TypeclassFocusRequest(nodeId: id, openCanvas: true)
-        activeMode = .typeclass
+        updateCompactReturnOrigin(from: previousMode, to: .typeclass)
+        if activeMode != .typeclass {
+            activeMode = .typeclass
+        }
     }
 
     public func consumeTypeclassFocusRequest(id: UUID) {
@@ -1072,17 +1204,33 @@ public final class AppStateStore {
     }
 
     public func jumpToTypedHole(_ id: String) {
-        typeclassSubmode = .typedHoles
-        selectedTypedHoleId = id
-        activeMode = .typeclass
+        let previousMode = activeMode
+        if typeclassSubmode != .typedHoles {
+            typeclassSubmode = .typedHoles
+        }
+        if selectedTypedHoleId != id {
+            selectedTypedHoleId = id
+        }
+        updateCompactReturnOrigin(from: previousMode, to: .typeclass)
+        if activeMode != .typeclass {
+            activeMode = .typeclass
+        }
     }
 
     public func jumpToHackage(query: String) {
+        let previousMode = activeMode
         pendingDirectIndexSignature = nil
-        hackageSearchQuery = query
-        hackageScope = .curated
+        if hackageSearchQuery != query {
+            hackageSearchQuery = query
+        }
+        if hackageScope != .curated {
+            hackageScope = .curated
+        }
         hackageJumpNonce &+= 1
-        activeMode = .hackage
+        updateCompactReturnOrigin(from: previousMode, to: .hackage)
+        if activeMode != .hackage {
+            activeMode = .hackage
+        }
     }
 
     public func requestReaderScroll(chapterId: Int, anchorId: String) {
@@ -1107,43 +1255,84 @@ public final class AppStateStore {
     }
 
     public func jumpToChapter(_ id: Int) {
-        activeChapterId = max(id, 1)
-        pendingScrollSectionId = nil
-        readerScrollRequest = nil
-        activeMode = .reader
+        let previousMode = activeMode
+        let clamped = max(id, 1)
+        if activeChapterId != clamped {
+            activeChapterId = clamped
+        }
+        if pendingScrollSectionId != nil {
+            pendingScrollSectionId = nil
+        }
+        if readerScrollRequest != nil {
+            readerScrollRequest = nil
+        }
+        updateCompactReturnOrigin(from: previousMode, to: .reader)
+        if activeMode != .reader {
+            activeMode = .reader
+        }
     }
 
     public func jumpToSection(chapterId: Int, sectionId: String) {
+        let previousMode = activeMode
         let targetChapterId = max(chapterId, 1)
         pendingScrollSectionId = sectionId
         requestReaderScroll(chapterId: targetChapterId, anchorId: sectionId)
-        activeMode = .reader
+        updateCompactReturnOrigin(from: previousMode, to: .reader)
+        if activeMode != .reader {
+            activeMode = .reader
+        }
     }
 
     public func jumpToHackageCurated(id: String) {
+        let previousMode = activeMode
         pendingDirectIndexSignature = nil
-        hackageScope = .curated
-        hackageSearchQuery = ""
-        selectedCuratedSignatureId = id
+        if hackageScope != .curated {
+            hackageScope = .curated
+        }
+        if !hackageSearchQuery.isEmpty {
+            hackageSearchQuery = ""
+        }
+        if selectedCuratedSignatureId != id {
+            selectedCuratedSignatureId = id
+        }
         hackageJumpNonce &+= 1
-        activeMode = .hackage
+        updateCompactReturnOrigin(from: previousMode, to: .hackage)
+        if activeMode != .hackage {
+            activeMode = .hackage
+        }
     }
 
     public func jumpToHackageIndexSignature(_ signature: HackageIndexSignature) {
-        hackageScope = .indexSignatures
+        let previousMode = activeMode
+        if hackageScope != .indexSignatures {
+            hackageScope = .indexSignatures
+        }
         selectedIndexSignature = signature
         pendingDirectIndexSignature = signature
-        hackageSearchQuery = ""
+        if !hackageSearchQuery.isEmpty {
+            hackageSearchQuery = ""
+        }
         hackageJumpNonce &+= 1
-        activeMode = .hackage
+        updateCompactReturnOrigin(from: previousMode, to: .hackage)
+        if activeMode != .hackage {
+            activeMode = .hackage
+        }
     }
 
     public func jumpToHackagePackage(name: String) {
+        let previousMode = activeMode
         pendingDirectIndexSignature = nil
-        hackageScope = .packages
-        hackageSearchQuery = name
+        if hackageScope != .packages {
+            hackageScope = .packages
+        }
+        if hackageSearchQuery != name {
+            hackageSearchQuery = name
+        }
         hackageJumpNonce &+= 1
-        activeMode = .hackage
+        updateCompactReturnOrigin(from: previousMode, to: .hackage)
+        if activeMode != .hackage {
+            activeMode = .hackage
+        }
     }
 
     public func clearHackageSearchQuery() {
@@ -1153,17 +1342,31 @@ public final class AppStateStore {
     }
 
     public func jumpToPattern(_ id: String) {
-        selectedPatternId = id
-        activeMode = .patterns
+        let previousMode = activeMode
+        if selectedPatternId != id {
+            selectedPatternId = id
+        }
+        updateCompactReturnOrigin(from: previousMode, to: .patterns)
+        if activeMode != .patterns {
+            activeMode = .patterns
+        }
     }
 
     public func openReductionPredictChallenge(scenarioId: String? = nil) {
-        if let scenarioId {
+        let previousMode = activeMode
+        if let scenarioId, selectedReductionId != scenarioId {
             selectedReductionId = scenarioId
         }
-        reductionSubmode = .equational
-        prefersReductionPredictMode = true
-        activeMode = .reduction
+        if reductionSubmode != .equational {
+            reductionSubmode = .equational
+        }
+        if !prefersReductionPredictMode {
+            prefersReductionPredictMode = true
+        }
+        updateCompactReturnOrigin(from: previousMode, to: .reduction)
+        if activeMode != .reduction {
+            activeMode = .reduction
+        }
     }
 
     public func triggerDailyLesson(
@@ -1539,6 +1742,21 @@ public final class AppStateStore {
         if !completedSectionKeys.contains(key) {
             completedSectionKeys.insert(key)
         }
+        recordLastReadSection(sectionId, for: chapterId)
+        recordStudyActivity()
+    }
+
+    public func completedSectionCount(for chapter: Chapter) -> Int {
+        completedSectionCount(for: chapter.id, sectionIds: chapter.sections.map(\.id))
+    }
+
+    public func totalCompletedSectionCount(across chapters: [Chapter]) -> Int {
+        guard !chapters.isEmpty else { return completedSectionKeys.count }
+        var total = 0
+        for chapter in chapters {
+            total += completedSectionCount(for: chapter.id, sectionIds: chapter.sections.map(\.id))
+        }
+        return total
     }
 
     public func completedSectionCount(for chapterId: Int, sectionIds: [String]) -> Int {
@@ -1605,6 +1823,94 @@ public final class AppStateStore {
         return record.dueDateKey <= Self.todayDateKey(now: now)
     }
 
+    /// Single Source of Truth (SSOT) for Today's concept-review queue & counts.
+    /// Guarantees Today card, `DailyReviewView` (queue + badges), and Review Live Activity
+    /// (`remainingCount` & `totalCount`) ALWAYS display the EXACT same numbers and deterministic order.
+    public func dailyReviewSnapshot(
+        chapters: [Chapter],
+        flashcards: [FlashcardItem],
+        preferredChapterId: Int? = nil,
+        preferredCardId: String? = nil,
+        flashcardLimit: Int = 8,
+        checkpointLimit: Int = 8,
+        now: Date = Date()
+    ) -> DailyReviewSnapshot {
+        let allDueFlashcards = orderedDueFlashcardsInScope(
+            from: flashcards,
+            preferredChapterId: preferredChapterId,
+            preferredCardId: preferredCardId,
+            now: now
+        )
+        let cappedFlashcards = flashcardLimit > 0
+            ? Array(allDueFlashcards.prefix(flashcardLimit))
+            : []
+
+        let allDueCheckpoints = orderedDueCheckpointsInScope(
+            from: chapters,
+            preferredChapterId: preferredChapterId
+        )
+        let cappedCheckpoints = checkpointLimit > 0
+            ? Array(allDueCheckpoints.prefix(checkpointLimit))
+            : []
+
+        return DailyReviewSnapshot(
+            dueFlashcards: cappedFlashcards,
+            dueCheckpoints: cappedCheckpoints,
+            totalDueFlashcardsInScope: allDueFlashcards.count
+        )
+    }
+
+    /// Voluntary extra-practice flashcards from outside the current due scope (only used when
+    /// the learner explicitly requests a bonus round after clearing all due reviews).
+    public func voluntaryRefresherFlashcards(
+        from cards: [FlashcardItem],
+        preferredChapterId: Int? = nil,
+        limit: Int = 8,
+        now: Date = Date()
+    ) -> [FlashcardItem] {
+        guard !cards.isEmpty, limit > 0 else { return [] }
+        let dueInScope = orderedDueFlashcardsInScope(
+            from: cards,
+            preferredChapterId: preferredChapterId,
+            preferredCardId: nil,
+            now: now
+        )
+        if !dueInScope.isEmpty {
+            return Array(dueInScope.prefix(limit))
+        }
+
+        let focusChapterId = preferredChapterId ?? activeChapterId
+        var unseenOther: [(card: FlashcardItem, index: Int)] = []
+        var reviewedOther: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
+        for (idx, card) in cards.enumerated() {
+            if let record = flashcardReviewRecords[card.id] {
+                reviewedOther.append((card, record.dueDateKey, idx))
+            } else {
+                unseenOther.append((card, idx))
+            }
+        }
+        unseenOther.sort { lhs, rhs in
+            let lhsDist = abs(lhs.card.chapterId - focusChapterId)
+            let rhsDist = abs(rhs.card.chapterId - focusChapterId)
+            if lhsDist != rhsDist { return lhsDist < rhsDist }
+            if lhs.card.chapterId != rhs.card.chapterId { return lhs.card.chapterId < rhs.card.chapterId }
+            return lhs.index < rhs.index
+        }
+        reviewedOther.sort { lhs, rhs in
+            if lhs.dueDateKey != rhs.dueDateKey { return lhs.dueDateKey < rhs.dueDateKey }
+            return lhs.index < rhs.index
+        }
+        var result: [FlashcardItem] = []
+        result.reserveCapacity(min(limit, cards.count))
+        for item in unseenOther where result.count < limit {
+            result.append(item.card)
+        }
+        for item in reviewedOther where result.count < limit {
+            result.append(item.card)
+        }
+        return result
+    }
+
     public func dueFlashcards(
         from cards: [FlashcardItem],
         preferredChapterId: Int? = nil,
@@ -1613,6 +1919,36 @@ public final class AppStateStore {
         now: Date = Date()
     ) -> [FlashcardItem] {
         guard !cards.isEmpty, limit > 0 else { return [] }
+        let ordered = orderedDueFlashcardsInScope(
+            from: cards,
+            preferredChapterId: preferredChapterId,
+            preferredCardId: preferredCardId,
+            now: now
+        )
+        return Array(ordered.prefix(limit))
+    }
+
+    public func dueFlashcardCount(
+        in cards: [FlashcardItem],
+        preferredChapterId: Int? = nil,
+        now: Date = Date()
+    ) -> Int {
+        guard !cards.isEmpty else { return 0 }
+        return orderedDueFlashcardsInScope(
+            from: cards,
+            preferredChapterId: preferredChapterId,
+            preferredCardId: nil,
+            now: now
+        ).count
+    }
+
+    private func orderedDueFlashcardsInScope(
+        from cards: [FlashcardItem],
+        preferredChapterId: Int?,
+        preferredCardId: String?,
+        now: Date
+    ) -> [FlashcardItem] {
+        guard !cards.isEmpty else { return [] }
 
         let todayKey = Self.todayDateKey(now: now)
         let normalizedPreferredCardId = preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1630,7 +1966,6 @@ public final class AppStateStore {
         var scheduledDue: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
         var unseenFocus: [(card: FlashcardItem, index: Int)] = []
         var unseenRelevant: [(card: FlashcardItem, index: Int)] = []
-        var unseenOther: [(card: FlashcardItem, index: Int)] = []
 
         for (idx, card) in cards.enumerated() {
             if let pinned = pinnedCard, card.id == pinned.id {
@@ -1648,71 +1983,86 @@ public final class AppStateStore {
                 unseenFocus.append((card, idx))
             } else if priorityChapterIds.contains(card.chapterId) {
                 unseenRelevant.append((card, idx))
-            } else {
-                unseenOther.append((card, idx))
             }
         }
 
+        // Deterministic ordering: current/preferred chapter first, then due date, then chapter & deck order.
         let sortDue: (
             (card: FlashcardItem, dueDateKey: String, index: Int),
             (card: FlashcardItem, dueDateKey: String, index: Int)
         ) -> Bool = { lhs, rhs in
-            if lhs.dueDateKey != rhs.dueDateKey { return lhs.dueDateKey < rhs.dueDateKey }
             let lhsFocus = lhs.card.chapterId == focusChapterId
             let rhsFocus = rhs.card.chapterId == focusChapterId
             if lhsFocus != rhsFocus { return lhsFocus }
+            if lhs.dueDateKey != rhs.dueDateKey { return lhs.dueDateKey < rhs.dueDateKey }
             if lhs.card.chapterId != rhs.card.chapterId { return lhs.card.chapterId < rhs.card.chapterId }
             return lhs.index < rhs.index
         }
 
         failedDue.sort(by: sortDue)
         scheduledDue.sort(by: sortDue)
+        unseenRelevant.sort { lhs, rhs in
+            if lhs.card.chapterId != rhs.card.chapterId { return lhs.card.chapterId < rhs.card.chapterId }
+            return lhs.index < rhs.index
+        }
 
         var ordered: [FlashcardItem] = []
-        ordered.reserveCapacity(min(limit, cards.count))
+        ordered.reserveCapacity(
+            (pinnedCard == nil ? 0 : 1) + failedDue.count + scheduledDue.count + unseenFocus.count + unseenRelevant.count
+        )
 
         if let pinnedCard {
             ordered.append(pinnedCard)
         }
-        for item in failedDue where ordered.count < limit {
+        for item in failedDue {
             ordered.append(item.card)
         }
-        for item in scheduledDue where ordered.count < limit {
+        for item in scheduledDue {
             ordered.append(item.card)
         }
-        for item in unseenFocus where ordered.count < limit {
+        for item in unseenFocus {
             ordered.append(item.card)
         }
-        for item in unseenRelevant where ordered.count < limit {
-            ordered.append(item.card)
-        }
-        for item in unseenOther where ordered.count < limit {
+        for item in unseenRelevant {
             ordered.append(item.card)
         }
 
         return ordered
     }
 
-    public func dueFlashcardCount(
-        in cards: [FlashcardItem],
-        preferredChapterId: Int? = nil,
-        now: Date = Date()
-    ) -> Int {
-        guard !cards.isEmpty else { return 0 }
-        let todayKey = Self.todayDateKey(now: now)
-        let relevantChapters = relevantFlashcardChapterIds(preferredChapterId: preferredChapterId)
+    private func orderedDueCheckpointsInScope(
+        from chapters: [Chapter],
+        preferredChapterId: Int?
+    ) -> [DailyReviewCheckpointEntry] {
+        guard !chapters.isEmpty, !unmasteredCheckpointIds.isEmpty else { return [] }
 
-        var count = 0
-        for card in cards {
-            if let record = flashcardReviewRecords[card.id] {
-                if record.dueDateKey <= todayKey {
-                    count += 1
-                }
-            } else if relevantChapters.contains(card.chapterId) {
-                count += 1
+        let focusChapterId = preferredChapterId ?? activeChapterId
+        let unmasteredIds = unmasteredCheckpointIds
+        let solvedIds = solvedCheckpointIds
+
+        var entries: [DailyReviewCheckpointEntry] = []
+        for chapter in chapters {
+            for quiz in chapter.quizzes where unmasteredIds.contains(quiz.id) {
+                entries.append(
+                    DailyReviewCheckpointEntry(
+                        chapter: chapter,
+                        quiz: quiz,
+                        isUnmasteredMistake: true,
+                        isUnsolved: !solvedIds.contains(quiz.id)
+                    )
+                )
             }
         }
-        return count
+
+        entries.sort { lhs, rhs in
+            let lhsFocus = lhs.chapterId == focusChapterId
+            let rhsFocus = rhs.chapterId == focusChapterId
+            if lhsFocus != rhsFocus { return lhsFocus }
+            if lhs.chapterId != rhs.chapterId { return lhs.chapterId < rhs.chapterId }
+            return lhs.id < rhs.id
+        }
+
+        return entries
     }
 
     private func relevantFlashcardChapterIds(preferredChapterId: Int?) -> Set<Int> {

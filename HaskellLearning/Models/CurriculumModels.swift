@@ -1025,25 +1025,27 @@ public enum TypeclassLayoutEngine {
             visibleNodeIds.contains($0.from) && visibleNodeIds.contains($0.to)
         }
 
-        let compactOuterMargin: CGFloat = 12
-        let compactClusterPadX: CGFloat = targetWidth >= 340 ? 14 : 10
-        let compactClusterPadTop: CGFloat = 44
-        let compactClusterPadBottom: CGFloat = 16
-        let compactHGap: CGFloat = targetWidth >= 340 ? 16 : 12
-        let compactVGap: CGFloat = 44
-        let compactNodeHeight: CGFloat = 52
-
-        let maxTwoColNodeWidth = floor(
-            (targetWidth - compactOuterMargin * 2 - compactClusterPadX * 2 - compactHGap) / 2.0
-        )
-        let compactNodeWidth = min(148, max(108, maxTwoColNodeWidth))
-
         let rows = buildCompactRows(
             clusterId: clusterMeta.id,
             isSpine: isSpine,
             nodes: visibleNodes,
             edges: visibleEdges
         )
+
+        // Generous world-space margins enclosing full card height, selected 1.036x scale,
+        // 3.6pt outer halo + 2pt stroke, and progress badges without bottom-row clipping (e.g. MonadFix).
+        let compactOuterMargin: CGFloat = 16
+        let compactClusterPadX: CGFloat = targetWidth >= 340 ? 14 : 10
+        let compactClusterPadTop: CGFloat = 44
+        let compactClusterPadBottom: CGFloat = 22
+        let compactHGap: CGFloat = targetWidth >= 340 ? 16 : 12
+        let compactVGap: CGFloat = rows.count >= 5 ? 32 : 40
+        let compactNodeHeight: CGFloat = 52
+
+        let maxTwoColNodeWidth = floor(
+            (targetWidth - compactOuterMargin * 2 - compactClusterPadX * 2 - compactHGap) / 2.0
+        )
+        let compactNodeWidth = min(148, max(108, maxTwoColNodeWidth))
 
         let maxCountInRow = min(2, max(1, rows.map(\.count).max() ?? 1))
         let contentWidth = CGFloat(maxCountInRow) * compactNodeWidth + CGFloat(max(0, maxCountInRow - 1)) * compactHGap
@@ -1060,7 +1062,7 @@ public enum TypeclassLayoutEngine {
             width: clusterWidth,
             height: clusterHeight
         )
-        let canvasSize = CGSize(
+        let baseCanvasSize = CGSize(
             width: clusterWidth + compactOuterMargin * 2,
             height: clusterHeight + compactOuterMargin * 2
         )
@@ -1079,8 +1081,8 @@ public enum TypeclassLayoutEngine {
                 let x = startX + CGFloat(colIdx) * (compactNodeWidth + compactHGap)
                 let rect = CGRect(x: x, y: y, width: compactNodeWidth, height: compactNodeHeight)
                 let norm = CGPoint(
-                    x: min(max(rect.midX / canvasSize.width, 0.05), 0.95),
-                    y: min(max(rect.midY / canvasSize.height, 0.05), 0.95)
+                    x: min(max(rect.midX / baseCanvasSize.width, 0.05), 0.95),
+                    y: min(max(rect.midY / baseCanvasSize.height, 0.05), 0.95)
                 )
                 let laid = PrecomputedTypeclassNode(
                     node: node,
@@ -1097,7 +1099,29 @@ public enum TypeclassLayoutEngine {
             edges: visibleEdges,
             nodesById: nodesById,
             allNodes: laidOutNodes,
-            compactCanvasBounds: CGRect(origin: .zero, size: canvasSize)
+            compactCanvasBounds: CGRect(origin: .zero, size: baseCanvasSize)
+        )
+
+        // Guarantee `canvasSize` strictly encloses cluster frame, every node card + selected halo/stroke/progress dot,
+        // and all routed edge geometry + label pills with comfortable outer breathing margin.
+        var visualMaxX = clusterRect.maxX
+        var visualMaxY = clusterRect.maxY
+        let nodeVisualPadding: CGFloat = 10
+        for item in laidOutNodes {
+            visualMaxX = max(visualMaxX, item.rect.maxX + nodeVisualPadding)
+            visualMaxY = max(visualMaxY, item.rect.maxY + nodeVisualPadding)
+        }
+        for edge in laidOutEdges {
+            visualMaxX = max(visualMaxX, edge.start.x + 6, edge.end.x + 6, edge.arrowTip.x + 6)
+            visualMaxY = max(visualMaxY, edge.start.y + 6, edge.end.y + 6, edge.arrowTip.y + 6)
+            if let labelCenter = edge.labelCenter {
+                visualMaxX = max(visualMaxX, labelCenter.x + 34)
+                visualMaxY = max(visualMaxY, labelCenter.y + 14)
+            }
+        }
+        let canvasSize = CGSize(
+            width: max(baseCanvasSize.width, ceil(visualMaxX + compactOuterMargin)),
+            height: max(baseCanvasSize.height, ceil(visualMaxY + compactOuterMargin))
         )
 
         return PrecomputedTypeclassLayout(

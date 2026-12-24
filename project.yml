@@ -102,6 +102,7 @@ targets:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
       - sdk: ActivityKit.framework
+      - sdk: AppIntents.framework
     info:
       path: HaskellLearningWidget/Info.plist
     settings:

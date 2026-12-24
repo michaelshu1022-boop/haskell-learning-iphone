@@ -1766,11 +1766,29 @@ private struct ReductionEquationalDetailPane: View {
 
 private enum ReductionVideoPosterCache {
     private final class CacheBox: @unchecked Sendable {
-        let cache: NSCache<NSString, UIImage> = {
+        let cache: NSCache<NSString, UIImage>
+        private var memoryWarningToken: NSObjectProtocol?
+
+        init() {
             let c = NSCache<NSString, UIImage>()
-            c.countLimit = 12
-            return c
-        }()
+            let phone = StudioDeviceProfile.isPhone
+            c.countLimit = phone ? 6 : 12
+            c.totalCostLimit = phone ? (12 * 1024 * 1024) : (32 * 1024 * 1024)
+            self.cache = c
+            self.memoryWarningToken = NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: nil
+            ) { [weak c] _ in
+                c?.removeAllObjects()
+            }
+        }
+
+        deinit {
+            if let memoryWarningToken {
+                NotificationCenter.default.removeObserver(memoryWarningToken)
+            }
+        }
     }
 
     private static let box = CacheBox()
@@ -1784,11 +1802,14 @@ private enum ReductionVideoPosterCache {
         if let existing = box.cache.object(forKey: key) {
             return existing
         }
+        let maxPosterSize = StudioDeviceProfile.isPhone
+            ? CGSize(width: 960, height: 540)
+            : CGSize(width: 1280, height: 720)
         let generated: UIImage? = await Task.detached(priority: .utility) {
             let asset = AVURLAsset(url: url)
             let generator = AVAssetImageGenerator(asset: asset)
             generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 1280, height: 720)
+            generator.maximumSize = maxPosterSize
             generator.requestedTimeToleranceBefore = CMTime(seconds: 0.25, preferredTimescale: 600)
             generator.requestedTimeToleranceAfter = CMTime(seconds: 0.25, preferredTimescale: 600)
 
@@ -1812,7 +1833,9 @@ private enum ReductionVideoPosterCache {
         }.value
 
         if let generated {
-            box.cache.setObject(generated, forKey: key)
+            let cost = generated.cgImage.map { $0.bytesPerRow * $0.height }
+                ?? Int(generated.size.width * generated.size.height * generated.scale * generated.scale * 4)
+            box.cache.setObject(generated, forKey: key, cost: max(cost, 1))
         }
         return generated
     }

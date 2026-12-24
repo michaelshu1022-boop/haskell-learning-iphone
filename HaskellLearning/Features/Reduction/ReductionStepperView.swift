@@ -423,7 +423,7 @@ public struct ReductionStepperView: View {
         VStack(spacing: 0) {
             ScrollViewReader { scrollProxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 12) {
                         compactStreamlinedHeader(variant: variant, isLandscape: false)
 
                         heroStageView(
@@ -457,11 +457,12 @@ public struct ReductionStepperView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, viewportHorizontalPadding)
-                    .padding(.top, 10)
-                    .padding(.bottom, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 34)
                     .id("reduction-detail-top")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .onChange(of: scenario.id) { _, _ in
                     var tx = Transaction()
                     tx.disablesAnimations = true
@@ -478,6 +479,8 @@ public struct ReductionStepperView: View {
                 hideContractumSpoiler: hideContractumSpoiler,
                 isLandscape: false
             )
+            .fixedSize(horizontal: false, vertical: true)
+            .zIndex(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -517,10 +520,11 @@ public struct ReductionStepperView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 6)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 18)
                 }
                 .frame(width: leftWidth, alignment: .topLeading)
                 .frame(maxHeight: .infinity, alignment: .top)
+                .clipped()
 
                 ScrollView(showsIndicators: true) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -562,10 +566,11 @@ public struct ReductionStepperView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 6)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 28)
                 }
                 .frame(width: rightWidth, alignment: .topLeading)
                 .frame(maxHeight: .infinity, alignment: .top)
+                .clipped()
             }
             .padding(.horizontal, viewportHorizontalPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -584,6 +589,8 @@ public struct ReductionStepperView: View {
                 hideContractumSpoiler: hideContractumSpoiler,
                 isLandscape: true
             )
+            .fixedSize(horizontal: false, vertical: true)
+            .zIndex(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -633,9 +640,10 @@ public struct ReductionStepperView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, viewportHorizontalPadding)
                 .padding(.top, 8)
-                .padding(.bottom, 16)
+                .padding(.bottom, 28)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
 
             compactSinglePrimaryDock(
                 variant: variant,
@@ -644,6 +652,8 @@ public struct ReductionStepperView: View {
                 hideContractumSpoiler: hideContractumSpoiler,
                 isLandscape: true
             )
+            .fixedSize(horizontal: false, vertical: true)
+            .zIndex(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -975,7 +985,6 @@ public struct ReductionStepperView: View {
                         )
                 )
                 .contentTransition(.numericText())
-                .animation(EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion), value: safeStepIndex)
                 .fixedSize()
                 .accessibilityLabel("当前第 \(safeStepIndex + 1) 步，共 \(totalSteps) 步")
         }
@@ -992,14 +1001,7 @@ public struct ReductionStepperView: View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 StudioHaptics.selection()
-                withAnimation(
-                    EditorialMotion.resolve(
-                        .spring(response: 0.28, dampingFraction: 0.84),
-                        reduceMotion: reduceMotion
-                    )
-                ) {
-                    isCompactDetailsExpanded.toggle()
-                }
+                isCompactDetailsExpanded.toggle()
             } label: {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: "text.book.closed")
@@ -1026,7 +1028,7 @@ public struct ReductionStepperView: View {
                     EditorialDisclosureChevron(isExpanded: isCompactDetailsExpanded, tint: palette.mutedInk)
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 11)
+                .padding(.vertical, 9)
                 .frame(minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
                 .contentShape(Rectangle())
             }
@@ -1101,7 +1103,7 @@ public struct ReductionStepperView: View {
             return "bolt.fill"
         }()
 
-        return VStack(alignment: .leading, spacing: isLandscape ? 4 : 6) {
+        return VStack(alignment: .leading, spacing: isLandscape ? 3 : 4) {
             ReductionProgressScrubber(
                 variantId: variant.id,
                 steps: steps,
@@ -1111,7 +1113,7 @@ public struct ReductionStepperView: View {
                 fontScale: fontScale,
                 reduceMotion: reduceMotion,
                 showStepCounter: false,
-                compactTrackHeight: isLandscape ? 16 : 24,
+                compactTrackHeight: isLandscape ? 16 : 20,
                 onJump: { idx in
                     jumpToStep(idx, fromScrub: false)
                 },
@@ -1220,8 +1222,7 @@ public struct ReductionStepperView: View {
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, viewportHorizontalPadding)
-        .padding(.vertical, isLandscape ? 6 : 8)
-        .padding(.bottom, isLandscape ? 0 : 2)
+        .padding(.vertical, isLandscape ? 5 : 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.elevatedSurface)
         .overlay(alignment: .top) {

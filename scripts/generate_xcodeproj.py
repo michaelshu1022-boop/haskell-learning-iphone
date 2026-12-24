@@ -196,10 +196,12 @@ class XcodeProjectBuilder:
         self.widgetkit_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::WidgetKit.framework")
         self.swiftui_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::SwiftUI.framework")
         self.activitykit_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::ActivityKit.framework")
+        self.appintents_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::AppIntents.framework")
         self.app_activitykit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{PROJECT_NAME}::ActivityKit.framework")
         self.widgetkit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::WidgetKit.framework")
         self.swiftui_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::SwiftUI.framework")
         self.widget_activitykit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::ActivityKit.framework")
+        self.widget_appintents_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::AppIntents.framework")
 
         # Shared StudySessionAttributes.swift compiled into Widget Extension
         self.widget_study_attrs_ref_uuid = self.uuids.get(
@@ -276,6 +278,7 @@ class XcodeProjectBuilder:
             ("WidgetKit.framework", self.widgetkit_fw_ref_uuid, self.widgetkit_fw_bf_uuid),
             ("SwiftUI.framework", self.swiftui_fw_ref_uuid, self.swiftui_fw_bf_uuid),
             ("ActivityKit.framework", self.activitykit_fw_ref_uuid, self.widget_activitykit_fw_bf_uuid),
+            ("AppIntents.framework", self.appintents_fw_ref_uuid, self.widget_appintents_fw_bf_uuid),
         ]:
             self.file_refs.append(
                 FileRefEntry(
@@ -325,6 +328,7 @@ class XcodeProjectBuilder:
                 (self.widgetkit_fw_ref_uuid, "WidgetKit.framework"),
                 (self.swiftui_fw_ref_uuid, "SwiftUI.framework"),
                 (self.activitykit_fw_ref_uuid, "ActivityKit.framework"),
+                (self.appintents_fw_ref_uuid, "AppIntents.framework"),
             ],
         )
         self.groups.append(frameworks_group)

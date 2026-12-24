@@ -40,6 +40,7 @@
 		A2E8A9C9220DE5463E3CF1C7 /* CubeComposerLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07BE351DB9447CE09C453278 /* CubeComposerLabView.swift */; };
 		A44D00D40C9EF4733CC149D1 /* EditorialComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0157F8690A0C671712407B43 /* EditorialComponents.swift */; };
 		A6EEC60C62FF11F5CAF6532C /* CurriculumRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0292A67D840DBEA8FE22F8A4 /* CurriculumRepository.swift */; };
+		A8815D4E52D900CF0AFC7EBF /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 03CD440FA82310789FF8D57F /* AppIntents.framework */; };
 		A9FD379D814E8C757513E68F /* TypeclassGPUGraphEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB1C559656013B2F181ED41 /* TypeclassGPUGraphEngine.swift */; };
 		AB6E066A42AC2AF14D8A307B /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0527A146495E614A75E0C755 /* WidgetKit.framework */; };
 		AE5E20C8211271F616AD9DEF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 79D37305239A646FA4F36396 /* Assets.xcassets */; };
@@ -96,6 +97,7 @@
 /* Begin PBXFileReference section */
 		0157F8690A0C671712407B43 /* EditorialComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorialComponents.swift; sourceTree = "<group>"; };
 		0292A67D840DBEA8FE22F8A4 /* CurriculumRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurriculumRepository.swift; sourceTree = "<group>"; };
+		03CD440FA82310789FF8D57F /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 		0527A146495E614A75E0C755 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		05F1D0ABF980DD22A18BD61B /* PatternsCheatsheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatternsCheatsheetView.swift; sourceTree = "<group>"; };
 		062E31A3B5F928033F40947C /* DailyLessonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLessonView.swift; sourceTree = "<group>"; };
@@ -174,6 +176,7 @@
 				AB6E066A42AC2AF14D8A307B /* WidgetKit.framework in Frameworks */,
 				774A2DFB0C4EF6E4ECDDA16D /* SwiftUI.framework in Frameworks */,
 				FB8DF456010CD14C9C2BEDEF /* ActivityKit.framework in Frameworks */,
+				A8815D4E52D900CF0AFC7EBF /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -342,6 +345,7 @@
 				0527A146495E614A75E0C755 /* WidgetKit.framework */,
 				E91A1EF5FAE8666A7E8423CE /* SwiftUI.framework */,
 				B42F975503C7EAB7A95A122B /* ActivityKit.framework */,
+				03CD440FA82310789FF8D57F /* AppIntents.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";

@@ -58,6 +58,31 @@ public struct StudySessionAttributes: Codable, Hashable, Sendable {
         public var deepLinkURL: URL? {
             URL(string: deepLinkURLString)
         }
+
+        public var isSessionCompleted: Bool {
+            switch sessionKind {
+            case .daily:
+                return isCompleted || (totalCount > 0 && completedCount >= totalCount)
+            case .review:
+                return isCompleted || remainingReviewCount <= 0
+            }
+        }
+
+        public var progressFraction: Double {
+            if isSessionCompleted {
+                return 1.0
+            }
+            let safeTotal = max(1, totalCount)
+            switch sessionKind {
+            case .daily:
+                let clamped = min(max(0, completedCount), safeTotal)
+                return Double(clamped) / Double(safeTotal)
+            case .review:
+                let derivedCompleted = max(completedCount, safeTotal - max(0, remainingReviewCount))
+                let clamped = min(max(0, derivedCompleted), safeTotal)
+                return Double(clamped) / Double(safeTotal)
+            }
+        }
     }
 
     public let sessionKind: StudySessionKind

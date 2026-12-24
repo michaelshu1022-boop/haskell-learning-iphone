@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import SwiftUI
+import UIKit
 
 // MARK: - Static Thread-Safe Bundle Cache
 
@@ -12,7 +13,15 @@ public final class LottieCache: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [String: LottieAnimationData] = [:]
 
-    private init() {}
+    private init() {
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.clear()
+        }
+    }
 
     /// Fast memory-only lookup (never touches disk).
     public func cachedAnimation(named name: String, in bundle: Bundle = .main) -> LottieAnimationData? {

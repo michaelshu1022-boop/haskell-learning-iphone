@@ -42,33 +42,6 @@ private struct ReviewFlashcardEntry: Identifiable, Hashable, Sendable {
     }
 }
 
-private struct ReviewCheckpointEntry: Identifiable, Hashable, Sendable {
-    let id: String
-    let chapterId: Int
-    let chapterNumber: String
-    let chapterTitle: String
-    let stageLabel: String
-    let quiz: QuizQuestion
-    let isUnmasteredMistake: Bool
-    let isUnsolved: Bool
-
-    init(
-        chapter: Chapter,
-        quiz: QuizQuestion,
-        isUnmasteredMistake: Bool,
-        isUnsolved: Bool
-    ) {
-        self.id = quiz.id
-        self.chapterId = chapter.id
-        self.chapterNumber = chapter.formattedNumber
-        self.chapterTitle = chapter.title
-        self.stageLabel = chapter.stageLabel
-        self.quiz = quiz
-        self.isUnmasteredMistake = isUnmasteredMistake
-        self.isUnsolved = isUnsolved
-    }
-}
-
 // MARK: - Daily Review View (Spaced Flashcards + Unmastered Checkpoints)
 
 public struct DailyReviewView: View {
@@ -101,7 +74,7 @@ public struct DailyReviewView: View {
     @State private var isFlashcardSessionFinished: Bool = false
 
     // Checkpoint retry session state
-    @State private var checkpointQueue: [ReviewCheckpointEntry] = []
+    @State private var checkpointQueue: [DailyReviewCheckpointEntry] = []
     @State private var checkpointIndex: Int = 0
     @State private var selectedOptionIndex: Int? = nil
     @State private var wrongAttemptedIndices: Set<Int> = []
@@ -153,7 +126,7 @@ public struct DailyReviewView: View {
         return flashcardQueue[flashcardIndex]
     }
 
-    private var currentCheckpointEntry: ReviewCheckpointEntry? {
+    private var currentCheckpointEntry: DailyReviewCheckpointEntry? {
         guard !isCheckpointSessionFinished, checkpointQueue.indices.contains(checkpointIndex) else {
             return nil
         }
@@ -253,7 +226,11 @@ public struct DailyReviewView: View {
             }
         }
         .onDisappear {
-            finalizeLiveActivityOnClose()
+            // Keep active Review Live Activity alive when user locks screen or moves app to background!
+            // Only finalize here if the session already reached 0 remaining items.
+            if didInitializeQueues, totalReviewCount > 0, remainingReviewCount == 0, !didFinishReviewLiveActivity {
+                finishReviewLiveActivity()
+            }
         }
     }
 
@@ -351,7 +328,10 @@ public struct DailyReviewView: View {
                 badge: { tabBadgeText(for: $0) },
                 accessibilityId: { "dailyReviewMode-\($0.rawValue)" }
             ) { nextTab in
-                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                guard activeTab != nextTab else { return }
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) {
                     activeTab = nextTab
                 }
             }
@@ -417,28 +397,27 @@ public struct DailyReviewView: View {
         let ratio = min(max(Double(flashcardIndex) / Double(total), 0.0), 1.0)
 
         return VStack(alignment: .leading, spacing: 6) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule(style: .continuous)
-                        .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
+            ZStack(alignment: .leading) {
+                Capsule(style: .continuous)
+                    .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
 
-                    Capsule(style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    DuolingoTactileIconKind.daily.faceColor,
-                                    DuolingoTactileIconKind.reduction.faceColor
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
+                Capsule(style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                DuolingoTactileIconKind.daily.faceColor,
+                                DuolingoTactileIconKind.reduction.faceColor
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
                         )
-                        .frame(width: max(proxy.size.width * ratio, flashcardIndex > 0 ? 12 : 0))
-                        .animation(
-                            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                            value: flashcardIndex
-                        )
-                }
+                    )
+                    .scaleEffect(x: flashcardIndex > 0 ? max(ratio, 0.04) : 0.0, y: 1.0, anchor: .leading)
+                    .opacity(flashcardIndex > 0 ? 1.0 : 0.0)
+                    .animation(
+                        EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                        value: flashcardIndex
+                    )
             }
             .frame(height: 6)
             .accessibilityHidden(true)
@@ -587,10 +566,6 @@ public struct DailyReviewView: View {
             palette: palette,
             cornerRadius: StudioRadius.lg,
             bevelColor: cardBevel
-        )
-        .animation(
-            EditorialMotion.resolve(EditorialMotion.cardFlip, reduceMotion: reduceMotion),
-            value: isCardFlipped
         )
     }
 
@@ -927,19 +902,18 @@ public struct DailyReviewView: View {
         let ratio = min(max(Double(checkpointIndex) / Double(total), 0.0), 1.0)
 
         return VStack(alignment: .leading, spacing: 6) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule(style: .continuous)
-                        .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
+            ZStack(alignment: .leading) {
+                Capsule(style: .continuous)
+                    .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
 
-                    Capsule(style: .continuous)
-                        .fill(DuolingoTactileIconKind.reduction.faceColor)
-                        .frame(width: max(proxy.size.width * ratio, checkpointIndex > 0 ? 12 : 0))
-                        .animation(
-                            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                            value: checkpointIndex
-                        )
-                }
+                Capsule(style: .continuous)
+                    .fill(DuolingoTactileIconKind.reduction.faceColor)
+                    .scaleEffect(x: checkpointIndex > 0 ? max(ratio, 0.04) : 0.0, y: 1.0, anchor: .leading)
+                    .opacity(checkpointIndex > 0 ? 1.0 : 0.0)
+                    .animation(
+                        EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                        value: checkpointIndex
+                    )
             }
             .frame(height: 6)
             .accessibilityHidden(true)
@@ -961,7 +935,7 @@ public struct DailyReviewView: View {
         }
     }
 
-    private func checkpointCard(entry: ReviewCheckpointEntry) -> some View {
+    private func checkpointCard(entry: DailyReviewCheckpointEntry) -> some View {
         let quiz = entry.quiz
         let trimmedCodeCheck = quiz.codeCheck?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let bevelColor: Color? = isCurrentCheckpointSolved
@@ -1090,7 +1064,7 @@ public struct DailyReviewView: View {
     }
 
     private func checkpointOptionRow(
-        entry: ReviewCheckpointEntry,
+        entry: DailyReviewCheckpointEntry,
         optionIndex: Int,
         optionText: String
     ) -> some View {
@@ -1190,7 +1164,7 @@ public struct DailyReviewView: View {
         .accessibilityIdentifier("dailyReviewCheckpointOption-\(optionIndex)")
     }
 
-    private func checkpointBottomFooter(entry: ReviewCheckpointEntry) -> some View {
+    private func checkpointBottomFooter(entry: DailyReviewCheckpointEntry) -> some View {
         let isLast = checkpointIndex + 1 >= checkpointQueue.count
         let ctaTitle = isLast ? "完成检查点巩固" : "下一题"
 
@@ -1243,10 +1217,12 @@ public struct DailyReviewView: View {
                 return !flashcardQueue.isEmpty && !isFlashcardSessionFinished
             }
         }()
-        let remainingDueCards = store.dueFlashcardCount(
-            in: repository.flashcards,
+        let remainingSnapshot = store.dailyReviewSnapshot(
+            chapters: repository.chapters,
+            flashcards: repository.flashcards,
             preferredChapterId: preferredChapterId
         )
+        let remainingDueCards = remainingSnapshot.totalDueFlashcardsInScope
 
         return VStack(spacing: 0) {
             ScrollView {
@@ -1355,7 +1331,9 @@ public struct DailyReviewView: View {
                     if hasOtherUnfinishedTab {
                         Button {
                             StudioHaptics.selection()
-                            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                            var instant = Transaction()
+                            instant.disablesAnimations = true
+                            withTransaction(instant) {
                                 activeTab = completedTab == .flashcards ? .checkpoints : .flashcards
                             }
                         } label: {
@@ -1392,13 +1370,30 @@ public struct DailyReviewView: View {
                     if completedTab == .flashcards && remainingDueCards > 0 {
                         Button {
                             StudioHaptics.selection()
-                            reloadFlashcardDeck()
+                            reloadFlashcardDeck(voluntaryBonus: false)
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "arrow.clockwise")
                                     .font(.caption.weight(.bold))
                                     .accessibilityHidden(true)
                                 Text("再练一轮到期闪卡（剩余 \(remainingDueCards) 张）")
+                                    .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
+                            }
+                            .foregroundStyle(palette.secondaryInk)
+                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else if completedTab == .flashcards && !repository.flashcards.isEmpty {
+                        Button {
+                            StudioHaptics.selection()
+                            reloadFlashcardDeck(voluntaryBonus: true)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "sparkles")
+                                    .font(.caption.weight(.bold))
+                                    .accessibilityHidden(true)
+                                Text("拓展巩固更多概念闪卡")
                                     .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
                             }
                             .foregroundStyle(palette.secondaryInk)
@@ -1481,29 +1476,30 @@ public struct DailyReviewView: View {
         guard force || !didInitializeQueues else { return }
         guard repository.isCoreLoaded else { return }
 
-        let dueCards = store.dueFlashcards(
-            from: repository.flashcards,
+        let snapshot = store.dailyReviewSnapshot(
+            chapters: repository.chapters,
+            flashcards: repository.flashcards,
             preferredChapterId: preferredChapterId,
             preferredCardId: normalizedPreferredCardId,
-            limit: 8
+            flashcardLimit: 8,
+            checkpointLimit: 8
         )
-        flashcardQueue = dueCards.map { ReviewFlashcardEntry(card: $0, isRequeuedPass: false) }
+        flashcardQueue = snapshot.dueFlashcards.map { ReviewFlashcardEntry(card: $0, isRequeuedPass: false) }
         flashcardIndex = 0
         isCardFlipped = false
         showPromptReferenceOnBack = false
-        isFlashcardSessionFinished = dueCards.isEmpty
+        isFlashcardSessionFinished = snapshot.dueFlashcards.isEmpty
 
-        let builtCheckpoints = buildCheckpointQueue(limit: 8)
-        checkpointQueue = builtCheckpoints
+        checkpointQueue = snapshot.dueCheckpoints
         checkpointIndex = 0
         resetCurrentCheckpointInteractionState()
-        isCheckpointSessionFinished = builtCheckpoints.isEmpty
+        isCheckpointSessionFinished = snapshot.dueCheckpoints.isEmpty
 
         if normalizedPreferredCardId != nil {
             activeTab = .flashcards
-        } else if !dueCards.isEmpty {
+        } else if !snapshot.dueFlashcards.isEmpty {
             activeTab = .flashcards
-        } else if !builtCheckpoints.isEmpty {
+        } else if !snapshot.dueCheckpoints.isEmpty {
             activeTab = .checkpoints
         } else {
             activeTab = .flashcards
@@ -1515,97 +1511,33 @@ public struct DailyReviewView: View {
         syncReviewLiveActivity()
     }
 
-    private func reloadFlashcardDeck() {
-        let dueCards = store.dueFlashcards(
-            from: repository.flashcards,
-            preferredChapterId: preferredChapterId,
-            preferredCardId: nil,
-            limit: 8
-        )
-        flashcardQueue = dueCards.map { ReviewFlashcardEntry(card: $0, isRequeuedPass: false) }
+    private func reloadFlashcardDeck(voluntaryBonus: Bool = false) {
+        let nextCards: [FlashcardItem]
+        if voluntaryBonus {
+            nextCards = store.voluntaryRefresherFlashcards(
+                from: repository.flashcards,
+                preferredChapterId: preferredChapterId,
+                limit: 8
+            )
+        } else {
+            nextCards = store.dailyReviewSnapshot(
+                chapters: repository.chapters,
+                flashcards: repository.flashcards,
+                preferredChapterId: preferredChapterId,
+                preferredCardId: nil,
+                flashcardLimit: 8,
+                checkpointLimit: 8
+            ).dueFlashcards
+        }
+        flashcardQueue = nextCards.map { ReviewFlashcardEntry(card: $0, isRequeuedPass: false) }
         flashcardIndex = 0
         isCardFlipped = false
         showPromptReferenceOnBack = false
         requeuedCardIds.removeAll()
-        isFlashcardSessionFinished = dueCards.isEmpty
+        isFlashcardSessionFinished = nextCards.isEmpty
         didFinishReviewLiveActivity = false
         didFinalizeLiveActivityOnClose = false
         syncReviewLiveActivity()
-    }
-
-    private func buildCheckpointQueue(limit: Int) -> [ReviewCheckpointEntry] {
-        guard !repository.chapters.isEmpty, limit > 0 else { return [] }
-
-        let focusChapterId = preferredChapterId ?? store.activeChapterId
-        let unmasteredIds = store.unmasteredCheckpointIds
-        let solvedIds = store.solvedCheckpointIds
-
-        var prioritizedChapters: Set<Int> = [focusChapterId, store.activeChapterId]
-        prioritizedChapters.formUnion(store.completedChapterIds)
-
-        var unmasteredEntries: [ReviewCheckpointEntry] = []
-        var unsolvedRelevantEntries: [ReviewCheckpointEntry] = []
-        var unsolvedOtherEntries: [ReviewCheckpointEntry] = []
-        var refresherEntries: [ReviewCheckpointEntry] = []
-
-        for chapter in repository.chapters {
-            for quiz in chapter.quizzes {
-                let isUnmastered = unmasteredIds.contains(quiz.id)
-                let isUnsolved = !solvedIds.contains(quiz.id)
-                let entry = ReviewCheckpointEntry(
-                    chapter: chapter,
-                    quiz: quiz,
-                    isUnmasteredMistake: isUnmastered,
-                    isUnsolved: isUnsolved
-                )
-
-                if isUnmastered {
-                    unmasteredEntries.append(entry)
-                } else if isUnsolved && prioritizedChapters.contains(chapter.id) {
-                    unsolvedRelevantEntries.append(entry)
-                } else if isUnsolved {
-                    unsolvedOtherEntries.append(entry)
-                } else if prioritizedChapters.contains(chapter.id) {
-                    refresherEntries.append(entry)
-                }
-            }
-        }
-
-        let sortByFocusThenChapter: (ReviewCheckpointEntry, ReviewCheckpointEntry) -> Bool = { lhs, rhs in
-            let lhsFocus = lhs.chapterId == focusChapterId
-            let rhsFocus = rhs.chapterId == focusChapterId
-            if lhsFocus != rhsFocus { return lhsFocus }
-            if lhs.chapterId != rhs.chapterId { return lhs.chapterId < rhs.chapterId }
-            return lhs.id < rhs.id
-        }
-
-        unmasteredEntries.sort(by: sortByFocusThenChapter)
-        unsolvedRelevantEntries.sort(by: sortByFocusThenChapter)
-        unsolvedOtherEntries.sort(by: sortByFocusThenChapter)
-        refresherEntries.sort(by: sortByFocusThenChapter)
-
-        var ordered: [ReviewCheckpointEntry] = []
-        ordered.reserveCapacity(limit)
-        var seenIds: Set<String> = []
-
-        func appendFrom(_ source: [ReviewCheckpointEntry]) {
-            for item in source where ordered.count < limit {
-                if seenIds.insert(item.id).inserted {
-                    ordered.append(item)
-                }
-            }
-        }
-
-        appendFrom(unmasteredEntries)
-        appendFrom(unsolvedRelevantEntries)
-        if ordered.count < min(limit, 5) {
-            appendFrom(unsolvedOtherEntries)
-        }
-        if ordered.isEmpty {
-            appendFrom(refresherEntries)
-        }
-
-        return ordered
     }
 
     private func previewNextIntervalDays(for cardId: String) -> Int {
@@ -1682,7 +1614,7 @@ public struct DailyReviewView: View {
         syncReviewLiveActivity()
     }
 
-    private func handleCheckpointSelection(_ optionIndex: Int, for entry: ReviewCheckpointEntry) {
+    private func handleCheckpointSelection(_ optionIndex: Int, for entry: DailyReviewCheckpointEntry) {
         guard !isCurrentCheckpointSolved else { return }
         let quiz = entry.quiz
         let isCorrect = optionIndex == quiz.correctIndex
@@ -1771,7 +1703,7 @@ public struct DailyReviewView: View {
         }
 
         if activeTab == .checkpoints, let entry = currentCheckpointEntry {
-            let targetEntry: ReviewCheckpointEntry
+            let targetEntry: DailyReviewCheckpointEntry
             if isCurrentCheckpointSolved && checkpointIndex + 1 < checkpointQueue.count {
                 targetEntry = checkpointQueue[checkpointIndex + 1]
             } else {
@@ -1793,7 +1725,7 @@ public struct DailyReviewView: View {
         }
 
         if let entry = currentCheckpointEntry {
-            let targetEntry: ReviewCheckpointEntry
+            let targetEntry: DailyReviewCheckpointEntry
             if isCurrentCheckpointSolved && checkpointIndex + 1 < checkpointQueue.count {
                 targetEntry = checkpointQueue[checkpointIndex + 1]
             } else {
@@ -1908,8 +1840,12 @@ public struct DailyReviewView: View {
         celebrationKind = kind
         celebrationTitle = title
         celebrationSubtitle = subtitle
-        celebrationPresented = false
-        Task { @MainActor in
+        if celebrationPresented {
+            celebrationPresented = false
+            Task { @MainActor in
+                celebrationPresented = true
+            }
+        } else {
             celebrationPresented = true
         }
     }

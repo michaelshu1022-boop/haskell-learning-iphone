@@ -1,3 +1,4 @@
+import Metal
 import QuartzCore
 import SwiftUI
 import UIKit
@@ -10,35 +11,68 @@ private enum TypeclassCameraGeometry {
 
     static func dockMetrics(
         for viewport: CGSize,
+        safeAreaInsets: UIEdgeInsets = .zero,
         isCompactCanvasMode: Bool = false
-    ) -> (topInset: CGFloat, bottomInset: CGFloat, sideInset: CGFloat) {
+    ) -> (topInset: CGFloat, bottomInset: CGFloat, leadingInset: CGFloat, trailingInset: CGFloat) {
         if isCompactCanvasMode {
-            // Compact cluster / spine canvas lives in a VStack with top switcher above
-            // and tactile dock below — never subtract a fake floating bottom overlay inset.
-            return (topInset: 10, bottomInset: 10, sideInset: 12)
+            // Compact cluster / spine canvas lives in a VStack between top switcher bar and
+            // bottom tactile dock. Subtract any active safe-area insets (Dynamic Island / Home
+            // Indicator) plus generous breathing padding so bottom rows (e.g. MonadFix) and
+            // landscape top rows (e.g. Functor / Eq) NEVER clip.
+            let safeTop = safeAreaInsets.top.isFinite ? max(0, safeAreaInsets.top) : 0
+            let safeBottom = safeAreaInsets.bottom.isFinite ? max(0, safeAreaInsets.bottom) : 0
+            let safeLeading = safeAreaInsets.left.isFinite ? max(0, safeAreaInsets.left) : 0
+            let safeTrailing = safeAreaInsets.right.isFinite ? max(0, safeAreaInsets.right) : 0
+            if viewport.height < 260 {
+                // Tight compact landscape (~170-260pt vertical canvas height)
+                return (
+                    topInset: safeTop + 10,
+                    bottomInset: safeBottom + 14,
+                    leadingInset: safeLeading + 12,
+                    trailingInset: safeTrailing + 12
+                )
+            } else {
+                // Compact portrait / narrow Split View
+                return (
+                    topInset: safeTop + 16,
+                    bottomInset: safeBottom + 24,
+                    leadingInset: safeLeading + 12,
+                    trailingInset: safeTrailing + 12
+                )
+            }
         }
         if viewport.height < 500 {
-            return (topInset: 10, bottomInset: 82, sideInset: 12)
+            return (topInset: 10, bottomInset: 82, leadingInset: 12, trailingInset: 12)
         } else if viewport.width >= 660 {
             // Regular iPad: clear top 5-cluster quick chip bar + bottom floating specimen/camera dock
-            return (topInset: 54, bottomInset: 108, sideInset: 12)
+            return (topInset: 54, bottomInset: 108, leadingInset: 12, trailingInset: 12)
         } else {
-            return (topInset: 52, bottomInset: 136, sideInset: 12)
+            return (topInset: 52, bottomInset: 136, leadingInset: 12, trailingInset: 12)
         }
     }
 
     static func usableCenter(
         for viewport: CGSize,
+        safeAreaInsets: UIEdgeInsets = .zero,
         isCompactCanvasMode: Bool = false
     ) -> CGPoint {
-        let m = dockMetrics(for: viewport, isCompactCanvasMode: isCompactCanvasMode)
-        let cy = m.topInset + max(100, viewport.height - m.topInset - m.bottomInset) * 0.5
-        return CGPoint(x: viewport.width * 0.5, y: cy)
+        let m = dockMetrics(
+            for: viewport,
+            safeAreaInsets: safeAreaInsets,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
+        let usableW = max(40, viewport.width - m.leadingInset - m.trailingInset)
+        let usableH = max(40, viewport.height - m.topInset - m.bottomInset)
+        return CGPoint(
+            x: m.leadingInset + usableW * 0.5,
+            y: m.topInset + usableH * 0.5
+        )
     }
 
     static func computeFitScale(
         for viewport: CGSize,
         canvasSize: CGSize,
+        safeAreaInsets: UIEdgeInsets = .zero,
         isCompactCanvasMode: Bool = false
     ) -> CGFloat {
         guard viewport.width.isFinite, viewport.height.isFinite,
@@ -47,13 +81,22 @@ private enum TypeclassCameraGeometry {
               canvasSize.width > 10, canvasSize.height > 10 else {
             return 0.78
         }
-        let metrics = dockMetrics(for: viewport, isCompactCanvasMode: isCompactCanvasMode)
-        let usableW = max(120, viewport.width - metrics.sideInset * 2)
-        let usableH = max(120, viewport.height - metrics.topInset - metrics.bottomInset)
+        let metrics = dockMetrics(
+            for: viewport,
+            safeAreaInsets: safeAreaInsets,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
+        let usableW = max(40, viewport.width - metrics.leadingInset - metrics.trailingInset)
+        let usableH = max(40, viewport.height - metrics.topInset - metrics.bottomInset)
         let sx = usableW / canvasSize.width
         let sy = usableH / canvasSize.height
         let candidate = min(sx, sy)
         guard candidate.isFinite else { return 0.78 }
+        if isCompactCanvasMode {
+            // Never clamp compact fit scale ABOVE the true fit scale (critical for tight iPhone landscape!)
+            let minFloor = min(minZoomLimit, max(0.12, candidate))
+            return min(max(candidate, minFloor), 1.08)
+        }
         return min(max(candidate, minZoomLimit), 1.24)
     }
 
@@ -61,9 +104,14 @@ private enum TypeclassCameraGeometry {
         for viewport: CGSize,
         canvasSize: CGSize,
         scale targetScale: CGFloat,
+        safeAreaInsets: UIEdgeInsets = .zero,
         isCompactCanvasMode: Bool = false
     ) -> CGSize {
-        let center = usableCenter(for: viewport, isCompactCanvasMode: isCompactCanvasMode)
+        let center = usableCenter(
+            for: viewport,
+            safeAreaInsets: safeAreaInsets,
+            isCompactCanvasMode: isCompactCanvasMode
+        )
         return CGSize(
             width: center.x - canvasSize.width * 0.5 * targetScale,
             height: center.y - canvasSize.height * 0.5 * targetScale
@@ -73,14 +121,25 @@ private enum TypeclassCameraGeometry {
     static func fitTransform(
         for viewport: CGSize,
         canvasSize: CGSize,
+        safeAreaInsets: UIEdgeInsets = .zero,
         isCompactCanvasMode: Bool = false
     ) -> (scale: CGFloat, offset: CGSize) {
         let s = computeFitScale(
             for: viewport,
             canvasSize: canvasSize,
+            safeAreaInsets: safeAreaInsets,
             isCompactCanvasMode: isCompactCanvasMode
         )
-        return (s, fitOffset(for: viewport, canvasSize: canvasSize, scale: s, isCompactCanvasMode: isCompactCanvasMode))
+        return (
+            s,
+            fitOffset(
+                for: viewport,
+                canvasSize: canvasSize,
+                scale: s,
+                safeAreaInsets: safeAreaInsets,
+                isCompactCanvasMode: isCompactCanvasMode
+            )
+        )
     }
 
     static func sanitizedSize(_ raw: CGSize) -> CGSize {
@@ -163,7 +222,7 @@ final class TypeclassCameraState {
 
     func updateZoomHUD(for targetScale: CGFloat) {
         guard targetScale.isFinite else { return }
-        let clamped = min(max(targetScale, 0.18), 3.0)
+        let clamped = min(max(targetScale, 0.12), 3.0)
         let pct = Int((clamped * 100).rounded())
         if hud.zoomPercent != pct {
             hud.zoomPercent = pct
@@ -374,6 +433,20 @@ private final class TypeclassDraftingTileCache: @unchecked Sendable {
         tiles(paletteKey: palette.cacheKey, inkColor: UIColor(palette.ink))
     }
 
+    func cachedTiles(for palette: EditorialPalette) -> DraftingGridTiles? {
+        let paletteKey = palette.cacheKey
+        lock.lock()
+        let hit = cacheByPaletteKey[paletteKey]
+        lock.unlock()
+        return hit
+    }
+
+    func evictAll() {
+        lock.lock()
+        cacheByPaletteKey.removeAll(keepingCapacity: false)
+        lock.unlock()
+    }
+
     func prewarmTiles(paletteKey: String, inkColor: UIColor) {
         _ = tiles(paletteKey: paletteKey, inkColor: inkColor)
     }
@@ -567,6 +640,21 @@ final class TypeclassCanvasRenderCache: @unchecked Sendable {
     private var prewarmedKeys: Set<String> = []
 
     private init() {}
+
+    func evictSelectionOverlays() {
+        lock.lock()
+        selectionCache.removeAll(keepingCapacity: false)
+        prewarmedKeys.removeAll(keepingCapacity: false)
+        lock.unlock()
+    }
+
+    func evictAll() {
+        lock.lock()
+        staticCache.removeAll(keepingCapacity: false)
+        selectionCache.removeAll(keepingCapacity: false)
+        prewarmedKeys.removeAll(keepingCapacity: false)
+        lock.unlock()
+    }
 
     func prewarm(
         layout: PrecomputedTypeclassLayout,
@@ -1518,25 +1606,100 @@ private final class TypeclassRenderedStaticBitmap: NSObject {
     }
 }
 
+/// Cross-file memory-hygiene facade for evicting compact iPhone Graph bitmaps & overlays when leaving the tab
+/// or responding to memory pressure (preserves iPad Regular cache headroom 100%).
+enum TypeclassGraphMemoryManager {
+    static func configureCompactBudget(_ isCompact: Bool) {
+        TypeclassWorldBitmapCache.shared.configureBudget(isCompact: isCompact)
+    }
+
+    static func evictCompactCaches() {
+        TypeclassWorldBitmapCache.shared.evictAll()
+        TypeclassCanvasRenderCache.shared.evictSelectionOverlays()
+    }
+}
+
 /// Thread-safe bounded `NSCache` + pure UIKit `UIGraphicsImageRenderer` (`NSAttributedString.draw` + `CGContext`)
 /// baking Layer 2 (static world graph) and Layer 3 (tightly-cropped selection overlay) into standard-sRGB 8-bit
 /// GPU-backed `CGImage`s. Strictly ZERO per-frame CPU drawing during 120Hz pan or pinch-zoom!
 private final class TypeclassWorldBitmapCache: @unchecked Sendable {
     static let shared = TypeclassWorldBitmapCache()
 
+    private let budgetLock = NSLock()
+    private var isCompactBudgetActive: Bool = false
+    private var memoryWarningObserver: NSObjectProtocol?
+
     private let staticCache: NSCache<NSString, TypeclassRenderedStaticBitmap> = {
         let c = NSCache<NSString, TypeclassRenderedStaticBitmap>()
-        c.totalCostLimit = 44 * 1024 * 1024 // ~44 MB cap (auto-evicts cleanly under memory pressure)
+        c.totalCostLimit = 44 * 1024 * 1024 // ~44 MB cap on Regular iPad (tightened to 12 MB on Compact iPhone)
+        c.countLimit = 8
         return c
     }()
 
     private let overlayCache: NSCache<NSString, TypeclassRenderedOverlayBitmap> = {
         let c = NSCache<NSString, TypeclassRenderedOverlayBitmap>()
-        c.totalCostLimit = 28 * 1024 * 1024 // ~28 MB cap (~10-16 tightly cropped selection overlays)
+        c.totalCostLimit = 28 * 1024 * 1024 // ~28 MB cap on Regular iPad (tightened to 8 MB on Compact iPhone)
+        c.countLimit = 16
         return c
     }()
 
-    private init() {}
+    private init() {
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: nil
+        ) { _ in
+            TypeclassWorldBitmapCache.shared.evictAll()
+            TypeclassCanvasRenderCache.shared.evictAll()
+            TypeclassDraftingTileCache.shared.evictAll()
+        }
+    }
+
+    deinit {
+        if let memoryWarningObserver {
+            NotificationCenter.default.removeObserver(memoryWarningObserver)
+        }
+    }
+
+    func configureBudget(isCompact: Bool) {
+        budgetLock.lock()
+        let changed = (isCompactBudgetActive != isCompact)
+        isCompactBudgetActive = isCompact
+        budgetLock.unlock()
+        guard changed else { return }
+
+        if isCompact {
+            staticCache.totalCostLimit = 12 * 1024 * 1024
+            staticCache.countLimit = 4
+            overlayCache.totalCostLimit = 8 * 1024 * 1024
+            overlayCache.countLimit = 6
+        } else {
+            staticCache.totalCostLimit = 44 * 1024 * 1024
+            staticCache.countLimit = 8
+            overlayCache.totalCostLimit = 28 * 1024 * 1024
+            overlayCache.countLimit = 16
+        }
+    }
+
+    func evictAll() {
+        staticCache.removeAllObjects()
+        overlayCache.removeAllObjects()
+    }
+
+    /// Caps raster scale and maximum pixel dimensions per axis so Compact iPhone bitmaps stay crisp
+    /// while cutting peak RSS/memory footprint dramatically vs. unconstrained 3.5× full-world textures.
+    static func cappedRasterScale(
+        requested: CGFloat,
+        canvasSize: CGSize,
+        isCompact: Bool
+    ) -> CGFloat {
+        let maxScale: CGFloat = isCompact ? 3.0 : 3.5
+        let maxPixelDim: CGFloat = isCompact ? 1600.0 : 4096.0
+        let safeRequested = requested.isFinite ? max(1.0, min(requested, maxScale)) : 2.0
+        let longestSide = max(canvasSize.width, canvasSize.height, 1.0)
+        let dimCap = max(1.0, maxPixelDim / longestSide)
+        return max(1.0, min(safeRequested, dimCap))
+    }
 
     func cachedStaticWorld(key: String) -> CGImage? {
         staticCache.object(forKey: key as NSString)?.cgImage
@@ -1579,11 +1742,13 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         hasSelection: Bool,
         showConceptualEdges: Bool,
         nodeProgressStates: [String: TypeclassNodeProgressState],
-        rasterScale: CGFloat
+        rasterScale: CGFloat,
+        isCompact: Bool = false
     ) -> CGImage? {
         if let hit = staticCache.object(forKey: key as NSString) {
             return hit.cgImage
         }
+        let safeScale = Self.cappedRasterScale(requested: rasterScale, canvasSize: canvasSize, isCompact: isCompact)
         guard let cg = Self.renderStaticWorld(
             canvasSize: canvasSize,
             staticGeometry: staticGeometry,
@@ -1591,7 +1756,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
             hasSelection: hasSelection,
             showConceptualEdges: showConceptualEdges,
             nodeProgressStates: nodeProgressStates,
-            rasterScale: rasterScale
+            rasterScale: safeScale
         ) else {
             return nil
         }
@@ -1610,11 +1775,13 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
         reduceMotion: Bool,
         nodeProgressStates: [String: TypeclassNodeProgressState],
         palette: TypeclassBitmapPaletteSnapshot,
-        rasterScale: CGFloat
+        rasterScale: CGFloat,
+        isCompact: Bool = false
     ) -> TypeclassRenderedOverlayBitmap? {
         if let hit = overlayCache.object(forKey: key as NSString) {
             return hit
         }
+        let safeScale = Self.cappedRasterScale(requested: rasterScale, canvasSize: canvasSize, isCompact: isCompact)
         guard let built = Self.renderSelectionOverlay(
             canvasSize: canvasSize,
             staticGeometry: staticGeometry,
@@ -1624,7 +1791,7 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
             reduceMotion: reduceMotion,
             nodeProgressStates: nodeProgressStates,
             palette: palette,
-            rasterScale: rasterScale
+            rasterScale: safeScale
         ) else {
             return nil
         }
@@ -2323,16 +2490,48 @@ private final class TypeclassWorldBitmapCache: @unchecked Sendable {
 ///    - Slice 2b: `TypeclassWorldBitmapCache.shared` Layer 2 static 28-node world bitmap for current theme
 ///    - Slice 2c: `TypeclassWorldBitmapCache.shared` Layer 3 initial selected node (`Monad`) overlay bitmap
 ///    - Slice 3: Swift runtime generic type metadata (`String(reflecting:)`) for Typeclass views
+/// Lightweight off-main-thread Metal device & default shader-library prewarmer.
+/// Eliminates / minimizes the cold `~0.70s` Metal / RenderBox pipeline initialization hitch on first
+/// Graph entry while remaining 100% safe on both iOS Simulator and physical devices (zero main-thread blocking).
+private final class TypeclassMetalPipelinePrewarmer: @unchecked Sendable {
+    static let shared = TypeclassMetalPipelinePrewarmer()
+
+    private let lock = NSLock()
+    private var didPrewarm: Bool = false
+
+    private init() {}
+
+    func prewarmIfNeeded() {
+        lock.lock()
+        if didPrewarm {
+            lock.unlock()
+            return
+        }
+        didPrewarm = true
+        lock.unlock()
+
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        _ = device.makeCommandQueue()
+        if let library = device.makeDefaultLibrary() {
+            _ = library.makeFunction(name: "studioPaperGrain")
+            _ = library.makeFunction(name: "architecturalField")
+        }
+    }
+}
+
 @MainActor
 final class TypeclassGPUGraphPrewarmer {
     static let shared = TypeclassGPUGraphPrewarmer()
 
     private static let initialIdleDelayNs: UInt64 = 2_800_000_000
     private static let sliceYieldDelayNs: UInt64 = 80_000_000
+    private static let compactWarmDelayNs: UInt64 = 180_000_000
 
     private var prewarmTask: Task<Void, Never>?
+    private var compactPrewarmTask: Task<Void, Never>?
     private var inFlightSignature: String?
     private var completedSignature: String?
+    private var lastCompactPrewarmSignature: String?
     private var didPrewarmRuntimeMetadata: Bool = false
 
     private init() {}
@@ -2340,7 +2539,101 @@ final class TypeclassGPUGraphPrewarmer {
     func cancel() {
         prewarmTask?.cancel()
         prewarmTask = nil
+        compactPrewarmTask?.cancel()
+        compactPrewarmTask = nil
         inFlightSignature = nil
+    }
+
+    /// Lightweight off-main-thread prewarm for iPhone Compact Graph entry (triggered while viewing Layer 1
+    /// 「今日地图」): warms Metal device/shader library, Layer 1 drafting dot tiles, and the target compact
+    /// cluster/spine layout + static bitmap at iPhone-capped scale so entering Layer 2 is instant & hitch-free.
+    func prewarmCompactForPhone(
+        store: AppStateStore,
+        repository: CurriculumRepository,
+        target: CompactGraphCanvasTarget,
+        stageWidth: CGFloat,
+        isHighContrast: Bool,
+        displayScale: CGFloat
+    ) {
+        let dataset = repository.typeclassGraph
+        guard !dataset.nodes.isEmpty else { return }
+
+        TypeclassWorldBitmapCache.shared.configureBudget(isCompact: true)
+
+        let concretePalette = EditorialPalette.forTheme(
+            store.readerAppearance.theme,
+            highContrast: isHighContrast
+        )
+        let fontScale = store.readerFontScale
+        let maxW = max(280, (stageWidth > 0 ? stageWidth : 390) - 24)
+        let mode: TypeclassCanvasPresentationMode = {
+            switch target {
+            case .spine:
+                return .compactSpine(maxCanvasWidth: maxW)
+            case .cluster(let clusterId):
+                return .compactCluster(clusterId: clusterId, maxCanvasWidth: maxW)
+            }
+        }()
+        let baseScale = (displayScale.isFinite && displayScale >= 1.0) ? min(max(displayScale, 2.0), 2.25) : 2.0
+        let scaleTag = Int((baseScale * 100).rounded())
+        let signature = "\(mode.cacheKey)|\(concretePalette.cacheKey)|\(fontScale.rawValue)|s:\(scaleTag)"
+        guard lastCompactPrewarmSignature != signature else { return }
+
+        compactPrewarmTask?.cancel()
+        let paletteSnapshot = TypeclassBitmapPaletteSnapshot(concretePalette: concretePalette)
+        let tilePaletteKey = concretePalette.cacheKey
+        let tileInkColor = UIColor(concretePalette.ink)
+        let progressSnapshot = TypeclassProgressResolver.resolve(
+            dataset: dataset,
+            store: store,
+            repository: repository
+        )
+        let progressStates = progressSnapshot.states
+        let progressSig = progressSnapshot.signature
+        let hasSelection = (store.selectedTypeclassId != nil)
+
+        compactPrewarmTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: Self.compactWarmDelayNs)
+            guard !Task.isCancelled, let self else { return }
+
+            await Task.detached(priority: .utility) {
+                TypeclassMetalPipelinePrewarmer.shared.prewarmIfNeeded()
+                TypeclassDraftingTileCache.shared.prewarmTiles(
+                    paletteKey: tilePaletteKey,
+                    inkColor: tileInkColor
+                )
+                let layout = TypeclassLayoutCache.shared.layout(for: dataset, mode: mode)
+                guard !Task.isCancelled, !layout.nodes.isEmpty else { return }
+                let geom = TypeclassCanvasRenderCache.shared.staticGeometry(
+                    for: layout,
+                    fontScale: fontScale
+                )
+                let staticGeomKey = "\(layout.layoutKey)|\(fontScale.rawValue)"
+                let sKey = TypeclassWorldBitmapCache.staticKey(
+                    staticGeometryKey: staticGeomKey,
+                    paletteKey: paletteSnapshot.cacheKey,
+                    hasSelection: hasSelection,
+                    showConceptualEdges: true,
+                    progressSignature: progressSig,
+                    rasterScale: baseScale
+                )
+                _ = TypeclassWorldBitmapCache.shared.staticWorldImage(
+                    key: sKey,
+                    canvasSize: layout.canvasSize,
+                    staticGeometry: geom,
+                    palette: paletteSnapshot,
+                    hasSelection: hasSelection,
+                    showConceptualEdges: true,
+                    nodeProgressStates: progressStates,
+                    rasterScale: baseScale,
+                    isCompact: true
+                )
+            }.value
+
+            guard !Task.isCancelled else { return }
+            self.lastCompactPrewarmSignature = signature
+            self.compactPrewarmTask = nil
+        }
     }
 
     func scheduleIfEligible(
@@ -2429,9 +2722,10 @@ final class TypeclassGPUGraphPrewarmer {
             let tilePaletteKey = concretePalette.cacheKey
             let tileInkColor = UIColor(concretePalette.ink)
 
-            // Slice 1: Warm "ALL" 28-node DAG layout off-main-thread
+            // Slice 1: Warm Metal library + "ALL" 28-node DAG layout off-main-thread
             let allLayout = await Task.detached(priority: .utility) {
-                TypeclassLayoutCache.shared.layout(for: dataset, clusterFilter: "ALL")
+                TypeclassMetalPipelinePrewarmer.shared.prewarmIfNeeded()
+                return TypeclassLayoutCache.shared.layout(for: dataset, clusterFilter: "ALL")
             }.value
             guard isStillIdle(), !allLayout.nodes.isEmpty else {
                 finishInFlight()
@@ -2664,8 +2958,9 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
     private var isProgrammaticCameraUpdate: Bool = false
     private var lastStaticRenderKey: String = ""
     private var lastOverlayRenderKey: String = ""
-    private var currentRasterTier: Int = 1 // 1 = base displayScale (~2.0), 2 = high-zoom (~3.5)
+    private var currentRasterTier: Int = 1 // 1 = base displayScale (~2.0), 2 = high-zoom (~3.0-3.5)
     private var asyncRasterTask: Task<Void, Never>?
+    private var asyncTileTask: Task<Void, Never>?
     private var inFlightBakeKey: String = ""
     #if DEBUG
     private var pendingDebugSweepWaitTask: Task<Void, Never>?
@@ -2697,6 +2992,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
     deinit {
         asyncRasterTask?.cancel()
+        asyncTileTask?.cancel()
         #if DEBUG
         pendingDebugSweepWaitTask?.cancel()
         #endif
@@ -2830,8 +3126,15 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         self.onTapNode = onTapNode
         self.resolvedPalette = computeConcretePalette()
 
+        TypeclassWorldBitmapCache.shared.configureBudget(isCompact: isCompactCanvasMode)
+
         camera.layout = layout
         camera.attach(hostView: self)
+
+        if isCompactCanvasMode && (!isTypeclassModeActive || !isGraphActive) {
+            releaseCompactLayerBackingTextures()
+            return
+        }
 
         if layoutChanged {
             reconfigureWorldContainer(for: layout.canvasSize)
@@ -2856,6 +3159,49 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         syncDraftingGridTilesIfNeeded()
         syncBakedGraphLayersIfNeeded(rasterScale: activeRasterScale(forTier: currentRasterTier))
         syncDraftingGridTransform()
+    }
+
+    private func releaseCompactLayerBackingTextures() {
+        cancelCameraAnimation()
+        asyncRasterTask?.cancel()
+        asyncRasterTask = nil
+        inFlightBakeKey = ""
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        staticWorldLayer.contents = nil
+        selectionOverlayLayer.contents = nil
+        selectionOverlayLayer.isHidden = true
+        CATransaction.commit()
+        lastStaticRenderKey = ""
+        lastOverlayRenderKey = ""
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            cancelCameraAnimation()
+            asyncRasterTask?.cancel()
+            asyncRasterTask = nil
+            asyncTileTask?.cancel()
+            asyncTileTask = nil
+            inFlightBakeKey = ""
+            if isCompactCanvasMode {
+                releaseCompactLayerBackingTextures()
+            }
+        } else if !layout.nodes.isEmpty && isGraphActive && isTypeclassModeActive {
+            syncDraftingGridTilesIfNeeded()
+            syncBakedGraphLayersIfNeeded(rasterScale: activeRasterScale(forTier: currentRasterTier))
+            syncDraftingGridTransform()
+        }
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        guard isCompactCanvasMode, bounds.width > 40, bounds.height > 40 else { return }
+        updateScrollViewMetrics(for: bounds.size)
+        if !userHasManuallyTransformed {
+            applyInitialCamera(for: bounds.size, animated: false)
+        }
     }
 
     func applyLayoutChange(
@@ -2895,6 +3241,10 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         }
     }
 
+    private var currentSafeAreaInsets: UIEdgeInsets {
+        isCompactCanvasMode ? safeAreaInsets : .zero
+    }
+
     private func baseDisplayScale() -> CGFloat {
         let s = traitCollection.displayScale
         return (s.isFinite && s >= 1.0) ? max(s, 2.0) : 2.0
@@ -2902,6 +3252,11 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
     private func activeRasterScale(forTier tier: Int) -> CGFloat {
         let base = baseDisplayScale()
+        if isCompactCanvasMode {
+            // Cap iPhone Retina backing scale cleanly (<= 2.25x base / <= 3.0x zoomed) to save ~44% RAM
+            // while keeping crisp vector typography on Compact clusters.
+            return tier >= 2 ? min(base, 3.0) : min(base, 2.25)
+        }
         if tier >= 2 {
             return min(base * 1.75, 3.5)
         }
@@ -2951,14 +3306,19 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         }
         let wasEmpty = previousSize.width <= 40 || previousSize.height <= 40
         let sizeDelta = abs(newSize.width - previousSize.width) + abs(newSize.height - previousSize.height)
+        let orientationFlipped = !wasEmpty && ((previousSize.width > previousSize.height) != (newSize.width > newSize.height))
         lastBoundsSize = newSize
 
         updateScrollViewMetrics(for: newSize)
 
         if wasEmpty || !hasFittedInitial {
             applyInitialCamera(for: newSize, animated: false)
-        } else if !userHasManuallyTransformed && sizeDelta > 20 {
-            applyInitialCamera(for: newSize, animated: isGraphActive && isTypeclassModeActive)
+        } else if isCompactCanvasMode && orientationFlipped {
+            // Rotation between Portrait <-> Landscape always re-fits cleanly inside the new unobscured rect.
+            userHasManuallyTransformed = false
+            applyInitialCamera(for: newSize, animated: false)
+        } else if !userHasManuallyTransformed && sizeDelta > (isCompactCanvasMode ? 2 : 20) {
+            applyInitialCamera(for: newSize, animated: isGraphActive && isTypeclassModeActive && !isCompactCanvasMode)
         } else if previousSize.width > 40 && previousSize.height > 40 {
             // Preserve the world point at viewport center across Split View / Sidebar resizes
             let s = max(scrollView.zoomScale, 0.001)
@@ -2982,17 +3342,26 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         let fit = TypeclassCameraGeometry.computeFitScale(
             for: size,
             canvasSize: layout.canvasSize,
+            safeAreaInsets: currentSafeAreaInsets,
             isCompactCanvasMode: isCompactCanvasMode
         )
+        if isCompactCanvasMode {
+            // Never clamp minimumZoomScale above true fit scale on tight iPhone landscape viewports!
+            return min(0.25, max(0.12, fit * 0.85))
+        }
         return min(TypeclassCameraGeometry.minZoomLimit, max(0.18, fit * 0.85))
     }
 
     private func updateScrollViewMetrics(for viewport: CGSize) {
         let compactMode = isCompactCanvasMode
-        let m = TypeclassCameraGeometry.dockMetrics(for: viewport, isCompactCanvasMode: compactMode)
+        let m = TypeclassCameraGeometry.dockMetrics(
+            for: viewport,
+            safeAreaInsets: currentSafeAreaInsets,
+            isCompactCanvasMode: compactMode
+        )
         let minVisibleX = min(max(120, viewport.width * 0.28), 240)
-        let minVisibleTop = max(90, m.topInset + 64)
-        let minVisibleBottom = max(90, m.bottomInset + 54)
+        let minVisibleTop = max(compactMode ? 48 : 90, m.topInset + (compactMode ? 28 : 64))
+        let minVisibleBottom = max(compactMode ? 48 : 90, m.bottomInset + (compactMode ? 28 : 54))
 
         let insetX = max(viewport.width - minVisibleX, 60)
         let insetTop = max(viewport.height - minVisibleBottom, 60)
@@ -3012,18 +3381,27 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
     private func clampedContentOffset(_ proposed: CGPoint, scale targetScale: CGFloat, viewport size: CGSize) -> CGPoint {
         guard size.width > 40, size.height > 40 else { return proposed }
         let compactMode = isCompactCanvasMode
+        let safeInsets = currentSafeAreaInsets
         let scaledW = layout.canvasSize.width * targetScale
         let scaledH = layout.canvasSize.height * targetScale
-        let m = TypeclassCameraGeometry.dockMetrics(for: size, isCompactCanvasMode: compactMode)
+        let m = TypeclassCameraGeometry.dockMetrics(
+            for: size,
+            safeAreaInsets: safeInsets,
+            isCompactCanvasMode: compactMode
+        )
 
         let minVisibleX = min(max(120, size.width * 0.28), 240)
-        let minVisibleTop = max(90, m.topInset + 64)
-        let minVisibleBottom = max(90, m.bottomInset + 54)
+        let minVisibleTop = max(compactMode ? 48 : 90, m.topInset + (compactMode ? 28 : 64))
+        let minVisibleBottom = max(compactMode ? 48 : 90, m.bottomInset + (compactMode ? 28 : 54))
 
         var minOffX = minVisibleX - size.width
         var maxOffX = scaledW - minVisibleX
         if minOffX > maxOffX {
-            let centerOffX = (scaledW - size.width) * 0.5
+            let centerOffX = scaledW * 0.5 - TypeclassCameraGeometry.usableCenter(
+                for: size,
+                safeAreaInsets: safeInsets,
+                isCompactCanvasMode: compactMode
+            ).x
             minOffX = centerOffX
             maxOffX = centerOffX
         }
@@ -3033,6 +3411,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         if minOffY > maxOffY {
             let centerOffY = scaledH * 0.5 - TypeclassCameraGeometry.usableCenter(
                 for: size,
+                safeAreaInsets: safeInsets,
                 isCompactCanvasMode: compactMode
             ).y
             minOffY = centerOffY
@@ -3050,14 +3429,33 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
     private func syncDraftingGridTilesIfNeeded() {
         let key = resolvedPalette.cacheKey
         guard key != lastGridPaletteKey else { return }
-        lastGridPaletteKey = key
 
-        let tiles = TypeclassDraftingTileCache.shared.tiles(for: resolvedPalette)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        minorTileLayer.contents = tiles.minorTileCG
-        majorTileLayer.contents = tiles.majorTileCG
-        CATransaction.commit()
+        if let cached = TypeclassDraftingTileCache.shared.cachedTiles(for: resolvedPalette) {
+            lastGridPaletteKey = key
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            minorTileLayer.contents = cached.minorTileCG
+            majorTileLayer.contents = cached.majorTileCG
+            CATransaction.commit()
+            return
+        }
+
+        // Cold tile miss: render strictly off-main-thread so first Graph entry has 0ms main-thread stall.
+        let inkColor = UIColor(resolvedPalette.ink)
+        asyncTileTask?.cancel()
+        asyncTileTask = Task { [weak self] in
+            let built = await Task.detached(priority: .userInitiated) {
+                TypeclassDraftingTileCache.shared.tiles(paletteKey: key, inkColor: inkColor)
+            }.value
+            guard !Task.isCancelled, let self, self.resolvedPalette.cacheKey == key else { return }
+            self.lastGridPaletteKey = key
+            self.asyncTileTask = nil
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            self.minorTileLayer.contents = built.minorTileCG
+            self.majorTileLayer.contents = built.majorTileCG
+            CATransaction.commit()
+        }
     }
 
     private func syncDraftingGridTransform() {
@@ -3187,6 +3585,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
         let bakeStaticNeeded = !staticSatisfied
         let bakeOverlayNeeded = !overlaySatisfied
+        let compactMode = isCompactCanvasMode
         asyncRasterTask?.cancel()
         inFlightBakeKey = targetBakeKey
         asyncRasterTask = Task { [weak self] in
@@ -3204,7 +3603,8 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
                         hasSelection: hasSelection,
                         showConceptualEdges: currentShowConceptual,
                         nodeProgressStates: currentProgressStates,
-                        rasterScale: rasterScale
+                        rasterScale: rasterScale,
+                        isCompact: compactMode
                     )
                     : nil
                 let overlayImg: TypeclassRenderedOverlayBitmap?
@@ -3228,7 +3628,8 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
                         reduceMotion: currentReduceMotion,
                         nodeProgressStates: currentProgressStates,
                         palette: snapshot,
-                        rasterScale: rasterScale
+                        rasterScale: rasterScale,
+                        isCompact: compactMode
                     )
                 } else {
                     overlayImg = nil
@@ -3333,7 +3734,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
     private func notifyZoomHUD(for targetScale: CGFloat, immediate: Bool = false) {
         guard targetScale.isFinite else { return }
-        let clamped = min(max(targetScale, 0.18), 3.0)
+        let clamped = min(max(targetScale, 0.12), 3.0)
         let pct = Int((clamped * 100).rounded())
         guard pct != lastHUDNotifiedPercent else { return }
         let now = CACurrentMediaTime()
@@ -3457,85 +3858,36 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
 
     func fitToScreen(animated: Bool) {
         guard bounds.width > 40, bounds.height > 40 else { return }
-        // On compact portrait (< 600pt), explicit `全景` overrides the initial readable node zoom
-        // so minor layout settles keep the user's requested panorama view.
-        userHasManuallyTransformed = (bounds.width < 600)
+        // Reset manual transform flag so subsequent minor dock height settles or orientation
+        // changes preserve the full-fit panorama instead of drifting into edge clipping.
+        userHasManuallyTransformed = false
         fitToViewport(bounds.size, animated: animated)
     }
 
-    /// Smart Initial Camera:
-    /// - For Compact cluster / spine layouts (`layout.layoutKey.hasPrefix("compact::")`), whose width
-    ///   is already sized `<= viewport - 24pt`, fits the entire cluster/spine cleanly (`~0.95–1.0x`) so
-    ///   every node (`Applicative`, `Alternative`, `Monad`, `Ord`, `Contravariant`) is 100% readable on
-    ///   first paint with zero horizontal clipping. If a tall spine on a short viewport would shrink
-    ///   below 0.78× vertically, preserves full horizontal width fit and scrolls vertically to the selected node.
+    /// True Full-Fit Initial Camera:
+    /// - For Compact cluster / spine layouts (`layout.layoutKey.hasPrefix("compact::")`), ALWAYS fits the
+    ///   entire cluster/spine cleanly inside the unobscured safe-area viewport (both Portrait & Landscape)
+    ///   so bottom rows (`MonadFix`) and landscape top rows (`Functor`, `Eq`) are NEVER clipped!
     /// - On Regular iPad (`>= 600pt`), fits the full 28-node 5-cluster spatial DAG inside the usable viewport.
     private func applyInitialCamera(for size: CGSize, animated: Bool) {
-        if isCompactCanvasMode {
-            updateScrollViewMetrics(for: size)
-            let fullFit = TypeclassCameraGeometry.computeFitScale(
-                for: size,
-                canvasSize: layout.canvasSize,
-                isCompactCanvasMode: true
-            )
-            let metrics = TypeclassCameraGeometry.dockMetrics(for: size, isCompactCanvasMode: true)
-            let usableW = max(120, size.width - metrics.sideInset * 2)
-            let widthFit = min(
-                max(usableW / max(layout.canvasSize.width, 1), TypeclassCameraGeometry.minZoomLimit),
-                1.08
-            )
-            let center = TypeclassCameraGeometry.usableCenter(for: size, isCompactCanvasMode: true)
-
-            let targetScale: CGFloat
-            let targetOffset: CGPoint
-            if fullFit >= 0.78 || widthFit <= fullFit + 0.02 {
-                // Entire cluster / spine fits cleanly with readable typography (zero clipping on all 4 edges)
-                targetScale = fullFit
-                targetOffset = CGPoint(
-                    x: layout.canvasSize.width * 0.5 * targetScale - center.x,
-                    y: layout.canvasSize.height * 0.5 * targetScale - center.y
-                )
-            } else {
-                // Tall spine on a short viewport (e.g. compact landscape): fit 100% horizontally (zero left/right clipping)
-                // and scroll vertically so the selected node (or top of spine) is comfortably inside the fold.
-                targetScale = min(max(min(widthFit, 0.96), scrollView.minimumZoomScale), scrollView.maximumZoomScale)
-                let centerX = layout.canvasSize.width * 0.5 * targetScale - center.x
-                let desiredY: CGFloat
-                if let selectedId = selectedNodeId, let targetNode = layout.nodesById[selectedId] {
-                    desiredY = targetNode.center.y * targetScale - center.y
-                } else {
-                    desiredY = -metrics.topInset
-                }
-                let scaledH = layout.canvasSize.height * targetScale
-                let minY = -metrics.topInset
-                let maxY = max(minY, scaledH - (size.height - metrics.bottomInset))
-                let clampedY = min(max(desiredY, minY), maxY)
-                targetOffset = CGPoint(x: centerX, y: clampedY)
-            }
-
-            hasFittedInitial = true
-            if animated && !reduceMotion {
-                startCameraGlide(toScale: targetScale, toOffset: targetOffset, duration: 0.34)
-            } else {
-                cancelCameraAnimation()
-                applyCameraImmediately(scale: targetScale, contentOffset: targetOffset)
-                scheduleZoomAdaptiveRasterCheck(for: targetScale)
-            }
-            return
-        }
-
         fitToViewport(size, animated: animated)
     }
 
     private func fitToViewport(_ size: CGSize, animated: Bool) {
         let compactMode = isCompactCanvasMode
+        let safeInsets = currentSafeAreaInsets
         updateScrollViewMetrics(for: size)
         let s = TypeclassCameraGeometry.computeFitScale(
             for: size,
             canvasSize: layout.canvasSize,
+            safeAreaInsets: safeInsets,
             isCompactCanvasMode: compactMode
         )
-        let center = TypeclassCameraGeometry.usableCenter(for: size, isCompactCanvasMode: compactMode)
+        let center = TypeclassCameraGeometry.usableCenter(
+            for: size,
+            safeAreaInsets: safeInsets,
+            isCompactCanvasMode: compactMode
+        )
         let targetOffset = CGPoint(
             x: layout.canvasSize.width * 0.5 * s - center.x,
             y: layout.canvasSize.height * 0.5 * s - center.y
@@ -3561,6 +3913,7 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         let nextScale = min(max(oldScale + delta, minZ), TypeclassCameraGeometry.maxZoomLimit)
         let anchor = TypeclassCameraGeometry.usableCenter(
             for: viewport,
+            safeAreaInsets: currentSafeAreaInsets,
             isCompactCanvasMode: isCompactCanvasMode
         )
 
@@ -3589,11 +3942,13 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
         }
 
         let compactMode = isCompactCanvasMode
+        let safeInsets = currentSafeAreaInsets
         let currentScale = max(scrollView.zoomScale, 0.001)
         let currentOffset = scrollView.contentOffset
         let fitScale = TypeclassCameraGeometry.computeFitScale(
             for: viewport,
             canvasSize: layout.canvasSize,
+            safeAreaInsets: safeInsets,
             isCompactCanvasMode: compactMode
         )
 
@@ -3618,10 +3973,15 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
             isCompactCanvasMode: compactMode
         )
 
-        let destX = viewport.width * 0.5
+        let usableCenterPt = TypeclassCameraGeometry.usableCenter(
+            for: viewport,
+            safeAreaInsets: safeInsets,
+            isCompactCanvasMode: compactMode
+        )
+        let destX = usableCenterPt.x
         let destY: CGFloat = isDetailSheetOpen
             ? viewport.height * 0.22
-            : TypeclassCameraGeometry.usableCenter(for: viewport, isCompactCanvasMode: compactMode).y
+            : usableCenterPt.y
 
         let rawTarget = CGPoint(
             x: target.center.x * focusScale - destX,
@@ -3645,13 +4005,14 @@ final class TypeclassGPUGraphHostView: UIView, UIScrollViewDelegate {
     ) -> CGRect {
         let m = TypeclassCameraGeometry.dockMetrics(
             for: viewport,
+            safeAreaInsets: currentSafeAreaInsets,
             isCompactCanvasMode: isCompactCanvasMode
         )
         return CGRect(
-            x: m.sideInset + extraHorizontalInset,
+            x: m.leadingInset + extraHorizontalInset,
             y: m.topInset + extraTopInset,
-            width: max(80, viewport.width - (m.sideInset + extraHorizontalInset) * 2),
-            height: max(80, viewport.height - m.topInset - m.bottomInset - extraBottomInset)
+            width: max(40, viewport.width - m.leadingInset - m.trailingInset - extraHorizontalInset * 2),
+            height: max(40, viewport.height - m.topInset - m.bottomInset - extraTopInset - extraBottomInset)
         )
     }
 

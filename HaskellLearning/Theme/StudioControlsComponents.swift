@@ -331,7 +331,8 @@ public struct StudioLiquidSegmentedControl<Option: Hashable & Identifiable>: Vie
     }
 
     private func liquidThumbBackground(thumbAnimKey: ThumbAnimKey) -> some View {
-        GeometryReader { proxy in
+        _ = thumbAnimKey
+        return GeometryReader { proxy in
             let trackWidth = proxy.size.width
             let restingRect = resolvedRect(for: visualSelection, trackWidth: trackWidth)
             let thumbCenterX = isScrubbing ? dragCenterX : restingRect.midX
@@ -353,14 +354,6 @@ public struct StudioLiquidSegmentedControl<Option: Hashable & Identifiable>: Vie
                     reduceMotion: reduceMotion
                 )
                 .frame(maxHeight: .infinity, alignment: .center)
-                .transaction(value: thumbAnimKey) { tx in
-                    if reduceMotion {
-                        tx.animation = nil
-                    } else {
-                        tx.disablesAnimations = false
-                        tx.animation = isScrubbing ? Self.scrubSpring : Self.liquidSpring
-                    }
-                }
             }
         }
     }
@@ -447,13 +440,8 @@ public struct StudioLiquidSegmentedControl<Option: Hashable & Identifiable>: Vie
                     .font(EditorialFonts.monoBadge.monospacedDigit())
                     .foregroundStyle(isHighlighted ? palette.accent : palette.mutedInk)
                     .contentTransition(.numericText())
-                    .animation(
-                        EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
-                        value: badgeText
-                    )
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isHighlighted)
         .padding(.horizontal, segmentHorizontalPadding)
         .frame(
             maxWidth: style == .fullWidth ? .infinity : nil,
@@ -891,14 +879,6 @@ public struct StudioLiquidFilterChipBar<Item: Hashable & Identifiable>: View {
                             isDark: palette.isDark,
                             reduceMotion: reduceMotion
                         )
-                        .transaction(value: visualSelection) { tx in
-                            if reduceMotion {
-                                tx.animation = nil
-                            } else {
-                                tx.disablesAnimations = false
-                                tx.animation = Self.chipSpring
-                            }
-                        }
                     }
 
                     // Layer 3: Foreground interactive chips.
@@ -1151,9 +1131,7 @@ public struct StudioAppearanceButton: View {
                 if willPresent {
                     dismissStudioKeyboard()
                 }
-                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                    store.isAppearancePopoverPresented = willPresent
-                }
+                store.isAppearancePopoverPresented = willPresent
             } else {
                 if !isLocalPopoverPresented {
                     dismissStudioKeyboard()
@@ -1367,9 +1345,7 @@ public struct StudioAppearancePopover: View {
         if let onDismiss {
             onDismiss()
         } else if usesCardChrome {
-            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                store.isAppearancePopoverPresented = false
-            }
+            store.isAppearancePopoverPresented = false
         } else {
             dismiss()
         }
@@ -1558,14 +1534,10 @@ public struct StudioAppearancePopover: View {
                 isDark: palette.isDark,
                 isHighContrast: palette.isHighContrast
             )
-            .transaction(value: currentFontScale) { tx in
-                if reduceMotion {
-                    tx.animation = nil
-                } else {
-                    tx.disablesAnimations = false
-                    tx.animation = .spring(response: 0.26, dampingFraction: 0.84)
-                }
-            }
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.84),
+                value: currentFontScale
+            )
 
             HStack(spacing: 3) {
                 ForEach(ReaderFontScale.allCases) { scaleOption in
@@ -2163,16 +2135,10 @@ public struct StudioSidebarSearchField: View {
         // Strictly 100% unblurred at all times (zero live CoreAnimation Gaussian blur on UITextField!).
         // Only pure-GPU opacity softens the resting prompt behind the translucent frosted glass.
         .opacity(isOverlayVisiblyShown ? 0.42 : 1.0)
-        .transaction(value: isOverlayVisiblyShown) { tx in
-            if reduceMotion {
-                tx.animation = nil
-            } else {
-                tx.disablesAnimations = false
-                tx.animation = isOverlayVisiblyShown
-                    ? .easeOut(duration: 0.45)
-                    : .easeOut(duration: 0.15)
-            }
-        }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: isOverlayVisiblyShown ? 0.45 : 0.15),
+            value: isOverlayVisiblyShown
+        )
         .padding(.horizontal, 10)
         .frame(minHeight: 40)
         .background(
@@ -2201,17 +2167,10 @@ public struct StudioSidebarSearchField: View {
                 .clipShape(fieldShape)
                 .compositingGroup()
                 .opacity(easterEggOpacity)
-                .transaction(value: easterEggOpacity) { tx in
-                    if reduceMotion {
-                        tx.animation = nil
-                    } else if easterEggOpacity == 0 {
-                        tx.disablesAnimations = false
-                        tx.animation = .easeOut(duration: 0.15)
-                    } else {
-                        tx.disablesAnimations = false
-                        tx.animation = .easeOut(duration: 0.55)
-                    }
-                }
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: easterEggOpacity == 0 ? 0.15 : 0.55),
+                    value: easterEggOpacity
+                )
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
@@ -2365,18 +2324,17 @@ public struct StudioSidebarHeader<Accessory: View, Controls: View>: View {
 
             if let progress {
                 let clamped = min(max(progress, 0.0), 1.0)
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(palette.linen)
-                        Capsule()
-                            .fill(palette.accent)
-                            .frame(width: max(0, proxy.size.width * clamped))
-                    }
-                    .animation(
-                        EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
-                        value: clamped
-                    )
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(palette.linen)
+                    Capsule()
+                        .fill(palette.accent)
+                        .scaleEffect(x: clamped, y: 1.0, anchor: .leading)
+                        .opacity(clamped > 0 ? 1.0 : 0.0)
+                        .animation(
+                            EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
+                            value: clamped
+                        )
                 }
                 .frame(height: 3)
                 .accessibilityHidden(true)
@@ -2464,9 +2422,7 @@ public struct StudioSidebarFilterChip: View {
             if !isSelected {
                 StudioHaptics.selection()
             }
-            EditorialMotion.perform(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion) {
-                action()
-            }
+            action()
         } label: {
             HStack(spacing: 4) {
                 if let systemImage {
@@ -2489,10 +2445,6 @@ public struct StudioSidebarFilterChip: View {
                         .font(EditorialFonts.monoBadge.monospacedDigit())
                         .opacity(isSelected ? 0.92 : 0.78)
                         .contentTransition(.numericText())
-                        .animation(
-                            EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
-                            value: count
-                        )
                 }
             }
             .foregroundStyle(isSelected ? palette.accentForeground : palette.secondaryInk)
@@ -2505,6 +2457,10 @@ public struct StudioSidebarFilterChip: View {
                     Capsule(style: .continuous)
                         .fill(palette.accent)
                         .opacity(isSelected ? 1 : 0)
+                        .animation(
+                            EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
+                            value: isSelected
+                        )
                 }
             }
             .overlay(
@@ -2513,10 +2469,6 @@ public struct StudioSidebarFilterChip: View {
                         isSelected ? Color.clear : (palette.isHighContrast ? palette.structuralRule : palette.hairline),
                         lineWidth: palette.isHighContrast ? 1.0 : 0.5
                     )
-            )
-            .animation(
-                EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
-                value: isSelected
             )
             .frame(minHeight: EditorialMetrics.minTapTarget)
             .contentShape(Rectangle())
@@ -2555,10 +2507,6 @@ public struct StudioSidebarFilterStrip: View {
                     }
                 }
             }
-            .animation(
-                EditorialMotion.resolve(EditorialMotion.segmentedGlide, reduceMotion: reduceMotion),
-                value: selection
-            )
             .padding(.trailing, 24)
             .padding(.vertical, 1)
         }
@@ -3042,11 +2990,11 @@ public struct StudioSidebarFilterSettleModifier<Trigger: Equatable>: ViewModifie
                     .offset(y: frame.offsetY)
             } keyframes: { _ in
                 KeyframeTrack(\.opacity) {
-                    LinearKeyframe(0.78, duration: 0.001)
+                    LinearKeyframe(0.78, duration: 0.016)
                     CubicKeyframe(1.0, duration: 0.20)
                 }
                 KeyframeTrack(\.offsetY) {
-                    LinearKeyframe(4.0, duration: 0.001)
+                    LinearKeyframe(4.0, duration: 0.016)
                     SpringKeyframe(0.0, duration: 0.24, spring: Spring(response: 0.24, dampingRatio: 0.88))
                 }
             }

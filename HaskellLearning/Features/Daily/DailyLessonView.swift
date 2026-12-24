@@ -824,6 +824,7 @@ public struct DailyLessonHomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     public let launchRequest: DailyLessonLaunchRequest?
     public let onConsumeLaunchRequest: (UUID) -> Void
@@ -836,6 +837,7 @@ public struct DailyLessonHomeView: View {
     @State private var showReviewSheet: Bool = false
     @State private var activeReviewCardId: String? = nil
     @State private var activeReviewChapterId: Int? = nil
+    @State private var lastHandledLaunchRequestId: UUID? = nil
 
     public init(
         launchRequest: DailyLessonLaunchRequest? = nil,
@@ -851,6 +853,10 @@ public struct DailyLessonHomeView: View {
 
     private var isRegularWidth: Bool {
         horizontalSizeClass == .regular
+    }
+
+    private var isCompactLandscape: Bool {
+        !isRegularWidth && verticalSizeClass == .compact
     }
 
     private var activePlan: DailyLessonPlan? {
@@ -1002,61 +1008,103 @@ public struct DailyLessonHomeView: View {
 
         return VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    homeHeader(plan: plan)
+                Group {
+                    if isCompactLandscape {
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                homeHeader(plan: plan, compactLandscape: true)
 
-                    todayProgressCard(
-                        plan: plan,
-                        completedCount: completedCount
-                    )
+                                todayProgressCard(
+                                    plan: plan,
+                                    completedCount: completedCount,
+                                    compactLandscape: true
+                                )
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
 
-                    reviewEntryCard(plan: plan)
+                            VStack(alignment: .leading, spacing: 10) {
+                                reviewEntryCard(plan: plan, compactLandscape: true)
 
-                    todayPathSection(
-                        plan: plan,
-                        completedSet: completedSet,
-                        firstUnfinished: firstUnfinished
-                    )
+                                todayPathSection(
+                                    plan: plan,
+                                    completedSet: completedSet,
+                                    firstUnfinished: firstUnfinished,
+                                    compactLandscape: true
+                                )
 
-                    studioQuickLinksCard(plan: plan)
+                                studioQuickLinksCard(plan: plan)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
+                    } else {
+                        VStack(alignment: .leading, spacing: 12) {
+                            homeHeader(plan: plan, compactLandscape: false)
+
+                            todayProgressCard(
+                                plan: plan,
+                                completedCount: completedCount,
+                                compactLandscape: false
+                            )
+
+                            reviewEntryCard(plan: plan, compactLandscape: false)
+
+                            todayPathSection(
+                                plan: plan,
+                                completedSet: completedSet,
+                                firstUnfinished: firstUnfinished,
+                                compactLandscape: false
+                            )
+
+                            studioQuickLinksCard(plan: plan)
+                        }
+                        .dailyAdaptiveColumn(isRegular: isRegularWidth)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
+                        .padding(.bottom, 28)
+                    }
                 }
-                .dailyAdaptiveColumn(isRegular: isRegularWidth)
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 22)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
 
-            // Pinned primary CTA bar strictly above CompactDuolingoTabBar (zero scrolling needed on Screen 1)
+            // Pinned primary CTA bar strictly below the clipped ScrollView and above CompactDuolingoTabBar
             VStack(spacing: 0) {
                 HairlineDivider(structural: true)
 
                 primaryDailyCTAButton(
                     plan: plan,
                     completedCount: completedCount,
-                    firstUnfinished: firstUnfinished
+                    firstUnfinished: firstUnfinished,
+                    compactLandscape: isCompactLandscape
                 )
                 .dailyAdaptiveColumn(isRegular: isRegularWidth)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.horizontal, isCompactLandscape ? 14 : 16)
+                .padding(.vertical, isCompactLandscape ? 6 : 8)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .background(palette.elevatedSurface)
+            .zIndex(2)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func homeHeader(plan: DailyLessonPlan) -> some View {
-        HStack(alignment: .center, spacing: 14) {
+    private func homeHeader(plan: DailyLessonPlan, compactLandscape: Bool) -> some View {
+        HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
             DuolingoTactileIconView(
                 kind: .daily,
                 isActive: true,
                 isDark: palette.isDark,
-                size: 44
+                size: compactLandscape ? 34 : 40
             )
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("今日微课 · 约 5–8 分钟")
                     .font(
                         EditorialFonts.scaled(
-                            11.5,
+                            compactLandscape ? 10.5 : 11.5,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
                             scale: fontScale
                         )
@@ -1067,14 +1115,15 @@ public struct DailyLessonHomeView: View {
                 Text("第 \(plan.targetChapter.formattedNumber) 章 · \(plan.targetChapter.title)")
                     .font(
                         EditorialFonts.scaled(
-                            19,
+                            compactLandscape ? 16 : 18.5,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
                             design: .serif,
                             scale: fontScale
                         )
                     )
                     .foregroundStyle(palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(compactLandscape ? 1 : 2)
+                    .fixedSize(horizontal: false, vertical: !compactLandscape)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -1126,7 +1175,8 @@ public struct DailyLessonHomeView: View {
 
     private func todayProgressCard(
         plan: DailyLessonPlan,
-        completedCount: Int
+        completedCount: Int,
+        compactLandscape: Bool = false
     ) -> some View {
         let fraction = CGFloat(min(max(completedCount, 0), 3)) / 3.0
         let streakDays = store.currentStudyStreakDays
@@ -1139,14 +1189,14 @@ public struct DailyLessonHomeView: View {
             }
         }()
 
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 14) {
+        return VStack(alignment: .leading, spacing: compactLandscape ? 8 : 10) {
+            HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
                 // Circular tactile progress ring
                 ZStack {
                     Circle()
                         .stroke(
                             palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(0.9),
-                            lineWidth: 6.5
+                            lineWidth: compactLandscape ? 5.5 : 6.0
                         )
 
                     Circle()
@@ -1155,29 +1205,25 @@ public struct DailyLessonHomeView: View {
                             completedCount >= 3
                                 ? palette.jade
                                 : DuolingoTactileIconKind.daily.faceColor,
-                            style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                            style: StrokeStyle(lineWidth: compactLandscape ? 5.5 : 6.0, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
-                        .animation(
-                            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                            value: completedCount
-                        )
 
                     VStack(spacing: 0) {
                         Text("\(completedCount)/3")
-                            .font(EditorialFonts.scaledCode(13.5, weight: .bold, scale: fontScale).monospacedDigit())
+                            .font(EditorialFonts.scaledCode(compactLandscape ? 12 : 13, weight: .bold, scale: fontScale).monospacedDigit())
                             .foregroundStyle(palette.ink)
                     }
                 }
-                .frame(width: 52, height: 52)
+                .frame(width: compactLandscape ? 42 : 48, height: compactLandscape ? 42 : 48)
                 .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text("今日 \(completedCount) / 3 项")
                             .font(
                                 EditorialFonts.scaled(
-                                    16,
+                                    compactLandscape ? 14.5 : 15.5,
                                     weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
                                     scale: fontScale
                                 )
@@ -1190,7 +1236,7 @@ public struct DailyLessonHomeView: View {
                                 .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
                                 .foregroundStyle(palette.jade)
                                 .padding(.horizontal, 7)
-                                .padding(.vertical, 2.5)
+                                .padding(.vertical, 2)
                                 .background(
                                     Capsule(style: .continuous)
                                         .fill(palette.jadeTint)
@@ -1204,9 +1250,10 @@ public struct DailyLessonHomeView: View {
                     }
 
                     Text(statusLine)
-                        .font(EditorialFonts.scaledFootnote(fontScale))
+                        .font(EditorialFonts.scaled(compactLandscape ? 11.5 : 12.5, scale: fontScale))
                         .foregroundStyle(palette.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(compactLandscape ? 1 : 2)
+                        .fixedSize(horizontal: false, vertical: !compactLandscape)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1226,13 +1273,14 @@ public struct DailyLessonHomeView: View {
                 completedChapterIds: store.completedChapterIds,
                 bookmarkedChapterIds: store.bookmarkedChapterIds,
                 completedSectionKeys: store.completedSectionKeys,
+                isCompactLandscape: compactLandscape,
                 onSelectChapter: { chapterId in
                     StudioHaptics.selection()
                     selectedChapterOverride = chapterId
                 }
             )
         }
-        .padding(14)
+        .padding(compactLandscape ? 10 : 12)
         .craftTactileCard(
             palette: palette,
             cornerRadius: StudioRadius.lg,
@@ -1289,28 +1337,30 @@ public struct DailyLessonHomeView: View {
         .accessibilityIdentifier("dailyStudyStreakChip")
     }
 
-    private func reviewEntryCard(plan: DailyLessonPlan) -> some View {
-        let dueCount = store.dueFlashcardCount(
-            in: repository.flashcards,
+    private func reviewEntryCard(plan: DailyLessonPlan, compactLandscape: Bool = false) -> some View {
+        let reviewSnapshot = store.dailyReviewSnapshot(
+            chapters: repository.chapters,
+            flashcards: repository.flashcards,
             preferredChapterId: plan.targetChapter.id
         )
-        let unmasteredCount = store.unmasteredCheckpointIds.count
-        let hasItems = dueCount > 0 || unmasteredCount > 0
+        let dueCount = reviewSnapshot.flashcardCount
+        let unmasteredCount = reviewSnapshot.checkpointCount
+        let hasItems = reviewSnapshot.totalCount > 0
 
-        return HStack(alignment: .center, spacing: 12) {
+        return HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
             DuolingoTactileIconView(
                 kind: .reduction,
                 isActive: hasItems,
                 isDark: palette.isDark,
-                size: 36
+                size: compactLandscape ? 32 : 34
             )
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2.5) {
                 HStack(spacing: 6) {
                     Text("概念复习")
                         .font(
                             EditorialFonts.scaled(
-                                15,
+                                compactLandscape ? 14 : 15,
                                 weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
                                 scale: fontScale
                             )
@@ -1329,7 +1379,7 @@ public struct DailyLessonHomeView: View {
                 }
 
                 Text("到期闪卡 \(dueCount) 张 · 待巩固检查点 \(unmasteredCount) 道")
-                    .font(EditorialFonts.scaled(12.5, scale: fontScale).monospacedDigit())
+                    .font(EditorialFonts.scaled(compactLandscape ? 11.5 : 12.5, scale: fontScale).monospacedDigit())
                     .foregroundStyle(palette.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1356,7 +1406,7 @@ public struct DailyLessonHomeView: View {
             )
             .accessibilityIdentifier("dailyReviewEntryButton")
         }
-        .padding(14)
+        .padding(compactLandscape ? 11 : 12)
         .craftTactileCard(
             palette: palette,
             cornerRadius: StudioRadius.md,
@@ -1369,16 +1419,17 @@ public struct DailyLessonHomeView: View {
     private func todayPathSection(
         plan: DailyLessonPlan,
         completedSet: Set<String>,
-        firstUnfinished: DailyLessonStep
+        firstUnfinished: DailyLessonStep,
+        compactLandscape: Bool = false
     ) -> some View {
         let step1Done = completedSet.contains(plan.readingTask.taskId)
         let step2Done = completedSet.contains(plan.practiceTask.taskId)
         let step3Done = completedSet.contains(plan.referenceTask.taskId)
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 8) {
             EditorialSectionHeader(title: "今日三步路径")
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 dailyPathRowCard(
                     stepNumber: 1,
                     eyebrow: "精读切片 · 约 2 分钟",
@@ -1387,6 +1438,7 @@ public struct DailyLessonHomeView: View {
                     iconKind: .reader,
                     isCompleted: step1Done,
                     isCurrentFocus: firstUnfinished == .reading,
+                    compactLandscape: compactLandscape,
                     accessibilityId: "dailyTaskCard_reading"
                 ) {
                     launchSession(at: .reading, chapterId: plan.targetChapter.id)
@@ -1400,6 +1452,7 @@ public struct DailyLessonHomeView: View {
                     iconKind: plan.practiceTask.activeIconKind,
                     isCompleted: step2Done,
                     isCurrentFocus: firstUnfinished == .practice,
+                    compactLandscape: compactLandscape,
                     accessibilityId: "dailyTaskCard_practice"
                 ) {
                     launchSession(at: .practice, chapterId: plan.targetChapter.id)
@@ -1413,6 +1466,7 @@ public struct DailyLessonHomeView: View {
                     iconKind: .reference,
                     isCompleted: step3Done,
                     isCurrentFocus: firstUnfinished == .reference,
+                    compactLandscape: compactLandscape,
                     accessibilityId: "dailyTaskCard_reference"
                 ) {
                     launchSession(at: .reference, chapterId: plan.targetChapter.id)
@@ -1429,6 +1483,7 @@ public struct DailyLessonHomeView: View {
         iconKind: DuolingoTactileIconKind,
         isCompleted: Bool,
         isCurrentFocus: Bool,
+        compactLandscape: Bool = false,
         accessibilityId: String,
         action: @escaping () -> Void
     ) -> some View {
@@ -1446,15 +1501,15 @@ public struct DailyLessonHomeView: View {
             StudioHaptics.impact()
             action()
         } label: {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
                 DuolingoTactileIconView(
                     kind: iconKind,
                     isActive: isCompleted || isCurrentFocus,
                     isDark: palette.isDark,
-                    size: 36
+                    size: compactLandscape ? 32 : 34
                 )
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2.5) {
                     HStack(spacing: 6) {
                         Text("步骤 \(stepNumber)")
                             .font(EditorialFonts.scaledCode(10.5, weight: .bold, scale: fontScale).monospacedDigit())
@@ -1475,21 +1530,21 @@ public struct DailyLessonHomeView: View {
                     EditorialInlineText(
                         title,
                         font: EditorialFonts.scaled(
-                            15,
+                            compactLandscape ? 14 : 14.5,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
                             scale: fontScale
                         ),
                         color: palette.ink,
-                        codePointSize: 13.5,
-                        lineSpacing: 2,
-                        lineLimit: 2,
+                        codePointSize: 13,
+                        lineSpacing: 1.5,
+                        lineLimit: 1,
                         showCodeBackground: false
                     )
 
                     Text(subtitle)
-                        .font(EditorialFonts.scaled(12.5, scale: fontScale))
+                        .font(EditorialFonts.scaled(12, scale: fontScale))
                         .foregroundStyle(palette.secondaryInk)
-                        .lineLimit(2)
+                        .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -1505,7 +1560,7 @@ public struct DailyLessonHomeView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(14)
+            .padding(compactLandscape ? 10 : 12)
             .frame(minHeight: EditorialMetrics.minTapTarget)
             .contentShape(Rectangle())
             .craftTactileCard(
@@ -1522,7 +1577,8 @@ public struct DailyLessonHomeView: View {
     private func primaryDailyCTAButton(
         plan: DailyLessonPlan,
         completedCount: Int,
-        firstUnfinished: DailyLessonStep
+        firstUnfinished: DailyLessonStep,
+        compactLandscape: Bool = false
     ) -> some View {
         let ctaTitle: String = {
             switch completedCount {
@@ -1543,7 +1599,7 @@ public struct DailyLessonHomeView: View {
                 Text(ctaTitle)
                     .font(
                         EditorialFonts.scaled(
-                            15.5,
+                            compactLandscape ? 14.5 : 15.5,
                             weight: .bold,
                             scale: fontScale
                         )
@@ -1557,8 +1613,9 @@ public struct DailyLessonHomeView: View {
             DuolingoTactileButtonStyle(
                 kind: .daily,
                 foregroundColor: dailyPrimaryInk,
-                cornerRadius: 15,
-                lipHeight: 3.5
+                cornerRadius: compactLandscape ? 12 : 14,
+                lipHeight: compactLandscape ? 2.5 : 3.5,
+                compact: compactLandscape
             )
         )
         .accessibilityIdentifier("dailyPrimaryCTAButton")
@@ -1651,6 +1708,8 @@ public struct DailyLessonHomeView: View {
 
     private func handleLaunchRequestIfNeeded(_ request: DailyLessonLaunchRequest?) {
         guard let request, repository.isCoreLoaded else { return }
+        guard lastHandledLaunchRequestId != request.id else { return }
+        lastHandledLaunchRequestId = request.id
         if let preferred = request.preferredChapterId {
             selectedChapterOverride = preferred
         }
@@ -2080,7 +2139,10 @@ public struct DailyLessonSessionView: View {
     }
 
     private func advanceStep(to target: DailyLessonStep) {
-        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+        guard currentStep != target else { return }
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
             currentStep = target
         }
     }
@@ -2144,8 +2206,12 @@ public struct DailyLessonSessionView: View {
         celebrationKind = kind
         celebrationTitle = title
         celebrationSubtitle = subtitle
-        celebrationPresented = false
-        Task { @MainActor in
+        if celebrationPresented {
+            celebrationPresented = false
+            Task { @MainActor in
+                celebrationPresented = true
+            }
+        } else {
             celebrationPresented = true
         }
     }
@@ -2213,11 +2279,13 @@ public struct DailyLessonResultView: View {
             store: store,
             after: plan
         )
-        let dueCount = store.dueFlashcardCount(
-            in: repository.flashcards,
+        let reviewSnapshot = store.dailyReviewSnapshot(
+            chapters: repository.chapters,
+            flashcards: repository.flashcards,
             preferredChapterId: plan.targetChapter.id
         )
-        let unmasteredCount = store.unmasteredCheckpointIds.count
+        let dueCount = reviewSnapshot.flashcardCount
+        let unmasteredCount = reviewSnapshot.checkpointCount
 
         VStack(spacing: 0) {
             ScrollView {
@@ -4548,34 +4616,29 @@ private struct DailyProgressPillBar: View {
     var body: some View {
         let clamped = min(max(progress, 0.0), 1.0)
         let fillColor = isComplete ? palette.jade : DuolingoTactileIconKind.daily.faceColor
+        let visualScale = clamped > 0 ? max(clamped, 0.06) : 0.0
 
-        GeometryReader { proxy in
-            let fullWidth = max(proxy.size.width, 1)
-            let fillWidth = max(clamped > 0 ? 16 : 0, fullWidth * clamped)
+        ZStack(alignment: .leading) {
+            Capsule(style: .continuous)
+                .fill(palette.isDark ? Color.white.opacity(0.09) : palette.linen)
 
-            ZStack(alignment: .leading) {
-                Capsule(style: .continuous)
-                    .fill(palette.isDark ? Color.white.opacity(0.09) : palette.linen)
-
-                if fillWidth > 0 {
+            Capsule(style: .continuous)
+                .fill(fillColor)
+                .overlay(alignment: .top) {
                     Capsule(style: .continuous)
-                        .fill(fillColor)
-                        .overlay(alignment: .top) {
-                            Capsule(style: .continuous)
-                                .fill(Color.white.opacity(0.32))
-                                .frame(height: 3)
-                                .padding(.horizontal, 6)
-                                .padding(.top, 2)
-                        }
-                        .frame(width: fillWidth)
+                        .fill(Color.white.opacity(0.32))
+                        .frame(height: 3)
+                        .padding(.horizontal, 6)
+                        .padding(.top, 2)
                 }
-            }
-            .animation(
-                EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                value: clamped
-            )
+                .scaleEffect(x: visualScale, y: 1.0, anchor: .leading)
+                .opacity(clamped > 0 ? 1.0 : 0.0)
+                .animation(
+                    EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                    value: clamped
+                )
         }
-        .frame(height: 11)
+        .frame(height: 10)
         .accessibilityHidden(true)
     }
 }
@@ -4591,49 +4654,65 @@ private struct DailyChapterMasteryMatrixView: View {
     let completedChapterIds: Set<Int>
     let bookmarkedChapterIds: Set<Int>
     let completedSectionKeys: Set<String>
+    var isCompactLandscape: Bool = false
     let onSelectChapter: ((Int) -> Void)?
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 10)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 10)
 
-    private func chapterHasStartedSections(_ chapter: Chapter) -> Bool {
+    private func completedSectionCount(in chapter: Chapter) -> Int {
+        var count = 0
         for sec in chapter.sections {
             let key = AppStateStore.sectionChecklistKey(chapterId: chapter.id, sectionId: sec.id)
             if completedSectionKeys.contains(key) {
-                return true
+                count += 1
             }
         }
-        return false
+        return count
+    }
+
+    private var totalCompletedSections: Int {
+        guard !chapters.isEmpty else { return completedSectionKeys.count }
+        var total = 0
+        for chapter in chapters {
+            total += completedSectionCount(in: chapter)
+        }
+        return total
     }
 
     var body: some View {
         let total = max(chapters.count, 20)
         let completedCount = completedChapterIds.count
+        let progressedSections = totalCompletedSections
 
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: isCompactLandscape ? 6 : 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("20 章掌握脉络")
-                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                    .font(EditorialFonts.scaled(isCompactLandscape ? 11.5 : 12.5, weight: .semibold, scale: fontScale))
                     .foregroundStyle(palette.ink)
+                    .lineLimit(1)
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
 
-                Text("已精读 \(completedCount) / \(total)")
-                    .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale).monospacedDigit())
-                    .foregroundStyle(palette.secondaryInk)
+                Text("已推进 \(progressedSections) 节 · 已精读 \(completedCount) / \(total) 章")
+                    .font(EditorialFonts.scaledCode(isCompactLandscape ? 10.5 : 11, weight: .semibold, scale: fontScale).monospacedDigit())
+                    .foregroundStyle(progressedSections > 0 || completedCount > 0 ? palette.accent : palette.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
             }
 
-            LazyVGrid(columns: columns, spacing: 7) {
+            LazyVGrid(columns: columns, spacing: isCompactLandscape ? 5 : 6) {
                 ForEach(chapters) { chapter in
                     chapterDot(for: chapter)
                 }
             }
 
-            HStack(spacing: 12) {
-                legendItem(color: palette.jade, label: "已完成")
-                legendItem(color: DuolingoTactileIconKind.daily.faceColor, label: "进行中")
+            HStack(spacing: 10) {
+                legendItem(color: palette.jade, label: "已精读")
+                legendItem(color: palette.accent, label: "已推进")
+                legendItem(color: DuolingoTactileIconKind.daily.faceColor, label: "当前", isRing: true)
                 legendItem(color: palette.vermilion, label: "已收藏", isRing: true)
             }
-            .padding(.top, 2)
+            .padding(.top, 1)
         }
     }
 
@@ -4642,46 +4721,64 @@ private struct DailyChapterMasteryMatrixView: View {
         let isCompleted = completedChapterIds.contains(chapter.id)
         let isBookmarked = bookmarkedChapterIds.contains(chapter.id)
         let isActive = chapter.id == activeChapterId
-        let hasStarted = chapterHasStartedSections(chapter)
+        let doneSections = completedSectionCount(in: chapter)
+        let hasStarted = doneSections > 0
 
         let dotFill: Color = {
             if isCompleted {
                 return palette.jade
             }
-            if isActive || hasStarted {
-                return DuolingoTactileIconKind.daily.faceColor
+            if hasStarted {
+                return palette.accent
+            }
+            if isActive {
+                return DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark)
             }
             return palette.isDark ? Color.white.opacity(0.11) : palette.linen
         }()
 
         let textColor: Color = {
-            if isCompleted {
+            if isCompleted || hasStarted {
                 return .white
             }
-            if isActive || hasStarted {
-                return Color(hex: 0x3A2400)
+            if isActive {
+                return DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
             }
             return palette.mutedInk
         }()
 
+        let borderColor: Color = {
+            if isBookmarked {
+                return palette.vermilion
+            }
+            if isActive {
+                return hasStarted || isCompleted ? palette.ink.opacity(0.55) : DuolingoTactileIconKind.daily.faceColor
+            }
+            return Color.clear
+        }()
+
+        let borderWidth: CGFloat = isBookmarked ? 1.5 : (isActive ? 1.4 : 0)
+
         let dotView = ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: isCompactLandscape ? 6 : 7, style: .continuous)
                 .fill(dotFill)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(
-                            isBookmarked
-                                ? palette.vermilion
-                                : (isActive ? palette.ink.opacity(0.45) : Color.clear),
-                            lineWidth: isBookmarked ? 1.5 : (isActive ? 1.2 : 0)
-                        )
+                    RoundedRectangle(cornerRadius: isCompactLandscape ? 6 : 7, style: .continuous)
+                        .strokeBorder(borderColor, lineWidth: borderWidth)
                 )
 
             Text("\(chapter.id)")
-                .font(.system(size: 10, weight: (isCompleted || isActive) ? .bold : .medium, design: .monospaced).monospacedDigit())
+                .font(.system(size: isCompactLandscape ? 9.5 : 10, weight: (isCompleted || hasStarted || isActive) ? .bold : .medium, design: .monospaced).monospacedDigit())
                 .foregroundStyle(textColor)
         }
-        .frame(height: 24)
+        .frame(height: isCompactLandscape ? 20 : 23)
+
+        let stateLabel: String = {
+            if isCompleted { return "已精读" }
+            if hasStarted { return "已推进 \(doneSections) 节" }
+            if isActive { return "当前日课" }
+            return "未开始"
+        }()
 
         if let onSelectChapter {
             Button {
@@ -4691,10 +4788,10 @@ private struct DailyChapterMasteryMatrixView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("第 \(chapter.id) 章 \(chapter.title)，\(isCompleted ? "已完成" : (hasStarted ? "进行中" : "未开始"))\(isBookmarked ? "，已收藏" : "")")
+            .accessibilityLabel("第 \(chapter.id) 章 \(chapter.title)，\(stateLabel)\(isBookmarked ? "，已收藏" : "")")
         } else {
             dotView
-                .accessibilityLabel("第 \(chapter.id) 章，\(isCompleted ? "已完成" : (hasStarted ? "进行中" : "未开始"))")
+                .accessibilityLabel("第 \(chapter.id) 章，\(stateLabel)")
         }
     }
 

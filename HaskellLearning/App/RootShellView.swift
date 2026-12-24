@@ -429,10 +429,6 @@ struct RootShellView: View {
                 .zIndex(20)
             }
         }
-        .animation(
-            EditorialMotion.resolve(EditorialMotion.smooth, reduceMotion: reduceMotion),
-            value: showRegularDailyWorkspace
-        )
         .background {
             SidebarFontScaleDelayObserver(host: sidebarFontScaleHost)
             TypeclassIdlePrewarmObserver(coordinator: keepAliveCoordinator)
@@ -440,9 +436,6 @@ struct RootShellView: View {
         .onAppear {
             sidebarFontScaleHost.syncImmediatelyIfUnset(store.readerFontScale)
             keepAliveCoordinator.ensureMounted(store.activeMode)
-            if store.dailySessionLaunchRequest != nil && !showRegularDailyWorkspace {
-                showRegularDailyWorkspace = true
-            }
         }
         .onDisappear {
             keepAliveCoordinator.cancelPending()
@@ -506,11 +499,19 @@ struct RootShellView: View {
                 await repository.ensureCoreSecondaryLoaded()
             }
         }
-        showRegularDailyWorkspace = true
+        if !showRegularDailyWorkspace {
+            EditorialMotion.perform(EditorialMotion.smooth, reduceMotion: reduceMotion) {
+                showRegularDailyWorkspace = true
+            }
+        }
     }
 
     private func dismissRegularDailyWorkspace() {
-        showRegularDailyWorkspace = false
+        if showRegularDailyWorkspace {
+            EditorialMotion.perform(EditorialMotion.smooth, reduceMotion: reduceMotion) {
+                showRegularDailyWorkspace = false
+            }
+        }
     }
 
     private func openChapterInRegularReader(chapterId: Int, sectionId: String?) {
@@ -829,9 +830,7 @@ private struct RootAppearancePopoverOverlay: View {
 
     private func dismiss() {
         guard store.isAppearancePopoverPresented else { return }
-        EditorialMotion.perform(Self.overlaySpring, reduceMotion: reduceMotion) {
-            store.isAppearancePopoverPresented = false
-        }
+        store.isAppearancePopoverPresented = false
     }
 
     var body: some View {
@@ -1333,11 +1332,16 @@ private struct RootModeSyncObserver: View {
                 }
             }
             .onChange(of: store.readerScrollRequest?.nonce) { _, newNonce in
-                if newNonce != nil,
+                if !isRegularSizeClass,
+                   newNonce != nil,
                    store.activeMode == .reader,
                    store.dailySessionLaunchRequest == nil,
                    compactTab != .reader {
-                    compactTab = .reader
+                    var instant = Transaction()
+                    instant.disablesAnimations = true
+                    withTransaction(instant) {
+                        compactTab = .reader
+                    }
                 }
             }
     }
@@ -1347,12 +1351,16 @@ private struct RootModeSyncObserver: View {
             store.isAppearancePopoverPresented = false
         }
         let regular = isRegular ?? isRegularSizeClass
-        if regular {
-            if !showRegularDailyWorkspace {
-                showRegularDailyWorkspace = true
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            if regular {
+                if !showRegularDailyWorkspace {
+                    showRegularDailyWorkspace = true
+                }
+            } else if compactTab != .daily {
+                compactTab = .daily
             }
-        } else if compactTab != .daily {
-            compactTab = .daily
         }
     }
 
@@ -1376,17 +1384,24 @@ private struct RootModeSyncObserver: View {
     }
 
     private func syncCompactNavigation(for mode: AppMode) {
-        switch mode {
-        case .reader:
-            if compactTab != .reader { compactTab = .reader }
-        case .reduction:
-            if compactTab != .reduction { compactTab = .reduction }
-        case .typeclass:
-            if compactTab != .typeclass { compactTab = .typeclass }
-        case .hackage, .patterns:
-            if compactTab != .reference { compactTab = .reference }
-            if compactMorePath.last != mode {
-                compactMorePath = [mode]
+        guard !isRegularSizeClass else { return }
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            switch mode {
+            case .reader:
+                if compactTab != .reader { compactTab = .reader }
+            case .reduction:
+                if compactTab != .reduction { compactTab = .reduction }
+            case .typeclass:
+                if compactTab != .typeclass { compactTab = .typeclass }
+            case .hackage, .patterns:
+                if compactMorePath != [mode] {
+                    compactMorePath = [mode]
+                }
+                if compactTab != .reference {
+                    compactTab = .reference
+                }
             }
         }
     }
@@ -1424,6 +1439,18 @@ private struct CompactRootWorkspaceView: View {
         compactTab == .reader && store.isCompactDoodleModeActive
     }
 
+    private var canReturnToGraphFromReader: Bool {
+        (store.compactReturnOrigin?.sourceMode == .typeclass
+            && store.compactReturnOrigin?.destinationMode == .reader)
+            || TypeclassCompactNavigationMemory.shared.pendingReturnFromExternalModule
+    }
+
+    private func canReturnToGraphFromReference(_ mode: AppMode) -> Bool {
+        (store.compactReturnOrigin?.sourceMode == .typeclass
+            && store.compactReturnOrigin?.destinationMode == mode)
+            || TypeclassCompactNavigationMemory.shared.pendingReturnFromExternalModule
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             activeCompactTabContent
@@ -1443,15 +1470,10 @@ private struct CompactRootWorkspaceView: View {
                         handleTabSelection(target)
                     }
                 )
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.canvas.ignoresSafeArea())
-        .animation(
-            EditorialMotion.resolve(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion),
-            value: shouldHideTabBar
-        )
         .onAppear {
             if let top = compactMorePath.last {
                 lastVisitedReferenceMode = top
@@ -1465,22 +1487,28 @@ private struct CompactRootWorkspaceView: View {
         .onChange(of: compactTab) { _, newTab in
             syncStoreMode(for: newTab)
         }
-        .onChange(of: compactMorePath) { _, newPath in
+        .onChange(of: compactMorePath) { oldPath, newPath in
             if let top = newPath.last {
-                lastVisitedReferenceMode = top
+                if lastVisitedReferenceMode != top {
+                    lastVisitedReferenceMode = top
+                }
                 if compactTab == .reference && store.activeMode != top {
                     store.activeMode = top
+                }
+            } else if !oldPath.isEmpty,
+                      compactTab == .reference,
+                      (store.compactReturnOrigin?.sourceMode == .typeclass
+                          || TypeclassCompactNavigationMemory.shared.pendingReturnFromExternalModule) {
+                // Interactive pop / back while jumped from Graph -> defer cleanly to next turn
+                // so NavigationRequestObserver never updates twice in a single frame.
+                Task { @MainActor in
+                    returnToGraphOrigin()
                 }
             }
         }
         .onChange(of: store.dailySessionLaunchRequest?.id) { _, newId in
-            if newId != nil {
-                if compactSidebarMode != nil {
-                    compactSidebarMode = nil
-                }
-                if compactTab != .daily {
-                    compactTab = .daily
-                }
+            if newId != nil, compactSidebarMode != nil {
+                compactSidebarMode = nil
             }
         }
         .sheet(item: $compactSidebarMode) { mode in
@@ -1508,10 +1536,10 @@ private struct CompactRootWorkspaceView: View {
             .preferredColorScheme(store.readerAppearance.preferredColorScheme)
             .tint(palette.accent)
             .onChange(of: store.activeChapterId) { _, _ in
-                if mode == .reader { compactSidebarMode = nil }
+                if mode == .reader, compactSidebarMode != nil { compactSidebarMode = nil }
             }
             .onChange(of: store.readerScrollRequest) { _, newValue in
-                if mode == .reader, newValue != nil { compactSidebarMode = nil }
+                if mode == .reader, newValue != nil, compactSidebarMode != nil { compactSidebarMode = nil }
             }
         }
     }
@@ -1552,7 +1580,12 @@ private struct CompactRootWorkspaceView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
-                            compactDirectoryButton(for: .reader, label: "章节目录")
+                            HStack(spacing: 2) {
+                                if canReturnToGraphFromReader {
+                                    compactReturnToGraphButton
+                                }
+                                compactDirectoryButton(for: .reader, label: "章节目录")
+                            }
                         }
                         ToolbarItem(placement: .topBarTrailing) {
                             StudioAppearanceButton()
@@ -1614,12 +1647,19 @@ private struct CompactRootWorkspaceView: View {
                     }
                 }
                 .navigationDestination(for: AppMode.self) { mode in
+                    let showGraphBack = canReturnToGraphFromReference(mode)
                     compactDetailView(for: mode)
                         .environment(\.owningWorkspaceMode, mode)
                         .background(palette.canvas.ignoresSafeArea())
                         .navigationTitle(mode.title)
                         .navigationBarTitleDisplayMode(.inline)
+                        .navigationBarBackButtonHidden(showGraphBack)
                         .toolbar {
+                            if showGraphBack {
+                                ToolbarItem(placement: .topBarLeading) {
+                                    compactReturnToGraphButton
+                                }
+                            }
                             ToolbarItem(placement: .topBarTrailing) {
                                 compactDirectoryButton(for: mode, label: "\(mode.title)目录")
                             }
@@ -1629,8 +1669,60 @@ private struct CompactRootWorkspaceView: View {
         }
     }
 
+    private var compactReturnToGraphButton: some View {
+        let contextLabel = TypeclassCompactNavigationMemory.shared.returnContextTitle
+            ?? store.compactReturnOrigin?.label
+            ?? "图谱"
+        return Button {
+            returnToGraphOrigin()
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "chevron.left")
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityHidden(true)
+                Text("图谱")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, 4)
+            .frame(minHeight: EditorialMetrics.minTapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .accessibilityLabel(contextLabel)
+        .accessibilityIdentifier("compactReturnToGraphButton")
+    }
+
+    private func returnToGraphOrigin() {
+        StudioHaptics.selection()
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            TypeclassCompactNavigationMemory.shared.consumePendingReturn()
+            _ = store.returnToCompactOrigin()
+            if store.typeclassSubmode != .graph {
+                store.typeclassSubmode = .graph
+            }
+            if store.activeMode != .typeclass {
+                store.activeMode = .typeclass
+            }
+            if !compactMorePath.isEmpty {
+                compactMorePath.removeAll()
+            }
+            if compactTab != .typeclass {
+                compactTab = .typeclass
+            }
+        }
+    }
+
     private func handleTabSelection(_ target: CompactRootTab) {
         StudioHaptics.selection()
+        store.clearCompactReturnOrigin()
+        if target != .typeclass {
+            TypeclassCompactNavigationMemory.shared.consumePendingReturn()
+        }
         if target == .reference && compactTab == .reference {
             if let currentTop = compactMorePath.last {
                 lastVisitedReferenceMode = currentTop
@@ -1638,8 +1730,12 @@ private struct CompactRootWorkspaceView: View {
             }
             return
         }
-        compactTab = target
-        syncStoreMode(for: target)
+        guard compactTab != target else { return }
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            compactTab = target
+        }
     }
 
     private func syncStoreMode(for tab: CompactRootTab) {
@@ -1665,40 +1761,51 @@ private struct CompactRootWorkspaceView: View {
 
     private func openChapterInReader(chapterId: Int, sectionId: String?) {
         StudioHaptics.selection()
-        if let sectionId, !sectionId.isEmpty {
-            store.jumpToSection(chapterId: chapterId, sectionId: sectionId)
-        } else {
-            store.jumpToChapter(chapterId)
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            if let sectionId, !sectionId.isEmpty {
+                store.jumpToSection(chapterId: chapterId, sectionId: sectionId)
+            } else {
+                store.jumpToChapter(chapterId)
+            }
+            if compactTab != .reader {
+                compactTab = .reader
+            }
         }
-        compactTab = .reader
     }
 
     private func openStudioMode(_ mode: AppMode) {
         StudioHaptics.selection()
-        switch mode {
-        case .reader:
-            if store.activeMode != .reader { store.activeMode = .reader }
-            compactTab = .reader
-        case .reduction:
-            if store.activeMode != .reduction { store.activeMode = .reduction }
-            compactTab = .reduction
-        case .typeclass:
-            if store.activeMode != .typeclass { store.activeMode = .typeclass }
-            compactTab = .typeclass
-        case .hackage, .patterns:
-            lastVisitedReferenceMode = mode
-            if compactMorePath.last != mode {
-                compactMorePath = [mode]
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            switch mode {
+            case .reader:
+                if store.activeMode != .reader { store.activeMode = .reader }
+                if compactTab != .reader { compactTab = .reader }
+            case .reduction:
+                if store.activeMode != .reduction { store.activeMode = .reduction }
+                if compactTab != .reduction { compactTab = .reduction }
+            case .typeclass:
+                if store.activeMode != .typeclass { store.activeMode = .typeclass }
+                if compactTab != .typeclass { compactTab = .typeclass }
+            case .hackage, .patterns:
+                lastVisitedReferenceMode = mode
+                if compactMorePath != [mode] {
+                    compactMorePath = [mode]
+                }
+                if store.activeMode != mode { store.activeMode = mode }
+                if compactTab != .reference { compactTab = .reference }
             }
-            if store.activeMode != mode { store.activeMode = mode }
-            compactTab = .reference
         }
     }
 
     private func openReferenceMode(_ mode: AppMode) {
         StudioHaptics.selection()
+        store.clearCompactReturnOrigin()
         lastVisitedReferenceMode = mode
-        if compactMorePath.last != mode {
+        if compactMorePath != [mode] {
             compactMorePath = [mode]
         }
         if store.activeMode != mode {
@@ -1708,8 +1815,14 @@ private struct CompactRootWorkspaceView: View {
 
     private func openInteractiveWorkshop() {
         StudioHaptics.selection()
-        store.jumpToPlayground(store.selectedPlayground)
-        compactTab = .reduction
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            store.jumpToPlayground(store.selectedPlayground)
+            if compactTab != .reduction {
+                compactTab = .reduction
+            }
+        }
     }
 
     private func compactDirectoryButton(for mode: AppMode, label: String) -> some View {
@@ -1883,30 +1996,29 @@ private struct CompactDuolingoTabBar: View {
                 }
             }
             .background {
-                if isSelected {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
-                            .fill(kind.lipColor.opacity(palette.isDark ? 0.45 : 0.28))
-                            .offset(y: 2)
+                ZStack {
+                    RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                        .fill(kind.lipColor.opacity(palette.isDark ? 0.45 : 0.28))
+                        .offset(y: 2)
 
-                        RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
-                            .fill(kind.tintFill(isDark: palette.isDark))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
-                                    .strokeBorder(
-                                        kind.faceColor.opacity(palette.isDark ? 0.36 : 0.24),
-                                        lineWidth: palette.isHighContrast ? 1.2 : 0.85
-                                    )
-                            )
-                    }
-                    .padding(.bottom, 2)
+                    RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                        .fill(kind.tintFill(isDark: palette.isDark))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                                .strokeBorder(
+                                    kind.faceColor.opacity(palette.isDark ? 0.36 : 0.24),
+                                    lineWidth: palette.isHighContrast ? 1.2 : 0.85
+                                )
+                        )
                 }
+                .padding(.bottom, 2)
+                .opacity(isSelected ? 1.0 : 0.0)
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.16),
+                    value: isSelected
+                )
             }
             .contentShape(Rectangle())
-            .animation(
-                EditorialMotion.resolve(Self.popSpring, reduceMotion: reduceMotion),
-                value: isSelected
-            )
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)

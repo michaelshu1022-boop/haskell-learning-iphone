@@ -3,7 +3,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-// MARK: - Editorial Live Activity Palette (2+1 Studio Indigo + Warm Gold / Sage)
+// MARK: - Editorial Live Activity Palette (Pure Black Island + EditorialTheme Accents)
 
 private struct LiveActivityPalette: Sendable {
     let backgroundTint: Color
@@ -19,13 +19,17 @@ private struct LiveActivityPalette: Sendable {
     let warmGold: Color
     let warmGoldTint: Color
     let hairline: Color
+    let isDark: Bool
 
+    // Dynamic Island pure-black instrument tokens
     static let islandIndigo = Color(liveActivityHex: 0x7C9BFF)
     static let islandGold = Color(liveActivityHex: 0xE6B85C)
     static let islandSage = Color(liveActivityHex: 0x3DC295)
+    static let islandPureInk = Color(liveActivityHex: 0xFFFFFF)
     static let islandInk = Color(liveActivityHex: 0xECEDF0)
     static let islandSecondaryInk = Color(liveActivityHex: 0xA2AAB9)
-    static let islandTrack = Color(liveActivityHex: 0xECEDF0, alpha: 0.16)
+    static let islandOnAccentInk = Color(liveActivityHex: 0x0A0C10)
+    static let islandTrack = Color(liveActivityHex: 0xFFFFFF, alpha: 0.16)
 
     static func resolved(
         colorScheme: ColorScheme,
@@ -35,45 +39,51 @@ private struct LiveActivityPalette: Sendable {
         if colorScheme == .dark {
             // 墨夜 (#0D0F13) + Studio Indigo (#7C9BFF)
             return LiveActivityPalette(
-                backgroundTint: Color(liveActivityHex: 0x0D0F13, alpha: 0.92),
+                backgroundTint: Color(liveActivityHex: 0x0D0F13, alpha: 0.94),
                 surfaceFill: Color(liveActivityHex: 0x1A1F2B),
-                ink: Color(liveActivityHex: 0xECEDF0),
-                secondaryInk: isHighContrast ? Color(liveActivityHex: 0xD2D8E3) : Color(liveActivityHex: 0xA2AAB9),
-                mutedInk: isHighContrast ? Color(liveActivityHex: 0xB4BCCB) : Color(liveActivityHex: 0x848C9E),
-                accent: isHighContrast ? Color(liveActivityHex: 0x99ADFF) : Color(liveActivityHex: 0x7C9BFF),
-                accentTint: Color(liveActivityHex: 0x7C9BFF, alpha: isHighContrast ? 0.28 : 0.18),
-                accentHairline: Color(liveActivityHex: 0x7C9BFF, alpha: isHighContrast ? 0.56 : 0.34),
+                ink: Color(liveActivityHex: 0xFFFFFF),
+                secondaryInk: isHighContrast ? Color(liveActivityHex: 0xDCE1EB) : Color(liveActivityHex: 0xB0B8C7),
+                mutedInk: isHighContrast ? Color(liveActivityHex: 0xBDC5D4) : Color(liveActivityHex: 0x8A93A5),
+                accent: isHighContrast ? Color(liveActivityHex: 0x9BB0FF) : Color(liveActivityHex: 0x7C9BFF),
+                accentTint: Color(liveActivityHex: 0x7C9BFF, alpha: isHighContrast ? 0.30 : 0.20),
+                accentHairline: Color(liveActivityHex: 0x7C9BFF, alpha: isHighContrast ? 0.58 : 0.36),
                 sage: Color(liveActivityHex: 0x3DC295),
-                sageTint: Color(liveActivityHex: 0x3DC295, alpha: 0.18),
+                sageTint: Color(liveActivityHex: 0x3DC295, alpha: isHighContrast ? 0.30 : 0.20),
                 warmGold: Color(liveActivityHex: 0xE6B85C),
-                warmGoldTint: Color(liveActivityHex: 0xE6B85C, alpha: 0.18),
-                hairline: Color(liveActivityHex: 0xECEDF0, alpha: isHighContrast ? 0.24 : 0.12)
+                warmGoldTint: Color(liveActivityHex: 0xE6B85C, alpha: isHighContrast ? 0.30 : 0.20),
+                hairline: Color(liveActivityHex: 0xFFFFFF, alpha: isHighContrast ? 0.26 : 0.14),
+                isDark: true
             )
         } else {
             // 柔白 (#FAF9F6) + Studio Indigo (#2B4ACB)
             return LiveActivityPalette(
-                backgroundTint: Color(liveActivityHex: 0xFAF9F6, alpha: 0.94),
+                backgroundTint: Color(liveActivityHex: 0xFAF9F6, alpha: 0.96),
                 surfaceFill: Color(liveActivityHex: 0xECEBE5),
                 ink: Color(liveActivityHex: 0x16171B),
-                secondaryInk: isHighContrast ? Color(liveActivityHex: 0x2D303A) : Color(liveActivityHex: 0x545863),
-                mutedInk: isHighContrast ? Color(liveActivityHex: 0x454954) : Color(liveActivityHex: 0x646975),
+                secondaryInk: isHighContrast ? Color(liveActivityHex: 0x262933) : Color(liveActivityHex: 0x4E525E),
+                mutedInk: isHighContrast ? Color(liveActivityHex: 0x3C404C) : Color(liveActivityHex: 0x626773),
                 accent: isHighContrast ? Color(liveActivityHex: 0x1A328A) : Color(liveActivityHex: 0x2B4ACB),
-                accentTint: Color(liveActivityHex: 0x2B4ACB, alpha: isHighContrast ? 0.18 : 0.11),
-                accentHairline: Color(liveActivityHex: 0x2B4ACB, alpha: isHighContrast ? 0.44 : 0.26),
+                accentTint: Color(liveActivityHex: 0x2B4ACB, alpha: isHighContrast ? 0.20 : 0.12),
+                accentHairline: Color(liveActivityHex: 0x2B4ACB, alpha: isHighContrast ? 0.46 : 0.28),
                 sage: Color(liveActivityHex: 0x1B7A5E),
-                sageTint: Color(liveActivityHex: 0x1B7A5E, alpha: 0.12),
+                sageTint: Color(liveActivityHex: 0x1B7A5E, alpha: isHighContrast ? 0.20 : 0.13),
                 warmGold: Color(liveActivityHex: 0x9C6B14),
-                warmGoldTint: Color(liveActivityHex: 0xB88220, alpha: 0.14),
-                hairline: Color(liveActivityHex: 0x16171B, alpha: isHighContrast ? 0.22 : 0.10)
+                warmGoldTint: Color(liveActivityHex: 0xB88220, alpha: isHighContrast ? 0.22 : 0.15),
+                hairline: Color(liveActivityHex: 0x16171B, alpha: isHighContrast ? 0.22 : 0.11),
+                isDark: false
             )
         }
     }
 
-    static func keylineTint(for state: StudySessionAttributes.ContentState) -> Color {
-        if state.isCompleted {
+    static func islandAccent(for state: StudySessionAttributes.ContentState) -> Color {
+        if state.isSessionCompleted {
             return islandSage
         }
         return state.sessionKind == .review ? islandGold : islandIndigo
+    }
+
+    static func keylineTint(for state: StudySessionAttributes.ContentState) -> Color {
+        islandAccent(for: state)
     }
 }
 
@@ -100,7 +110,7 @@ private extension StudySessionAttributes.ContentState {
     }
 
     var filledDailySegments: Int {
-        if isCompleted {
+        if isSessionCompleted {
             return 3
         }
         let safeTotal = max(1, totalCount)
@@ -111,8 +121,38 @@ private extension StudySessionAttributes.ContentState {
         return min(3, max(1, Int((ratio * 3.0).rounded(.up))))
     }
 
-    var isReviewFinished: Bool {
-        isCompleted || remainingReviewCount <= 0
+    /// Ultra-short 2-char Chinese label for narrow/landscape Compact Leading without ever clipping.
+    var compactLeadingTitle: String {
+        if isSessionCompleted {
+            return "完成"
+        }
+        switch sessionKind {
+        case .review:
+            return "复习"
+        case .daily:
+            let trimmed = stepShortTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return "精读" }
+            return String(trimmed.prefix(2))
+        }
+    }
+
+    var expandedStepPillTitle: String {
+        if isSessionCompleted {
+            return "已完成"
+        }
+        switch sessionKind {
+        case .daily:
+            return stepShortTitle
+        case .review:
+            return "剩 \(remainingReviewCount) 项"
+        }
+    }
+
+    var primaryActionTitle: String {
+        if isSessionCompleted {
+            return "查看小结"
+        }
+        return sessionKind == .review ? "继续复习" : "继续学习"
     }
 }
 
@@ -133,6 +173,9 @@ public struct StudySessionLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     StudySessionExpandedTrailingView(context: context)
                 }
+                DynamicIslandExpandedRegion(.center) {
+                    StudySessionExpandedCenterView(context: context)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
                     StudySessionExpandedBottomView(context: context)
                 }
@@ -149,7 +192,35 @@ public struct StudySessionLiveActivity: Widget {
     }
 }
 
-// MARK: - Shared 3-Segment Static Progress Bar (Zero Continuous Animation)
+// MARK: - Shared Static Progress Instruments (Zero Continuous Animation)
+
+private struct CircularProgressRing: View {
+    let progress: Double
+    let activeColor: Color
+    let trackColor: Color
+    let lineWidth: CGFloat
+
+    private var clampedProgress: CGFloat {
+        CGFloat(min(max(progress, 0.0), 1.0))
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(trackColor, lineWidth: lineWidth)
+
+            if clampedProgress > 0 {
+                Circle()
+                    .trim(from: 0, to: clampedProgress)
+                    .stroke(
+                        activeColor,
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+    }
+}
 
 private struct ThreeSegmentProgressBar: View {
     let filledCount: Int
@@ -170,7 +241,38 @@ private struct ThreeSegmentProgressBar: View {
     }
 }
 
-// MARK: - Lock Screen & Banner Card (iPhone without Dynamic Island & iPad)
+private struct ContinuousProgressBar: View {
+    let progress: Double
+    let activeColor: Color
+    let trackColor: Color
+    let height: CGFloat
+
+    private var clampedProgress: CGFloat {
+        CGFloat(min(max(progress, 0.0), 1.0))
+    }
+
+    var body: some View {
+        Capsule(style: .continuous)
+            .fill(trackColor)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .overlay(alignment: .leading) {
+                GeometryReader { proxy in
+                    let targetWidth = proxy.size.width * clampedProgress
+                    if clampedProgress > 0 {
+                        Capsule(style: .continuous)
+                            .fill(activeColor)
+                            .frame(width: min(proxy.size.width, max(targetWidth, height)))
+                    }
+                }
+            }
+            .clipShape(Capsule(style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("复习进度 \(Int((clampedProgress * 100).rounded()))%")
+    }
+}
+
+// MARK: - Lock Screen & Banner Card (Editorial Craft × Duolingo Card)
 
 private struct StudySessionLockScreenView: View {
     let context: ActivityViewContext<StudySessionAttributes>
@@ -181,6 +283,13 @@ private struct StudySessionLockScreenView: View {
 
     private var palette: LiveActivityPalette {
         LiveActivityPalette.resolved(colorScheme: colorScheme, contrast: colorSchemeContrast)
+    }
+
+    private var systemActionTint: Color {
+        if context.state.isSessionCompleted {
+            return palette.sage
+        }
+        return context.state.sessionKind == .review ? palette.warmGold : palette.accent
     }
 
     var body: some View {
@@ -194,15 +303,14 @@ private struct StudySessionLockScreenView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
         .transaction { transaction in
             if reduceMotion {
                 transaction.animation = nil
             }
         }
         .activityBackgroundTint(palette.backgroundTint)
-        .activitySystemActionForegroundColor(
-            context.state.sessionKind == .review ? palette.warmGold : palette.accent
-        )
+        .activitySystemActionForegroundColor(systemActionTint)
     }
 }
 
@@ -210,71 +318,86 @@ private struct DailyLockScreenCard: View {
     let context: ActivityViewContext<StudySessionAttributes>
     let palette: LiveActivityPalette
 
+    private var isDone: Bool {
+        context.state.isSessionCompleted
+    }
+
     private var activeTone: Color {
-        context.state.isCompleted ? palette.sage : palette.accent
+        isDone ? palette.sage : palette.accent
     }
 
     private var pillFill: Color {
-        context.state.isCompleted ? palette.sageTint : palette.accentTint
+        isDone ? palette.sageTint : palette.accentTint
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Header: λ badge + chapter + step pill
-            HStack(alignment: .center, spacing: 8) {
-                Text("λ")
-                    .font(.system(size: 13, weight: .bold, design: .serif))
-                    .foregroundStyle(activeTone)
-                    .frame(width: 24, height: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(pillFill)
-                    )
+        VStack(alignment: .leading, spacing: 11) {
+            // Header: tactile λ badge + chapter title + step pill
+            HStack(alignment: .center, spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(pillFill)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(activeTone.opacity(0.32), lineWidth: 0.75)
+
+                    if isDone {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(activeTone)
+                    } else {
+                        Text("λ")
+                            .font(.system(size: 14.5, weight: .bold, design: .serif))
+                            .foregroundStyle(activeTone)
+                    }
+                }
+                .frame(width: 28, height: 28)
 
                 Text("第 \(context.attributes.formattedChapterNumber) 章 · \(context.attributes.chapterTitle)")
-                    .font(.system(size: 14, weight: .semibold, design: .serif))
+                    .font(.system(size: 14.5, weight: .semibold, design: .serif))
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 Spacer(minLength: 6)
 
-                Text(context.state.stepShortTitle)
-                    .font(.system(size: 11, weight: .semibold))
+                Text(context.state.expandedStepPillTitle)
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(activeTone)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
                     .background(
                         Capsule(style: .continuous)
                             .fill(pillFill)
                     )
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(activeTone.opacity(0.28), lineWidth: 0.5)
+                            .strokeBorder(activeTone.opacity(0.30), lineWidth: 0.6)
                     )
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
-            // Progress: 3-segment static bar + count
+            // Progress: crisp 3-segment bar + monospaced step counter
             HStack(alignment: .center, spacing: 10) {
                 ThreeSegmentProgressBar(
                     filledCount: context.state.filledDailySegments,
                     activeColor: activeTone,
                     trackColor: palette.hairline,
-                    segmentHeight: 5
+                    segmentHeight: 6
                 )
 
                 Text("\(context.state.completedCount)/\(context.state.totalCount)")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
                     .monospacedDigit()
-                    .foregroundStyle(palette.secondaryInk)
+                    .foregroundStyle(isDone ? palette.sage : palette.ink)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
-            // Footer: 1-line headline + calm streak indicator
+            // Footer: 1-line headline + streak + quiet deep-link cue
             HStack(alignment: .center, spacing: 8) {
                 Text(context.state.headline)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.secondaryInk)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -282,12 +405,28 @@ private struct DailyLockScreenCard: View {
                 Spacer(minLength: 6)
 
                 if context.state.streakDays > 0 {
-                    Text("连续 \(context.state.streakDays) 天")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.mutedInk)
-                        .lineLimit(1)
+                    HStack(spacing: 3) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.warmGold)
+                        Text("连续 \(context.state.streakDays) 天")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.mutedInk)
+                    }
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
+
+                HStack(spacing: 2) {
+                    Text(context.state.primaryActionTitle)
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9.5, weight: .bold))
+                }
+                .foregroundStyle(activeTone)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
     }
@@ -297,329 +436,467 @@ private struct ReviewLockScreenCard: View {
     let context: ActivityViewContext<StudySessionAttributes>
     let palette: LiveActivityPalette
 
+    private var isDone: Bool {
+        context.state.isSessionCompleted
+    }
+
     private var badgeTone: Color {
-        context.state.isReviewFinished ? palette.sage : palette.warmGold
+        isDone ? palette.sage : palette.warmGold
     }
 
     private var badgeFill: Color {
-        context.state.isReviewFinished ? palette.sageTint : palette.warmGoldTint
-    }
-
-    private var badgeText: String {
-        context.state.isReviewFinished ? "已完成" : "剩 \(context.state.remainingReviewCount) 项"
+        isDone ? palette.sageTint : palette.warmGoldTint
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Header: review icon + "概念复习" + remaining badge
-            HStack(alignment: .center, spacing: 8) {
-                Image(systemName: context.state.isReviewFinished ? "checkmark.circle.fill" : "rectangle.stack.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(badgeTone)
-                    .frame(width: 24, height: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(badgeFill)
-                    )
+        VStack(alignment: .leading, spacing: 11) {
+            // Header: tactile review badge + title + remaining/completed capsule
+            HStack(alignment: .center, spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(badgeFill)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(badgeTone.opacity(0.32), lineWidth: 0.75)
 
-                Text("概念复习")
-                    .font(.system(size: 14, weight: .semibold, design: .serif))
-                    .foregroundStyle(palette.ink)
-                    .lineLimit(1)
+                    Image(systemName: isDone ? "checkmark" : "rectangle.stack.fill")
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundStyle(badgeTone)
+                }
+                .frame(width: 28, height: 28)
+
+                HStack(spacing: 5) {
+                    Text("概念复习")
+                        .font(.system(size: 14.5, weight: .semibold, design: .serif))
+                        .foregroundStyle(palette.ink)
+                    Text("· 间隔闪卡")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(palette.mutedInk)
+                }
+                .lineLimit(1)
+                .truncationMode(.tail)
 
                 Spacer(minLength: 6)
 
-                Text(badgeText)
+                Text(context.state.expandedStepPillTitle)
                     .font(.system(size: 11.5, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(badgeTone)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
                     .background(
                         Capsule(style: .continuous)
                             .fill(badgeFill)
                     )
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(badgeTone.opacity(0.28), lineWidth: 0.5)
+                            .strokeBorder(badgeTone.opacity(0.30), lineWidth: 0.6)
                     )
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
-            // Current card front title (1-line, truncated cleanly) + session tally
+            // Progress: continuous ratio bar + monospaced reviewed/total tally
+            HStack(alignment: .center, spacing: 10) {
+                ContinuousProgressBar(
+                    progress: context.state.progressFraction,
+                    activeColor: badgeTone,
+                    trackColor: palette.hairline,
+                    height: 6
+                )
+
+                Text("\(context.state.completedCount)/\(max(1, context.state.totalCount))")
+                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(isDone ? palette.sage : palette.ink)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+
+            // Footer: current card headline + streak + quiet deep-link cue
             HStack(alignment: .center, spacing: 8) {
                 Text(context.state.headline)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(palette.secondaryInk)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 Spacer(minLength: 6)
 
-                if context.state.totalCount > 0 {
-                    Text("\(context.state.completedCount)/\(context.state.totalCount)")
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.mutedInk)
-                        .lineLimit(1)
+                if context.state.streakDays > 0 {
+                    HStack(spacing: 3) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.warmGold)
+                        Text("\(context.state.streakDays)天")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.mutedInk)
+                    }
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
+
+                HStack(spacing: 2) {
+                    Text(context.state.primaryActionTitle)
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9.5, weight: .bold))
+                }
+                .foregroundStyle(badgeTone)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
     }
 }
 
-// MARK: - Dynamic Island Compact & Minimal Views
+// MARK: - Dynamic Island Minimal & Compact Presentations (Pure Black Instrument)
+
+private struct StudySessionMinimalView: View {
+    let context: ActivityViewContext<StudySessionAttributes>
+
+    private var accent: Color {
+        LiveActivityPalette.islandAccent(for: context.state)
+    }
+
+    var body: some View {
+        ZStack {
+            CircularProgressRing(
+                progress: context.state.progressFraction,
+                activeColor: accent,
+                trackColor: LiveActivityPalette.islandTrack,
+                lineWidth: 2.2
+            )
+
+            if context.state.isSessionCompleted {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(LiveActivityPalette.islandSage)
+            } else if context.state.sessionKind == .review {
+                Image(systemName: "rectangle.stack.fill")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(LiveActivityPalette.islandGold)
+            } else {
+                Text("λ")
+                    .font(.system(size: 11.5, weight: .bold, design: .serif))
+                    .foregroundStyle(LiveActivityPalette.islandIndigo)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityLabel(
+            context.state.sessionKind == .review ? "概念复习进度" : "今日日课进度"
+        )
+    }
+}
 
 private struct StudySessionCompactLeadingView: View {
     let context: ActivityViewContext<StudySessionAttributes>
 
+    private var accent: Color {
+        LiveActivityPalette.islandAccent(for: context.state)
+    }
+
     var body: some View {
-        if context.state.sessionKind == .review {
-            HStack(spacing: 4) {
-                Image(systemName: "rectangle.stack.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(
-                        context.state.isReviewFinished
-                            ? LiveActivityPalette.islandSage
-                            : LiveActivityPalette.islandGold
-                    )
-                Text("复习")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(LiveActivityPalette.islandInk)
-                    .lineLimit(1)
+        HStack(spacing: 4) {
+            ZStack {
+                Circle()
+                    .fill(accent.opacity(0.24))
+
+                if context.state.isSessionCompleted {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(LiveActivityPalette.islandSage)
+                } else if context.state.sessionKind == .review {
+                    Image(systemName: "rectangle.stack.fill")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(LiveActivityPalette.islandGold)
+                } else {
+                    Text("λ")
+                        .font(.system(size: 11.5, weight: .bold, design: .serif))
+                        .foregroundStyle(LiveActivityPalette.islandIndigo)
+                }
             }
-            .padding(.leading, 2)
-        } else {
-            HStack(spacing: 3) {
-                Text("λ")
-                    .font(.system(size: 13, weight: .bold, design: .serif))
-                    .foregroundStyle(
-                        context.state.isCompleted
-                            ? LiveActivityPalette.islandGold
-                            : LiveActivityPalette.islandIndigo
-                    )
-                Text(context.state.stepShortTitle)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(LiveActivityPalette.islandInk)
-                    .lineLimit(1)
-            }
-            .padding(.leading, 2)
+            .frame(width: 18, height: 18)
+
+            Text(context.state.compactLeadingTitle)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(LiveActivityPalette.islandPureInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.80)
+                .layoutPriority(1)
         }
+        .padding(.leading, 2)
     }
 }
 
 private struct StudySessionCompactTrailingView: View {
     let context: ActivityViewContext<StudySessionAttributes>
 
+    private var accent: Color {
+        LiveActivityPalette.islandAccent(for: context.state)
+    }
+
     var body: some View {
-        if context.state.sessionKind == .review {
-            if context.state.isReviewFinished {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(LiveActivityPalette.islandSage)
-                    .padding(.trailing, 2)
+        HStack(spacing: 4) {
+            if context.state.sessionKind == .review {
+                if context.state.isSessionCompleted {
+                    Text("\(context.state.completedCount)/\(max(1, context.state.totalCount))")
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(LiveActivityPalette.islandSage)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                        .layoutPriority(1)
+                } else {
+                    Text("\(context.state.remainingReviewCount)")
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(LiveActivityPalette.islandGold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                        .layoutPriority(1)
+                }
             } else {
-                Text("\(context.state.remainingReviewCount)")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                Text("\(context.state.completedCount)/\(max(1, context.state.totalCount))")
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
-                    .foregroundStyle(LiveActivityPalette.islandGold)
+                    .foregroundStyle(
+                        context.state.isSessionCompleted
+                            ? LiveActivityPalette.islandSage
+                            : LiveActivityPalette.islandPureInk
+                    )
                     .lineLimit(1)
-                    .padding(.trailing, 2)
+                    .minimumScaleFactor(0.80)
+                    .layoutPriority(1)
             }
-        } else {
-            Text("\(context.state.completedCount)/\(context.state.totalCount)")
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .monospacedDigit()
-                .foregroundStyle(
-                    context.state.isCompleted
-                        ? LiveActivityPalette.islandSage
-                        : LiveActivityPalette.islandInk
-                )
-                .lineLimit(1)
-                .padding(.trailing, 2)
+
+            CircularProgressRing(
+                progress: context.state.progressFraction,
+                activeColor: accent,
+                trackColor: LiveActivityPalette.islandTrack,
+                lineWidth: 2.0
+            )
+            .frame(width: 14, height: 14)
         }
+        .padding(.trailing, 2)
     }
 }
 
-private struct StudySessionMinimalView: View {
-    let context: ActivityViewContext<StudySessionAttributes>
+// MARK: - Dynamic Island Expanded Regions (44pt Corner-Safe 4-Region Architecture)
 
-    var body: some View {
-        if context.state.sessionKind == .review {
-            if context.state.isReviewFinished {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(LiveActivityPalette.islandSage)
-            } else {
-                Text("\(context.state.remainingReviewCount)")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(LiveActivityPalette.islandGold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-        } else {
-            if context.state.isCompleted {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(LiveActivityPalette.islandSage)
-            } else {
-                Text("λ")
-                    .font(.system(size: 14, weight: .bold, design: .serif))
-                    .foregroundStyle(LiveActivityPalette.islandIndigo)
-            }
-        }
-    }
-}
-
-// MARK: - Dynamic Island Expanded Regions
-
+/// Top-left region flanking TrueDepth camera: concentric 32×32 circular brand badge inset safely inside 44pt corner.
 private struct StudySessionExpandedLeadingView: View {
     let context: ActivityViewContext<StudySessionAttributes>
 
-    var body: some View {
-        if context.state.sessionKind == .review {
-            HStack(spacing: 6) {
-                Image(systemName: "rectangle.stack.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(
-                        context.state.isReviewFinished
-                            ? LiveActivityPalette.islandSage
-                            : LiveActivityPalette.islandGold
-                    )
-                Text("概念复习")
-                    .font(.system(size: 14, weight: .semibold, design: .serif))
-                    .foregroundStyle(LiveActivityPalette.islandInk)
-                    .lineLimit(1)
-            }
-            .padding(.top, 2)
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("第 \(context.attributes.formattedChapterNumber) 章")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(
-                        context.state.isCompleted
-                            ? LiveActivityPalette.islandSage
-                            : LiveActivityPalette.islandIndigo
-                    )
-                    .lineLimit(1)
+    private var accent: Color {
+        LiveActivityPalette.islandAccent(for: context.state)
+    }
 
-                Text(context.attributes.chapterTitle)
-                    .font(.system(size: 13.5, weight: .semibold, design: .serif))
-                    .foregroundStyle(LiveActivityPalette.islandInk)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(accent.opacity(0.20))
+            Circle()
+                .strokeBorder(accent.opacity(0.45), lineWidth: 0.75)
+
+            if context.state.isSessionCompleted {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(LiveActivityPalette.islandSage)
+            } else if context.state.sessionKind == .review {
+                Image(systemName: "rectangle.stack.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(LiveActivityPalette.islandGold)
+            } else {
+                Text("λ")
+                    .font(.system(size: 17, weight: .bold, design: .serif))
+                    .foregroundStyle(LiveActivityPalette.islandIndigo)
             }
         }
+        .frame(width: 32, height: 32)
+        .padding(.leading, 8)
+        .padding(.top, 6)
     }
 }
 
+/// Top-right region flanking TrueDepth camera: concentric 32×32 circular gauge inset safely inside 44pt corner.
 private struct StudySessionExpandedTrailingView: View {
     let context: ActivityViewContext<StudySessionAttributes>
 
+    private var accent: Color {
+        LiveActivityPalette.islandAccent(for: context.state)
+    }
+
     var body: some View {
+        ZStack {
+            CircularProgressRing(
+                progress: context.state.progressFraction,
+                activeColor: accent,
+                trackColor: LiveActivityPalette.islandTrack,
+                lineWidth: 2.8
+            )
+
+            if context.state.sessionKind == .review {
+                if context.state.isSessionCompleted {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(LiveActivityPalette.islandSage)
+                } else {
+                    Text("\(context.state.remainingReviewCount)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(LiveActivityPalette.islandGold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.70)
+                        .padding(.horizontal, 3)
+                }
+            } else {
+                Text("\(context.state.completedCount)/\(max(1, context.state.totalCount))")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(
+                        context.state.isSessionCompleted
+                            ? LiveActivityPalette.islandSage
+                            : LiveActivityPalette.islandPureInk
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 2)
+            }
+        }
+        .frame(width: 32, height: 32)
+        .padding(.trailing, 8)
+        .padding(.top, 6)
+    }
+}
+
+/// Center region directly below TrueDepth camera: full safe width for chapter/review title + status pill.
+private struct StudySessionExpandedCenterView: View {
+    let context: ActivityViewContext<StudySessionAttributes>
+
+    private var accent: Color {
+        LiveActivityPalette.islandAccent(for: context.state)
+    }
+
+    private var titleText: String {
         if context.state.sessionKind == .review {
-            Text(context.state.isReviewFinished ? "已完成" : "剩 \(context.state.remainingReviewCount) 项")
-                .font(.system(size: 12, weight: .semibold))
+            return "概念复习 · 间隔闪卡"
+        }
+        return "第 \(context.attributes.formattedChapterNumber) 章 · \(context.attributes.chapterTitle)"
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text(titleText)
+                .font(.system(size: 14, weight: .semibold, design: .serif))
+                .foregroundStyle(LiveActivityPalette.islandPureInk)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Spacer(minLength: 4)
+
+            Text(context.state.expandedStepPillTitle)
+                .font(.system(size: 11, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(
-                    context.state.isReviewFinished
-                        ? LiveActivityPalette.islandSage
-                        : LiveActivityPalette.islandGold
-                )
+                .foregroundStyle(accent)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(
-                            (context.state.isReviewFinished
-                                ? LiveActivityPalette.islandSage
-                                : LiveActivityPalette.islandGold).opacity(0.18)
-                        )
+                        .fill(accent.opacity(0.20))
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(accent.opacity(0.42), lineWidth: 0.6)
                 )
                 .lineLimit(1)
-                .padding(.top, 2)
-        } else {
-            VStack(alignment: .trailing, spacing: 4) {
-                Text("\(context.state.completedCount)/\(context.state.totalCount)")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(LiveActivityPalette.islandInk)
-                    .lineLimit(1)
-
-                ThreeSegmentProgressBar(
-                    filledCount: context.state.filledDailySegments,
-                    activeColor: context.state.isCompleted
-                        ? LiveActivityPalette.islandSage
-                        : LiveActivityPalette.islandIndigo,
-                    trackColor: LiveActivityPalette.islandTrack,
-                    segmentHeight: 4
-                )
-                .frame(width: 56)
-            }
+                .fixedSize(horizontal: true, vertical: false)
         }
+        .padding(.horizontal, 10)
+        .padding(.top, 2)
     }
 }
 
+/// Bottom region: full-width visual progress bar + 1-line headline + high-contrast deep-link CTA pill.
 private struct StudySessionExpandedBottomView: View {
     let context: ActivityViewContext<StudySessionAttributes>
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var ctaTitle: String {
-        context.state.sessionKind == .review ? "继续复习" : "继续"
+    private var accent: Color {
+        LiveActivityPalette.islandAccent(for: context.state)
     }
 
-    private var ctaTint: Color {
-        if context.state.isCompleted {
-            return LiveActivityPalette.islandSage
+    private var metadataLine: String {
+        if context.state.sessionKind == .review {
+            let tally = "本轮 \(context.state.completedCount)/\(max(1, context.state.totalCount))"
+            if context.state.streakDays > 0 {
+                return "\(tally) · 连续 \(context.state.streakDays) 天"
+            }
+            return tally
+        } else {
+            if context.state.streakDays > 0 {
+                return "连续学习 \(context.state.streakDays) 天"
+            }
+            return "今日 3 步微课 · \(context.state.completedCount)/\(max(1, context.state.totalCount))"
         }
-        return context.state.sessionKind == .review
-            ? LiveActivityPalette.islandGold
-            : LiveActivityPalette.islandIndigo
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(context.state.headline)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(LiveActivityPalette.islandInk)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+        VStack(alignment: .leading, spacing: 9) {
+            if context.state.sessionKind == .review {
+                ContinuousProgressBar(
+                    progress: context.state.progressFraction,
+                    activeColor: accent,
+                    trackColor: LiveActivityPalette.islandTrack,
+                    height: 5
+                )
+            } else {
+                ThreeSegmentProgressBar(
+                    filledCount: context.state.filledDailySegments,
+                    activeColor: accent,
+                    trackColor: LiveActivityPalette.islandTrack,
+                    segmentHeight: 5
+                )
+            }
 
-                if context.state.sessionKind == .daily && context.state.streakDays > 0 {
-                    Text("连续 \(context.state.streakDays) 天")
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(context.state.headline)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(LiveActivityPalette.islandInk)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+
+                    Text(metadataLine)
                         .font(.system(size: 10.5, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(LiveActivityPalette.islandSecondaryInk)
                         .lineLimit(1)
                 }
-            }
 
-            Spacer(minLength: 6)
+                Spacer(minLength: 6)
 
-            if let destination = context.state.resolvedDeepLinkURL {
-                Link(destination: destination) {
-                    Text(ctaTitle)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(ctaTint)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(ctaTint.opacity(0.20))
-                        )
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(ctaTint.opacity(0.40), lineWidth: 0.5)
-                        )
+                if let destination = context.state.resolvedDeepLinkURL {
+                    Link(destination: destination) {
+                        Text(context.state.primaryActionTitle)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(LiveActivityPalette.islandOnAccentInk)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(accent)
+                            )
+                    }
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
-                .lineLimit(1)
             }
         }
+        .padding(.horizontal, 10)
         .padding(.top, 4)
+        .padding(.bottom, 6)
         .transaction { transaction in
             if reduceMotion {
                 transaction.animation = nil

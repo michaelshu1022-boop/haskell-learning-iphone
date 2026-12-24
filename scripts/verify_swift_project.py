@@ -20,7 +20,7 @@ Checks:
      - `HaskellLearningWidgetExtension` (`com.apple.product-type.app-extension`) target exists with:
        - `PRODUCT_BUNDLE_IDENTIFIER = "com.michaelshu.haskelllearning.ipad.DailyCardWidget"`
        - `flashcards.json` bundled in its `PBXResourcesBuildPhase`
-       - `WidgetKit.framework` & `SwiftUI.framework` linked in its `PBXFrameworksBuildPhase`
+       - `WidgetKit.framework`, `SwiftUI.framework`, `ActivityKit.framework` & `AppIntents.framework` linked in its `PBXFrameworksBuildPhase`
        - `PBXTargetDependency` + `Embed Foundation Extensions` (`dstSubfolderSpec = 13`) on main app target
      - `DEVELOPMENT_TEAM = 4ZRVZ43YDX;` present in ALL `XCBuildConfiguration` blocks (Project, App, Widget).
      - Required Xcode 26.6 / iPadOS 17.0 build settings are present.
@@ -595,6 +595,8 @@ def audit_xcodeproj(
             report.error(f"{EXPECTED_WIDGET_TARGET} missing flashcards.json in PBXResourcesBuildPhase")
         if "ActivityKit.framework in Frameworks" not in content:
             report.error("project.pbxproj missing ActivityKit.framework in PBXFrameworksBuildPhase")
+        if "AppIntents.framework in Frameworks" not in content:
+            report.error("project.pbxproj missing AppIntents.framework in PBXFrameworksBuildPhase")
 
     # Verify Embed Foundation Extensions CopyFilesBuildPhase details
     if not copy_files_section_match:

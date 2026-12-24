@@ -9,11 +9,24 @@ import UIKit
 /// Generates crisp static preview frames off-main-thread so `AVPlayer` is NEVER mounted during scrolling.
 private enum ManimVideoPosterCache {
     private final class CacheBox: @unchecked Sendable {
-        let cache: NSCache<NSString, UIImage> = {
+        let isPhone: Bool
+        let cache: NSCache<NSString, UIImage>
+
+        init() {
+            let phone = StudioDeviceProfile.isPhone
+            self.isPhone = phone
             let c = NSCache<NSString, UIImage>()
-            c.countLimit = 16
-            return c
-        }()
+            c.countLimit = phone ? 6 : 12
+            c.totalCostLimit = (phone ? 12 : 32) * 1024 * 1024
+            self.cache = c
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification,
+                object: nil,
+                queue: nil
+            ) { [weak c] _ in
+                c?.removeAllObjects()
+            }
+        }
     }
 
     private static let box = CacheBox()
@@ -28,11 +41,15 @@ private enum ManimVideoPosterCache {
             return existing
         }
 
+        let maxPosterSize = box.isPhone
+            ? CGSize(width: 960, height: 540)
+            : CGSize(width: 1920, height: 1080)
+
         let generated: UIImage? = await Task.detached(priority: .utility) {
             let asset = AVURLAsset(url: url)
             let generator = AVAssetImageGenerator(asset: asset)
             generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 1920, height: 1080)
+            generator.maximumSize = maxPosterSize
             generator.requestedTimeToleranceBefore = CMTime(seconds: 0.25, preferredTimescale: 600)
             generator.requestedTimeToleranceAfter = CMTime(seconds: 0.25, preferredTimescale: 600)
 
@@ -58,7 +75,13 @@ private enum ManimVideoPosterCache {
         }.value
 
         if let generated {
-            box.cache.setObject(generated, forKey: key)
+            let byteCost: Int
+            if let cg = generated.cgImage {
+                byteCost = max(cg.bytesPerRow * cg.height, 1)
+            } else {
+                byteCost = Int(generated.size.width * generated.size.height * generated.scale * generated.scale * 4)
+            }
+            box.cache.setObject(generated, forKey: key, cost: max(byteCost, 1))
         }
         return generated
     }

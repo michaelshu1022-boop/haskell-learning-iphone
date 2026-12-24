@@ -2,18 +2,18 @@ import SwiftUI
 
 // MARK: - Shared Compact Canvas Target, Cluster Labels & Single-Primary Progress Resolver
 
-enum CompactGraphCanvasTarget: Equatable, Hashable, Sendable {
+public enum CompactGraphCanvasTarget: Equatable, Hashable, Sendable {
     case spine
     case cluster(String)
 
-    var chipId: String {
+    public var chipId: String {
         switch self {
         case .spine: return "SPINE"
         case .cluster(let clusterId): return clusterId
         }
     }
 
-    init(chipId: String) {
+    public init(chipId: String) {
         if chipId == "SPINE" {
             self = .spine
         } else {

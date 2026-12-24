@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 // MARK: - Pre-Grouped Chapter Stage
 
@@ -203,11 +204,26 @@ public final class CurriculumRepository {
 
     public init(bundle: Bundle = .main, autoLoad: Bool = true) {
         self.bundle = bundle
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleMemoryWarning()
+            }
+        }
         if autoLoad {
             Task {
                 await loadCoreDatasetsIfNeeded()
             }
         }
+    }
+
+    public func handleMemoryWarning() {
+        preparedTypedHolesByCacheKey.removeAll(keepingCapacity: false)
+        preparedTypedHolesMapByCacheKey.removeAll(keepingCapacity: false)
+        inFlightTypedHolePrewarmKeys.removeAll(keepingCapacity: false)
     }
 
     // MARK: - Async Parallel Two-Phase Cold-Launch Loading
@@ -629,7 +645,12 @@ public final class CurriculumRepository {
             ?? .standard
 
         scheduleBackgroundTypeclassPrewarm(activeFontScale: resolvedFontScale)
-        scheduleBackgroundHackagePrewarm()
+        // On iPhone, keep the 2.7 MB `hackage_index.json` + 13,336-entry search index strictly
+        // on-demand (loaded automatically when entering Hackage or inspecting a Reader symbol)
+        // to keep launch & navigation RSS lean.
+        if UIDevice.current.userInterfaceIdiom != .phone {
+            scheduleBackgroundHackagePrewarm()
+        }
     }
 
     private func scheduleBackgroundTypeclassPrewarm(activeFontScale: ReaderFontScale) {

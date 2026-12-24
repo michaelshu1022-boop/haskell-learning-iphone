@@ -884,16 +884,18 @@ final class ReaderCodeRasterCache: @unchecked Sendable {
     }
 
     private let codeCache: NSCache<NSString, UIImage> = {
+        let isPhone = StudioDeviceProfile.isPhone
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 180
-        c.totalCostLimit = 64 * 1024 * 1024 // Cross-chapter LRU ceiling
+        c.countLimit = isPhone ? 72 : 180
+        c.totalCostLimit = (isPhone ? 24 : 64) * 1024 * 1024 // Cross-chapter LRU ceiling
         return c
     }()
 
     private let gutterCache: NSCache<NSString, UIImage> = {
+        let isPhone = StudioDeviceProfile.isPhone
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 120
-        c.totalCostLimit = 6 * 1024 * 1024
+        c.countLimit = isPhone ? 48 : 120
+        c.totalCostLimit = (isPhone ? 3 : 6) * 1024 * 1024
         return c
     }()
 
@@ -928,6 +930,8 @@ final class ReaderCodeRasterCache: @unchecked Sendable {
         activeChapterCodeImages.removeAll(keepingCapacity: false)
         activeChapterGutterImages.removeAll(keepingCapacity: false)
         lock.unlock()
+        codeCache.removeAllObjects()
+        gutterCache.removeAllObjects()
     }
 
     private static func colors(isDark: Bool, isHighContrast: Bool) -> EditorialRasterColors {
@@ -2131,9 +2135,10 @@ final class ReaderProseRasterCache: @unchecked Sendable {
     }
 
     private let imageCache: NSCache<NSString, UIImage> = {
+        let isPhone = StudioDeviceProfile.isPhone
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 320
-        c.totalCostLimit = 72 * 1024 * 1024
+        c.countLimit = isPhone ? 120 : 320
+        c.totalCostLimit = (isPhone ? 28 : 72) * 1024 * 1024
         return c
     }()
 
@@ -2170,6 +2175,7 @@ final class ReaderProseRasterCache: @unchecked Sendable {
             heightCache.removeAll(keepingCapacity: false)
         }
         lock.unlock()
+        imageCache.removeAllObjects()
     }
 
     private static func colors(isDark: Bool, isHighContrast: Bool) -> EditorialRasterColors {
