@@ -76,7 +76,7 @@ public final class TypeclassLayoutCache: @unchecked Sendable {
 @MainActor
 @Observable
 public final class CurriculumRepository {
-    // Core eagerly loaded datasets (7 bundled JSON files; daily flashcards live in WidgetKit extension)
+    // Core eagerly loaded datasets (8 bundled JSON files; flashcards also shared with WidgetKit extension)
     public private(set) var chapters: [Chapter] = []
     public private(set) var chapterKnowledge: [ChapterKnowledge] = []
     public private(set) var reductionScenarios: [ReductionScenario] = []
@@ -84,6 +84,7 @@ public final class CurriculumRepository {
     public private(set) var hackageSignatures: [HackageSignature] = []
     public private(set) var fpPatterns: [FPPatternItem] = []
     public private(set) var animationsManifest: [AnimationManifestItem] = []
+    public private(set) var flashcards: [FlashcardItem] = []
 
     // Pre-derived collections (computed once off the main thread)
     public private(set) var chapterStageGroups: [ChapterStageGroup] = []
@@ -135,6 +136,8 @@ public final class CurriculumRepository {
     @ObservationIgnored private var animationsByChapterId: [Int: [AnimationManifestItem]] = [:]
     @ObservationIgnored private var conceptAnimationsByChapterId: [Int: [AnimationManifestItem]] = [:]
     @ObservationIgnored private var conceptAnimationsByReductionId: [String: [AnimationManifestItem]] = [:]
+    @ObservationIgnored private var flashcardsById: [String: FlashcardItem] = [:]
+    @ObservationIgnored private var flashcardsByChapterId: [Int: [FlashcardItem]] = [:]
     @ObservationIgnored private var preparedTypedHolesByCacheKey: [String: [PreparedTypedHole]] = [:]
     @ObservationIgnored private var preparedTypedHolesMapByCacheKey: [String: [String: PreparedTypedHole]] = [:]
     @ObservationIgnored private var inFlightTypedHolePrewarmKeys: Set<String> = []
@@ -191,11 +194,19 @@ public final class CurriculumRepository {
                 async let animationsRes = Self.decodeResourceResult("animations_manifest", as: [AnimationManifestItem].self, in: targetBundle)
                 async let reductionsRes = Self.decodeResourceResult("reduction_scenarios", as: [ReductionScenario].self, in: targetBundle)
                 async let hackageRes = Self.decodeResourceResult("hackage_signatures", as: [HackageSignature].self, in: targetBundle)
+                async let flashcardsRes = Self.decodeResourceResult("flashcards", as: [FlashcardItem].self, in: targetBundle)
 
-                let (cRes, kRes, aRes, rRes, hRes) = await (chaptersRes, knowledgeRes, animationsRes, reductionsRes, hackageRes)
+                let (cRes, kRes, aRes, rRes, hRes, fRes) = await (
+                    chaptersRes,
+                    knowledgeRes,
+                    animationsRes,
+                    reductionsRes,
+                    hackageRes,
+                    flashcardsRes
+                )
 
                 var warnings: [String] = []
-                for w in [cRes.warning, kRes.warning, aRes.warning, rRes.warning, hRes.warning].compactMap({ $0 }) {
+                for w in [cRes.warning, kRes.warning, aRes.warning, rRes.warning, hRes.warning, fRes.warning].compactMap({ $0 }) {
                     warnings.append(w)
                 }
 
@@ -204,12 +215,21 @@ public final class CurriculumRepository {
                 let animationsManifest = aRes.value ?? []
                 let reductions = rRes.value ?? []
                 let hackageSignatures = hRes.value ?? []
+                let flashcards = fRes.value ?? []
 
                 let chaptersById = Dictionary(uniqueKeysWithValues: chapters.map { ($0.id, $0) })
                 let knowledgeByChapterId = Dictionary(uniqueKeysWithValues: knowledge.map { ($0.chapterId, $0) })
                 let reductionsById = Dictionary(uniqueKeysWithValues: reductions.map { ($0.id, $0) })
                 let hackageSignaturesById = Dictionary(uniqueKeysWithValues: hackageSignatures.map { ($0.id, $0) })
                 let animationsById = Dictionary(uniqueKeysWithValues: animationsManifest.map { ($0.id, $0) })
+                let flashcardsById = Dictionary(
+                    flashcards.map { ($0.id, $0) },
+                    uniquingKeysWith: { first, _ in first }
+                )
+                var flashcardsByChapterId: [Int: [FlashcardItem]] = [:]
+                for card in flashcards {
+                    flashcardsByChapterId[card.chapterId, default: []].append(card)
+                }
 
                 var stageOrder: [String] = []
                 var stageLabels: [String: String] = [:]
@@ -292,6 +312,7 @@ public final class CurriculumRepository {
                     reductionScenarios: reductions,
                     hackageSignatures: hackageSignatures,
                     animationsManifest: animationsManifest,
+                    flashcards: flashcards,
                     chapterStageGroups: chapterStageGroups,
                     hackageCuratedCategories: hackageCuratedCategories,
                     lottieAnimations: animationsManifest.filter { $0.isLottie && !$0.isMastheadOrChromeAsset },
@@ -310,6 +331,8 @@ public final class CurriculumRepository {
                     animationsByChapterId: animationsByChapterId,
                     conceptAnimationsByChapterId: conceptAnimationsByChapterId,
                     conceptAnimationsByReductionId: conceptAnimationsByReductionId,
+                    flashcardsById: flashcardsById,
+                    flashcardsByChapterId: flashcardsByChapterId,
                     warnings: warnings
                 )
             }.value
@@ -321,6 +344,7 @@ public final class CurriculumRepository {
             self.reductionScenarios = loaded.reductionScenarios
             self.hackageSignatures = loaded.hackageSignatures
             self.animationsManifest = loaded.animationsManifest
+            self.flashcards = loaded.flashcards
 
             self.chapterStageGroups = loaded.chapterStageGroups
             self.hackageCuratedCategories = loaded.hackageCuratedCategories
@@ -341,6 +365,8 @@ public final class CurriculumRepository {
             self.animationsByChapterId = loaded.animationsByChapterId
             self.conceptAnimationsByChapterId = loaded.conceptAnimationsByChapterId
             self.conceptAnimationsByReductionId = loaded.conceptAnimationsByReductionId
+            self.flashcardsById = loaded.flashcardsById
+            self.flashcardsByChapterId = loaded.flashcardsByChapterId
 
             if !loaded.warnings.isEmpty {
                 self.loadWarnings.append(contentsOf: loaded.warnings)
@@ -1178,6 +1204,14 @@ public final class CurriculumRepository {
 
     public func fpPattern(id: String) -> FPPatternItem? {
         fpPatternsById[id]
+    }
+
+    public func flashcard(id: String) -> FlashcardItem? {
+        flashcardsById[id]
+    }
+
+    public func flashcards(forChapterId chapterId: Int) -> [FlashcardItem] {
+        flashcardsByChapterId[chapterId] ?? []
     }
 
     // MARK: - Pre-Warmed Typed Holes Queries (Theme-Invariant 0ms Main-Thread Lookup)
@@ -3203,6 +3237,7 @@ private struct PrimaryCoreLoadPayload: Sendable {
     let reductionScenarios: [ReductionScenario]
     let hackageSignatures: [HackageSignature]
     let animationsManifest: [AnimationManifestItem]
+    let flashcards: [FlashcardItem]
     let chapterStageGroups: [ChapterStageGroup]
     let hackageCuratedCategories: [String]
     let lottieAnimations: [AnimationManifestItem]
@@ -3221,6 +3256,8 @@ private struct PrimaryCoreLoadPayload: Sendable {
     let animationsByChapterId: [Int: [AnimationManifestItem]]
     let conceptAnimationsByChapterId: [Int: [AnimationManifestItem]]
     let conceptAnimationsByReductionId: [String: [AnimationManifestItem]]
+    let flashcardsById: [String: FlashcardItem]
+    let flashcardsByChapterId: [Int: [FlashcardItem]]
     let warnings: [String]
 }
 

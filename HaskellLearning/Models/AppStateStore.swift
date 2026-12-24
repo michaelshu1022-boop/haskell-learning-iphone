@@ -223,16 +223,62 @@ public struct ReaderScrollRequest: Equatable, Sendable {
 public struct DailyLessonLaunchRequest: Equatable, Sendable, Identifiable {
     public let id: UUID
     public let preferredChapterId: Int?
+    public let preferredCardId: String?
     public let source: String
 
     public init(
         id: UUID = UUID(),
         preferredChapterId: Int? = nil,
+        preferredCardId: String? = nil,
         source: String = "manual"
     ) {
         self.id = id
         self.preferredChapterId = preferredChapterId
+        self.preferredCardId = preferredCardId
         self.source = source
+    }
+}
+
+// MARK: - Spaced Flashcard Review & Section Sync Value Models
+
+public struct FlashcardReviewRecord: Codable, Hashable, Sendable {
+    public let cardId: String
+    public var dueDateKey: String
+    public var intervalDays: Int
+    public var reviewCount: Int
+    public var lastRemembered: Bool
+
+    public init(
+        cardId: String,
+        dueDateKey: String,
+        intervalDays: Int,
+        reviewCount: Int,
+        lastRemembered: Bool
+    ) {
+        self.cardId = cardId
+        self.dueDateKey = dueDateKey
+        self.intervalDays = intervalDays
+        self.reviewCount = reviewCount
+        self.lastRemembered = lastRemembered
+    }
+}
+
+public struct SectionCompletionOutcome: Equatable, Sendable {
+    public let isNowCompleted: Bool
+    public let syncedDailyTaskId: String?
+    public let allSectionsCompleted: Bool
+    public let chapterAlreadyCompleted: Bool
+
+    public init(
+        isNowCompleted: Bool,
+        syncedDailyTaskId: String?,
+        allSectionsCompleted: Bool,
+        chapterAlreadyCompleted: Bool
+    ) {
+        self.isNowCompleted = isNowCompleted
+        self.syncedDailyTaskId = syncedDailyTaskId
+        self.allSectionsCompleted = allSectionsCompleted
+        self.chapterAlreadyCompleted = chapterAlreadyCompleted
     }
 }
 
@@ -478,6 +524,9 @@ public final class AppStateStore {
         static let completedExerciseIds = "haskell.completedExerciseIds"
         static let completedSectionKeys = "haskell.completedSectionKeys"
         static let dailyCompletedTasksByDate = "haskell.dailyCompletedTasksByDate"
+        static let flashcardReviewRecords = "haskell.flashcardReviewRecords"
+        static let unmasteredCheckpointIds = "haskell.unmasteredCheckpointIds"
+        static let studyActiveDateKeys = "haskell.studyActiveDateKeys"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -716,6 +765,40 @@ public final class AppStateStore {
         }
     }
 
+    public var flashcardReviewRecords: [String: FlashcardReviewRecord] = [:] {
+        didSet {
+            if oldValue != flashcardReviewRecords {
+                scheduleSaveJSON(
+                    flashcardReviewRecords,
+                    forKey: StorageKey.flashcardReviewRecords
+                )
+            }
+        }
+    }
+
+    public var unmasteredCheckpointIds: Set<String> = [] {
+        didSet {
+            if oldValue != unmasteredCheckpointIds {
+                scheduleSaveJSON(
+                    Array(unmasteredCheckpointIds).sorted(),
+                    forKey: StorageKey.unmasteredCheckpointIds
+                )
+            }
+        }
+    }
+
+    public var studyActiveDateKeys: [String] = [] {
+        didSet {
+            if oldValue != studyActiveDateKeys {
+                let normalized = Self.normalizedStudyActiveDateKeys(studyActiveDateKeys, maxDays: 365)
+                scheduleSaveJSON(
+                    normalized,
+                    forKey: StorageKey.studyActiveDateKeys
+                )
+            }
+        }
+    }
+
     // MARK: Floating HUD Toast State
     public var activeHudToast: StudioHudToast? = nil
 
@@ -845,6 +928,31 @@ public final class AppStateStore {
             forKey: StorageKey.dailyCompletedTasksByDate
         ) {
             self.dailyCompletedTasksByDate = Self.prunedDailyCompletedTasks(dailyTasks, maxDays: 14)
+        }
+        if let reviewRecords: [String: FlashcardReviewRecord] = Self.loadJSON(
+            [String: FlashcardReviewRecord].self,
+            from: defaults,
+            forKey: StorageKey.flashcardReviewRecords
+        ) {
+            self.flashcardReviewRecords = reviewRecords
+        }
+        if let unmastered: [String] = Self.loadJSON(
+            [String].self,
+            from: defaults,
+            forKey: StorageKey.unmasteredCheckpointIds
+        ) {
+            self.unmasteredCheckpointIds = Set(unmastered)
+        }
+        var combinedStudyDays: [String] = Self.loadJSON(
+            [String].self,
+            from: defaults,
+            forKey: StorageKey.studyActiveDateKeys
+        ) ?? []
+        for (dateKey, tasks) in self.dailyCompletedTasksByDate where !dateKey.isEmpty && !tasks.isEmpty {
+            combinedStudyDays.append(dateKey)
+        }
+        if !combinedStudyDays.isEmpty {
+            self.studyActiveDateKeys = Self.normalizedStudyActiveDateKeys(combinedStudyDays, maxDays: 365)
         }
 
         #if DEBUG
@@ -1007,7 +1115,11 @@ public final class AppStateStore {
         activeMode = .reduction
     }
 
-    public func triggerDailyLesson(preferredChapterId: Int? = nil, source: String = "widget") {
+    public func triggerDailyLesson(
+        preferredChapterId: Int? = nil,
+        preferredCardId: String? = nil,
+        source: String = "widget"
+    ) {
         let validatedChapterId: Int?
         if let preferredChapterId, (1...20).contains(preferredChapterId) {
             validatedChapterId = preferredChapterId
@@ -1017,11 +1129,19 @@ public final class AppStateStore {
         } else {
             validatedChapterId = nil
         }
+        let normalizedCardId: String? = {
+            guard let raw = preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !raw.isEmpty else {
+                return nil
+            }
+            return raw
+        }()
         if activeMode != .reader {
             activeMode = .reader
         }
         dailySessionLaunchRequest = DailyLessonLaunchRequest(
             preferredChapterId: validatedChapterId,
+            preferredCardId: normalizedCardId,
             source: source
         )
     }
@@ -1092,7 +1212,10 @@ public final class AppStateStore {
     }
 
     public func markCheckpointSolved(_ id: String) {
+        guard !id.isEmpty else { return }
         solvedCheckpointIds.insert(id)
+        unmasteredCheckpointIds.remove(id)
+        recordStudyActivity()
     }
 
     public func saveChapterNote(_ note: String, for chapterId: Int) {
@@ -1105,8 +1228,15 @@ public final class AppStateStore {
     }
 
     public func recordQuizAnswer(_ optionIndex: Int, for questionId: String, isCorrect: Bool? = nil) {
-        _ = isCorrect
+        guard !questionId.isEmpty else { return }
         quizAnswers[questionId] = optionIndex
+        if let isCorrect {
+            if isCorrect {
+                unmasteredCheckpointIds.remove(questionId)
+            } else {
+                unmasteredCheckpointIds.insert(questionId)
+            }
+        }
     }
 
     public func isTakeawayChecked(_ key: String) -> Bool {
@@ -1199,6 +1329,10 @@ public final class AppStateStore {
         "\(chapterId)::\(sectionId)"
     }
 
+    public static func dailyReadingTaskId(chapterId: Int, sectionId: String) -> String {
+        "daily-read-\(chapterId)-\(sectionId)"
+    }
+
     public func isSectionCompleted(chapterId: Int, sectionId: String) -> Bool {
         guard chapterId >= 1, !sectionId.isEmpty else { return false }
         return completedSectionKeys.contains(Self.sectionChecklistKey(chapterId: chapterId, sectionId: sectionId))
@@ -1215,6 +1349,57 @@ public final class AppStateStore {
             completedSectionKeys.insert(key)
             return true
         }
+    }
+
+    @discardableResult
+    public func toggleSectionCompletedAndSyncDaily(
+        chapterId: Int,
+        sectionId: String,
+        allSectionIds: [String],
+        now: Date = Date()
+    ) -> SectionCompletionOutcome {
+        let chapterAlreadyCompleted = isChapterCompleted(chapterId)
+        guard chapterId >= 1, !sectionId.isEmpty else {
+            return SectionCompletionOutcome(
+                isNowCompleted: false,
+                syncedDailyTaskId: nil,
+                allSectionsCompleted: false,
+                chapterAlreadyCompleted: chapterAlreadyCompleted
+            )
+        }
+
+        let key = Self.sectionChecklistKey(chapterId: chapterId, sectionId: sectionId)
+        let dailyTaskId = Self.dailyReadingTaskId(chapterId: chapterId, sectionId: sectionId)
+        let legacyDailyTaskId = "daily::reading::ch\(chapterId)::\(sectionId)"
+        let isNowCompleted: Bool
+        var syncedDailyTaskId: String? = nil
+
+        if completedSectionKeys.contains(key) {
+            completedSectionKeys.remove(key)
+            isNowCompleted = false
+            if unmarkDailyTaskCompleted(dailyTaskId, now: now) {
+                syncedDailyTaskId = dailyTaskId
+            }
+            if unmarkDailyTaskCompleted(legacyDailyTaskId, now: now), syncedDailyTaskId == nil {
+                syncedDailyTaskId = legacyDailyTaskId
+            }
+        } else {
+            completedSectionKeys.insert(key)
+            isNowCompleted = true
+            markDailyTaskCompleted(dailyTaskId, now: now)
+            syncedDailyTaskId = dailyTaskId
+        }
+
+        let uniqueSectionIds = Set(allSectionIds.filter { !$0.isEmpty })
+        let allSectionsCompleted = !uniqueSectionIds.isEmpty
+            && completedSectionCount(for: chapterId, sectionIds: Array(uniqueSectionIds)) >= uniqueSectionIds.count
+
+        return SectionCompletionOutcome(
+            isNowCompleted: isNowCompleted,
+            syncedDailyTaskId: syncedDailyTaskId,
+            allSectionsCompleted: allSectionsCompleted,
+            chapterAlreadyCompleted: chapterAlreadyCompleted
+        )
     }
 
     public func markSectionCompleted(chapterId: Int, sectionId: String) {
@@ -1238,6 +1423,230 @@ public final class AppStateStore {
         return count
     }
 
+    // MARK: - Spaced Flashcard Review Helpers
+
+    public func recordFlashcardReview(cardId: String, remembered: Bool, now: Date = Date()) {
+        let trimmedId = cardId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedId.isEmpty else { return }
+
+        let existing = flashcardReviewRecords[trimmedId]
+        let nextIntervalDays: Int
+        let nextDueDateKey: String
+
+        if remembered {
+            if let existing, existing.lastRemembered {
+                switch existing.intervalDays {
+                case ..<1:
+                    nextIntervalDays = 1
+                case 1..<3:
+                    nextIntervalDays = 3
+                case 3..<7:
+                    nextIntervalDays = 7
+                default:
+                    nextIntervalDays = 14
+                }
+            } else {
+                nextIntervalDays = 1
+            }
+            nextDueDateKey = Self.dateKey(byAddingDays: nextIntervalDays, to: now)
+        } else {
+            nextIntervalDays = 1
+            nextDueDateKey = Self.todayDateKey(now: now)
+        }
+
+        let updatedRecord = FlashcardReviewRecord(
+            cardId: trimmedId,
+            dueDateKey: nextDueDateKey,
+            intervalDays: nextIntervalDays,
+            reviewCount: (existing?.reviewCount ?? 0) + 1,
+            lastRemembered: remembered
+        )
+        flashcardReviewRecords[trimmedId] = updatedRecord
+        recordStudyActivity(now: now)
+    }
+
+    public func isFlashcardDue(_ cardId: String, now: Date = Date()) -> Bool {
+        let trimmedId = cardId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedId.isEmpty else { return false }
+        guard let record = flashcardReviewRecords[trimmedId] else {
+            return true
+        }
+        return record.dueDateKey <= Self.todayDateKey(now: now)
+    }
+
+    public func dueFlashcards(
+        from cards: [FlashcardItem],
+        preferredChapterId: Int? = nil,
+        preferredCardId: String? = nil,
+        limit: Int = 8,
+        now: Date = Date()
+    ) -> [FlashcardItem] {
+        guard !cards.isEmpty, limit > 0 else { return [] }
+
+        let todayKey = Self.todayDateKey(now: now)
+        let normalizedPreferredCardId = preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var pinnedCard: FlashcardItem? = nil
+        if let preferredId = normalizedPreferredCardId, !preferredId.isEmpty {
+            pinnedCard = cards.first(where: { $0.id == preferredId })
+                ?? cards.first(where: { $0.id.caseInsensitiveCompare(preferredId) == .orderedSame })
+        }
+
+        let priorityChapterIds = relevantFlashcardChapterIds(preferredChapterId: preferredChapterId)
+        let focusChapterId = preferredChapterId ?? activeChapterId
+
+        var failedDue: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
+        var scheduledDue: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
+        var unseenFocus: [(card: FlashcardItem, index: Int)] = []
+        var unseenRelevant: [(card: FlashcardItem, index: Int)] = []
+        var unseenOther: [(card: FlashcardItem, index: Int)] = []
+
+        for (idx, card) in cards.enumerated() {
+            if let pinned = pinnedCard, card.id == pinned.id {
+                continue
+            }
+
+            if let record = flashcardReviewRecords[card.id] {
+                guard record.dueDateKey <= todayKey else { continue }
+                if !record.lastRemembered {
+                    failedDue.append((card, record.dueDateKey, idx))
+                } else {
+                    scheduledDue.append((card, record.dueDateKey, idx))
+                }
+            } else if card.chapterId == focusChapterId {
+                unseenFocus.append((card, idx))
+            } else if priorityChapterIds.contains(card.chapterId) {
+                unseenRelevant.append((card, idx))
+            } else {
+                unseenOther.append((card, idx))
+            }
+        }
+
+        let sortDue: (
+            (card: FlashcardItem, dueDateKey: String, index: Int),
+            (card: FlashcardItem, dueDateKey: String, index: Int)
+        ) -> Bool = { lhs, rhs in
+            if lhs.dueDateKey != rhs.dueDateKey { return lhs.dueDateKey < rhs.dueDateKey }
+            let lhsFocus = lhs.card.chapterId == focusChapterId
+            let rhsFocus = rhs.card.chapterId == focusChapterId
+            if lhsFocus != rhsFocus { return lhsFocus }
+            if lhs.card.chapterId != rhs.card.chapterId { return lhs.card.chapterId < rhs.card.chapterId }
+            return lhs.index < rhs.index
+        }
+
+        failedDue.sort(by: sortDue)
+        scheduledDue.sort(by: sortDue)
+
+        var ordered: [FlashcardItem] = []
+        ordered.reserveCapacity(min(limit, cards.count))
+
+        if let pinnedCard {
+            ordered.append(pinnedCard)
+        }
+        for item in failedDue where ordered.count < limit {
+            ordered.append(item.card)
+        }
+        for item in scheduledDue where ordered.count < limit {
+            ordered.append(item.card)
+        }
+        for item in unseenFocus where ordered.count < limit {
+            ordered.append(item.card)
+        }
+        for item in unseenRelevant where ordered.count < limit {
+            ordered.append(item.card)
+        }
+        for item in unseenOther where ordered.count < limit {
+            ordered.append(item.card)
+        }
+
+        return ordered
+    }
+
+    public func dueFlashcardCount(
+        in cards: [FlashcardItem],
+        preferredChapterId: Int? = nil,
+        now: Date = Date()
+    ) -> Int {
+        guard !cards.isEmpty else { return 0 }
+        let todayKey = Self.todayDateKey(now: now)
+        let relevantChapters = relevantFlashcardChapterIds(preferredChapterId: preferredChapterId)
+
+        var count = 0
+        for card in cards {
+            if let record = flashcardReviewRecords[card.id] {
+                if record.dueDateKey <= todayKey {
+                    count += 1
+                }
+            } else if relevantChapters.contains(card.chapterId) {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private func relevantFlashcardChapterIds(preferredChapterId: Int?) -> Set<Int> {
+        var ids: Set<Int> = [activeChapterId]
+        if let preferredChapterId, preferredChapterId >= 1 {
+            ids.insert(preferredChapterId)
+        }
+        ids.formUnion(completedChapterIds)
+        ids.formUnion(bookmarkedChapterIds)
+        for sectionKey in completedSectionKeys {
+            if let sepIdx = sectionKey.range(of: "::")?.lowerBound,
+               let chId = Int(sectionKey[..<sepIdx]),
+               chId >= 1 {
+                ids.insert(chId)
+            }
+        }
+        return ids
+    }
+
+    // MARK: - Minimal Continuous Study Continuity (Date-Key Only; Zero XP / Zero Leagues)
+
+    public func recordStudyActivity(now: Date = Date()) {
+        let dayKey = Self.todayDateKey(now: now)
+        guard !studyActiveDateKeys.contains(dayKey) else { return }
+        studyActiveDateKeys = Self.normalizedStudyActiveDateKeys(studyActiveDateKeys + [dayKey], maxDays: 365)
+    }
+
+    public var hasStudiedToday: Bool {
+        studyActiveDateKeys.contains(Self.todayDateKey())
+    }
+
+    public var currentStudyStreakDays: Int {
+        studyStreakDays(asOf: Date())
+    }
+
+    public func studyStreakDays(asOf now: Date = Date()) -> Int {
+        guard !studyActiveDateKeys.isEmpty else { return 0 }
+        let activeSet = Set(studyActiveDateKeys)
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: now)
+        let todayKey = Self.todayDateKey(now: startOfToday)
+
+        var dayOffset: Int
+        if activeSet.contains(todayKey) {
+            dayOffset = 0
+        } else if let yesterday = calendar.date(byAdding: .day, value: -1, to: startOfToday),
+                  activeSet.contains(Self.todayDateKey(now: yesterday)) {
+            dayOffset = 1
+        } else {
+            return 0
+        }
+
+        var streak = 0
+        while streak < 366 {
+            guard let targetDate = calendar.date(byAdding: .day, value: -dayOffset, to: startOfToday) else {
+                break
+            }
+            let key = Self.todayDateKey(now: targetDate)
+            guard activeSet.contains(key) else { break }
+            streak += 1
+            dayOffset += 1
+        }
+        return streak
+    }
+
     // MARK: - Daily Lesson Progress Helpers (Lightweight Per-Day Task Set)
 
     public static func todayDateKey(now: Date = Date()) -> String {
@@ -1248,6 +1657,13 @@ public final class AppStateStore {
             comps.month ?? 1,
             comps.day ?? 1
         )
+    }
+
+    private static func dateKey(byAddingDays days: Int, to now: Date) -> String {
+        let calendar = Calendar.current
+        let base = calendar.startOfDay(for: now)
+        let target = calendar.date(byAdding: .day, value: days, to: base) ?? now
+        return todayDateKey(now: target)
     }
 
     public func todayCompletedTaskIds(now: Date = Date()) -> Set<String> {
@@ -1265,13 +1681,54 @@ public final class AppStateStore {
         let dayKey = Self.todayDateKey(now: now)
         var updated = dailyCompletedTasksByDate
         var tasks = updated[dayKey] ?? []
-        guard !tasks.contains(taskId) else { return }
-        tasks.append(taskId)
-        updated[dayKey] = tasks
-        if updated.count > 14 {
-            updated = Self.prunedDailyCompletedTasks(updated, maxDays: 14)
+        if !tasks.contains(taskId) {
+            tasks.append(taskId)
+            updated[dayKey] = tasks
+            if updated.count > 14 {
+                updated = Self.prunedDailyCompletedTasks(updated, maxDays: 14)
+            }
+            dailyCompletedTasksByDate = updated
+        }
+        recordStudyActivity(now: now)
+    }
+
+    @discardableResult
+    public func unmarkDailyTaskCompleted(_ taskId: String, now: Date = Date()) -> Bool {
+        guard !taskId.isEmpty else { return false }
+        let dayKey = Self.todayDateKey(now: now)
+        guard var tasks = dailyCompletedTasksByDate[dayKey],
+              let idx = tasks.firstIndex(of: taskId) else {
+            return false
+        }
+        tasks.remove(at: idx)
+        var updated = dailyCompletedTasksByDate
+        if tasks.isEmpty {
+            updated.removeValue(forKey: dayKey)
+        } else {
+            updated[dayKey] = tasks
         }
         dailyCompletedTasksByDate = updated
+        return true
+    }
+
+    private static func normalizedStudyActiveDateKeys(
+        _ keys: [String],
+        maxDays: Int = 365
+    ) -> [String] {
+        var seen: Set<String> = []
+        var cleaned: [String] = []
+        cleaned.reserveCapacity(keys.count)
+        for raw in keys {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+            cleaned.append(trimmed)
+        }
+        cleaned.sort()
+        let cap = max(maxDays, 1)
+        if cleaned.count > cap {
+            return Array(cleaned.suffix(cap))
+        }
+        return cleaned
     }
 
     public func todayCompletedCount(among taskIds: [String], now: Date = Date()) -> Int {

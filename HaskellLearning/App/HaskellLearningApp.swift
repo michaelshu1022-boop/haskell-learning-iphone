@@ -86,6 +86,7 @@ struct HaskellLearningApp: App {
             } else {
                 clampedChapter = nil
             }
+            let cardId = queryValue("card", "flashcard")
             let source = queryValue("source") ?? "widget"
             if !repository.isCoreLoaded {
                 Task { @MainActor in
@@ -93,7 +94,11 @@ struct HaskellLearningApp: App {
                 }
             }
             performInstant {
-                store.triggerDailyLesson(preferredChapterId: clampedChapter, source: source)
+                store.triggerDailyLesson(
+                    preferredChapterId: clampedChapter,
+                    preferredCardId: cardId,
+                    source: source
+                )
             }
 
         case "chapter":
