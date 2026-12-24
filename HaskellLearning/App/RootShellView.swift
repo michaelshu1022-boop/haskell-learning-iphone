@@ -273,8 +273,8 @@ struct RootShellView: View {
     @State private var slotLatchStore = KeepAliveSlotLatchStore()
     @State private var sidebarFontScaleHost = SidebarDeferredFontScaleHost()
 
-    // Compact size class navigation state (Slide Over & 1/3 Split View)
-    @State private var compactTab: CompactRootTab = .reader
+    // Compact size class navigation state (iPhone 5-tab workspace & Slide Over)
+    @State private var compactTab: CompactRootTab = .daily
     @State private var compactMorePath: [AppMode] = []
 
     var body: some View {
@@ -290,10 +290,6 @@ struct RootShellView: View {
                     compactMorePath: $compactMorePath
                 )
                 .modifier(LiveStudioAppearanceProvider())
-                .overlay(alignment: .bottom) {
-                    RootHudToastOverlayView(extraBottom: 0, isCompactWorkspace: true)
-                        .modifier(LiveStudioPaletteProvider())
-                }
             }
         }
         .background {
@@ -996,6 +992,14 @@ private struct RootModeSyncObserver: View {
     @Binding var compactTab: CompactRootTab
     @Binding var compactMorePath: [AppMode]
 
+    private var shouldSyncCompactTabOnLaunch: Bool {
+        if store.activeMode != .reader { return true }
+        if store.debugScrollToCheckpoint || store.debugOpenTypeclassSheet || store.debugReductionPredictMode {
+            return true
+        }
+        return ProcessInfo.processInfo.arguments.contains("-launchMode")
+    }
+
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
@@ -1003,7 +1007,11 @@ private struct RootModeSyncObserver: View {
             .accessibilityHidden(true)
             .onAppear {
                 coordinator.ensureMounted(store.activeMode)
-                syncCompactNavigation(for: store.activeMode)
+                if store.dailySessionLaunchRequest != nil {
+                    if compactTab != .daily { compactTab = .daily }
+                } else if shouldSyncCompactTabOnLaunch {
+                    syncCompactNavigation(for: store.activeMode)
+                }
                 triggerOnDemandDatasetsIfNeeded(for: store.activeMode)
             }
             .onChange(of: store.activeMode) { oldMode, newMode in
@@ -1014,8 +1022,25 @@ private struct RootModeSyncObserver: View {
                     latchStore: latchStore,
                     isHighContrast: colorSchemeContrast == .increased
                 )
-                syncCompactNavigation(for: newMode)
+                if store.dailySessionLaunchRequest != nil && newMode == .reader {
+                    if compactTab != .daily { compactTab = .daily }
+                } else {
+                    syncCompactNavigation(for: newMode)
+                }
                 triggerOnDemandDatasetsIfNeeded(for: newMode)
+            }
+            .onChange(of: store.dailySessionLaunchRequest?.id) { _, newId in
+                if newId != nil, compactTab != .daily {
+                    compactTab = .daily
+                }
+            }
+            .onChange(of: store.readerScrollRequest?.nonce) { _, newNonce in
+                if newNonce != nil,
+                   store.activeMode == .reader,
+                   store.dailySessionLaunchRequest == nil,
+                   compactTab != .reader {
+                    compactTab = .reader
+                }
             }
     }
 
@@ -1068,7 +1093,6 @@ private struct CompactRootWorkspaceView: View {
     @Binding var compactMorePath: [AppMode]
 
     @State private var compactSidebarMode: AppMode? = nil
-    @State private var mountedTabs: Set<CompactRootTab> = [.reader]
     @State private var lastVisitedReferenceMode: AppMode? = nil
 
     private static let referenceModes: [AppMode] = [.hackage, .patterns]
@@ -1089,102 +1113,15 @@ private struct CompactRootWorkspaceView: View {
     }
 
     var body: some View {
-        ZStack {
-            if mountedTabs.contains(.reader) || compactTab == .reader {
-                NavigationStack {
-                    ChapterReaderView()
-                        .environment(\.owningWorkspaceMode, .reader)
-                        .background(palette.canvas.ignoresSafeArea())
-                        .navigationTitle(compactReaderTitle)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                compactDirectoryButton(for: .reader, label: "章节目录")
-                            }
-                            ToolbarItem(placement: .topBarTrailing) {
-                                StudioAppearanceButton()
-                            }
-                        }
+        VStack(spacing: 0) {
+            activeCompactTabContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .overlay(alignment: .bottom) {
+                    RootHudToastOverlayView(extraBottom: 0, isCompactWorkspace: true)
+                        .modifier(LiveStudioPaletteProvider())
                 }
-                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .reader))
-            }
 
-            if mountedTabs.contains(.reduction) || compactTab == .reduction {
-                NavigationStack {
-                    ReductionDetailView()
-                        .environment(\.owningWorkspaceMode, .reduction)
-                        .background(palette.canvas.ignoresSafeArea())
-                        .navigationTitle(compactReductionTitle)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                compactDirectoryButton(for: .reduction, label: "归约场景目录")
-                            }
-                            ToolbarItem(placement: .topBarTrailing) {
-                                StudioAppearanceButton()
-                            }
-                        }
-                }
-                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .reduction))
-            }
-
-            if mountedTabs.contains(.typeclass) || compactTab == .typeclass {
-                NavigationStack {
-                    TypeclassDetailView()
-                        .environment(\.owningWorkspaceMode, .typeclass)
-                        .background(palette.canvas.ignoresSafeArea())
-                        .navigationTitle(AppMode.typeclass.title)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                compactDirectoryButton(for: .typeclass, label: "类型类与 Typed Holes 目录")
-                            }
-                            ToolbarItem(placement: .topBarTrailing) {
-                                StudioAppearanceButton()
-                            }
-                        }
-                }
-                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .typeclass))
-            }
-
-            if mountedTabs.contains(.reference) || compactTab == .reference {
-                NavigationStack(path: $compactMorePath) {
-                    CompactReferenceHubView(
-                        modes: Self.referenceModes,
-                        lastVisitedMode: lastVisitedReferenceMode,
-                        onOpenMode: { mode in
-                            openReferenceMode(mode)
-                        },
-                        onOpenWorkshop: {
-                            openInteractiveWorkshop()
-                        }
-                    )
-                    .navigationTitle("速查与精进")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            StudioAppearanceButton()
-                        }
-                    }
-                    .navigationDestination(for: AppMode.self) { mode in
-                        compactDetailView(for: mode)
-                            .environment(\.owningWorkspaceMode, mode)
-                            .background(palette.canvas.ignoresSafeArea())
-                            .navigationTitle(mode.title)
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    compactDirectoryButton(for: mode, label: "\(mode.title)目录")
-                                }
-                            }
-                    }
-                }
-                .modifier(CompactTabSlotVisibilityModifier(isActive: compactTab == .reference))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(palette.canvas.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
             if !shouldHideTabBar {
                 CompactDuolingoTabBar(
                     selectedTab: compactTab,
@@ -1197,18 +1134,23 @@ private struct CompactRootWorkspaceView: View {
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.canvas.ignoresSafeArea())
         .animation(
             EditorialMotion.resolve(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion),
             value: shouldHideTabBar
         )
         .onAppear {
-            mountedTabs.insert(compactTab)
             if let top = compactMorePath.last {
                 lastVisitedReferenceMode = top
             }
+            if compactTab == .daily && !repository.isCoreSecondaryLoaded {
+                Task {
+                    await repository.ensureCoreSecondaryLoaded()
+                }
+            }
         }
         .onChange(of: compactTab) { _, newTab in
-            mountedTabs.insert(newTab)
             syncStoreMode(for: newTab)
         }
         .onChange(of: compactMorePath) { _, newPath in
@@ -1252,6 +1194,119 @@ private struct CompactRootWorkspaceView: View {
         }
     }
 
+    @ViewBuilder
+    private var activeCompactTabContent: some View {
+        switch compactTab {
+        case .daily:
+            NavigationStack {
+                DailyLessonHomeView(
+                    launchRequest: store.dailySessionLaunchRequest,
+                    onConsumeLaunchRequest: { requestId in
+                        store.consumeDailyLessonLaunchRequest(id: requestId)
+                    },
+                    onOpenChapterInReader: { chapterId, sectionId in
+                        openChapterInReader(chapterId: chapterId, sectionId: sectionId)
+                    },
+                    onOpenStudioTab: { mode in
+                        openStudioMode(mode)
+                    }
+                )
+                .background(palette.canvas.ignoresSafeArea())
+                .navigationTitle("今日日课")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        StudioAppearanceButton()
+                    }
+                }
+            }
+
+        case .reader:
+            NavigationStack {
+                ChapterReaderView()
+                    .environment(\.owningWorkspaceMode, .reader)
+                    .background(palette.canvas.ignoresSafeArea())
+                    .navigationTitle(compactReaderTitle)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            compactDirectoryButton(for: .reader, label: "章节目录")
+                        }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            StudioAppearanceButton()
+                        }
+                    }
+            }
+
+        case .reduction:
+            NavigationStack {
+                ReductionDetailView()
+                    .environment(\.owningWorkspaceMode, .reduction)
+                    .background(palette.canvas.ignoresSafeArea())
+                    .navigationTitle(compactReductionTitle)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            compactDirectoryButton(for: .reduction, label: "归约场景目录")
+                        }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            StudioAppearanceButton()
+                        }
+                    }
+            }
+
+        case .typeclass:
+            NavigationStack {
+                TypeclassDetailView()
+                    .environment(\.owningWorkspaceMode, .typeclass)
+                    .background(palette.canvas.ignoresSafeArea())
+                    .navigationTitle(AppMode.typeclass.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            compactDirectoryButton(for: .typeclass, label: "类型类与 Typed Holes 目录")
+                        }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            StudioAppearanceButton()
+                        }
+                    }
+            }
+
+        case .reference:
+            NavigationStack(path: $compactMorePath) {
+                CompactReferenceHubView(
+                    modes: Self.referenceModes,
+                    lastVisitedMode: lastVisitedReferenceMode,
+                    onOpenMode: { mode in
+                        openReferenceMode(mode)
+                    },
+                    onOpenWorkshop: {
+                        openInteractiveWorkshop()
+                    }
+                )
+                .navigationTitle("速查与精进")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        StudioAppearanceButton()
+                    }
+                }
+                .navigationDestination(for: AppMode.self) { mode in
+                    compactDetailView(for: mode)
+                        .environment(\.owningWorkspaceMode, mode)
+                        .background(palette.canvas.ignoresSafeArea())
+                        .navigationTitle(mode.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                compactDirectoryButton(for: mode, label: "\(mode.title)目录")
+                            }
+                        }
+                }
+            }
+        }
+    }
+
     private func handleTabSelection(_ target: CompactRootTab) {
         StudioHaptics.selection()
         if target == .reference && compactTab == .reference {
@@ -1261,13 +1316,18 @@ private struct CompactRootWorkspaceView: View {
             }
             return
         }
-        mountedTabs.insert(target)
         compactTab = target
         syncStoreMode(for: target)
     }
 
     private func syncStoreMode(for tab: CompactRootTab) {
         switch tab {
+        case .daily:
+            if !repository.isCoreSecondaryLoaded {
+                Task {
+                    await repository.ensureCoreSecondaryLoaded()
+                }
+            }
         case .reader:
             if store.activeMode != .reader { store.activeMode = .reader }
         case .reduction:
@@ -1278,6 +1338,38 @@ private struct CompactRootWorkspaceView: View {
             if let top = compactMorePath.last, store.activeMode != top {
                 store.activeMode = top
             }
+        }
+    }
+
+    private func openChapterInReader(chapterId: Int, sectionId: String?) {
+        StudioHaptics.selection()
+        if let sectionId, !sectionId.isEmpty {
+            store.jumpToSection(chapterId: chapterId, sectionId: sectionId)
+        } else {
+            store.jumpToChapter(chapterId)
+        }
+        compactTab = .reader
+    }
+
+    private func openStudioMode(_ mode: AppMode) {
+        StudioHaptics.selection()
+        switch mode {
+        case .reader:
+            if store.activeMode != .reader { store.activeMode = .reader }
+            compactTab = .reader
+        case .reduction:
+            if store.activeMode != .reduction { store.activeMode = .reduction }
+            compactTab = .reduction
+        case .typeclass:
+            if store.activeMode != .typeclass { store.activeMode = .typeclass }
+            compactTab = .typeclass
+        case .hackage, .patterns:
+            lastVisitedReferenceMode = mode
+            if compactMorePath.last != mode {
+                compactMorePath = [mode]
+            }
+            if store.activeMode != mode { store.activeMode = mode }
+            compactTab = .reference
         }
     }
 
@@ -1294,7 +1386,6 @@ private struct CompactRootWorkspaceView: View {
 
     private func openInteractiveWorkshop() {
         StudioHaptics.selection()
-        mountedTabs.insert(.reduction)
         store.jumpToPlayground(store.selectedPlayground)
         compactTab = .reduction
     }
@@ -1349,18 +1440,6 @@ private struct CompactRootWorkspaceView: View {
     }
 }
 
-private struct CompactTabSlotVisibilityModifier: ViewModifier {
-    let isActive: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(isActive ? 1 : 0)
-            .allowsHitTesting(isActive)
-            .accessibilityHidden(!isActive)
-            .zIndex(isActive ? 1 : 0)
-    }
-}
-
 // MARK: - Opaque Craft × Duolingo Tactile Bottom Tab Bar (Original Option B 2.5D Icons)
 
 private struct CompactDuolingoTabBar: View {
@@ -1378,25 +1457,25 @@ private struct CompactDuolingoTabBar: View {
         guard let activeReferenceMode else { return nil }
         switch activeReferenceMode {
         case .hackage:
-            return "• Hackage"
+            return "Hackage"
         case .patterns:
-            return "• 模式"
+            return "模式"
         default:
             return nil
         }
     }
 
     var body: some View {
-        HStack(spacing: isLandscape ? 8 : 6) {
+        HStack(spacing: isLandscape ? 6 : 4) {
             ForEach(CompactRootTab.allCases) { tab in
                 tabItemButton(for: tab)
             }
         }
-        .padding(.horizontal, isLandscape ? 12 : 10)
-        .padding(.top, isLandscape ? 4 : 7)
-        .padding(.bottom, isLandscape ? 4 : 5)
+        .padding(.horizontal, isLandscape ? 10 : 6)
+        .padding(.top, isLandscape ? 3 : 6)
+        .padding(.bottom, isLandscape ? 3 : 4)
         .frame(maxWidth: .infinity)
-        .frame(height: isLandscape ? 46 : nil)
+        .frame(height: isLandscape ? 40 : nil)
         .background {
             palette.elevatedSurface
                 .ignoresSafeArea(edges: .bottom)
@@ -1417,67 +1496,68 @@ private struct CompactDuolingoTabBar: View {
         let kind = tab.iconKind
         let referenceCue = (tab == .reference) ? activeReferenceIndicatorText : nil
         let activeLabelColor = kind.foregroundAccent(isDark: palette.isDark)
-        let pillCornerRadius: CGFloat = isLandscape ? 12 : 14
+        let pillCornerRadius: CGFloat = isLandscape ? 10 : 13
 
         return Button {
             onSelect(tab)
         } label: {
             Group {
                 if isLandscape {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4.5) {
                         DuolingoTactileIconView(
                             kind: kind,
                             isActive: isSelected,
                             isDark: palette.isDark,
-                            size: 21
+                            size: 18
                         )
-                        .offset(y: (!reduceMotion && isSelected) ? -1.5 : 0)
+                        .offset(y: (!reduceMotion && isSelected) ? -1 : 0)
 
-                        HStack(spacing: 3) {
+                        HStack(spacing: 2.5) {
                             Text(tab.title)
-                                .font(.system(size: 12.5, weight: isSelected ? .bold : .medium))
+                                .font(.system(size: 11.5, weight: isSelected ? .bold : .medium))
                                 .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
 
                             if let referenceCue {
-                                Text(referenceCue)
-                                    .font(.system(size: 10, weight: .semibold))
+                                Text("·\(referenceCue)")
+                                    .font(.system(size: 9.5, weight: .semibold))
                                     .foregroundStyle(isSelected ? activeLabelColor.opacity(0.90) : kind.foregroundAccent(isDark: palette.isDark).opacity(0.85))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
                             }
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 38)
+                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
                 } else {
-                    VStack(spacing: 3) {
+                    VStack(spacing: 2.5) {
                         DuolingoTactileIconView(
                             kind: kind,
                             isActive: isSelected,
                             isDark: palette.isDark,
-                            size: 25
+                            size: 23
                         )
-                        .offset(y: (!reduceMotion && isSelected) ? -2 : 0)
+                        .offset(y: (!reduceMotion && isSelected) ? -1.5 : 0)
 
                         HStack(spacing: 2.5) {
                             Text(tab.title)
-                                .font(.system(size: 11, weight: isSelected ? .bold : .medium))
+                                .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
                                 .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
 
-                            if let referenceCue {
-                                Text(referenceCue)
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundStyle(isSelected ? activeLabelColor.opacity(0.92) : kind.foregroundAccent(isDark: palette.isDark).opacity(0.86))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
+                            if referenceCue != nil {
+                                Circle()
+                                    .fill(kind.foregroundAccent(isDark: palette.isDark))
+                                    .frame(width: 4.5, height: 4.5)
+                                    .accessibilityHidden(true)
                             }
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 2)
                     }
-                    .padding(.vertical, 5)
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, minHeight: 46)
                 }
             }
             .background {
@@ -1508,7 +1588,7 @@ private struct CompactDuolingoTabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(referenceCue.map { "\(tab.title) \($0)" } ?? tab.title)
+        .accessibilityLabel(referenceCue.map { "\(tab.title) · \($0)" } ?? tab.title)
         .accessibilityIdentifier("compactDuolingoTab_\(tab.rawValue)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
         .accessibilityHint(
@@ -1532,9 +1612,9 @@ private struct RootHudToastOverlayView: View {
     private var hudBottomInset: CGFloat {
         if isCompactWorkspace {
             if store.activeMode == .reader && store.isCompactDoodleModeActive {
-                return 124
+                return 108
             }
-            return verticalSizeClass == .compact ? 62 : 82
+            return verticalSizeClass == .compact ? 10 : 14
         }
         return store.activeMode == .reader ? 74 : 26
     }
@@ -2415,6 +2495,7 @@ private struct StudioModeSwitcherCapsule: View {
 // MARK: - Compact Tab Identifier
 
 private enum CompactRootTab: String, CaseIterable, Identifiable, Hashable {
+    case daily
     case reader
     case reduction
     case typeclass
@@ -2424,6 +2505,7 @@ private enum CompactRootTab: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
+        case .daily: return "今日"
         case .reader: return "精读"
         case .reduction: return "归约"
         case .typeclass: return "图谱"
@@ -2433,6 +2515,7 @@ private enum CompactRootTab: String, CaseIterable, Identifiable, Hashable {
 
     var iconKind: DuolingoTactileIconKind {
         switch self {
+        case .daily: return .daily
         case .reader: return .reader
         case .reduction: return .reduction
         case .typeclass: return .graph

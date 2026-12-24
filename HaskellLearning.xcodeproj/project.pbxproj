@@ -17,6 +17,7 @@
 		1EE4F49428636A02293D3FD6 /* HaskellLearningWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1D008C555D762ED281ECBBFF /* HaskellLearningWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1F19E7660EEF75DD0667F8E7 /* LottieModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92F294700B9207A52B27A39E /* LottieModel.swift */; };
 		2D82462F3154990EF0084DAD /* Lottie in Resources */ = {isa = PBXBuildFile; fileRef = D712069BE7058F03456428F6 /* Lottie */; };
+		34B7B76D23301736D3C2A43E /* DailyLessonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 062E31A3B5F928033F40947C /* DailyLessonView.swift */; };
 		373C1336E37203EE90D3CF7B /* TypeclassGraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFB7C11FFCE8FB5E5C486A7C /* TypeclassGraphView.swift */; };
 		3828105D2553228D8EDE0EA8 /* GeckoTypeDiagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5279F3F1144578D23050E18D /* GeckoTypeDiagram.swift */; };
 		3C837731B25F485F2B7DEE02 /* RootShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13AC5C7176D3F8C4CC68AFE5 /* RootShellView.swift */; };
@@ -90,6 +91,7 @@
 		0292A67D840DBEA8FE22F8A4 /* CurriculumRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurriculumRepository.swift; sourceTree = "<group>"; };
 		0527A146495E614A75E0C755 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		05F1D0ABF980DD22A18BD61B /* PatternsCheatsheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatternsCheatsheetView.swift; sourceTree = "<group>"; };
+		062E31A3B5F928033F40947C /* DailyLessonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLessonView.swift; sourceTree = "<group>"; };
 		07BE351DB9447CE09C453278 /* CubeComposerLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeComposerLabView.swift; sourceTree = "<group>"; };
 		0FC1339F1F1970401C365128 /* flashcards.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = flashcards.json; path = HaskellLearning/Resources/Data/flashcards.json; sourceTree = SOURCE_ROOT; };
 		13AC5C7176D3F8C4CC68AFE5 /* RootShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootShellView.swift; sourceTree = "<group>"; };
@@ -184,6 +186,14 @@
 			path = Typeclass;
 			sourceTree = "<group>";
 		};
+		148C788F3CE5814D6120D280 /* Daily */ = {
+			isa = PBXGroup;
+			children = (
+				062E31A3B5F928033F40947C /* DailyLessonView.swift */,
+			);
+			path = Daily;
+			sourceTree = "<group>";
+		};
 		198CBF230C7DD4E19D4F2DBA /* Theme */ = {
 			isa = PBXGroup;
 			children = (
@@ -228,6 +238,7 @@
 		500D967F14FA0361BCDA5C91 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				148C788F3CE5814D6120D280 /* Daily */,
 				F0037198604A6AD98A676977 /* Hackage */,
 				DC3D56D8669AEFA12F853E68 /* Mastery */,
 				8FBEB15C32396C579E63A1FA /* Reader */,
@@ -468,6 +479,7 @@
 			files = (
 				BD7639DBC1E8F4BD225F7CD6 /* HaskellLearningApp.swift in Sources */,
 				3C837731B25F485F2B7DEE02 /* RootShellView.swift in Sources */,
+				34B7B76D23301736D3C2A43E /* DailyLessonView.swift in Sources */,
 				E6314BEDABE289F2C95FE6CE /* HackageExplorerView.swift in Sources */,
 				432FFFF252A7EE30FCEA2296 /* PatternsCheatsheetView.swift in Sources */,
 				1EB4967BB0ADF2575E04CA6F /* ChapterPreparationEngine.swift in Sources */,
