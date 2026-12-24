@@ -432,6 +432,7 @@ struct CompactReaderTopProgressBar: View {
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @State private var isScrubberPresented: Bool = false
 
@@ -460,24 +461,55 @@ struct CompactReaderTopProgressBar: View {
     private static let duolingoReaderBlueUI = UIColor(DuolingoTactileIconKind.reader.faceColor)
 
     var body: some View {
+        let effectiveLandscape = isCompactLandscape || verticalSizeClass == .compact
+
         VStack(spacing: 0) {
-            if !isCompactLandscape, !isDoodleMode, let prepared, !prepared.sectionsMeta.isEmpty {
+            if !effectiveLandscape, !isDoodleMode, let prepared, !prepared.sectionsMeta.isEmpty {
                 let totalSections = max(prepared.sectionsMeta.count, 1)
                 let clampedProgress = min(max(scrollState.progress, 0.0), 1.0)
                 let currentSectionNumber = min(max(scrollState.activeSectionIndex + 1, 1), totalSections)
                 let remainingMinutes = max(1, Int(ceil(Double(prepared.readingMinutes) * max(0.05, 1.0 - clampedProgress))))
+                let sectionIds = prepared.sectionsMeta.map(\.id)
+                let completedSections = store.completedSectionCount(for: prepared.chapterId, sectionIds: sectionIds)
 
-                HStack(spacing: 10) {
-                    Text("第 \(prepared.formattedNumber) 章")
-                        .font(
-                            EditorialFonts.scaledCode(
-                                11.5,
-                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                scale: fontScale
-                            ).monospacedDigit()
-                        )
-                        .foregroundStyle(palette.mutedInk)
-                        .lineLimit(1)
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text("第 \(prepared.formattedNumber) 章")
+                            .font(
+                                EditorialFonts.scaledCode(
+                                    11.5,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                    scale: fontScale
+                                ).monospacedDigit()
+                            )
+                            .foregroundStyle(palette.mutedInk)
+                            .lineLimit(1)
+
+                        Text("·")
+                            .font(EditorialFonts.scaledCode(11, scale: fontScale))
+                            .foregroundStyle(palette.hairline)
+                            .accessibilityHidden(true)
+
+                        HStack(spacing: 3) {
+                            if completedSections > 0 {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(palette.jade)
+                                    .accessibilityHidden(true)
+                            }
+                            Text("已完成 \(completedSections)/\(totalSections) 节")
+                                .font(
+                                    EditorialFonts.scaledCode(
+                                        11,
+                                        weight: completedSections > 0 ? .semibold : .medium,
+                                        scale: fontScale
+                                    ).monospacedDigit()
+                                )
+                                .foregroundStyle(completedSections > 0 ? palette.jade : palette.mutedInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                        }
+                    }
 
                     Spacer(minLength: 6)
 
@@ -485,7 +517,7 @@ struct CompactReaderTopProgressBar: View {
                         StudioHaptics.selection()
                         isScrubberPresented = true
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Text("第 \(currentSectionNumber)/\(totalSections) 节 · \(remainingMinutes) 分钟")
                                 .font(
                                     EditorialFonts.scaled(
@@ -496,6 +528,7 @@ struct CompactReaderTopProgressBar: View {
                                 )
                                 .foregroundStyle(palette.ink)
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
 
                             Image(systemName: "chevron.up.chevron.down")
                                 .font(.system(size: 9.5, weight: .semibold))
@@ -516,7 +549,7 @@ struct CompactReaderTopProgressBar: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(StudioLiteTactileButtonStyle())
-                    .accessibilityLabel("阅读进度：第 \(currentSectionNumber) 节，共 \(totalSections) 节，剩余约 \(remainingMinutes) 分钟")
+                    .accessibilityLabel("阅读进度：第 \(currentSectionNumber) 节，共 \(totalSections) 节，已完成 \(completedSections) 节，剩余约 \(remainingMinutes) 分钟")
                     .accessibilityHint("轻点打开章节目录、书摘与笔记")
                 }
                 .padding(.horizontal, 16)
@@ -551,13 +584,14 @@ struct CompactReaderTopProgressBar: View {
                 }
             }
 
-            // Crisp 3pt Duolingo sky-blue (#1CB0F6) progress strip in portrait, 2pt hairline in landscape
+            // Crisp 3pt Duolingo sky-blue (#1CB0F6) progress strip in portrait, 2pt hairline ONLY in landscape
             ReaderProgressHairlineView(
                 controller: progressBarController,
                 trackUIColor: UIColor(palette.hairline),
                 fillUIColor: Self.duolingoReaderBlueUI,
-                barHeight: isCompactLandscape ? 2 : 3
+                barHeight: effectiveLandscape ? 2 : 3
             )
+            .frame(height: effectiveLandscape ? 2 : 3)
             .background(palette.canvas)
         }
         .background(palette.canvas)
@@ -904,9 +938,19 @@ private struct AppleBooksSectionScrubberPopover: View {
         }
     }
 
+    private var completedSectionsCount: Int {
+        store.completedSectionCount(
+            for: prepared.chapterId,
+            sectionIds: prepared.sectionsMeta.map(\.id)
+        )
+    }
+
     private func popoverHeader(percent: Int) -> some View {
+        let totalSections = prepared.sectionsMeta.count
+        let completedSections = completedSectionsCount
+
         // 1. Quiet 1-Line Folio Header (segmented switch below handles 目录 | 书摘与笔记 directly)
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("第 \(prepared.formattedNumber) 章")
                 .font(
                     EditorialFonts.scaled(
@@ -920,14 +964,28 @@ private struct AppleBooksSectionScrubberPopover: View {
 
             Spacer(minLength: 8)
 
-            Text("\(percent)% · \(prepared.sectionsMeta.count) 节")
-                .font(EditorialFonts.scaledCode(11.5, scale: fontScale).monospacedDigit())
-                .foregroundStyle(palette.mutedInk)
-                .contentTransition(.numericText())
-                .animation(
-                    EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                    value: percent
-                )
+            HStack(spacing: 6) {
+                if totalSections > 0 {
+                    Text("已完成 \(completedSections)/\(totalSections) 节")
+                        .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                        .foregroundStyle(completedSections > 0 ? palette.jade : palette.mutedInk)
+                        .lineLimit(1)
+
+                    Text("·")
+                        .font(EditorialFonts.scaledCode(11, scale: fontScale))
+                        .foregroundStyle(palette.hairline)
+                        .accessibilityHidden(true)
+                }
+
+                Text("\(percent)%")
+                    .font(EditorialFonts.scaledCode(11.5, scale: fontScale).monospacedDigit())
+                    .foregroundStyle(palette.mutedInk)
+                    .contentTransition(.numericText())
+                    .animation(
+                        EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                        value: percent
+                    )
+            }
         }
     }
 
@@ -950,6 +1008,7 @@ private struct AppleBooksSectionScrubberPopover: View {
             ForEach(prepared.sectionsMeta) { section in
                 let isCurrent = section.index == activeSectionIndex
                 let isPassed = section.index < activeSectionIndex
+                let isChecked = store.isSectionCompleted(chapterId: prepared.chapterId, sectionId: section.id)
 
                 Button {
                     StudioHaptics.selection()
@@ -957,9 +1016,11 @@ private struct AppleBooksSectionScrubberPopover: View {
                 } label: {
                     Capsule(style: .continuous)
                         .fill(
-                            isCurrent
-                                ? palette.accent
-                                : (isPassed ? palette.accent.opacity(0.42) : palette.linen)
+                            isChecked
+                                ? palette.jade
+                                : (isCurrent
+                                    ? palette.accent
+                                    : (isPassed ? palette.accent.opacity(0.42) : palette.linen))
                         )
                         .frame(maxWidth: .infinity)
                         .frame(height: 6)
@@ -986,51 +1047,77 @@ private struct AppleBooksSectionScrubberPopover: View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(prepared.sectionsMeta) { section in
                     let isCurrent = section.index == activeSectionIndex
+                    let isSectionDone = store.isSectionCompleted(chapterId: prepared.chapterId, sectionId: section.id)
 
-                    Button {
-                        StudioHaptics.selection()
-                        onJumpToAnchor(section.id, section.index)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text(section.indexLabel)
-                                .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale).monospacedDigit())
-                                .foregroundStyle(isCurrent ? palette.accent : palette.mutedInk)
-                                .frame(minWidth: 20, alignment: .leading)
-
-                            Text(section.heading)
-                                .font(
-                                    EditorialFonts.scaled(
-                                        13.5,
-                                        weight: isCurrent ? .semibold : .regular,
-                                        scale: fontScale
-                                    )
-                                )
-                                .foregroundStyle(isCurrent ? palette.accent : palette.ink)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-
-                            Spacer(minLength: 6)
-
-                            if isCurrent {
-                                Image(systemName: "bookmark.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(palette.accent)
-                                    .accessibilityHidden(true)
+                    HStack(spacing: 4) {
+                        if horizontalSizeClass == .compact {
+                            Button {
+                                StudioHaptics.selection()
+                                EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
+                                    _ = store.toggleSectionCompleted(chapterId: prepared.chapterId, sectionId: section.id)
+                                }
+                            } label: {
+                                Image(systemName: isSectionDone ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 18, weight: isSectionDone ? .semibold : .regular))
+                                    .foregroundStyle(isSectionDone ? palette.jade : palette.mutedInk.opacity(0.62))
+                                    .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
+                            .accessibilityLabel(isSectionDone ? "取消第 \(section.index + 1) 节已完成标记" : "标记第 \(section.index + 1) 节已完成")
+                            .accessibilityAddTraits(isSectionDone ? .isSelected : [])
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                .fill(isCurrent ? palette.accentTint : Color.clear)
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
+
+                        Button {
+                            StudioHaptics.selection()
+                            onJumpToAnchor(section.id, section.index)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Text(section.indexLabel)
+                                    .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale).monospacedDigit())
+                                    .foregroundStyle(isSectionDone ? palette.jade : (isCurrent ? palette.accent : palette.mutedInk))
+                                    .frame(minWidth: 20, alignment: .leading)
+
+                                Text(section.heading)
+                                    .font(
+                                        EditorialFonts.scaled(
+                                            13.5,
+                                            weight: isCurrent ? .semibold : .regular,
+                                            scale: fontScale
+                                        )
+                                    )
+                                    .foregroundStyle(isCurrent ? palette.accent : (isSectionDone ? palette.secondaryInk : palette.ink))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+
+                                Spacer(minLength: 6)
+
+                                if isCurrent {
+                                    Image(systemName: "bookmark.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(palette.accent)
+                                        .accessibilityHidden(true)
+                                } else if isSectionDone && horizontalSizeClass != .compact {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(palette.jade)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                    .fill(isCurrent ? palette.accentTint : Color.clear)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
+                        }
+                        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.86))
+                        .hoverEffect(.highlight)
+                        .accessibilityLabel("第 \(section.index + 1) 节：\(section.rawHeading)\(isSectionDone ? "，已完成" : "")")
+                        .accessibilityAddTraits(isCurrent ? .isSelected : [])
                     }
-                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.86))
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("第 \(section.index + 1) 节：\(section.rawHeading)")
-                    .accessibilityAddTraits(isCurrent ? .isSelected : [])
                 }
 
                 if let checkpointAnchor = prepared.checkpointAnchorId {

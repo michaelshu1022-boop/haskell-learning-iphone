@@ -988,17 +988,22 @@ public struct ChapterSidebarView: View {
         VStack(spacing: 0) {
             // Pinned top header keeps `StudioLiquidFilterChipBar` (offscreen `.mask`, nested horizontal
             // `ScrollView`, and `.onGeometryChange`) completely outside the vertical scrolling TOC!
-            VStack(alignment: .leading, spacing: isCompactLandscape ? 5 : 8) {
-                ChapterSidebarSearchBar(text: $searchText)
+            StudioSearchTransitionGuard { onFocusTransitionChange in
+                VStack(alignment: .leading, spacing: isCompactLandscape ? 5 : 8) {
+                    ChapterSidebarSearchBar(
+                        text: $searchText,
+                        onFocusTransitionChange: onFocusTransitionChange
+                    )
 
-                ChapterSidebarHeaderPanel(
-                    totalChapters: repository.chapters.count,
-                    activeFilterId: $activeFilterId
-                )
+                    ChapterSidebarHeaderPanel(
+                        totalChapters: repository.chapters.count,
+                        activeFilterId: $activeFilterId
+                    )
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, isCompactLandscape ? 4 : (isCompactSidebarSheet ? 6 : 8))
+                .padding(.bottom, isCompactLandscape ? 5 : 8)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, isCompactLandscape ? 4 : (isCompactSidebarSheet ? 6 : 8))
-            .padding(.bottom, isCompactLandscape ? 5 : 8)
 
             HairlineDivider()
 
@@ -1948,13 +1953,15 @@ private struct ChapterSidebarSectionRowContent: View, Equatable {
 private struct ChapterSidebarSearchBar: View {
     @Environment(AppStateStore.self) private var store
     @Binding var text: String
+    var onFocusTransitionChange: ((Bool) -> Void)? = nil
 
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
             prompt: "搜索章节或主题",
             accessibilityIdentifier: "chapter-sidebar-search",
-            isActiveWorkspace: store.activeMode == .reader
+            isActiveWorkspace: store.activeMode == .reader,
+            onFocusTransitionChange: onFocusTransitionChange
         )
     }
 }

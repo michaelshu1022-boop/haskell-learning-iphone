@@ -207,25 +207,30 @@ public struct PatternsSidebarView: View {
     public var body: some View {
         VStack(spacing: 0) {
             // Stationary top header pinned ABOVE `List` (zero `.searchable`, zero `.numericText()`, zero `matchedGeometryEffect`)
-            VStack(alignment: .leading, spacing: 9) {
-                PatternsSidebarSearchBar(text: $searchText)
+            StudioSearchTransitionGuard { onFocusTransitionChange in
+                VStack(alignment: .leading, spacing: 9) {
+                    PatternsSidebarSearchBar(
+                        text: $searchText,
+                        onFocusTransitionChange: onFocusTransitionChange
+                    )
 
-                StudioLiquidFilterChipBar(
-                    items: cachedCategoryOptions,
-                    selection: selectedCategory,
-                    title: { $0.title },
-                    badgeCount: { $0.count },
-                    accessibilityId: { "patterns_category_\($0.id)" },
-                    onSelect: { option in
-                        guard selectedCategory != option.id else { return }
-                        selectedCategory = option.id
-                        filterSettleToken &+= 1
-                    }
-                )
+                    StudioLiquidFilterChipBar(
+                        items: cachedCategoryOptions,
+                        selection: selectedCategory,
+                        title: { $0.title },
+                        badgeCount: { $0.count },
+                        accessibilityId: { "patterns_category_\($0.id)" },
+                        onSelect: { option in
+                            guard selectedCategory != option.id else { return }
+                            selectedCategory = option.id
+                            filterSettleToken &+= 1
+                        }
+                    )
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 10)
 
             HairlineDivider()
 
@@ -929,10 +934,15 @@ private struct PatternEditorialArticleView: View {
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var isCompactWidth: Bool {
+        horizontalSizeClass == .compact
+    }
+
     private var isWideCanvas: Bool {
-        canvasWidth >= 720
+        !isCompactWidth && canvasWidth >= 720
     }
 
     private var horizontalPadding: CGFloat {
@@ -944,13 +954,30 @@ private struct PatternEditorialArticleView: View {
     /// Automatically chooses side-by-side vs stacked code plates using BOTH measured viewport width
     /// AND the pattern's longest display-column line at the current `studioFontScale`, guaranteeing
     /// zero right-edge line clipping even at `.large` font scale!
+    /// On compact iPhone width, ALWAYS stacks 反模式 / 地道写法 vertically full-width.
     private var isSideBySideCode: Bool {
-        guard canvasWidth >= 980 else { return false }
+        guard !isCompactWidth, canvasWidth >= 980 else { return false }
         let containerWidth = min(canvasWidth, 1080) - horizontalPadding * 2
         let halfPlateWidth = (containerWidth - 20) * 0.5
         let sideBySideCodeSize = fontScale.scaledCodePoints(12.5)
         let requiredPlateWidth = CGFloat(presentation.maxPatternCodeColumns) * (sideBySideCodeSize * 0.60) + 60
         return halfPlateWidth >= requiredPlateWidth
+    }
+
+    private func splitPitfallCallout(_ statement: String) -> (shortMessage: String, detail: String?) {
+        let trimmed = statement.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return ("注意该反模式的常见工程陷阱。", nil) }
+        for delimiter: Character in ["。", "！", "\n"] {
+            if let idx = trimmed.firstIndex(of: delimiter) {
+                let endOfFirst = trimmed.index(after: idx)
+                let firstSentence = String(trimmed[..<endOfFirst]).trimmingCharacters(in: .whitespacesAndNewlines)
+                let rest = String(trimmed[endOfFirst...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !firstSentence.isEmpty && !rest.isEmpty {
+                    return (firstSentence, rest)
+                }
+            }
+        }
+        return ("工程痛点：\(pattern.title)", trimmed)
     }
 
     var body: some View {
@@ -1098,7 +1125,7 @@ private struct PatternEditorialArticleView: View {
                 .frame(maxWidth: .infinity)
             }
         } else {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: isCompactWidth ? 12 : 16) {
                 PatternContrastPlate(
                     title: "反模式",
                     code: pattern.antiPatternCode,
@@ -1151,6 +1178,26 @@ private struct PatternEditorialArticleView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .fixedSize(horizontal: false, vertical: true)
+        } else if isCompactWidth {
+            let pitfallSplit = splitPitfallCallout(pattern.problemStatement)
+            VStack(alignment: .leading, spacing: 14) {
+                CompactInlineFeedbackCallout(
+                    tone: .warning,
+                    shortMessage: pitfallSplit.shortMessage,
+                    whyTitle: "为什么？",
+                    detailedExplanation: pitfallSplit.detail,
+                    initiallyExpanded: false
+                )
+
+                sculptedAnalysisPane(
+                    title: "解法原理",
+                    systemImage: "sparkles",
+                    body: pattern.solutionExplanation,
+                    accent: palette.accent,
+                    surface: palette.solutionPaneSurface,
+                    border: palette.solutionPaneBorder
+                )
+            }
         } else {
             VStack(alignment: .leading, spacing: 16) {
                 sculptedAnalysisPane(
@@ -1336,6 +1383,30 @@ private struct PatternContrastPlate: View, Equatable {
     let palette: EditorialPalette
     let fontScale: ReaderFontScale
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var forceSingleLine: Bool = false
+    @State private var measuredWrappedHeight: CGFloat = 0
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.title == rhs.title
+            && lhs.code == rhs.code
+            && lhs.prepared == rhs.prepared
+            && lhs.isAntiPattern == rhs.isAntiPattern
+            && lhs.isSideBySide == rhs.isSideBySide
+            && lhs.palette == rhs.palette
+            && lhs.fontScale == rhs.fontScale
+    }
+
+    private var isCompactWidth: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private var usesSoftWrapping: Bool {
+        isCompactWidth && !forceSingleLine
+    }
+
     private var lineCount: Int { prepared.lineCount }
     private var lineNumberText: String { prepared.lineNumberText }
     private var highlightedCode: AttributedString { prepared.highlightedCode }
@@ -1348,11 +1419,13 @@ private struct PatternContrastPlate: View, Equatable {
         4.5 * fontScale.codeScaleMultiplier
     }
 
+    private static let compactMaxBlockHeight: CGFloat = 240
+
     var body: some View {
         let accentColor = isAntiPattern ? palette.vermilion : palette.jade
         let headerBackground = isAntiPattern ? palette.antiPatternHeader : palette.idiomaticHeader
         let borderColor = isAntiPattern ? palette.antiPatternBorder : palette.idiomaticBorder
-        let shouldShowGutter = lineCount >= 2
+        let shouldShowGutter = lineCount >= 2 && !usesSoftWrapping
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -1366,45 +1439,90 @@ private struct PatternContrastPlate: View, Equatable {
                     .foregroundStyle(accentColor)
                     .lineLimit(1)
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 6)
+
+                if isCompactWidth {
+                    Button {
+                        StudioHaptics.selection()
+                        if reduceMotion {
+                            forceSingleLine.toggle()
+                        } else {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                forceSingleLine.toggle()
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: usesSoftWrapping ? "text.alignleft" : "arrow.left.and.right")
+                                .font(.system(size: 10, weight: .semibold))
+                                .accessibilityHidden(true)
+                            Text(usesSoftWrapping ? "已换行" : "单行")
+                                .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .foregroundStyle(usesSoftWrapping ? palette.accent : palette.secondaryInk)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(usesSoftWrapping ? palette.accentTint : palette.linen)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    usesSoftWrapping ? palette.accent.opacity(0.32) : palette.hairline,
+                                    lineWidth: 0.6
+                                )
+                        )
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(usesSoftWrapping ? "切换代码换行方式，当前已换行" : "切换代码换行方式，当前单行滚动")
+                }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10.5)
+            .padding(.vertical, isCompactWidth ? 2 : 10.5)
             .background(headerBackground)
 
             HairlineDivider(color: borderColor)
 
-            HStack(alignment: .top, spacing: 0) {
-                if shouldShowGutter {
-                    Text(lineNumberText)
-                        .font(plateCodeFont.monospacedDigit())
-                        .foregroundStyle(palette.codeMuted.opacity(palette.isHighContrast ? 1.0 : 0.78))
-                        .lineSpacing(plateLineSpacing)
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.leading, 11)
-                        .padding(.trailing, 8)
-                        .padding(.vertical, 14)
-                        .frame(maxHeight: .infinity, alignment: .topTrailing)
-                        .background(palette.codeGutterBackground)
-                        .accessibilityHidden(true)
+            if usesSoftWrapping {
+                compactWrappedCodeBody
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    if shouldShowGutter {
+                        Text(lineNumberText)
+                            .font(plateCodeFont.monospacedDigit())
+                            .foregroundStyle(palette.codeMuted.opacity(palette.isHighContrast ? 1.0 : 0.78))
+                            .lineSpacing(plateLineSpacing)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.leading, 11)
+                            .padding(.trailing, 8)
+                            .padding(.vertical, 14)
+                            .frame(maxHeight: .infinity, alignment: .topTrailing)
+                            .background(palette.codeGutterBackground)
+                            .accessibilityHidden(true)
 
-                    Rectangle()
-                        .fill(palette.hairline)
-                        .frame(width: 0.5)
-                        .accessibilityHidden(true)
+                        Rectangle()
+                            .fill(palette.hairline)
+                            .frame(width: 0.5)
+                            .accessibilityHidden(true)
+                    }
+
+                    PatternCodeHorizontalScrollView(
+                        highlightedCode: highlightedCode,
+                        codeFont: plateCodeFont,
+                        lineSpacing: plateLineSpacing,
+                        leadingPadding: shouldShowGutter ? 12 : 14,
+                        palette: palette
+                    )
                 }
-
-                PatternCodeHorizontalScrollView(
-                    highlightedCode: highlightedCode,
-                    codeFont: plateCodeFont,
-                    lineSpacing: plateLineSpacing,
-                    leadingPadding: shouldShowGutter ? 12 : 14,
-                    palette: palette
-                )
+                .fixedSize(horizontal: false, vertical: true)
+                .background(palette.codeWell)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .background(palette.codeWell)
         }
         .padding(.leading, 2.5)
         .background(palette.codeWell)
@@ -1431,8 +1549,45 @@ private struct PatternContrastPlate: View, Equatable {
         }
         .padding(.bottom, 2)
         .draggable(code)
+        .onChange(of: code) { _, _ in
+            measuredWrappedHeight = 0
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(title)代码示例")
+    }
+
+    @ViewBuilder
+    private var compactWrappedCodeBody: some View {
+        let needsInternalVerticalScroll = measuredWrappedHeight > Self.compactMaxBlockHeight
+        let codeText = Text(highlightedCode)
+            .font(plateCodeFont)
+            .foregroundStyle(palette.codeInk)
+            .lineSpacing(plateLineSpacing)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { newHeight in
+                if abs(measuredWrappedHeight - newHeight) >= 2 {
+                    measuredWrappedHeight = newHeight
+                }
+            }
+
+        if needsInternalVerticalScroll {
+            ScrollView(.vertical, showsIndicators: true) {
+                codeText
+            }
+            .frame(height: Self.compactMaxBlockHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.codeWell)
+        } else {
+            codeText
+                .background(palette.codeWell)
+        }
     }
 }
 
@@ -1503,13 +1658,15 @@ private struct PatternCodeHorizontalScrollView: View {
 private struct PatternsSidebarSearchBar: View {
     @Environment(AppStateStore.self) private var store
     @Binding var text: String
+    var onFocusTransitionChange: ((Bool) -> Void)? = nil
 
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
             prompt: "搜索模式、反模式或关键词",
             accessibilityIdentifier: "patterns_sidebar_search",
-            isActiveWorkspace: store.activeMode == .patterns
+            isActiveWorkspace: store.activeMode == .patterns,
+            onFocusTransitionChange: onFocusTransitionChange
         )
     }
 }

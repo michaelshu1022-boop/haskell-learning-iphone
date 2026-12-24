@@ -2020,10 +2020,11 @@ public struct ReaderDoodleFloatingDock: View {
                 }
 
                 // Row 2: Labeled Mode Segmented Toggle ([手绘 | 翻页]) + [撤销] [重做] + Spacer + Isolated [清空]
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     compactModeSegmentedToggle
+                        .layoutPriority(1)
 
-                    HStack(spacing: 4) {
+                    HStack(spacing: 2) {
                         Button {
                             StudioHaptics.tap()
                             doodleStore.undo()
@@ -2063,22 +2064,24 @@ public struct ReaderDoodleFloatingDock: View {
                         .accessibilityLabel("重做上一笔")
                     }
 
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 4)
 
                     // Isolated far-right Clear button (never 1pt next to Redo; confirmation dialog required)
                     Button {
                         StudioHaptics.tap()
                         showClearConfirmation = true
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3.5) {
                             Image(systemName: "trash")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.system(size: 13.5, weight: .medium))
                             Text("清空")
                                 .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
+                        .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(doodleStore.hasStrokes ? palette.vermilion : palette.mutedInk.opacity(0.38))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 9)
                         .frame(height: 36)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -2092,7 +2095,7 @@ public struct ReaderDoodleFloatingDock: View {
                     .accessibilityLabel("清空本章涂鸦")
                 }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10)
             .padding(.top, 8)
             .padding(.bottom, 8)
         }
@@ -2112,16 +2115,18 @@ public struct ReaderDoodleFloatingDock: View {
                     doodleStore.allowsFingerDrawing = true
                 }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 3.5) {
                     Image(systemName: "hand.draw")
                         .font(.system(size: 12.5, weight: .semibold))
                         .accessibilityHidden(true)
                     Text("手绘")
                         .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(isDrawing ? Color.white : palette.secondaryInk)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 9)
                 .frame(minHeight: 36)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -2141,16 +2146,18 @@ public struct ReaderDoodleFloatingDock: View {
                     doodleStore.allowsFingerDrawing = false
                 }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 3.5) {
                     Image(systemName: "hand.point.up.left")
                         .font(.system(size: 12.5, weight: .semibold))
                         .accessibilityHidden(true)
                     Text("翻页")
                         .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(!isDrawing ? palette.ink : palette.secondaryInk)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 9)
                 .frame(minHeight: 36)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -2167,6 +2174,7 @@ public struct ReaderDoodleFloatingDock: View {
             .accessibilityLabel("翻页浏览模式")
             .accessibilityAddTraits(!isDrawing ? .isSelected : [])
         }
+        .fixedSize(horizontal: true, vertical: false)
         .padding(.horizontal, 3)
         .frame(minHeight: EditorialMetrics.minTapTarget)
         .background(

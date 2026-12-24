@@ -881,28 +881,31 @@ public struct HackageSidebarView: View {
     public var body: some View {
         VStack(spacing: 0) {
             // Stationary top header pinned ABOVE keep-alive `List`s (zero `.searchable`, zero `.numericText()`, zero `matchedGeometryEffect`)
-            VStack(alignment: .leading, spacing: 9) {
-                HackageSidebarSearchBar(
-                    text: $searchText,
-                    prompt: searchPrompt
-                )
+            StudioSearchTransitionGuard { onFocusTransitionChange in
+                VStack(alignment: .leading, spacing: 9) {
+                    HackageSidebarSearchBar(
+                        text: $searchText,
+                        prompt: searchPrompt,
+                        onFocusTransitionChange: onFocusTransitionChange
+                    )
 
-                StudioLiquidSegmentedControl(
-                    options: HackageBrowseScope.allCases,
-                    selection: store.hackageScope,
-                    title: { $0.title },
-                    accessibilityId: { "hackage_scope_\($0.rawValue)" },
-                    onSelect: { nextScope in
-                        commitScopeChange(nextScope)
-                    }
-                )
-                .accessibilityLabel("索引范围")
+                    StudioLiquidSegmentedControl(
+                        options: HackageBrowseScope.allCases,
+                        selection: store.hackageScope,
+                        title: { $0.title },
+                        accessibilityId: { "hackage_scope_\($0.rawValue)" },
+                        onSelect: { nextScope in
+                            commitScopeChange(nextScope)
+                        }
+                    )
+                    .accessibilityLabel("索引范围")
 
-                contextualFilterStrip
+                    contextualFilterStrip
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 10)
 
             HairlineDivider()
 
@@ -3507,56 +3510,141 @@ private struct IndexPackageDocView: View {
 private struct HackageOverflowingEquationScrollView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let attributedEquation: AttributedString
 
+    @State private var forceSingleLine: Bool = false
     @State private var scrollSpaceId: UUID = UUID()
     @State private var viewportWidth: CGFloat = 0
     @State private var contentWidth: CGFloat = 0
     @State private var contentMaxX: CGFloat = 0
 
+    private var isCompactWidth: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private var usesWrappedLayout: Bool {
+        isCompactWidth && !forceSingleLine
+    }
+
+    private var showsCompactWrapToggle: Bool {
+        isCompactWidth && String(attributedEquation.characters).count >= 28
+    }
+
     private var showsOverflowHint: Bool {
+        !usesWrappedLayout &&
         viewportWidth > 1 &&
         contentWidth > viewportWidth + 6 &&
         contentMaxX > viewportWidth + 6
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            Text(attributedEquation)
-                .font(EditorialFonts.scaledCodeInline(fontScale))
-                .foregroundStyle(palette.codeInk)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named(scrollSpaceId))
-                } action: { newFrame in
-                    if abs(contentWidth - newFrame.width) >= 1 {
-                        contentWidth = newFrame.width
+        VStack(alignment: .leading, spacing: 0) {
+            if showsCompactWrapToggle {
+                HStack(spacing: 6) {
+                    Text("定律等式")
+                        .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale))
+                        .foregroundStyle(palette.codeMuted)
+
+                    Spacer(minLength: 6)
+
+                    Button {
+                        StudioHaptics.selection()
+                        if reduceMotion {
+                            forceSingleLine.toggle()
+                        } else {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                forceSingleLine.toggle()
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: usesWrappedLayout ? "text.alignleft" : "arrow.left.and.right")
+                                .font(.system(size: 10, weight: .semibold))
+                                .accessibilityHidden(true)
+                            Text(usesWrappedLayout ? "已换行" : "单行")
+                                .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .foregroundStyle(usesWrappedLayout ? palette.accent : palette.secondaryInk)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(usesWrappedLayout ? palette.accentTint : palette.linen)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    usesWrappedLayout ? palette.accent.opacity(0.3) : palette.hairline,
+                                    lineWidth: 0.6
+                                )
+                        )
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Rectangle())
                     }
-                    if abs(contentMaxX - newFrame.maxX) >= 1 {
-                        contentMaxX = newFrame.maxX
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(usesWrappedLayout ? "切换代码换行方式，当前已换行" : "切换代码换行方式，当前单行滚动")
+                }
+                .padding(.horizontal, 12)
+                .background(palette.codeHeader.opacity(0.72))
+
+                HairlineDivider()
+            }
+
+            if usesWrappedLayout {
+                Text(attributedEquation)
+                    .font(EditorialFonts.scaledCodeInline(fontScale))
+                    .foregroundStyle(palette.codeInk)
+                    .lineSpacing(4 * fontScale.codeScaleMultiplier)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Text(attributedEquation)
+                        .font(EditorialFonts.scaledCodeInline(fontScale))
+                        .foregroundStyle(palette.codeInk)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named(scrollSpaceId))
+                        } action: { newFrame in
+                            if abs(contentWidth - newFrame.width) >= 1 {
+                                contentWidth = newFrame.width
+                            }
+                            if abs(contentMaxX - newFrame.maxX) >= 1 {
+                                contentMaxX = newFrame.maxX
+                            }
+                        }
+                }
+                .coordinateSpace(name: scrollSpaceId)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    if abs(viewportWidth - newWidth) >= 1 {
+                        viewportWidth = newWidth
                     }
                 }
-        }
-        .coordinateSpace(name: scrollSpaceId)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { newWidth in
-            if abs(viewportWidth - newWidth) >= 1 {
-                viewportWidth = newWidth
+                .overlay(alignment: .trailing) {
+                    StudioHorizontalOverflowHintView(
+                        fadeColor: palette.codeWell,
+                        tintColor: palette.codeMuted,
+                        isVisible: showsOverflowHint,
+                        showPill: true,
+                        fadeWidth: 28
+                    )
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-        }
-        .overlay(alignment: .trailing) {
-            StudioHorizontalOverflowHintView(
-                fadeColor: palette.codeWell,
-                tintColor: palette.codeMuted,
-                isVisible: showsOverflowHint,
-                showPill: true,
-                fadeWidth: 28
-            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
@@ -3641,12 +3729,13 @@ private struct HeroDeclarationPlate: View {
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: wrapDeclaration ? "arrow.left.and.right" : "text.alignleft")
+                            Image(systemName: wrapDeclaration ? "text.alignleft" : "arrow.left.and.right")
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .accessibilityHidden(true)
-                            Text(wrapDeclaration ? "单行滚动" : "自动换行")
+                            Text(wrapDeclaration ? "已换行" : "单行")
                                 .font(EditorialFonts.scaled(11.5, weight: .semibold, scale: fontScale))
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         .foregroundStyle(palette.accent)
                         .padding(.horizontal, 10)
@@ -3663,7 +3752,7 @@ private struct HeroDeclarationPlate: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(wrapDeclaration ? "切换为单行横向滚动" : "切换为自动换行显示")
+                    .accessibilityLabel(wrapDeclaration ? "切换代码换行方式，当前已换行" : "切换代码换行方式，当前单行滚动")
                 }
                 .padding(.horizontal, 16)
                 .background(palette.codeHeader.opacity(0.72))
@@ -3725,45 +3814,60 @@ private struct HeroDeclarationPlate: View {
 
             HairlineDivider()
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            if usesWrappedLayout {
                 Text(importLine)
                     .font(EditorialFonts.scaledCodeCaption(fontScale))
                     .foregroundStyle(palette.secondaryInk)
+                    .lineSpacing(3 * fontScale.codeScaleMultiplier)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 18)
                     .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(palette.codeHeader.opacity(0.60))
                     .accessibilityLabel("导入语句：\(importLine)")
-                    .onGeometryChange(for: CGRect.self) { proxy in
-                        proxy.frame(in: .named(importScrollSpaceId))
-                    } action: { newFrame in
-                        if abs(importContentWidth - newFrame.width) >= 1 {
-                            importContentWidth = newFrame.width
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Text(importLine)
+                        .font(EditorialFonts.scaledCodeCaption(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 11)
+                        .accessibilityLabel("导入语句：\(importLine)")
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named(importScrollSpaceId))
+                        } action: { newFrame in
+                            if abs(importContentWidth - newFrame.width) >= 1 {
+                                importContentWidth = newFrame.width
+                            }
+                            if abs(importContentMaxX - newFrame.maxX) >= 1 {
+                                importContentMaxX = newFrame.maxX
+                            }
                         }
-                        if abs(importContentMaxX - newFrame.maxX) >= 1 {
-                            importContentMaxX = newFrame.maxX
-                        }
-                    }
-            }
-            .coordinateSpace(name: importScrollSpaceId)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.width
-            } action: { newWidth in
-                if abs(importViewportWidth - newWidth) >= 1 {
-                    importViewportWidth = newWidth
                 }
+                .coordinateSpace(name: importScrollSpaceId)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    if abs(importViewportWidth - newWidth) >= 1 {
+                        importViewportWidth = newWidth
+                    }
+                }
+                .overlay(alignment: .trailing) {
+                    StudioHorizontalOverflowHintView(
+                        fadeColor: palette.codeHeader,
+                        tintColor: palette.secondaryInk,
+                        isVisible: showsImportOverflowHint,
+                        showPill: false,
+                        fadeWidth: 24
+                    )
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.codeHeader.opacity(0.60))
             }
-            .overlay(alignment: .trailing) {
-                StudioHorizontalOverflowHintView(
-                    fadeColor: palette.codeHeader,
-                    tintColor: palette.secondaryInk,
-                    isVisible: showsImportOverflowHint,
-                    showPill: false,
-                    fadeWidth: 24
-                )
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.codeHeader.opacity(0.60))
         }
         .padding(.leading, 2.5)
         .background(palette.codeWell)
@@ -3874,13 +3978,15 @@ private struct HackageSidebarSearchBar: View {
     @Environment(AppStateStore.self) private var store
     @Binding var text: String
     let prompt: String
+    var onFocusTransitionChange: ((Bool) -> Void)? = nil
 
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
             prompt: prompt,
             accessibilityIdentifier: "hackage_sidebar_search",
-            isActiveWorkspace: store.activeMode == .hackage
+            isActiveWorkspace: store.activeMode == .hackage,
+            onFocusTransitionChange: onFocusTransitionChange
         )
     }
 }

@@ -28,6 +28,7 @@ final class ReaderBlockActionRouter {
     var onLookupTypeQuery: (String) -> Void = { _ in }
     var onInspectCodeSymbol: (String, CGRect) -> Bool = { _, _ in false }
     var onScrollStarted: () -> Void = {}
+    var onCelebrate: (StudioCelebrationKind, String, String?) -> Void = { _, _, _ in }
 
     func openScratchpad(chapterId: Int) {
         ReaderInteractiveTapGate.markHandled()
@@ -55,6 +56,10 @@ final class ReaderBlockActionRouter {
 
     func notifyScrollStarted() {
         onScrollStarted()
+    }
+
+    func celebrate(kind: StudioCelebrationKind, title: String, subtitle: String? = nil) {
+        onCelebrate(kind, title, subtitle)
     }
 }
 
@@ -313,6 +318,12 @@ public struct ChapterReaderView: View {
     @State private var coldLoaderDelayTask: Task<Void, Never>? = nil
     @State private var showDelayedColdLoader: Bool = false
 
+    // Unified Craft × Duolingo one-shot celebration overlay (0% idle CPU)
+    @State private var isCelebrationPresented: Bool = false
+    @State private var celebrationKind: StudioCelebrationKind = .verification
+    @State private var celebrationTitle: String = ""
+    @State private var celebrationSubtitle: String? = nil
+
     public init(
         chapterIdOverride: Int? = nil,
         scrollTargetSectionId: Binding<String?> = .constant(nil)
@@ -418,6 +429,12 @@ public struct ChapterReaderView: View {
                 compactTopProgressBar(activePrepared: activePrepared)
             }
         }
+        .studioCelebrationOverlay(
+            isPresented: $isCelebrationPresented,
+            kind: celebrationKind,
+            title: celebrationTitle,
+            subtitle: celebrationSubtitle
+        )
         .onGeometryChange(for: CGFloat.self) { proxy in
             (proxy.size.width / 20.0).rounded() * 20.0
         } action: { width in
@@ -539,16 +556,19 @@ public struct ChapterReaderView: View {
             ReaderProgressHairlineView(
                 controller: progressBarController,
                 trackUIColor: UIColor(palette.hairline),
-                fillUIColor: UIColor(palette.accent)
+                fillUIColor: UIColor(palette.accent),
+                barHeight: verticalSizeClass == .compact ? 2 : 2
             )
             .background(palette.canvas, ignoresSafeAreaEdges: .top)
 
-            LinearGradient(
-                colors: [palette.canvas, palette.canvas.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 14)
+            if verticalSizeClass != .compact {
+                LinearGradient(
+                    colors: [palette.canvas, palette.canvas.opacity(0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 14)
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -568,7 +588,7 @@ public struct ChapterReaderView: View {
                 )
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if isRegularWidth, let prepared = activePrepared, !prepared.sectionsMeta.isEmpty {
+        } else if isRegularWidth, verticalSizeClass != .compact, let prepared = activePrepared, !prepared.sectionsMeta.isEmpty {
             AppleBooksReadingFolioPill(
                 prepared: prepared,
                 scrollState: scrollState,
@@ -1059,6 +1079,19 @@ public struct ChapterReaderView: View {
         blockActionRouter.onScrollStarted = {
             dismissSymbolInspector()
         }
+        blockActionRouter.onCelebrate = { kind, title, subtitle in
+            celebrationKind = kind
+            celebrationTitle = title
+            celebrationSubtitle = subtitle
+            if isCelebrationPresented {
+                isCelebrationPresented = false
+                DispatchQueue.main.async {
+                    isCelebrationPresented = true
+                }
+            } else {
+                isCelebrationPresented = true
+            }
+        }
     }
 
     private func dismissSymbolInspector() {
@@ -1275,7 +1308,7 @@ private struct ReaderScrollCanvasView: View {
 
     private var topContentPadding: CGFloat {
         if verticalSizeClass == .compact {
-            return 10
+            return 6
         }
         return isFocusReadingMode ? (isRegularWidth ? 42 : 24) : (isRegularWidth ? 32 : 18)
     }
@@ -1776,6 +1809,7 @@ struct ReaderFlatBlockRow: View, Equatable {
 
         case .sectionHeading(let heading):
             MonographSectionHeadingLeaf(
+                chapterId: chapterId,
                 heading: heading,
                 fontScale: fontScale,
                 palette: palette,
@@ -1849,8 +1883,10 @@ struct ReaderFlatBlockRow: View, Equatable {
                 isWideDetail: isWideDetail
             )
 
-        case .monographDivision(_, let indexLabel, let title, let subtitle):
+        case .monographDivision(let anchorId, let indexLabel, let title, let subtitle):
             MonographDivisionHeaderLeaf(
+                chapterId: chapterId,
+                anchorId: anchorId,
                 indexLabel: indexLabel,
                 title: title,
                 subtitle: subtitle,
@@ -1906,7 +1942,8 @@ struct ReaderFlatBlockRow: View, Equatable {
             MonographExerciseBlockView(
                 exercise: exercise,
                 fontScale: fontScale,
-                isWideDetail: isWideDetail
+                isWideDetail: isWideDetail,
+                actionRouter: actionRouter
             )
 
         case .notes(let notesChapterId):

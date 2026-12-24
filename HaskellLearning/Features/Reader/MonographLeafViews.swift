@@ -28,9 +28,9 @@ struct MonographOpenerView: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            VStack(alignment: .leading, spacing: isCompactLandscape ? 14 : 28) {
+            VStack(alignment: .leading, spacing: isCompactLandscape ? 10 : 28) {
                 // 1. Architectural Colophon Folio Bar (permanent trailing lane for Apple Books Bookmark Ribbon)
-                VStack(alignment: .leading, spacing: isCompactLandscape ? 8 : 12) {
+                VStack(alignment: .leading, spacing: isCompactLandscape ? 6 : 12) {
                     HairlineDivider(structural: true)
 
                     colophonBar
@@ -56,6 +56,7 @@ struct MonographOpenerView: View {
                 // 4. Clean Hairline-Bounded Preface Objectives (Silky EditorialFluidDisclosure, collapsed by default)
                 if !opener.learningGoals.isEmpty {
                     MonographObjectivesIndexView(
+                        chapterId: opener.chapterId,
                         goals: opener.learningGoals,
                         fontScale: fontScale
                     )
@@ -444,17 +445,44 @@ struct MonographEpigraphBlockView: View {
 }
 
 /// Isolated silky collapsible index for chapter learning goals (`研读目标`).
+/// On compact iPhone, each goal carries an interactive 44×44pt Jade checklist checkbox backed by `AppStateStore`.
 struct MonographObjectivesIndexView: View {
+    let chapterId: Int
     let goals: [PreparedLearningGoal]
     let fontScale: ReaderFontScale
 
+    @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     @State private var isExpanded: Bool = false
 
+    init(
+        chapterId: Int = 0,
+        goals: [PreparedLearningGoal],
+        fontScale: ReaderFontScale
+    ) {
+        self.chapterId = chapterId
+        self.goals = goals
+        self.fontScale = fontScale
+    }
+
+    private var isCompactWidth: Bool {
+        horizontalSizeClass == .compact
+    }
+
+    private func goalChecklistId(_ goal: PreparedLearningGoal) -> String {
+        "goal::\(goal.id)"
+    }
+
     var body: some View {
+        let goalSectionIds = goals.map(goalChecklistId)
+        let completedGoalsCount = chapterId > 0
+            ? store.completedSectionCount(for: chapterId, sectionIds: goalSectionIds)
+            : 0
+
         VStack(alignment: .leading, spacing: 0) {
             HairlineDivider()
 
@@ -468,33 +496,87 @@ struct MonographObjectivesIndexView: View {
                 accessibilityExpandLabel: "展开本章 \(goals.count) 项研读目标",
                 accessibilityCollapseLabel: "收起本章研读目标"
             ) { _ in
-                Text("研读目标")
-                    .font(
-                        EditorialFonts.scaled(
-                            13,
-                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                            scale: fontScale
+                HStack(spacing: 8) {
+                    Text("研读目标")
+                        .font(
+                            EditorialFonts.scaled(
+                                13,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                scale: fontScale
+                            )
                         )
-                    )
-                    .foregroundStyle(palette.ink)
-            } content: {
-                VStack(alignment: .leading, spacing: 13) {
-                    ForEach(goals) { goal in
-                        HStack(alignment: .firstTextBaseline, spacing: 14) {
-                            Text(goal.indexLabel)
-                                .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale).monospacedDigit())
-                                .foregroundStyle(palette.accent)
-                                .frame(minWidth: 22, alignment: .leading)
-                                .accessibilityHidden(true)
+                        .foregroundStyle(palette.ink)
 
-                            Text(goal.text)
-                                .font(EditorialFonts.scaled(15.5, scale: fontScale))
-                                .foregroundStyle(palette.secondaryInk)
-                                .lineSpacing(7 * fontScale.scaleMultiplier)
+                    if isCompactWidth && chapterId > 0 && !goals.isEmpty {
+                        Text("已完成 \(completedGoalsCount)/\(goals.count)")
+                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                            .foregroundStyle(completedGoalsCount > 0 ? palette.jade : palette.mutedInk)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(completedGoalsCount > 0 ? palette.jadeTint : palette.linen)
+                            )
+                    }
+                }
+            } content: {
+                VStack(alignment: .leading, spacing: isCompactWidth ? 6 : 13) {
+                    ForEach(goals) { goal in
+                        if isCompactWidth && chapterId > 0 {
+                            let checklistId = goalChecklistId(goal)
+                            let isChecked = store.isSectionCompleted(chapterId: chapterId, sectionId: checklistId)
+
+                            Button {
+                                ReaderInteractiveTapGate.markHandled()
+                                StudioHaptics.selection()
+                                EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
+                                    _ = store.toggleSectionCompleted(chapterId: chapterId, sectionId: checklistId)
+                                }
+                            } label: {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 18, weight: isChecked ? .semibold : .regular))
+                                        .foregroundStyle(isChecked ? palette.jade : palette.mutedInk.opacity(0.65))
+                                        .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                                        .contentShape(Rectangle())
+                                        .accessibilityHidden(true)
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(goal.text)
+                                            .font(EditorialFonts.scaled(15, scale: fontScale))
+                                            .foregroundStyle(isChecked ? palette.mutedInk : palette.secondaryInk)
+                                            .strikethrough(isChecked, color: palette.mutedInk.opacity(0.65))
+                                            .lineSpacing(6 * fontScale.scaleMultiplier)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    .padding(.vertical, 10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
+                            .accessibilityLabel("研读目标 \(goal.indexLabel)：\(String(goal.text.characters))")
+                            .accessibilityValue(isChecked ? "已完成" : "未完成")
+                            .accessibilityAddTraits(isChecked ? .isSelected : [])
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                                Text(goal.indexLabel)
+                                    .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale).monospacedDigit())
+                                    .foregroundStyle(palette.accent)
+                                    .frame(minWidth: 22, alignment: .leading)
+                                    .accessibilityHidden(true)
+
+                                Text(goal.text)
+                                    .font(EditorialFonts.scaled(15.5, scale: fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .lineSpacing(7 * fontScale.scaleMultiplier)
+                            }
                         }
                     }
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, isCompactWidth ? 0 : 4)
                 .padding(.top, 4)
                 .padding(.bottom, 18)
             }
@@ -603,14 +685,176 @@ private struct MonographSectionHighlightBarLeaf: View {
     }
 }
 
+/// Isolated compact-only interactive section checklist button (`44×44pt` hit target, Jade check).
+/// Keeps `AppStateStore` observation strictly out of `MonographSectionHeadingLeaf` / `MonographDivisionHeaderLeaf`.
+private struct MonographSectionChecklistButton: View {
+    let chapterId: Int
+    let sectionId: String
+    let accessibilityTitle: String
+
+    @Environment(AppStateStore.self) private var store
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if horizontalSizeClass == .compact && chapterId > 0 && !sectionId.isEmpty {
+            let isChecked = store.isSectionCompleted(chapterId: chapterId, sectionId: sectionId)
+
+            Button {
+                ReaderInteractiveTapGate.markHandled()
+                StudioHaptics.selection()
+                EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
+                    _ = store.toggleSectionCompleted(chapterId: chapterId, sectionId: sectionId)
+                }
+            } label: {
+                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 19, weight: isChecked ? .semibold : .regular))
+                    .foregroundStyle(isChecked ? palette.jade : palette.mutedInk.opacity(0.65))
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffectsRemoved(reduceMotion)
+                    .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
+            .accessibilityLabel(isChecked ? "取消\(accessibilityTitle)已完成标记" : "标记\(accessibilityTitle)已完成")
+            .accessibilityValue(isChecked ? "已完成" : "未完成")
+            .accessibilityAddTraits(isChecked ? .isSelected : [])
+        }
+    }
+}
+
+/// Compact-only soft-wrap / single-line toggle pill matching `CodePlateView` & `HeroDeclarationPlate`.
+private struct MonographCompactWrapTogglePill: View {
+    @Binding var forceSingleLine: Bool
+    let fontScale: ReaderFontScale
+
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isWrapped: Bool { !forceSingleLine }
+
+    var body: some View {
+        Button {
+            ReaderInteractiveTapGate.markHandled()
+            StudioHaptics.selection()
+            EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                forceSingleLine.toggle()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: isWrapped ? "text.alignleft" : "arrow.left.and.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(isWrapped ? "已换行" : "单行")
+                    .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .foregroundStyle(isWrapped ? palette.accent : palette.secondaryInk)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(isWrapped ? palette.accentTint : palette.linen)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        isWrapped ? palette.accent.opacity(0.32) : palette.hairline,
+                        lineWidth: 0.6
+                    )
+            )
+            .frame(minHeight: EditorialMetrics.minTapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
+        .accessibilityLabel(isWrapped ? "切换代码换行方式，当前已换行" : "切换代码换行方式，当前单行滚动")
+    }
+}
+
+/// Compact-aware code surface: renders soft-wrapped syntax-highlighted `Text` inside phone width by default
+/// so long Haskell lines NEVER clip on 375–402pt iPhone; falls back to horizontal scroll (`MonographCodeSurfaceRepresentable`)
+/// only when `forceSingleLine == true` on compact, while preserving 100% of the 120fps pre-rasterized surface on iPad Regular.
+private struct MonographAdaptiveCodeSurface: View {
+    let surface: PreparedCodeSurface
+    let palette: EditorialPalette
+    let forceSingleLine: Bool
+    private let wrappedHighlighted: AttributedString
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    init(
+        surface: PreparedCodeSurface,
+        palette: EditorialPalette,
+        forceSingleLine: Bool = false
+    ) {
+        self.surface = surface
+        self.palette = palette
+        self.forceSingleLine = forceSingleLine
+        self.wrappedHighlighted = surface.isSyntaxHighlighted
+            ? HaskellSyntaxHighlighter.highlight(surface.rawCode)
+            : AttributedString(surface.rawCode)
+    }
+
+    var body: some View {
+        if horizontalSizeClass == .compact && !forceSingleLine {
+            HStack(alignment: .top, spacing: 0) {
+                if surface.showsLeftRail {
+                    Capsule(style: .continuous)
+                        .fill(palette.subtleCodeRail)
+                        .frame(width: 2.5)
+                        .padding(.leading, 5)
+                        .padding(.vertical, 10)
+                        .accessibilityHidden(true)
+                }
+
+                Text(wrappedHighlighted)
+                    .font(.system(size: surface.fontSize, weight: .regular, design: .monospaced))
+                    .foregroundStyle(palette.codeInk)
+                    .lineSpacing(surface.lineSpacing)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .padding(.leading, surface.showsLeftRail ? max(11, surface.leadingPadding) : surface.leadingPadding)
+                    .padding(.trailing, max(12, surface.trailingPadding))
+                    .padding(.top, surface.topPadding)
+                    .padding(.bottom, surface.bottomPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            MonographCodeSurfaceRepresentable(surface: surface)
+                .equatable()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 struct MonographSectionHeadingLeaf: View, Equatable {
+    let chapterId: Int
     let heading: PreparedSectionHeading
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
     let highlightState: ReaderSectionHighlightState
 
+    init(
+        chapterId: Int = 0,
+        heading: PreparedSectionHeading,
+        fontScale: ReaderFontScale,
+        palette: EditorialPalette,
+        highlightState: ReaderSectionHighlightState
+    ) {
+        self.chapterId = chapterId
+        self.heading = heading
+        self.fontScale = fontScale
+        self.palette = palette
+        self.highlightState = highlightState
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.heading == rhs.heading
+        lhs.chapterId == rhs.chapterId
+            && lhs.heading == rhs.heading
             && lhs.fontScale == rhs.fontScale
             && lhs.palette == rhs.palette
             && lhs.highlightState === rhs.highlightState
@@ -643,6 +887,12 @@ struct MonographSectionHeadingLeaf: View, Equatable {
                     )
                 }
                 .accessibilityHidden(true)
+
+                MonographSectionChecklistButton(
+                    chapterId: chapterId,
+                    sectionId: heading.sectionId,
+                    accessibilityTitle: "第 \(heading.indexLabel) 节"
+                )
             }
 
             MonographProseSurfaceRepresentable(surface: heading.headingSurface)
@@ -864,6 +1114,23 @@ struct MonographCodePlateLeaf: View, Equatable {
     let palette: EditorialPalette
     var actionRouter: ReaderBlockActionRouter? = nil
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var forceSingleLine: Bool = false
+
+    init(
+        plate: PreparedCodePlate,
+        fontScale: ReaderFontScale,
+        isWideDetail: Bool,
+        palette: EditorialPalette,
+        actionRouter: ReaderBlockActionRouter? = nil
+    ) {
+        self.plate = plate
+        self.fontScale = fontScale
+        self.isWideDetail = isWideDetail
+        self.palette = palette
+        self.actionRouter = actionRouter
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.plate == rhs.plate
             && lhs.fontScale == rhs.fontScale
@@ -874,16 +1141,21 @@ struct MonographCodePlateLeaf: View, Equatable {
 
     var body: some View {
         let resolvedTypeQuery: String? = (actionRouter != nil) ? plate.typeQuery : nil
+        let isCompactWidth = horizontalSizeClass == .compact
         let cornerRadius = StudioRadius.md
 
         VStack(alignment: .leading, spacing: 0) {
-            if plate.title != nil || resolvedTypeQuery != nil {
+            if plate.title != nil || resolvedTypeQuery != nil || isCompactWidth {
                 HStack(spacing: 8) {
                     if let title = plate.title {
                         Text(title)
                             .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                             .lineLimit(1)
+                    } else if isCompactWidth {
+                        Text("Haskell")
+                            .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
+                            .foregroundStyle(palette.codeMuted)
                     }
 
                     Spacer(minLength: 8)
@@ -910,9 +1182,16 @@ struct MonographCodePlateLeaf: View, Equatable {
                         .accessibilityLabel("在 Hackage 中查询 \(query) 的类型签名")
                         .accessibilityHint("轻点跳转至 Hackage 速查对应签名")
                     }
+
+                    if isCompactWidth {
+                        MonographCompactWrapTogglePill(
+                            forceSingleLine: $forceSingleLine,
+                            fontScale: fontScale
+                        )
+                    }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, resolvedTypeQuery != nil ? 4 : 10)
+                .padding(.vertical, (resolvedTypeQuery != nil || isCompactWidth) ? 3 : 10)
                 .background(palette.codeHeader)
 
                 Rectangle()
@@ -921,10 +1200,12 @@ struct MonographCodePlateLeaf: View, Equatable {
                     .accessibilityHidden(true)
             }
 
-            // Pre-rasterized native UIKit code surface (inset left rail + pinned gutter + lazy horizontal UIScrollView only on overflow)
-            MonographCodeSurfaceRepresentable(surface: plate.codeSurface)
-                .equatable()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // Soft-wraps inside phone width by default on compact iPhone; 120fps pre-rasterized surface on iPad Regular & single-line fallback
+            MonographAdaptiveCodeSurface(
+                surface: plate.codeSurface,
+                palette: palette,
+                forceSingleLine: forceSingleLine
+            )
 
             if plate.outputSurface != nil || plate.description != nil {
                 Rectangle()
@@ -945,9 +1226,11 @@ struct MonographCodePlateLeaf: View, Equatable {
                             .foregroundStyle(palette.jade)
                             .padding(.top, 2)
 
-                            MonographCodeSurfaceRepresentable(surface: outputSurface)
-                                .equatable()
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            MonographAdaptiveCodeSurface(
+                                surface: outputSurface,
+                                palette: palette,
+                                forceSingleLine: forceSingleLine
+                            )
                         }
                     }
 
@@ -986,9 +1269,30 @@ struct MonographContrastPaneLeaf: View {
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var forceSingleLine: Bool = false
+
+    init(
+        label: String,
+        icon: String,
+        surface: PreparedCodeSurface,
+        accent: Color,
+        fontScale: ReaderFontScale,
+        palette: EditorialPalette
+    ) {
+        self.label = label
+        self.icon = icon
+        self.surface = surface
+        self.accent = accent
+        self.fontScale = fontScale
+        self.palette = palette
+    }
+
     var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
+
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: isCompactWidth ? 3 : 7) {
                 Capsule(style: .continuous)
                     .fill(accent)
                     .frame(height: 2.5)
@@ -1007,9 +1311,16 @@ struct MonographContrastPaneLeaf: View {
                         .foregroundStyle(accent)
 
                     Spacer(minLength: 4)
+
+                    if isCompactWidth {
+                        MonographCompactWrapTogglePill(
+                            forceSingleLine: $forceSingleLine,
+                            fontScale: fontScale
+                        )
+                    }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, 9)
+                .padding(.bottom, isCompactWidth ? 3 : 9)
             }
             .background(palette.codeHeader)
 
@@ -1018,9 +1329,11 @@ struct MonographContrastPaneLeaf: View {
                 .frame(height: 0.5)
                 .accessibilityHidden(true)
 
-            MonographCodeSurfaceRepresentable(surface: surface)
-                .equatable()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            MonographAdaptiveCodeSurface(
+                surface: surface,
+                palette: palette,
+                forceSingleLine: forceSingleLine
+            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.codeWell)
@@ -1163,7 +1476,32 @@ struct MonographDerivationStepLeaf: View, Equatable {
     let isWideDetail: Bool
     let palette: EditorialPalette
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var forceSingleLine: Bool = false
+
+    init(
+        step: PreparedDerivationStepRow,
+        fontScale: ReaderFontScale,
+        isWideDetail: Bool,
+        palette: EditorialPalette
+    ) {
+        self.step = step
+        self.fontScale = fontScale
+        self.isWideDetail = isWideDetail
+        self.palette = palette
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.step == rhs.step
+            && lhs.fontScale == rhs.fontScale
+            && lhs.isWideDetail == rhs.isWideDetail
+            && lhs.palette == rhs.palette
+    }
+
     var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
+        let showCompactWrapToggle = isCompactWidth && step.expressionSurface.maxVisualColumns >= 34
+
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 14) {
                 // Sculptural proof timeline rail
@@ -1185,17 +1523,41 @@ struct MonographDerivationStepLeaf: View, Equatable {
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 7) {
-                    HStack(alignment: .top, spacing: 0) {
-                        Capsule(style: .continuous)
-                            .fill(step.isLast ? palette.jade : palette.structuralRule)
-                            .frame(width: 2.5)
-                            .padding(.leading, 6)
-                            .padding(.vertical, 7)
-                            .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if showCompactWrapToggle {
+                            HStack(spacing: 6) {
+                                Text("推演式")
+                                    .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale))
+                                    .foregroundStyle(palette.codeMuted)
+                                Spacer(minLength: 4)
+                                MonographCompactWrapTogglePill(
+                                    forceSingleLine: $forceSingleLine,
+                                    fontScale: fontScale
+                                )
+                            }
+                            .padding(.horizontal, 10)
+                            .background(palette.codeHeader.opacity(0.75))
 
-                        MonographCodeSurfaceRepresentable(surface: step.expressionSurface)
-                            .equatable()
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Rectangle()
+                                .fill(palette.hairline)
+                                .frame(height: 0.5)
+                                .accessibilityHidden(true)
+                        }
+
+                        HStack(alignment: .top, spacing: 0) {
+                            Capsule(style: .continuous)
+                                .fill(step.isLast ? palette.jade : palette.structuralRule)
+                                .frame(width: 2.5)
+                                .padding(.leading, 6)
+                                .padding(.vertical, 7)
+                                .accessibilityHidden(true)
+
+                            MonographAdaptiveCodeSurface(
+                                surface: step.expressionSurface,
+                                palette: palette,
+                                forceSingleLine: forceSingleLine
+                            )
+                        }
                     }
                     .background(palette.codeWell)
                     .clipShape(RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
@@ -1233,8 +1595,27 @@ struct MonographPitfallCodeStripLeaf: View {
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var forceSingleLine: Bool = false
+
+    init(
+        label: String,
+        surface: PreparedCodeSurface,
+        isWrong: Bool,
+        fontScale: ReaderFontScale,
+        palette: EditorialPalette
+    ) {
+        self.label = label
+        self.surface = surface
+        self.isWrong = isWrong
+        self.fontScale = fontScale
+        self.palette = palette
+    }
+
     var body: some View {
         let tone = isWrong ? palette.vermilion : palette.jade
+        let isCompactWidth = horizontalSizeClass == .compact
+
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 5) {
                 Image(systemName: isWrong ? "xmark.circle.fill" : "checkmark.circle.fill")
@@ -1242,12 +1623,23 @@ struct MonographPitfallCodeStripLeaf: View {
                     .accessibilityHidden(true)
                 Text(label)
                     .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale))
+
+                Spacer(minLength: 4)
+
+                if isCompactWidth {
+                    MonographCompactWrapTogglePill(
+                        forceSingleLine: $forceSingleLine,
+                        fontScale: fontScale
+                    )
+                }
             }
             .foregroundStyle(tone)
 
-            MonographCodeSurfaceRepresentable(surface: surface)
-                .equatable()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            MonographAdaptiveCodeSurface(
+                surface: surface,
+                palette: palette,
+                forceSingleLine: forceSingleLine
+            )
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1340,7 +1732,10 @@ struct MonographReductionBridgeView: View {
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var isNextStepSkipped: Bool = false
 
     init(
         handoff: PreparedReductionHandoff,
@@ -1353,6 +1748,94 @@ struct MonographReductionBridgeView: View {
     }
 
     var body: some View {
+        if horizontalSizeClass == .compact {
+            if isNextStepSkipped {
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.triangle.branch")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.mutedInk)
+                        .accessibilityHidden(true)
+
+                    Text("归约推演：\(handoff.rawTitle)")
+                        .font(EditorialFonts.scaledFootnote(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 6)
+
+                    Button("展开") {
+                        ReaderInteractiveTapGate.markHandled()
+                        StudioHaptics.selection()
+                        EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                            isNextStepSkipped = false
+                        }
+                    }
+                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                    .foregroundStyle(palette.accent)
+                    .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
+                }
+                .padding(.horizontal, 14)
+                .background(palette.folio, in: RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.5)
+                )
+            } else {
+                let subtitleText: String = {
+                    if let tagline = handoff.tagline {
+                        let raw = String(tagline.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !raw.isEmpty { return raw }
+                    }
+                    return handoff.totalSteps > 0
+                        ? "共 \(handoff.totalSteps) 步归约展开，可在归约实验台逐步单步推演。"
+                        : "在归约步进实验台单步观察求值过程。"
+                }()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    CompactNextStepTaskCard(
+                        eyebrow: handoff.totalSteps > 0 ? "归约推演 · \(handoff.totalSteps) 步展开" : "归约推演",
+                        title: handoff.rawTitle,
+                        subtitle: subtitleText,
+                        iconKind: .reduction,
+                        primaryTitle: "进入归约推演",
+                        skipTitle: "先继续精读",
+                        onPrimary: {
+                            ReaderInteractiveTapGate.markHandled()
+                            store.jumpToReduction(handoff.scenarioId)
+                        },
+                        onSkip: {
+                            ReaderInteractiveTapGate.markHandled()
+                            EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                                isNextStepSkipped = true
+                            }
+                        }
+                    )
+
+                    if let exprSurface = handoff.expressionSurface {
+                        MonographAdaptiveCodeSurface(
+                            surface: exprSurface,
+                            palette: palette,
+                            forceSingleLine: false
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                .fill(palette.codeWell)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.5)
+                        )
+                    }
+                }
+            }
+        } else {
+            regularReductionBridgeCard
+        }
+    }
+
+    private var regularReductionBridgeCard: some View {
         HStack(alignment: .top, spacing: 0) {
             Capsule(style: .continuous)
                 .fill(palette.accent)
@@ -1449,8 +1932,11 @@ struct MonographPlaygroundBridgeView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+
+    @State private var isNextStepSkipped: Bool = false
 
     init(
         bridge: PreparedPlaygroundBridge,
@@ -1467,9 +1953,75 @@ struct MonographPlaygroundBridgeView: View {
     }
 
     var body: some View {
+        if horizontalSizeClass == .compact {
+            if isNextStepSkipped {
+                HStack(spacing: 10) {
+                    DuolingoTactileIconView(
+                        kind: .workshop,
+                        isActive: false,
+                        isDark: effectiveIsDark,
+                        size: 22
+                    )
+
+                    Text("交互工坊：\(bridge.title)")
+                        .font(EditorialFonts.scaledFootnote(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 6)
+
+                    Button("展开") {
+                        ReaderInteractiveTapGate.markHandled()
+                        StudioHaptics.selection()
+                        EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                            isNextStepSkipped = false
+                        }
+                    }
+                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                    .foregroundStyle(palette.accent)
+                    .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
+                }
+                .padding(.horizontal, 14)
+                .background(palette.folio, in: RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.5)
+                )
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    CompactNextStepTaskCard(
+                        eyebrow: bridge.badgeText,
+                        title: bridge.title,
+                        subtitle: bridge.description,
+                        iconKind: .workshop,
+                        primaryTitle: bridge.ctaLabel,
+                        skipTitle: "先继续精读",
+                        onPrimary: {
+                            ReaderInteractiveTapGate.markHandled()
+                            EditorialMotion.perform(EditorialMotion.smooth, reduceMotion: reduceMotion) {
+                                store.jumpToPlayground(bridge.kind)
+                            }
+                        },
+                        onSkip: {
+                            ReaderInteractiveTapGate.markHandled()
+                            EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                                isNextStepSkipped = true
+                            }
+                        }
+                    )
+
+                    expressionPreviewPlate(allowWrap: true)
+                }
+            }
+        } else {
+            regularPlaygroundBridgeCard
+        }
+    }
+
+    private var regularPlaygroundBridgeCard: some View {
         let workshopAccent = DuolingoTactileIconKind.workshop.foregroundAccent(isDark: effectiveIsDark)
 
-        HStack(alignment: .top, spacing: 0) {
+        return HStack(alignment: .top, spacing: 0) {
             Capsule(style: .continuous)
                 .fill(DuolingoTactileIconKind.workshop.faceColor)
                 .frame(width: 3)
@@ -1592,11 +2144,31 @@ struct MonographPlaygroundBridgeView: View {
 // MARK: - 3. Sculptural Chinese Division Headers & Appendix Leaves
 
 struct MonographDivisionHeaderLeaf: View, Equatable {
+    let chapterId: Int
+    let anchorId: String
     let indexLabel: String
     let title: String
     let subtitle: String?
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
+
+    init(
+        chapterId: Int = 0,
+        anchorId: String = "",
+        indexLabel: String,
+        title: String,
+        subtitle: String?,
+        fontScale: ReaderFontScale,
+        palette: EditorialPalette
+    ) {
+        self.chapterId = chapterId
+        self.anchorId = anchorId
+        self.indexLabel = indexLabel
+        self.title = title
+        self.subtitle = subtitle
+        self.fontScale = fontScale
+        self.palette = palette
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1605,7 +2177,7 @@ struct MonographDivisionHeaderLeaf: View, Equatable {
                 .frame(height: palette.isHighContrast ? 1.0 : 0.5)
                 .accessibilityHidden(true)
 
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
                 Text(indexLabel)
                     .font(EditorialFonts.scaled(13, weight: .semibold, design: .serif, scale: fontScale))
                     .foregroundStyle(palette.ink)
@@ -1622,6 +2194,14 @@ struct MonographDivisionHeaderLeaf: View, Equatable {
                     .font(EditorialFonts.scaledHeading(fontScale))
                     .foregroundStyle(palette.ink)
                     .accessibilityAddTraits(.isHeader)
+
+                Spacer(minLength: 4)
+
+                MonographSectionChecklistButton(
+                    chapterId: chapterId,
+                    sectionId: anchorId,
+                    accessibilityTitle: title
+                )
             }
 
             if let subtitle, !subtitle.isEmpty {
@@ -1658,7 +2238,10 @@ struct MonographCrossLinksView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var isNextStepSkipped: Bool = false
 
     init(links: PreparedCrossLinks) {
         self.links = links
@@ -1666,6 +2249,10 @@ struct MonographCrossLinksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if horizontalSizeClass == .compact && !isNextStepSkipped {
+                compactFeaturedNextStepCard
+            }
+
             if !links.reductions.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("归约步进")
@@ -1760,6 +2347,68 @@ struct MonographCrossLinksView: View {
             }
         }
         .padding(.vertical, 6)
+    }
+
+    @ViewBuilder
+    private var compactFeaturedNextStepCard: some View {
+        if let firstTypeclass = links.typeclasses.first {
+            CompactNextStepTaskCard(
+                eyebrow: "延伸精读 · 类型类图谱",
+                title: "在图谱中查看 \(firstTypeclass.label)",
+                subtitle: "直观对照抽象层级、最小完备定义与代数定律。",
+                iconKind: .graph,
+                primaryTitle: "在图谱中查看",
+                skipTitle: "先继续精读",
+                onPrimary: {
+                    ReaderInteractiveTapGate.markHandled()
+                    store.jumpToTypeclass(firstTypeclass.target)
+                },
+                onSkip: {
+                    ReaderInteractiveTapGate.markHandled()
+                    EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                        isNextStepSkipped = true
+                    }
+                }
+            )
+        } else if let firstPlayground = links.playgrounds.first {
+            CompactNextStepTaskCard(
+                eyebrow: "延伸精读 · 交互工坊",
+                title: firstPlayground.label,
+                subtitle: "动手演练本章核心概念，实时观察求值与类型变化。",
+                iconKind: .workshop,
+                primaryTitle: "进入工坊",
+                skipTitle: "先继续精读",
+                onPrimary: {
+                    ReaderInteractiveTapGate.markHandled()
+                    store.jumpToPlayground(firstPlayground.kind)
+                },
+                onSkip: {
+                    ReaderInteractiveTapGate.markHandled()
+                    EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                        isNextStepSkipped = true
+                    }
+                }
+            )
+        } else if let firstReduction = links.reductions.first {
+            CompactNextStepTaskCard(
+                eyebrow: "延伸精读 · 归约推演",
+                title: firstReduction.label,
+                subtitle: "在归约实验台逐步拆解惰性求值与等式替换过程。",
+                iconKind: .reduction,
+                primaryTitle: "进入归约推演",
+                skipTitle: "先继续精读",
+                onPrimary: {
+                    ReaderInteractiveTapGate.markHandled()
+                    store.jumpToReduction(firstReduction.target)
+                },
+                onSkip: {
+                    ReaderInteractiveTapGate.markHandled()
+                    EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
+                        isNextStepSkipped = true
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -2309,6 +2958,20 @@ struct MonographQuizDebriefLeaf: View {
     let palette: EditorialPalette
     let actionRouter: ReaderBlockActionRouter
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    init(
+        quiz: PreparedQuiz,
+        fontScale: ReaderFontScale,
+        palette: EditorialPalette,
+        actionRouter: ReaderBlockActionRouter
+    ) {
+        self.quiz = quiz
+        self.fontScale = fontScale
+        self.palette = palette
+        self.actionRouter = actionRouter
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
@@ -2342,21 +3005,39 @@ struct MonographQuizDebriefLeaf: View {
             )
 
             if let nextAnchor = quiz.nextScrollAnchorId {
-                HStack {
-                    Spacer()
+                if horizontalSizeClass == .compact {
                     Button {
                         StudioHaptics.tap()
                         actionRouter.scrollToAnchor(chapterId: quiz.chapterId, anchorId: nextAnchor)
                     } label: {
                         HStack(spacing: 6) {
                             Text(quiz.nextScrollLabel ?? "继续下一节")
+                                .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                             Image(systemName: "arrow.down")
-                                .font(.caption.weight(.semibold))
+                                .font(.caption.weight(.bold))
                                 .accessibilityHidden(true)
                         }
+                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
+                    .buttonStyle(DuolingoTactileButtonStyle(kind: .reader, compact: true))
                     .accessibilityLabel(quiz.nextScrollLabel ?? "继续阅读下一节")
+                } else {
+                    HStack {
+                        Spacer()
+                        Button {
+                            StudioHaptics.tap()
+                            actionRouter.scrollToAnchor(chapterId: quiz.chapterId, anchorId: nextAnchor)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(quiz.nextScrollLabel ?? "继续下一节")
+                                Image(systemName: "arrow.down")
+                                    .font(.caption.weight(.semibold))
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
+                        .accessibilityLabel(quiz.nextScrollLabel ?? "继续阅读下一节")
+                    }
                 }
             }
         }
@@ -2373,6 +3054,7 @@ struct MonographQuizBlockView: View {
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -2504,7 +3186,17 @@ struct MonographQuizBlockView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if showHint && !solved {
+                if horizontalSizeClass == .compact && lastAttemptWasWrong && !solved {
+                    CompactInlineFeedbackCallout(
+                        tone: .error,
+                        shortMessage: "这个选项还不完全准确，换个角度再想想吧。",
+                        whyTitle: "为什么？",
+                        detailedExplanation: String(quiz.hint.characters),
+                        initiallyExpanded: false
+                    )
+                    .padding(.top, 4)
+                    .transition(.opacity)
+                } else if showHint && !solved {
                     MonographQuizHintLeaf(
                         hint: quiz.hint,
                         lastAttemptWasWrong: lastAttemptWasWrong,
@@ -2514,17 +3206,19 @@ struct MonographQuizBlockView: View {
                 }
 
                 if showCodeCheck, let codeCheckSurface = quiz.codeCheckSurface {
-                    MonographCodeSurfaceRepresentable(surface: codeCheckSurface)
-                        .equatable()
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 11)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(palette.codeWell, in: RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                .strokeBorder(palette.hairline, lineWidth: 0.5)
-                        )
-                        .transition(.opacity)
+                    MonographAdaptiveCodeSurface(
+                        surface: codeCheckSurface,
+                        palette: palette,
+                        forceSingleLine: false
+                    )
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(palette.codeWell, in: RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                            .strokeBorder(palette.hairline, lineWidth: 0.5)
+                    )
+                    .transition(.opacity)
                 }
 
                 if solved {
@@ -2567,6 +3261,18 @@ struct MonographQuizBlockView: View {
                 store.recordQuizAnswer(option.id, for: quiz.quizId, isCorrect: nil)
                 store.markCheckpointSolved(quiz.quizId)
             }
+            let totalCheckpoints = max(quiz.chapterQuizIds.count, 1)
+            actionRouter.celebrate(
+                kind: .verification,
+                title: "概念检验通过",
+                subtitle: "检查点 \(quiz.quizIndex + 1)/\(totalCheckpoints) 已掌握"
+            )
+            store.showHud(
+                icon: "checkmark.seal.fill",
+                message: "概念检验已掌握",
+                badge: "\(quiz.quizIndex + 1)/\(totalCheckpoints)",
+                tone: .jade
+            )
             flourishTask?.cancel()
             showSolveFlourish = true
             flourishTask = Task { @MainActor in
@@ -2580,7 +3286,7 @@ struct MonographQuizBlockView: View {
             wrongShakeTriggers[option.id, default: 0] += 1
             toggleAnimated {
                 lastAttemptWasWrong = true
-                showHint = true
+                showHint = horizontalSizeClass != .compact
             }
         }
     }
@@ -2605,6 +3311,8 @@ struct MonographExercisePracticeLeaf: View {
     let palette: EditorialPalette
     let reduceMotion: Bool
     let onVerified: () -> Void
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var filledChoiceIds: [String?]
     @State private var verificationState: VerificationState = .editing
@@ -2674,7 +3382,7 @@ struct MonographExercisePracticeLeaf: View {
             candidateTokenTray(practice: practice)
             verificationFeedbackFooter(practice: practice, isVerified: isVerified)
         }
-        .padding(.leading, 36)
+        .padding(.leading, horizontalSizeClass == .compact ? 0 : 36)
         .padding(.top, 14)
         .transition(.opacity)
         .onDisappear {
@@ -2753,55 +3461,87 @@ struct MonographExercisePracticeLeaf: View {
         practice: PreparedExercisePractice,
         isVerified: Bool
     ) -> some View {
-        HStack(spacing: 10) {
-            if verificationState == .verified {
-                HStack(spacing: 5) {
-                    if showVerifiedFlourish {
-                        StudioVerificationLottieBadge(size: 26)
-                            .frame(width: 22, height: 22)
-                    } else {
+        VStack(alignment: .leading, spacing: 10) {
+            if horizontalSizeClass == .compact && verificationState == .mismatch {
+                CompactInlineFeedbackCallout(
+                    tone: .error,
+                    shortMessage: "标红空位还不太对，轻点红框可取出重填。",
+                    whyTitle: "为什么？",
+                    detailedExplanation: String(exercise.hint.characters),
+                    initiallyExpanded: false
+                )
+            }
+
+            HStack(spacing: 10) {
+                if verificationState == .verified {
+                    HStack(spacing: 5) {
+                        if showVerifiedFlourish {
+                            StudioVerificationLottieBadge(size: 26)
+                                .frame(width: 22, height: 22)
+                        } else {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        Text("验证通过")
+                            .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                    }
+                    .foregroundStyle(palette.jade)
+                } else if verificationState == .mismatch {
+                    if horizontalSizeClass != .compact {
+                        HStack(spacing: 5) {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                            Text("红色空位有偏差，轻点空位可重填")
+                                .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
+                        }
+                        .foregroundStyle(palette.vermilion)
+                    }
+                } else if isVerified {
+                    HStack(spacing: 5) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.caption.weight(.semibold))
                             .accessibilityHidden(true)
+                        Text("已完成验证，可重新练习")
+                            .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
                     }
-                    Text("验证通过")
-                        .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                    .foregroundStyle(palette.jade)
+                } else {
+                    Text("按顺序轻点下方符号填入空位（\(filledChoiceIds.compactMap { $0 }.count) / \(practice.expectedTokens.count)）")
+                        .font(EditorialFonts.scaled(12, weight: .regular, scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
                 }
-                .foregroundStyle(palette.jade)
-            } else if verificationState == .mismatch {
-                HStack(spacing: 5) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.caption.weight(.semibold))
-                        .accessibilityHidden(true)
-                    Text("红色空位有偏差，轻点空位可重填")
-                        .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
+
+                Spacer(minLength: 4)
+
+                if filledChoiceIds.contains(where: { $0 != nil }) {
+                    StudioResetButton(
+                        title: "重置",
+                        reduceMotion: reduceMotion
+                    ) {
+                        ReaderInteractiveTapGate.markHandled()
+                        resetPractice()
+                    }
                 }
-                .foregroundStyle(palette.vermilion)
-            } else if isVerified {
-                HStack(spacing: 5) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption.weight(.semibold))
-                        .accessibilityHidden(true)
-                    Text("已完成验证，可重新练习")
-                        .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
-                }
-                .foregroundStyle(palette.jade)
-            } else {
-                Text("按顺序轻点下方符号填入空位（\(filledChoiceIds.compactMap { $0 }.count) / \(practice.expectedTokens.count)）")
-                    .font(EditorialFonts.scaled(12, weight: .regular, scale: fontScale))
-                    .foregroundStyle(palette.mutedInk)
             }
 
-            Spacer(minLength: 4)
-
-            if filledChoiceIds.contains(where: { $0 != nil }) {
-                StudioResetButton(
-                    title: "重置",
-                    reduceMotion: reduceMotion
-                ) {
+            if horizontalSizeClass == .compact && verificationState != .verified && !filledChoiceIds.contains(where: { $0 == nil }) {
+                Button {
                     ReaderInteractiveTapGate.markHandled()
-                    resetPractice()
+                    verifyCurrentBlanks()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+                        Text("核验填空")
+                            .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                    }
+                    .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(DuolingoTactileButtonStyle(kind: .reader, compact: true))
+                .accessibilityLabel("核验当前填空答案")
             }
         }
     }
@@ -2872,22 +3612,26 @@ struct MonographExercisePracticeLeaf: View {
 
         // Auto-verify once all blank slots are filled
         if !filledChoiceIds.contains(where: { $0 == nil }) {
-            let allCorrect = exercise.practice.expectedTokens.indices.allSatisfy { slotIsCorrect($0) }
-            if allCorrect {
-                verificationState = .verified
-                StudioHaptics.success()
-                onVerified()
-                flourishTask?.cancel()
-                showVerifiedFlourish = true
-                flourishTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 550_000_000)
-                    guard !Task.isCancelled else { return }
-                    showVerifiedFlourish = false
-                }
-            } else {
-                verificationState = .mismatch
-                StudioHaptics.softError()
+            verifyCurrentBlanks()
+        }
+    }
+
+    private func verifyCurrentBlanks() {
+        let allCorrect = exercise.practice.expectedTokens.indices.allSatisfy { slotIsCorrect($0) }
+        if allCorrect {
+            verificationState = .verified
+            StudioHaptics.success()
+            onVerified()
+            flourishTask?.cancel()
+            showVerifiedFlourish = true
+            flourishTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 550_000_000)
+                guard !Task.isCancelled else { return }
+                showVerifiedFlourish = false
             }
+        } else {
+            verificationState = .mismatch
+            StudioHaptics.softError()
         }
     }
 
@@ -2939,9 +3683,11 @@ struct MonographExerciseBlockView: View {
     let exercise: PreparedExercise
     let fontScale: ReaderFontScale
     let isWideDetail: Bool
+    let actionRouter: ReaderBlockActionRouter?
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showPractice: Bool = false
@@ -2951,11 +3697,13 @@ struct MonographExerciseBlockView: View {
     init(
         exercise: PreparedExercise,
         fontScale: ReaderFontScale,
-        isWideDetail: Bool
+        isWideDetail: Bool,
+        actionRouter: ReaderBlockActionRouter? = nil
     ) {
         self.exercise = exercise
         self.fontScale = fontScale
         self.isWideDetail = isWideDetail
+        self.actionRouter = actionRouter
     }
 
     var body: some View {
@@ -3018,6 +3766,27 @@ struct MonographExerciseBlockView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 36)
 
+            if horizontalSizeClass == .compact && !showPractice && !isCompleted {
+                Button {
+                    ReaderInteractiveTapGate.markHandled()
+                    StudioHaptics.impact()
+                    EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                        showPractice = true
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "pencil.and.outline")
+                            .font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+                        Text("开始交互填空验证")
+                            .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DuolingoTactileButtonStyle(kind: .reader, compact: true))
+                .accessibilityLabel("展开练习 \(exercise.numberLabel) 交互填空验证")
+            }
+
             if showPractice {
                 MonographExercisePracticeLeaf(
                     exercise: exercise,
@@ -3027,6 +3796,17 @@ struct MonographExerciseBlockView: View {
                     reduceMotion: reduceMotion,
                     onVerified: {
                         store.markExerciseCompleted(exercise.exerciseId)
+                        actionRouter?.celebrate(
+                            kind: .verification,
+                            title: "填空验证通过",
+                            subtitle: "练习 \(exercise.numberLabel) 已完成"
+                        )
+                        store.showHud(
+                            icon: "checkmark.circle.fill",
+                            message: "练习 \(exercise.numberLabel) 验证通过",
+                            badge: "已验证",
+                            tone: .jade
+                        )
                     }
                 )
             }
@@ -3407,6 +4187,7 @@ struct MonographChapterFooterView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showCompleteSeal: Bool = false
@@ -3445,39 +4226,62 @@ struct MonographChapterFooterView: View {
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
 
-            HStack {
-                Spacer()
-                let btnTint = isCompleted ? palette.verified : palette.accent
+            if horizontalSizeClass == .compact {
                 Button {
                     handleToggleChapterCompleted(isCurrentlyCompleted: isCompleted)
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: isCompleted ? "checkmark.circle.fill" : "checkmark.circle")
+                    HStack(spacing: 7) {
+                        Image(systemName: isCompleted ? "checkmark.seal.fill" : "checkmark.circle.fill")
                             .contentTransition(.symbolEffect(.replace))
                             .symbolEffect(.bounce, value: isCompleted)
                             .symbolEffectsRemoved(reduceMotion)
                             .accessibilityHidden(true)
-                        Text(isCompleted ? "已精读" : "标记本章已精读")
+                        Text(isCompleted ? "本章已精读" : "标记本章已精读")
+                            .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     }
-                    .font(EditorialFonts.scaled(15, weight: .medium, scale: fontScale))
-                    .foregroundStyle(btnTint)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .frame(minHeight: EditorialMetrics.minTapTarget)
-                    .background(Capsule().fill(btnTint.opacity(0.11)))
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(
-                                palette.isHighContrast ? btnTint : palette.hairline,
-                                lineWidth: palette.isHighContrast ? 1.25 : 0.5
-                            )
-                    )
-                    .contentShape(Capsule())
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
-                .hoverEffect(.highlight)
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: isCompleted ? .reduction : .reader
+                    )
+                )
                 .accessibilityLabel(isCompleted ? "取消本章已精读标记" : "标记第 \(footer.chapterId) 章已精读")
-                Spacer()
+            } else {
+                HStack {
+                    Spacer()
+                    let btnTint = isCompleted ? palette.verified : palette.accent
+                    Button {
+                        handleToggleChapterCompleted(isCurrentlyCompleted: isCompleted)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: isCompleted ? "checkmark.circle.fill" : "checkmark.circle")
+                                .contentTransition(.symbolEffect(.replace))
+                                .symbolEffect(.bounce, value: isCompleted)
+                                .symbolEffectsRemoved(reduceMotion)
+                                .accessibilityHidden(true)
+                            Text(isCompleted ? "已精读" : "标记本章已精读")
+                        }
+                        .font(EditorialFonts.scaled(15, weight: .medium, scale: fontScale))
+                        .foregroundStyle(btnTint)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .background(Capsule().fill(btnTint.opacity(0.11)))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    palette.isHighContrast ? btnTint : palette.hairline,
+                                    lineWidth: palette.isHighContrast ? 1.25 : 0.5
+                                )
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
+                    .hoverEffect(.highlight)
+                    .accessibilityLabel(isCompleted ? "取消本章已精读标记" : "标记第 \(footer.chapterId) 章已精读")
+                    Spacer()
+                }
             }
         }
         .onDisappear {
@@ -3494,6 +4298,18 @@ struct MonographChapterFooterView: View {
             StudioHaptics.success()
             sealTask?.cancel()
             showCompleteSeal = true
+            let chapterTag = String(format: "%02d", footer.chapterId)
+            actionRouter.celebrate(
+                kind: .chapterComplete,
+                title: "第 \(chapterTag) 章精读完成",
+                subtitle: footer.chapterTitle
+            )
+            store.showHud(
+                icon: "checkmark.seal.fill",
+                message: "第 \(chapterTag) 章已标记精读",
+                badge: "已完成",
+                tone: .jade
+            )
             sealTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 1_600_000_000)
                 guard !Task.isCancelled else { return }
@@ -3504,6 +4320,11 @@ struct MonographChapterFooterView: View {
             sealTask?.cancel()
             sealTask = nil
             showCompleteSeal = false
+            store.showHud(
+                icon: "checkmark.circle",
+                message: "已取消本章精读标记",
+                tone: .neutral
+            )
         }
         EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
             store.toggleChapterCompleted(footer.chapterId, chapterTitle: footer.chapterTitle)
