@@ -44,6 +44,36 @@ public enum DailyLessonStep: Int, CaseIterable, Identifiable, Hashable, Sendable
     public var isTaskStep: Bool {
         self != .result
     }
+
+    public var stepIdentifier: String {
+        switch self {
+        case .reading: return "reading"
+        case .practice: return "practice"
+        case .reference: return "reference"
+        case .result: return "result"
+        }
+    }
+
+    public static func from(stepIdentifier raw: String?) -> DailyLessonStep? {
+        guard let normalized = raw?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased(),
+              !normalized.isEmpty else {
+            return nil
+        }
+        switch normalized {
+        case "reading", "read":
+            return .reading
+        case "practice", "exercise":
+            return .practice
+        case "reference", "ref":
+            return .reference
+        case "result", "done", "complete", "completed":
+            return .result
+        default:
+            return nil
+        }
+    }
 }
 
 /// Interactive practice modality for Step 2 (alternates cleanly by chapter/day and supports quick toggle).
@@ -802,6 +832,7 @@ public struct DailyLessonHomeView: View {
 
     @State private var selectedChapterOverride: Int? = nil
     @State private var activeSession: DailySessionPresentation? = nil
+    @State private var activeSessionStep: DailyLessonStep? = nil
     @State private var showReviewSheet: Bool = false
     @State private var activeReviewCardId: String? = nil
     @State private var activeReviewChapterId: Int? = nil
@@ -845,6 +876,7 @@ public struct DailyLessonHomeView: View {
                 if !presented {
                     showReviewSheet = false
                     activeReviewCardId = nil
+                    activeReviewChapterId = nil
                 }
             }
         )
@@ -857,6 +889,7 @@ public struct DailyLessonHomeView: View {
                 if !presented {
                     showReviewSheet = false
                     activeReviewCardId = nil
+                    activeReviewChapterId = nil
                 }
             }
         )
@@ -878,6 +911,11 @@ public struct DailyLessonHomeView: View {
         .onAppear {
             handleLaunchRequestIfNeeded(launchRequest)
         }
+        .onChange(of: repository.isCoreLoaded) { _, loaded in
+            if loaded {
+                handleLaunchRequestIfNeeded(launchRequest)
+            }
+        }
         .onChange(of: launchRequest?.id) { _, _ in
             handleLaunchRequestIfNeeded(launchRequest)
         }
@@ -892,14 +930,20 @@ public struct DailyLessonHomeView: View {
                     initialStep: presentation.initialStep,
                     onClose: {
                         activeSession = nil
+                        activeSessionStep = nil
                     },
                     onOpenChapterInReader: { chapterId, sectionId in
                         activeSession = nil
+                        activeSessionStep = nil
                         onOpenChapterInReader(chapterId, sectionId)
                     },
                     onOpenStudioTab: { mode in
                         activeSession = nil
+                        activeSessionStep = nil
                         onOpenStudioTab(mode)
+                    },
+                    onStepChanged: { step in
+                        activeSessionStep = step
                     }
                 )
                 .environment(store)
@@ -1598,6 +1642,7 @@ public struct DailyLessonHomeView: View {
     }
 
     private func launchSession(at step: DailyLessonStep, chapterId: Int) {
+        activeSessionStep = step
         activeSession = DailySessionPresentation(
             initialStep: step,
             preferredChapterId: chapterId
@@ -1609,22 +1654,60 @@ public struct DailyLessonHomeView: View {
         if let preferred = request.preferredChapterId {
             selectedChapterOverride = preferred
         }
-        if let rawCardId = request.preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !rawCardId.isEmpty {
+
+        let normalizedCardId: String? = {
+            guard let raw = request.preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !raw.isEmpty else {
+                return nil
+            }
+            return raw
+        }()
+
+        if request.openReviewDirectly || normalizedCardId != nil {
+            let hadActiveSession = activeSession != nil
             activeSession = nil
+            activeSessionStep = nil
             activeReviewChapterId = request.preferredChapterId ?? selectedChapterOverride ?? activePlan?.targetChapter.id
-            activeReviewCardId = rawCardId
-            showReviewSheet = true
+            activeReviewCardId = normalizedCardId
             onConsumeLaunchRequest(request.id)
+            if hadActiveSession {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    showReviewSheet = true
+                }
+            } else {
+                showReviewSheet = true
+            }
             return
         }
+
         if let plan = DailyLessonPlan.build(
             repository: repository,
             store: store,
             preferredChapterId: request.preferredChapterId ?? selectedChapterOverride
         ) {
-            let targetStep = plan.firstUnfinishedStep(completedTaskIds: store.todayCompletedTaskIds())
-            launchSession(at: targetStep, chapterId: plan.targetChapter.id)
+            let requestedStep = DailyLessonStep.from(stepIdentifier: request.preferredStep)
+            let targetStep = requestedStep ?? plan.firstUnfinishedStep(completedTaskIds: store.todayCompletedTaskIds())
+            let hadReviewSheet = showReviewSheet
+            showReviewSheet = false
+            activeReviewCardId = nil
+            activeReviewChapterId = nil
+
+            let alreadyShowingSameTarget =
+                activeSession != nil &&
+                activeSession?.preferredChapterId == plan.targetChapter.id &&
+                (activeSessionStep ?? activeSession?.initialStep) == targetStep
+
+            if !alreadyShowingSameTarget {
+                if hadReviewSheet {
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        launchSession(at: targetStep, chapterId: plan.targetChapter.id)
+                    }
+                } else {
+                    launchSession(at: targetStep, chapterId: plan.targetChapter.id)
+                }
+            }
         }
         onConsumeLaunchRequest(request.id)
     }
@@ -1645,6 +1728,7 @@ public struct DailyLessonSessionView: View {
     public let onClose: () -> Void
     public let onOpenChapterInReader: (Int, String?) -> Void
     public let onOpenStudioTab: (AppMode) -> Void
+    public let onStepChanged: ((DailyLessonStep) -> Void)?
 
     @State private var currentStep: DailyLessonStep
     @State private var celebrationPresented: Bool = false
@@ -1653,19 +1737,22 @@ public struct DailyLessonSessionView: View {
     @State private var celebrationSubtitle: String? = nil
     @State private var showReviewInSession: Bool = false
     @State private var showChapterCompletionPrompt: Bool = false
+    @State private var didFinishDailyLiveActivity: Bool = false
 
     public init(
         plan: DailyLessonPlan,
         initialStep: DailyLessonStep = .reading,
         onClose: @escaping () -> Void,
         onOpenChapterInReader: @escaping (Int, String?) -> Void,
-        onOpenStudioTab: @escaping (AppMode) -> Void
+        onOpenStudioTab: @escaping (AppMode) -> Void,
+        onStepChanged: ((DailyLessonStep) -> Void)? = nil
     ) {
         self.plan = plan
         self.initialStep = initialStep
         self.onClose = onClose
         self.onOpenChapterInReader = onOpenChapterInReader
         self.onOpenStudioTab = onOpenStudioTab
+        self.onStepChanged = onStepChanged
         self._currentStep = State(initialValue: initialStep)
     }
 
@@ -1823,6 +1910,24 @@ public struct DailyLessonSessionView: View {
             sessionReviewPresentationContent
                 .presentationDragIndicator(.visible)
         }
+        .onAppear {
+            onStepChanged?(currentStep)
+            syncLiveActivity(for: currentStep)
+        }
+        .onChange(of: currentStep) { _, newStep in
+            onStepChanged?(newStep)
+            syncLiveActivity(for: newStep)
+        }
+        .onChange(of: store.liveActivitiesEnabled) { _, enabled in
+            if enabled && currentStep != .result {
+                syncLiveActivity(for: currentStep)
+            }
+        }
+        .onChange(of: store.todayCompletedCount(among: plan.allTaskIds)) { _, _ in
+            if currentStep != .result {
+                syncLiveActivity(for: currentStep)
+            }
+        }
     }
 
     private var sessionReviewPresentationContent: some View {
@@ -1978,6 +2083,61 @@ public struct DailyLessonSessionView: View {
         EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
             currentStep = target
         }
+    }
+
+    private func syncLiveActivity(for step: DailyLessonStep) {
+        let totalCount = max(plan.allTaskIds.count, 3)
+        let completedCount = store.todayCompletedCount(among: plan.allTaskIds)
+        let streakDays = store.currentStudyStreakDays
+
+        if step == .result {
+            guard !didFinishDailyLiveActivity else { return }
+            didFinishDailyLiveActivity = true
+            StudySessionActivityController.shared.finishDailySession(
+                chapterId: plan.targetChapter.id,
+                chapterTitle: plan.targetChapter.title,
+                completedCount: completedCount,
+                totalCount: totalCount,
+                streakDays: streakDays,
+                enabled: store.liveActivitiesEnabled
+            )
+            return
+        }
+
+        didFinishDailyLiveActivity = false
+        StudySessionActivityController.shared.startOrUpdateDailySession(
+            chapterId: plan.targetChapter.id,
+            chapterTitle: plan.targetChapter.title,
+            stepShortTitle: step.shortTitle,
+            stepIdentifier: step.stepIdentifier,
+            completedCount: completedCount,
+            totalCount: totalCount,
+            headline: liveActivityHeadline(for: step),
+            streakDays: streakDays,
+            enabled: store.liveActivitiesEnabled
+        )
+    }
+
+    private func liveActivityHeadline(for step: DailyLessonStep) -> String {
+        let raw: String
+        switch step {
+        case .reading:
+            raw = plan.readingTask.section.heading
+        case .practice:
+            raw = plan.practiceTask.primaryTitle
+        case .reference:
+            raw = plan.referenceTask.primaryTitle
+        case .result:
+            raw = "今日日课已达成"
+        }
+        let cleaned = raw
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "`", with: "")
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? plan.targetChapter.title : cleaned
     }
 
     private func triggerCelebration(kind: StudioCelebrationKind, title: String, subtitle: String?) {

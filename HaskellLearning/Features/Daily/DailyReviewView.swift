@@ -116,6 +116,10 @@ public struct DailyReviewView: View {
     @State private var celebrationTitle: String = ""
     @State private var celebrationSubtitle: String? = nil
 
+    // Live Activity lifecycle state
+    @State private var didFinishReviewLiveActivity: Bool = false
+    @State private var didFinalizeLiveActivityOnClose: Bool = false
+
     private static let optionLabels: [String] = ["A", "B", "C", "D", "E", "F"]
 
     public init(
@@ -237,6 +241,19 @@ public struct DailyReviewView: View {
             if repository.isCoreLoaded {
                 initializeQueuesIfNeeded(force: true)
             }
+        }
+        .onChange(of: activeTab) { _, _ in
+            if didInitializeQueues && remainingReviewCount > 0 {
+                syncReviewLiveActivity()
+            }
+        }
+        .onChange(of: store.liveActivitiesEnabled) { _, enabled in
+            if enabled && didInitializeQueues && remainingReviewCount > 0 {
+                syncReviewLiveActivity()
+            }
+        }
+        .onDisappear {
+            finalizeLiveActivityOnClose()
         }
     }
 
@@ -1493,6 +1510,9 @@ public struct DailyReviewView: View {
         }
 
         didInitializeQueues = true
+        didFinishReviewLiveActivity = false
+        didFinalizeLiveActivityOnClose = false
+        syncReviewLiveActivity()
     }
 
     private func reloadFlashcardDeck() {
@@ -1508,6 +1528,9 @@ public struct DailyReviewView: View {
         showPromptReferenceOnBack = false
         requeuedCardIds.removeAll()
         isFlashcardSessionFinished = dueCards.isEmpty
+        didFinishReviewLiveActivity = false
+        didFinalizeLiveActivityOnClose = false
+        syncReviewLiveActivity()
     }
 
     private func buildCheckpointQueue(limit: Int) -> [ReviewCheckpointEntry] {
@@ -1655,6 +1678,8 @@ public struct DailyReviewView: View {
                 subtitle: "已掌握 \(rememberedCardIds.count) 张核心概念卡"
             )
         }
+
+        syncReviewLiveActivity()
     }
 
     private func handleCheckpointSelection(_ optionIndex: Int, for entry: ReviewCheckpointEntry) {
@@ -1685,6 +1710,7 @@ public struct DailyReviewView: View {
                 badge: "第 \(entry.chapterNumber) 章",
                 tone: .jade
             )
+            syncReviewLiveActivity()
         } else {
             store.recordQuizAnswer(optionIndex, for: quiz.id, isCorrect: false)
             wrongAttemptedIndices.insert(optionIndex)
@@ -1708,6 +1734,167 @@ public struct DailyReviewView: View {
                 isCheckpointSessionFinished = true
             }
         }
+        syncReviewLiveActivity()
+    }
+
+    // MARK: - Review Live Activity Lifecycle (Strict Mutual Exclusion)
+
+    private var totalReviewCount: Int {
+        flashcardQueue.count + checkpointQueue.count
+    }
+
+    private var remainingFlashcardCount: Int {
+        isFlashcardSessionFinished ? 0 : max(flashcardQueue.count - flashcardIndex, 0)
+    }
+
+    private var remainingCheckpointCount: Int {
+        guard !isCheckpointSessionFinished else { return 0 }
+        let solvedCurrentOffset = isCurrentCheckpointSolved ? 1 : 0
+        return max(checkpointQueue.count - checkpointIndex - solvedCurrentOffset, 0)
+    }
+
+    private var remainingReviewCount: Int {
+        remainingFlashcardCount + remainingCheckpointCount
+    }
+
+    private var reviewedItemsCount: Int {
+        max(totalReviewCount - remainingReviewCount, 0)
+    }
+
+    private func reviewLiveActivityContext() -> (chapterId: Int, chapterTitle: String, cardTitle: String) {
+        if activeTab == .flashcards, let entry = currentFlashcardEntry {
+            let chapterId = entry.card.chapterId
+            let chapterTitle = repository.chapter(id: chapterId)?.title
+                ?? "第 \(String(format: "%02d", chapterId)) 章"
+            let title = conciseSingleLineTitle(from: entry.card.frontTitle, fallback: chapterTitle)
+            return (chapterId, chapterTitle, title)
+        }
+
+        if activeTab == .checkpoints, let entry = currentCheckpointEntry {
+            let targetEntry: ReviewCheckpointEntry
+            if isCurrentCheckpointSolved && checkpointIndex + 1 < checkpointQueue.count {
+                targetEntry = checkpointQueue[checkpointIndex + 1]
+            } else {
+                targetEntry = entry
+            }
+            let title = conciseSingleLineTitle(
+                from: targetEntry.quiz.question,
+                fallback: "第 \(targetEntry.chapterNumber) 章检查点"
+            )
+            return (targetEntry.chapterId, targetEntry.chapterTitle, title)
+        }
+
+        if let entry = currentFlashcardEntry {
+            let chapterId = entry.card.chapterId
+            let chapterTitle = repository.chapter(id: chapterId)?.title
+                ?? "第 \(String(format: "%02d", chapterId)) 章"
+            let title = conciseSingleLineTitle(from: entry.card.frontTitle, fallback: chapterTitle)
+            return (chapterId, chapterTitle, title)
+        }
+
+        if let entry = currentCheckpointEntry {
+            let targetEntry: ReviewCheckpointEntry
+            if isCurrentCheckpointSolved && checkpointIndex + 1 < checkpointQueue.count {
+                targetEntry = checkpointQueue[checkpointIndex + 1]
+            } else {
+                targetEntry = entry
+            }
+            let title = conciseSingleLineTitle(
+                from: targetEntry.quiz.question,
+                fallback: "第 \(targetEntry.chapterNumber) 章检查点"
+            )
+            return (targetEntry.chapterId, targetEntry.chapterTitle, title)
+        }
+
+        let fallbackChapterId = preferredChapterId
+            ?? flashcardQueue.last?.card.chapterId
+            ?? checkpointQueue.last?.chapterId
+            ?? store.activeChapterId
+        let fallbackChapterTitle = repository.chapter(id: fallbackChapterId)?.title ?? "概念复习"
+        return (fallbackChapterId, fallbackChapterTitle, "本轮复习已完成")
+    }
+
+    private func conciseSingleLineTitle(from raw: String, fallback: String) -> String {
+        let stripped = raw
+            .replacingOccurrences(of: "```haskell", with: " ")
+            .replacingOccurrences(of: "```", with: " ")
+            .replacingOccurrences(of: "`", with: "")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !stripped.isEmpty else { return fallback }
+        if stripped.count > 36 {
+            return String(stripped.prefix(35)) + "…"
+        }
+        return stripped
+    }
+
+    private func syncReviewLiveActivity() {
+        let total = totalReviewCount
+        guard didInitializeQueues, total > 0 else { return }
+
+        let remaining = remainingReviewCount
+        let reviewed = reviewedItemsCount
+        let context = reviewLiveActivityContext()
+
+        if remaining == 0 {
+            finishReviewLiveActivity(
+                chapterId: context.chapterId,
+                chapterTitle: context.chapterTitle,
+                reviewedCount: reviewed,
+                totalCount: total
+            )
+            return
+        }
+
+        didFinishReviewLiveActivity = false
+        StudySessionActivityController.shared.startOrUpdateReviewSession(
+            chapterId: context.chapterId,
+            chapterTitle: context.chapterTitle,
+            remainingCount: remaining,
+            reviewedCount: reviewed,
+            totalCount: total,
+            currentCardTitle: context.cardTitle,
+            streakDays: store.currentStudyStreakDays,
+            enabled: store.liveActivitiesEnabled
+        )
+    }
+
+    private func finishReviewLiveActivity(
+        chapterId: Int? = nil,
+        chapterTitle: String? = nil,
+        reviewedCount: Int? = nil,
+        totalCount: Int? = nil
+    ) {
+        guard !didFinishReviewLiveActivity else { return }
+        didFinishReviewLiveActivity = true
+        let context = reviewLiveActivityContext()
+        let resolvedTotal = totalCount ?? totalReviewCount
+        let resolvedReviewed = reviewedCount ?? reviewedItemsCount
+        StudySessionActivityController.shared.finishReviewSession(
+            chapterId: chapterId ?? context.chapterId,
+            chapterTitle: chapterTitle ?? context.chapterTitle,
+            reviewedCount: resolvedReviewed,
+            totalCount: max(resolvedTotal, 1),
+            streakDays: store.currentStudyStreakDays,
+            enabled: store.liveActivitiesEnabled
+        )
+    }
+
+    private func finalizeLiveActivityOnClose() {
+        guard !didFinalizeLiveActivityOnClose else { return }
+        guard didInitializeQueues, totalReviewCount > 0 else { return }
+        didFinalizeLiveActivityOnClose = true
+
+        if remainingReviewCount == 0 {
+            if !didFinishReviewLiveActivity {
+                finishReviewLiveActivity()
+            }
+        } else {
+            StudySessionActivityController.shared.endAllActivities(immediate: true)
+        }
     }
 
     private func resetCurrentCheckpointInteractionState() {
@@ -1728,6 +1915,7 @@ public struct DailyReviewView: View {
     }
 
     private func handleDismiss() {
+        finalizeLiveActivityOnClose()
         if let onDismiss {
             onDismiss()
         } else {

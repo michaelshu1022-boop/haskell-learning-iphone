@@ -1296,11 +1296,7 @@ private struct RootModeSyncObserver: View {
             .onAppear {
                 coordinator.ensureMounted(store.activeMode)
                 if store.dailySessionLaunchRequest != nil {
-                    if isRegularSizeClass {
-                        if !showRegularDailyWorkspace { showRegularDailyWorkspace = true }
-                    } else if compactTab != .daily {
-                        compactTab = .daily
-                    }
+                    routeToDailyWorkspace()
                 } else if shouldSyncCompactTabOnLaunch {
                     syncCompactNavigation(for: store.activeMode)
                 }
@@ -1314,12 +1310,8 @@ private struct RootModeSyncObserver: View {
                     latchStore: latchStore,
                     isHighContrast: colorSchemeContrast == .increased
                 )
-                if store.dailySessionLaunchRequest != nil && newMode == .reader {
-                    if isRegularSizeClass {
-                        if !showRegularDailyWorkspace { showRegularDailyWorkspace = true }
-                    } else if compactTab != .daily {
-                        compactTab = .daily
-                    }
+                if store.dailySessionLaunchRequest != nil {
+                    routeToDailyWorkspace()
                 } else {
                     syncCompactNavigation(for: newMode)
                 }
@@ -1327,16 +1319,17 @@ private struct RootModeSyncObserver: View {
             }
             .onChange(of: store.dailySessionLaunchRequest?.id) { _, newId in
                 if newId != nil {
-                    if isRegularSizeClass {
-                        if !showRegularDailyWorkspace { showRegularDailyWorkspace = true }
-                    } else if compactTab != .daily {
-                        compactTab = .daily
-                    }
+                    routeToDailyWorkspace()
+                }
+            }
+            .onChange(of: repository.isCoreLoaded) { _, loaded in
+                if loaded, store.dailySessionLaunchRequest != nil {
+                    routeToDailyWorkspace()
                 }
             }
             .onChange(of: isRegularSizeClass) { _, isRegular in
-                if isRegular, store.dailySessionLaunchRequest != nil, !showRegularDailyWorkspace {
-                    showRegularDailyWorkspace = true
+                if store.dailySessionLaunchRequest != nil {
+                    routeToDailyWorkspace(isRegular: isRegular)
                 }
             }
             .onChange(of: store.readerScrollRequest?.nonce) { _, newNonce in
@@ -1347,6 +1340,20 @@ private struct RootModeSyncObserver: View {
                     compactTab = .reader
                 }
             }
+    }
+
+    private func routeToDailyWorkspace(isRegular: Bool? = nil) {
+        if store.isAppearancePopoverPresented {
+            store.isAppearancePopoverPresented = false
+        }
+        let regular = isRegular ?? isRegularSizeClass
+        if regular {
+            if !showRegularDailyWorkspace {
+                showRegularDailyWorkspace = true
+            }
+        } else if compactTab != .daily {
+            compactTab = .daily
+        }
     }
 
     private func triggerOnDemandDatasetsIfNeeded(for mode: AppMode) {
@@ -1463,6 +1470,16 @@ private struct CompactRootWorkspaceView: View {
                 lastVisitedReferenceMode = top
                 if compactTab == .reference && store.activeMode != top {
                     store.activeMode = top
+                }
+            }
+        }
+        .onChange(of: store.dailySessionLaunchRequest?.id) { _, newId in
+            if newId != nil {
+                if compactSidebarMode != nil {
+                    compactSidebarMode = nil
+                }
+                if compactTab != .daily {
+                    compactTab = .daily
                 }
             }
         }
