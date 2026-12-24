@@ -34,6 +34,7 @@ public struct ReductionStepperView: View {
     private let viewportHorizontalPadding: CGFloat
     private let bottomSupplementalContent: AnyView?
 
+    @Environment(AppStateStore.self) private var store: AppStateStore?
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -61,6 +62,15 @@ public struct ReductionStepperView: View {
     @State private var solvedCurrentStepInSession: Bool = false
     @State private var revealedMaxStepIndex: Int = 0
     @State private var autoAdvanceTask: Task<Void, Never>? = nil
+
+    // Compact Duolingo × Craft streamlined UX & unified celebration state
+    @State private var isCompactDetailsExpanded: Bool = false
+    @State private var dismissedNextStepCardScenarioId: String? = nil
+    @State private var showCelebration: Bool = false
+    @State private var celebrationKind: StudioCelebrationKind = .normalForm
+    @State private var celebrationTitle: String = ""
+    @State private var celebrationSubtitle: String? = nil
+    @State private var celebratedNormalFormKey: String = ""
 
     /// Primary public initializer (fully source-compatible with embedded `ChapterReaderView`).
     public init(scenario: ReductionScenario, compact: Bool = false) {
@@ -228,6 +238,12 @@ public struct ReductionStepperView: View {
         !compact && (horizontalSizeClass == .compact || effectiveCanvasWidth < 560)
     }
 
+    /// True on compact iPhone (portrait & landscape) and Slide Over/Split View when this view owns viewport layout.
+    /// Regular iPad (`horizontalSizeClass == .regular && verticalSizeClass == .regular`) stays 100% on the studio workbench.
+    private var isCompactStreamlinedMode: Bool {
+        !compact && ownsViewportLayout && (horizontalSizeClass == .compact || verticalSizeClass == .compact)
+    }
+
     private var isHeaderInlineRow: Bool {
         !compact && verticalSizeClass != .compact && effectiveCanvasWidth >= 780
     }
@@ -321,6 +337,11 @@ public struct ReductionStepperView: View {
             if newValue > revealedMaxStepIndex {
                 revealedMaxStepIndex = newValue
             }
+            if newValue == 0 {
+                celebratedNormalFormKey = ""
+            } else if let variant = activeVariant, let step = activeStep, step.isFinalStep {
+                triggerNormalFormCelebrationIfNeeded(for: variant, step: step)
+            }
             onCanResetChange?(newValue > 0 || isAutoPlaying)
         }
         .onChange(of: isAutoPlaying) { _, playing in
@@ -380,72 +401,90 @@ public struct ReductionStepperView: View {
             selectFadingLevel(targetLevel)
         }
         #endif
+        .studioCelebrationOverlay(
+            isPresented: $showCelebration,
+            kind: celebrationKind,
+            title: celebrationTitle,
+            subtitle: celebrationSubtitle
+        )
         .accessibilityElement(children: .contain)
     }
 
     // MARK: - Responsive Layout Orchestration Helpers
 
-    /// Compact Portrait iPhone: Full-height ScrollView with sticky Craft × Duolingo thumb dock pinned at bottom.
+    /// Compact Portrait iPhone: Clean `VStack(spacing: 0)` stacking scrollable hero canvas strictly ABOVE
+    /// the single-CTA Duolingo tactile dock (zero `.safeAreaInset` fighting `NavigationStack` / Tab Bar!).
     private func compactPortraitStickyDockLayout(
         variant: PreparedReductionVariant,
         step: PreparedReductionStep,
         isPredictChallengeStep: Bool,
         hideContractumSpoiler: Bool
     ) -> some View {
-        ScrollViewReader { scrollProxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    studioHeader(variant: variant)
+        VStack(spacing: 0) {
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        compactStreamlinedHeader(variant: variant, isLandscape: false)
 
-                    heroStageView(
-                        variant: variant,
-                        step: step,
-                        hideContractumSpoiler: hideContractumSpoiler
-                    )
-
-                    if isPredictChallengeStep {
-                        predictionDeckView(
+                        heroStageView(
                             variant: variant,
-                            step: step
+                            step: step,
+                            hideContractumSpoiler: hideContractumSpoiler
                         )
-                    } else if isPredictModeActive && step.isFinalStep {
-                        predictCompletionBannerView(variant: variant)
+
+                        if isPredictChallengeStep {
+                            predictionDeckView(
+                                variant: variant,
+                                step: step
+                            )
+                        } else if isPredictModeActive && step.isFinalStep {
+                            predictCompletionBannerView(variant: variant)
+                        }
+
+                        compactCollapsibleDetailsSection(
+                            variant: variant,
+                            step: step,
+                            hideSpoiler: hideContractumSpoiler
+                        )
+
+                        if let bottomSupplementalContent {
+                            bottomSupplementalContent
+                        }
+
+                        if onJumpToChapter != nil || onJumpToTypeclass != nil {
+                            compactNextStepSection
+                        }
                     }
-
-                    studioTierThree(
-                        variant: variant,
-                        step: step,
-                        hideSpoiler: hideContractumSpoiler
-                    )
-
-                    if let bottomSupplementalContent {
-                        bottomSupplementalContent
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, viewportHorizontalPadding)
+                    .padding(.top, 10)
+                    .padding(.bottom, 20)
+                    .id("reduction-detail-top")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onChange(of: scenario.id) { _, _ in
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        scrollProxy.scrollTo("reduction-detail-top", anchor: .top)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, viewportHorizontalPadding)
-                .padding(.top, 10)
-                .padding(.bottom, 24)
-                .id("reduction-detail-top")
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                compactStickyThumbDock(
-                    variant: variant,
-                    hideContractumSpoiler: hideContractumSpoiler
-                )
-            }
-            .onChange(of: scenario.id) { _, _ in
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    scrollProxy.scrollTo("reduction-detail-top", anchor: .top)
-                }
-            }
+
+            compactSinglePrimaryDock(
+                variant: variant,
+                step: step,
+                isPredictChallengeStep: isPredictChallengeStep,
+                hideContractumSpoiler: hideContractumSpoiler,
+                isLandscape: false
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// iPhone Landscape 2-Column Workbench (52% Hero Stage + inline transport | 48% independently scrollable Insight + Proof Ledger).
+    /// iPhone Landscape 2-Column Workbench inside a strict `VStack(spacing: 0)`:
+    /// Upper region has TWO independently scrollable columns (Hero Stage left | Insight & Ledger right),
+    /// and the bottom is a compact always-pinned single-row tactile CTA bar strictly inside the visible frame above the Tab Bar.
     private func phoneLandscapeWorkbenchLayout(
         variant: PreparedReductionVariant,
         step: PreparedReductionStep,
@@ -455,19 +494,116 @@ public struct ReductionStepperView: View {
         let leftWidth = stageColumnWidth
         let rightWidth = max(floor(effectiveCanvasWidth - leftWidth - 21), 240)
 
-        return HStack(alignment: .top, spacing: 20.5) {
-            ScrollView(showsIndicators: false) {
+        return VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 20.5) {
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        compactStreamlinedHeader(variant: variant, isLandscape: true)
+
+                        heroStageView(
+                            variant: variant,
+                            step: step,
+                            hideContractumSpoiler: hideContractumSpoiler
+                        )
+
+                        if isPredictChallengeStep {
+                            predictionDeckView(
+                                variant: variant,
+                                step: step
+                            )
+                        } else if isPredictModeActive && step.isFinalStep {
+                            predictCompletionBannerView(variant: variant)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                    .padding(.bottom, 12)
+                }
+                .frame(width: leftWidth, alignment: .topLeading)
+                .frame(maxHeight: .infinity, alignment: .top)
+
+                ScrollView(showsIndicators: true) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ReductionStepInsightPanel(
+                            step: step,
+                            variantSummary: variant.summary,
+                            compact: false,
+                            hideSpoiler: hideContractumSpoiler,
+                            showTopDivider: false,
+                            palette: palette,
+                            fontScale: fontScale,
+                            legibilityWeight: legibilityWeight
+                        )
+                        .equatable()
+
+                        ReductionProofLedger(
+                            variantId: variant.id,
+                            steps: steps,
+                            currentIndex: safeStepIndex,
+                            isPredictMode: isPredictModeActive,
+                            revealedMaxIndex: max(revealedMaxStepIndex, safeStepIndex),
+                            showTopDivider: true,
+                            palette: palette,
+                            fontScale: fontScale,
+                            legibilityWeight: legibilityWeight,
+                            onSelectStep: { idx in
+                                jumpToStep(idx, fromScrub: false)
+                            }
+                        )
+                        .equatable()
+
+                        if let bottomSupplementalContent {
+                            bottomSupplementalContent
+                        }
+
+                        if onJumpToChapter != nil || onJumpToTypeclass != nil {
+                            compactNextStepSection
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                    .padding(.bottom, 14)
+                }
+                .frame(width: rightWidth, alignment: .topLeading)
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+            .padding(.horizontal, viewportHorizontalPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(palette.hairline)
+                    .frame(width: 0.5)
+                    .offset(x: viewportHorizontalPadding + leftWidth + 10)
+                    .accessibilityHidden(true)
+            }
+
+            compactSinglePrimaryDock(
+                variant: variant,
+                step: step,
+                isPredictChallengeStep: isPredictChallengeStep,
+                hideContractumSpoiler: hideContractumSpoiler,
+                isLandscape: true
+            )
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Narrow phone landscape (< 640pt) fallback: `VStack(spacing: 0)` with scrollable compact workspace
+    /// above the always-pinned single-row tactile CTA bar.
+    private func narrowLandscapeFallbackLayout(
+        variant: PreparedReductionVariant,
+        step: PreparedReductionStep,
+        isPredictChallengeStep: Bool,
+        hideContractumSpoiler: Bool
+    ) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    studioHeader(variant: variant)
+                    compactStreamlinedHeader(variant: variant, isLandscape: true)
 
                     heroStageView(
                         variant: variant,
                         step: step,
-                        hideContractumSpoiler: hideContractumSpoiler
-                    )
-
-                    scrubberAndTransportView(
-                        variant: variant,
                         hideContractumSpoiler: hideContractumSpoiler
                     )
 
@@ -479,89 +615,35 @@ public struct ReductionStepperView: View {
                     } else if isPredictModeActive && step.isFinalStep {
                         predictCompletionBannerView(variant: variant)
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
-            }
-            .frame(width: leftWidth, alignment: .topLeading)
-            .frame(maxHeight: .infinity, alignment: .top)
 
-            ScrollView(showsIndicators: true) {
-                VStack(alignment: .leading, spacing: 12) {
-                    rightColumnInsightAndLedger(
+                    compactCollapsibleDetailsSection(
                         variant: variant,
                         step: step,
-                        hideContractumSpoiler: hideContractumSpoiler
+                        hideSpoiler: hideContractumSpoiler
                     )
 
                     if let bottomSupplementalContent {
                         bottomSupplementalContent
                     }
+
+                    if onJumpToChapter != nil || onJumpToTypeclass != nil {
+                        compactNextStepSection
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, viewportHorizontalPadding)
                 .padding(.top, 8)
-                .padding(.bottom, 18)
+                .padding(.bottom, 16)
             }
-            .frame(width: rightWidth, alignment: .topLeading)
-            .frame(maxHeight: .infinity, alignment: .top)
-        }
-        .padding(.horizontal, viewportHorizontalPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(palette.hairline)
-                .frame(width: 0.5)
-                .offset(x: viewportHorizontalPadding + leftWidth + 10)
-                .accessibilityHidden(true)
-        }
-    }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-    /// Narrow phone landscape (< 640pt) fallback: vertically scrollable stack.
-    private func narrowLandscapeFallbackLayout(
-        variant: PreparedReductionVariant,
-        step: PreparedReductionStep,
-        isPredictChallengeStep: Bool,
-        hideContractumSpoiler: Bool
-    ) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                studioHeader(variant: variant)
-
-                heroStageView(
-                    variant: variant,
-                    step: step,
-                    hideContractumSpoiler: hideContractumSpoiler
-                )
-
-                if isPredictChallengeStep {
-                    predictionDeckView(
-                        variant: variant,
-                        step: step
-                    )
-                } else if isPredictModeActive && step.isFinalStep {
-                    predictCompletionBannerView(variant: variant)
-                }
-
-                scrubberAndTransportView(
-                    variant: variant,
-                    hideContractumSpoiler: hideContractumSpoiler
-                )
-
-                studioTierThree(
-                    variant: variant,
-                    step: step,
-                    hideSpoiler: hideContractumSpoiler
-                )
-
-                if let bottomSupplementalContent {
-                    bottomSupplementalContent
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, viewportHorizontalPadding)
-            .padding(.top, 10)
-            .padding(.bottom, 28)
+            compactSinglePrimaryDock(
+                variant: variant,
+                step: step,
+                isPredictChallengeStep: isPredictChallengeStep,
+                hideContractumSpoiler: hideContractumSpoiler,
+                isLandscape: true
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -794,6 +876,9 @@ public struct ReductionStepperView: View {
         currentStepIndex = 0
         stepDirection = 1
         revealedMaxStepIndex = 0
+        celebratedNormalFormKey = ""
+        isCompactDetailsExpanded = false
+        dismissedNextStepCardScenarioId = nil
         resetPredictionStateForStep()
         onActiveVariantChange?(0)
         onCanResetChange?(false)
@@ -829,7 +914,7 @@ public struct ReductionStepperView: View {
             palette: palette,
             fontScale: fontScale,
             reduceMotion: reduceMotion,
-            onSelectFadingLevel: compact ? nil : { level in
+            onSelectFadingLevel: (compact || isCompactStreamlinedMode) ? nil : { level in
                 selectFadingLevel(level)
             },
             onTapRedex: (!isPredictModeActive && !step.isFinalStep && !step.redex.isEmpty)
@@ -839,11 +924,184 @@ public struct ReductionStepperView: View {
         .equatable()
     }
 
-    private func compactStickyThumbDock(
+    // MARK: - Compact Duolingo × Craft Streamlined Header, Collapsible Details & Single-CTA Dock
+
+    /// Super-clean 1-line compact header: scenario number + title on left, crisp `"第 X / Y 步"` counter badge on right.
+    /// Mode/variant/fading controls are tucked into the bottom `"⋯"` overflow menu (and CTA context menu).
+    private func compactStreamlinedHeader(
         variant: PreparedReductionVariant,
-        hideContractumSpoiler: Bool
+        isLandscape: Bool
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let totalSteps = max(steps.count, 1)
+        let isFinal = activeStep?.isFinalStep ?? false
+
+        return HStack(alignment: .center, spacing: 8) {
+            Text(prepared?.num ?? scenario.num)
+                .font(EditorialFonts.scaled(isLandscape ? 16 : 19, weight: .light, design: .serif, scale: fontScale).monospacedDigit())
+                .foregroundStyle(palette.ink.opacity(palette.isDark ? 0.38 : 0.30))
+                .fixedSize()
+
+            Text(prepared?.title ?? scenario.title)
+                .font(EditorialFonts.scaled(isLandscape ? 15.5 : 18.5, weight: .bold, design: .serif, scale: fontScale))
+                .foregroundStyle(palette.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if isPredictModeActive {
+                Text("预测")
+                    .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                    .foregroundStyle(palette.accent)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(palette.accentTint, in: Capsule())
+                    .fixedSize()
+            }
+
+            Text("第 \(safeStepIndex + 1) / \(totalSteps) 步")
+                .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale).monospacedDigit())
+                .foregroundStyle(isFinal ? palette.jade : palette.secondaryInk)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule()
+                        .fill(isFinal ? palette.jadeTint : palette.linen)
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            isFinal ? palette.jade.opacity(0.38) : palette.hairline,
+                            lineWidth: 0.6
+                        )
+                )
+                .contentTransition(.numericText())
+                .animation(EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion), value: safeStepIndex)
+                .fixedSize()
+                .accessibilityLabel("当前第 \(safeStepIndex + 1) 步，共 \(totalSteps) 步")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Craft disclosure card housing `ReductionStepInsightPanel` & `ReductionProofLedger`, collapsed by default
+    /// on compact so the Hero Expression occupies the top ~55% cleanly and step rhythm stays razor-focused.
+    private func compactCollapsibleDetailsSection(
+        variant: PreparedReductionVariant,
+        step: PreparedReductionStep,
+        hideSpoiler: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                StudioHaptics.selection()
+                withAnimation(
+                    EditorialMotion.resolve(
+                        .spring(response: 0.28, dampingFraction: 0.84),
+                        reduceMotion: reduceMotion
+                    )
+                ) {
+                    isCompactDetailsExpanded.toggle()
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: "text.book.closed")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isCompactDetailsExpanded ? "收起步骤解说与推导记录" : "查看步骤解说与推导记录")
+                            .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                            .foregroundStyle(palette.ink)
+                            .lineLimit(1)
+
+                        if !isCompactDetailsExpanded {
+                            Text(hideSpoiler ? "完成预测后揭晓当前规则解析" : "\(step.rule) · 共 \(steps.count) 步推导")
+                                .font(EditorialFonts.scaled(12, scale: fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    EditorialDisclosureChevron(isExpanded: isCompactDetailsExpanded, tint: palette.mutedInk)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .frame(minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isCompactDetailsExpanded ? "收起步骤解说与推导记录" : "查看步骤解说与推导记录")
+            .accessibilityIdentifier("reduction_compact_details_toggle")
+
+            EditorialFluidReveal(isExpanded: isCompactDetailsExpanded) {
+                VStack(alignment: .leading, spacing: 16) {
+                    ReductionStepInsightPanel(
+                        step: step,
+                        variantSummary: variant.summary,
+                        compact: false,
+                        hideSpoiler: hideSpoiler,
+                        showTopDivider: true,
+                        palette: palette,
+                        fontScale: fontScale,
+                        legibilityWeight: legibilityWeight
+                    )
+                    .equatable()
+
+                    ReductionProofLedger(
+                        variantId: variant.id,
+                        steps: steps,
+                        currentIndex: safeStepIndex,
+                        isPredictMode: isPredictModeActive,
+                        revealedMaxIndex: max(revealedMaxStepIndex, safeStepIndex),
+                        showTopDivider: true,
+                        palette: palette,
+                        fontScale: fontScale,
+                        legibilityWeight: legibilityWeight,
+                        onSelectStep: { idx in
+                            jumpToStep(idx, fromScrub: false)
+                        }
+                    )
+                    .equatable()
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 14)
+            }
+        }
+        .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
+    }
+
+    /// Compact single-CTA Duolingo tactile dock pinned cleanly above `CompactDuolingoTabBar`:
+    /// thin step progress scrubber + `[‹ 44×44]` `[ONE Duolingo Tactile Primary CTA]` `[⋯ 44×44 Overflow Menu]`.
+    private func compactSinglePrimaryDock(
+        variant: PreparedReductionVariant,
+        step: PreparedReductionStep,
+        isPredictChallengeStep: Bool,
+        hideContractumSpoiler: Bool,
+        isLandscape: Bool
+    ) -> some View {
+        let isAtFirstStep = safeStepIndex == 0
+        let isAtLastStep = steps.isEmpty || safeStepIndex >= steps.count - 1
+
+        let primaryTitle: String = {
+            if isAutoPlaying { return "自动演进中 · 暂停" }
+            if isAtLastStep { return "已达范式 · 重演" }
+            if isPredictChallengeStep {
+                return solvedCurrentStepInSession ? "预测正确 · 下一步" : "跳过本步 · 下一步"
+            }
+            return "轻点归约 · 下一步"
+        }()
+
+        let primarySystemImage: String = {
+            if isAutoPlaying { return "pause.fill" }
+            if isAtLastStep { return "arrow.counterclockwise" }
+            if isPredictChallengeStep {
+                return solvedCurrentStepInSession ? "arrow.right" : "forward.fill"
+            }
+            return "bolt.fill"
+        }()
+
+        return VStack(alignment: .leading, spacing: isLandscape ? 4 : 6) {
             ReductionProgressScrubber(
                 variantId: variant.id,
                 steps: steps,
@@ -852,6 +1110,8 @@ public struct ReductionStepperView: View {
                 palette: palette,
                 fontScale: fontScale,
                 reduceMotion: reduceMotion,
+                showStepCounter: false,
+                compactTrackHeight: isLandscape ? 16 : 24,
                 onJump: { idx in
                     jumpToStep(idx, fromScrub: false)
                 },
@@ -861,35 +1121,277 @@ public struct ReductionStepperView: View {
             )
             .equatable()
 
-            ReductionTransportBar(
-                isAtFirstStep: safeStepIndex == 0,
-                isAtLastStep: steps.isEmpty || safeStepIndex >= steps.count - 1,
-                isAutoPlaying: isAutoPlaying,
-                isPredictMode: isPredictModeActive,
-                playbackSpeed: playbackSpeed,
-                compact: true,
-                isCompactPhoneLayout: true,
-                showButtonTitles: false,
-                palette: palette,
-                reduceMotion: reduceMotion,
-                onReset: {
-                    resetSteps(fireHaptics: false)
-                },
-                onPrevious: stepBackward,
-                onTogglePlay: toggleAutoPlay,
-                onNext: stepForward,
-                onSelectSpeed: selectPlaybackSpeed
-            )
-            .equatable()
+            HStack(spacing: 10) {
+                // Left: 44×44 Previous step button
+                Button(action: stepBackward) {
+                    Image(systemName: "chevron.left")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.ink)
+                        .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                        .background(
+                            RoundedRectangle(cornerRadius: isLandscape ? 11 : 13, style: .continuous)
+                                .fill(palette.folio)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: isLandscape ? 11 : 13, style: .continuous)
+                                .strokeBorder(
+                                    palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                                    lineWidth: palette.isHighContrast ? 1.25 : 0.75
+                                )
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.86))
+                .disabled(isAtFirstStep)
+                .opacity(isAtFirstStep ? 0.40 : 1.0)
+                .accessibilityLabel("上一步")
+                .accessibilityIdentifier("reduction_compact_prev")
+
+                // Center: ONE prominent Duolingo Tactile Primary CTA (with long-press context menu)
+                Button {
+                    if isAutoPlaying {
+                        toggleAutoPlay()
+                    } else if isAtLastStep {
+                        resetSteps(fireHaptics: true)
+                    } else if isPredictChallengeStep {
+                        if solvedCurrentStepInSession {
+                            advanceAfterSolvedPrediction()
+                        } else {
+                            stepForward()
+                        }
+                    } else {
+                        stepForwardFromRedexTap()
+                    }
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: primarySystemImage)
+                            .font(.subheadline.weight(.bold))
+                            .contentTransition(.symbolEffect(.replace))
+                            .symbolEffectsRemoved(reduceMotion)
+                            .accessibilityHidden(true)
+
+                        Text(primaryTitle)
+                            .font(EditorialFonts.scaled(isLandscape ? 14 : 15, weight: .bold, scale: fontScale))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.84)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: .reduction,
+                        cornerRadius: isLandscape ? 12 : 14,
+                        lipHeight: 3,
+                        compact: isLandscape
+                    )
+                )
+                .frame(maxWidth: .infinity)
+                .contextMenu {
+                    compactSecondaryControlsMenuItems(variant: variant)
+                }
+                .accessibilityLabel(primaryTitle)
+                .accessibilityIdentifier("reduction_compact_primary_cta")
+
+                // Right: 44×44 Overflow Menu housing all secondary controls
+                Menu {
+                    compactSecondaryControlsMenuItems(variant: variant)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.ink)
+                        .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                        .background(
+                            RoundedRectangle(cornerRadius: isLandscape ? 11 : 13, style: .continuous)
+                                .fill(palette.folio)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: isLandscape ? 11 : 13, style: .continuous)
+                                .strokeBorder(
+                                    palette.isHighContrast ? palette.structuralRule : palette.hairline,
+                                    lineWidth: palette.isHighContrast ? 1.25 : 0.75
+                                )
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.86))
+                .accessibilityLabel("更多归约选项")
+                .accessibilityIdentifier("reduction_compact_overflow_menu")
+            }
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
+        .padding(.horizontal, viewportHorizontalPadding)
+        .padding(.vertical, isLandscape ? 6 : 8)
+        .padding(.bottom, isLandscape ? 0 : 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+        .background(palette.elevatedSurface)
         .overlay(alignment: .top) {
             HairlineDivider()
         }
+    }
+
+    @ViewBuilder
+    private func compactSecondaryControlsMenuItems(variant: PreparedReductionVariant) -> some View {
+        Section("互动模式") {
+            ForEach(ReductionInteractionMode.allCases) { mode in
+                let isSelected = (mode == .predict) == isPredictModeActive
+                Button {
+                    setPredictMode(mode == .predict, fireHaptics: true)
+                } label: {
+                    if isSelected {
+                        Label(mode.title, systemImage: "checkmark")
+                    } else {
+                        Text(mode.title)
+                    }
+                }
+            }
+        }
+
+        Section("表达式视图") {
+            ForEach(ReductFadingLevel.allCases) { level in
+                Button {
+                    StudioHaptics.selection()
+                    selectFadingLevel(level)
+                } label: {
+                    if activeFadingLevel == level {
+                        Label(level.title, systemImage: "checkmark")
+                    } else {
+                        Label(level.title, systemImage: level.systemImage)
+                    }
+                }
+            }
+        }
+
+        let variants = prepared?.variants ?? []
+        if variants.count > 1 {
+            Section("评估策略切换") {
+                ForEach(Array(variants.enumerated()), id: \.element.id) { idx, item in
+                    Button {
+                        selectVariant(idx, fireHaptics: true)
+                    } label: {
+                        let rowLabel = "\(item.shortLabel)（\(item.steps.count) 步）"
+                        if idx == safeVariantIndex {
+                            Label(rowLabel, systemImage: "checkmark")
+                        } else {
+                            Text(rowLabel)
+                        }
+                    }
+                }
+            }
+        }
+
+        Section("演进控制") {
+            if !isPredictModeActive {
+                Button {
+                    toggleAutoPlay()
+                } label: {
+                    Label(
+                        isAutoPlaying ? "暂停自动演进" : "自动演进",
+                        systemImage: isAutoPlaying ? "pause.fill" : "play.fill"
+                    )
+                }
+
+                Menu {
+                    ForEach(PlaybackSpeed.allCases) { speed in
+                        Button {
+                            selectPlaybackSpeed(speed)
+                        } label: {
+                            if playbackSpeed == speed {
+                                Label(speed.menuTitle, systemImage: "checkmark")
+                            } else {
+                                Text(speed.menuTitle)
+                            }
+                        }
+                    }
+                } label: {
+                    Label("演进倍速（\(playbackSpeed.label)）", systemImage: "gauge.with.needle")
+                }
+            }
+
+            Button {
+                resetSteps(fireHaptics: true)
+            } label: {
+                Label("重置步骤", systemImage: "arrow.counterclockwise")
+            }
+            .disabled(safeStepIndex == 0 && !isAutoPlaying)
+        }
+
+        if onJumpToChapter != nil, let typeclassId = relatedTypeclassId, let onJumpToTypeclass {
+            Section("延伸关联") {
+                Button {
+                    onJumpToTypeclass(typeclassId)
+                } label: {
+                    Label("在图谱中查看 \(typeclassId)", systemImage: "point.3.connected.trianglepath.dotted")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var compactNextStepSection: some View {
+        if dismissedNextStepCardScenarioId != scenario.id {
+            if let onJumpToChapter {
+                CompactNextStepTaskCard(
+                    eyebrow: "下一步建议",
+                    title: relatedChapterTitle ?? scenario.relatedChapterLabel,
+                    subtitle: "回到精读章节巩固「\(prepared?.title ?? scenario.title)」的推导原理。",
+                    iconKind: .reader,
+                    primaryTitle: "前往延伸精读",
+                    skipTitle: "先留在这里",
+                    onPrimary: {
+                        onJumpToChapter(scenario.relatedChapterId)
+                    },
+                    onSkip: {
+                        withAnimation(EditorialMotion.resolve(EditorialMotion.quick, reduceMotion: reduceMotion)) {
+                            dismissedNextStepCardScenarioId = scenario.id
+                        }
+                    }
+                )
+            } else if let typeclassId = relatedTypeclassId, let onJumpToTypeclass {
+                let typeclassLabel: String = {
+                    if let kind = relatedTypeclassKind, !kind.isEmpty {
+                        return "\(typeclassId) · \(kind)"
+                    }
+                    return typeclassId
+                }()
+                CompactNextStepTaskCard(
+                    eyebrow: "下一步建议",
+                    title: typeclassLabel,
+                    subtitle: "在类型类图谱中查看 \(typeclassId) 的代数结构与核心定律。",
+                    iconKind: .graph,
+                    primaryTitle: "在图谱中查看",
+                    skipTitle: "先留在这里",
+                    onPrimary: {
+                        onJumpToTypeclass(typeclassId)
+                    },
+                    onSkip: {
+                        withAnimation(EditorialMotion.resolve(EditorialMotion.quick, reduceMotion: reduceMotion)) {
+                            dismissedNextStepCardScenarioId = scenario.id
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    private func triggerNormalFormCelebrationIfNeeded(
+        for variant: PreparedReductionVariant,
+        step: PreparedReductionStep
+    ) {
+        guard !compact, step.isFinalStep, steps.count > 1 else { return }
+        let key = "\(scenario.id)::\(variant.id)"
+        guard celebratedNormalFormKey != key else { return }
+        celebratedNormalFormKey = key
+        StudioHaptics.success()
+        celebrationKind = .normalForm
+        celebrationTitle = "已到达范式"
+        celebrationSubtitle = step.fullExpression
+        showCelebration = true
+        store?.showHud(
+            icon: "checkmark.seal.fill",
+            message: "已到达范式（Normal Form）",
+            badge: variant.shortLabel,
+            tone: .jade
+        )
     }
 
     private func scrubberAndTransportView(
@@ -954,6 +1456,7 @@ public struct ReductionStepperView: View {
             fontScale: fontScale,
             reduceMotion: reduceMotion,
             legibilityWeight: legibilityWeight,
+            isCompactWidth: isCompactStreamlinedMode,
             onPickOption: { option in
                 handlePredictionSelection(option, for: step, in: variant)
             },
@@ -1280,7 +1783,9 @@ public struct ReductionStepperView: View {
             }
         }
 
-        if isCompactPhoneLayout || isPhoneLandscapeWorkbench {
+        if horizontalSizeClass == .compact {
+            compactNextStepSection
+        } else if isCompactPhoneLayout || isPhoneLandscapeWorkbench {
             EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
                 pills
             }
@@ -1343,6 +1848,19 @@ public struct ReductionStepperView: View {
         if option.isCorrect {
             StudioHaptics.success()
             cancelAutoAdvance()
+
+            if !compact {
+                celebrationKind = .verification
+                celebrationTitle = "预测正确！"
+                celebrationSubtitle = step.rule
+                showCelebration = true
+                store?.showHud(
+                    icon: "checkmark.seal.fill",
+                    message: "预测正确！",
+                    badge: step.rule,
+                    tone: .jade
+                )
+            }
 
             let markSolved = {
                 solvedCurrentStepInSession = true
@@ -1434,6 +1952,7 @@ public struct ReductionStepperView: View {
             selectedVariantIndex = clamped
             currentStepIndex = 0
             revealedMaxStepIndex = 0
+            celebratedNormalFormKey = ""
             resetPredictionStateForStep()
         }
         onActiveVariantChange?(clamped)
@@ -1472,6 +1991,7 @@ public struct ReductionStepperView: View {
             StudioHaptics.tap()
         }
         stepDirection = -1
+        celebratedNormalFormKey = ""
         if reduceMotion {
             var tx = Transaction()
             tx.disablesAnimations = true
@@ -1495,6 +2015,7 @@ public struct ReductionStepperView: View {
         guard safeStepIndex > 0 else { return }
         StudioHaptics.selection()
         stepDirection = -1
+        celebratedNormalFormKey = ""
         if reduceMotion {
             var tx = Transaction()
             tx.disablesAnimations = true

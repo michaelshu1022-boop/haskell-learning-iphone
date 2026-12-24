@@ -27,66 +27,69 @@ public struct ReductionSidebarView: View {
     public var body: some View {
         let isCompactLandscape = verticalSizeClass == .compact
 
-        VStack(spacing: 0) {
-            // Stationary top chrome pinned ABOVE keep-alive submode panes (zero `.searchable` UISearchController
-            // churn and zero vertical shift on the search bar or liquid segmented switcher).
-            ReductionSidebarTopHeader(
-                equationalQuery: $searchQuery,
-                playgroundQuery: $playgroundSearchQuery,
-                displayedSubmode: displayedSubmode,
-                isCompactLandscape: isCompactLandscape,
-                onSelectSubmode: { newMode in
-                    if isCompactSidebarSheet {
-                        guard browsingSubmode != newMode else { return }
-                        browsingSubmode = newMode
-                    } else {
-                        guard store.reductionSubmode != newMode else { return }
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            store.reductionSubmode = newMode
+        StudioSearchTransitionGuard { onFocusTransitionChange in
+            VStack(spacing: 0) {
+                // Stationary top chrome pinned ABOVE keep-alive submode panes (zero `.searchable` UISearchController
+                // churn and zero vertical shift on the search bar or liquid segmented switcher).
+                ReductionSidebarTopHeader(
+                    equationalQuery: $searchQuery,
+                    playgroundQuery: $playgroundSearchQuery,
+                    displayedSubmode: displayedSubmode,
+                    isCompactLandscape: isCompactLandscape,
+                    onFocusTransitionChange: onFocusTransitionChange,
+                    onSelectSubmode: { newMode in
+                        if isCompactSidebarSheet {
+                            guard browsingSubmode != newMode else { return }
+                            browsingSubmode = newMode
+                        } else {
+                            guard store.reductionSubmode != newMode else { return }
+                            var transaction = Transaction()
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) {
+                                store.reductionSubmode = newMode
+                            }
                         }
                     }
+                )
+                .padding(.horizontal, 12)
+                .padding(.top, isCompactLandscape ? 4 : 8)
+                .padding(.bottom, isCompactLandscape ? 6 : 10)
+
+                // Keep-alive submode panes: BOTH equational (liquid category chip bar + List) and
+                // playgrounds (badge header + List) stay permanently mounted in isolated subviews so
+                // switching `等式归约 ↔ 交互工坊` triggers ZERO `List` teardown/rebuild, ZERO row diffing,
+                // and ZERO vertical list jumps — strictly a pure-GPU spring directional glide & crossfade!
+                ZStack {
+                    ReductionEquationalSidebarPane(searchQuery: $searchQuery)
+                        .modifier(
+                            ReductionSubmodeVisibilityModifier(
+                                owningSubmode: .equational,
+                                overrideActiveSubmode: isCompactSidebarSheet ? browsingSubmode : nil,
+                                duration: 0.24,
+                                inactiveScale: 0.988,
+                                slideOffsetX: -10,
+                                useSpring: true,
+                                scaleAnchor: .top,
+                                fadeInOnAppear: false
+                            )
+                        )
+
+                    ReductionPlaygroundsSidebarPane(playgroundSearchQuery: $playgroundSearchQuery)
+                        .modifier(
+                            ReductionSubmodeVisibilityModifier(
+                                owningSubmode: .playgrounds,
+                                overrideActiveSubmode: isCompactSidebarSheet ? browsingSubmode : nil,
+                                duration: 0.24,
+                                inactiveScale: 0.988,
+                                slideOffsetX: 10,
+                                useSpring: true,
+                                scaleAnchor: .top,
+                                fadeInOnAppear: false
+                            )
+                        )
                 }
-            )
-            .padding(.horizontal, 12)
-            .padding(.top, isCompactLandscape ? 4 : 8)
-            .padding(.bottom, isCompactLandscape ? 6 : 10)
-
-            // Keep-alive submode panes: BOTH equational (liquid category chip bar + List) and
-            // playgrounds (badge header + List) stay permanently mounted in isolated subviews so
-            // switching `等式归约 ↔ 交互工坊` triggers ZERO `List` teardown/rebuild, ZERO row diffing,
-            // and ZERO vertical list jumps — strictly a pure-GPU spring directional glide & crossfade!
-            ZStack {
-                ReductionEquationalSidebarPane(searchQuery: $searchQuery)
-                    .modifier(
-                        ReductionSubmodeVisibilityModifier(
-                            owningSubmode: .equational,
-                            overrideActiveSubmode: isCompactSidebarSheet ? browsingSubmode : nil,
-                            duration: 0.24,
-                            inactiveScale: 0.988,
-                            slideOffsetX: -10,
-                            useSpring: true,
-                            scaleAnchor: .top,
-                            fadeInOnAppear: false
-                        )
-                    )
-
-                ReductionPlaygroundsSidebarPane(playgroundSearchQuery: $playgroundSearchQuery)
-                    .modifier(
-                        ReductionSubmodeVisibilityModifier(
-                            owningSubmode: .playgrounds,
-                            overrideActiveSubmode: isCompactSidebarSheet ? browsingSubmode : nil,
-                            duration: 0.24,
-                            inactiveScale: 0.988,
-                            slideOffsetX: 10,
-                            useSpring: true,
-                            scaleAnchor: .top,
-                            fadeInOnAppear: false
-                        )
-                    )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(palette.sidebarBackground.ignoresSafeArea())
         .onAppear {
@@ -112,6 +115,7 @@ private struct ReductionSidebarTopHeader: View {
     @Binding var playgroundQuery: String
     let displayedSubmode: ReductionSubmode
     let isCompactLandscape: Bool
+    let onFocusTransitionChange: (Bool) -> Void
     let onSelectSubmode: (ReductionSubmode) -> Void
 
     private var activeSearchBinding: Binding<String> {
@@ -135,7 +139,8 @@ private struct ReductionSidebarTopHeader: View {
                 text: activeSearchBinding,
                 prompt: isEquational
                     ? "搜索场景、表达式或规则"
-                    : "搜索 Cube、Enso、Optics、Strudel…"
+                    : "搜索 Cube、Enso、Optics、Strudel…",
+                onFocusTransitionChange: onFocusTransitionChange
             )
 
             StudioLiquidSegmentedControl(
@@ -877,7 +882,7 @@ private struct ReductionCompactSubmodeSwitcherBar: View {
         let isEquational = store.reductionSubmode == .equational
 
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: isCompactLandscape ? 4 : 6) {
                 switcherPill(
                     title: "等式归约",
                     kind: .reduction,
@@ -896,24 +901,25 @@ private struct ReductionCompactSubmodeSwitcherBar: View {
                     selectSubmode(.playgrounds)
                 }
             }
-            .padding(4)
+            .padding(isCompactLandscape ? 2 : 4)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: isCompactLandscape ? 10 : 14, style: .continuous)
                     .fill(palette.linen)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: isCompactLandscape ? 10 : 14, style: .continuous)
                     .strokeBorder(
                         palette.isHighContrast ? palette.structuralRule : palette.hairline,
                         lineWidth: palette.isHighContrast ? 1.1 : 0.75
                     )
             )
             .padding(.horizontal, 16)
-            .padding(.top, isCompactLandscape ? 4 : 8)
-            .padding(.bottom, isCompactLandscape ? 6 : 8)
+            .padding(.top, isCompactLandscape ? 2 : 8)
+            .padding(.bottom, isCompactLandscape ? 2 : 8)
 
             HairlineDivider()
         }
+        .frame(height: isCompactLandscape ? 34 : nil)
         .background(palette.canvas)
     }
 
@@ -925,27 +931,27 @@ private struct ReductionCompactSubmodeSwitcherBar: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 7) {
+            HStack(spacing: isCompactLandscape ? 5 : 7) {
                 DuolingoTactileIconView(
                     kind: kind,
                     isActive: isActive,
                     isDark: palette.isDark,
-                    size: isCompactLandscape ? 19 : 22
+                    size: isCompactLandscape ? 16 : 22
                 )
 
                 Text(title)
-                    .font(EditorialFonts.scaled(isCompactLandscape ? 12.5 : 13.5, weight: isActive ? .bold : .medium, scale: fontScale))
+                    .font(EditorialFonts.scaled(isCompactLandscape ? 12 : 13.5, weight: isActive ? .bold : .medium, scale: fontScale))
                     .foregroundStyle(isActive ? kind.foregroundAccent(isDark: palette.isDark) : palette.secondaryInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
-            .frame(maxWidth: .infinity, minHeight: isCompactLandscape ? 36 : EditorialMetrics.minTapTarget)
+            .frame(maxWidth: .infinity, minHeight: isCompactLandscape ? 26 : EditorialMetrics.minTapTarget)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: isCompactLandscape ? 8 : 10, style: .continuous)
                     .fill(isActive ? kind.tintFill(isDark: palette.isDark) : Color.clear)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: isCompactLandscape ? 8 : 10, style: .continuous)
                     .strokeBorder(
                         isActive ? kind.faceColor.opacity(palette.isDark ? 0.58 : 0.42) : Color.clear,
                         lineWidth: 1.0
@@ -3175,13 +3181,15 @@ private struct ReductionSidebarSearchBar: View {
     @Environment(AppStateStore.self) private var store
     @Binding var text: String
     let prompt: String
+    let onFocusTransitionChange: (Bool) -> Void
 
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
             prompt: prompt,
             accessibilityIdentifier: "reduction_sidebar_search",
-            isActiveWorkspace: store.activeMode == .reduction
+            isActiveWorkspace: store.activeMode == .reduction,
+            onFocusTransitionChange: onFocusTransitionChange
         )
     }
 }

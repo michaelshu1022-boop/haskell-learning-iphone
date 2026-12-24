@@ -854,6 +854,7 @@ struct ReductionPredictionDeck: View, Equatable {
     let fontScale: ReaderFontScale
     let reduceMotion: Bool
     let legibilityWeight: LegibilityWeight?
+    let isCompactWidth: Bool
     let onPickOption: (PreparedPredictionOption) -> Void
     let onAdvanceNext: () -> Void
 
@@ -873,6 +874,7 @@ struct ReductionPredictionDeck: View, Equatable {
         fontScale: ReaderFontScale,
         reduceMotion: Bool,
         legibilityWeight: LegibilityWeight?,
+        isCompactWidth: Bool = false,
         onPickOption: @escaping (PreparedPredictionOption) -> Void,
         onAdvanceNext: @escaping () -> Void
     ) {
@@ -887,6 +889,7 @@ struct ReductionPredictionDeck: View, Equatable {
         self.fontScale = fontScale
         self.reduceMotion = reduceMotion
         self.legibilityWeight = legibilityWeight
+        self.isCompactWidth = isCompactWidth
         self.onPickOption = onPickOption
         self.onAdvanceNext = onAdvanceNext
     }
@@ -905,6 +908,7 @@ struct ReductionPredictionDeck: View, Equatable {
             && lhs.fontScale == rhs.fontScale
             && lhs.reduceMotion == rhs.reduceMotion
             && lhs.legibilityWeight == rhs.legibilityWeight
+            && lhs.isCompactWidth == rhs.isCompactWidth
     }
 
     var body: some View {
@@ -1045,37 +1049,56 @@ struct ReductionPredictionDeck: View, Equatable {
 
             // Socratic Constructive Hint (revealed smoothly on wrong guess — encouraging, non-punitive!)
             EditorialFluidReveal(isExpanded: !wrongOptionIds.isEmpty && !isSolved) {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "lightbulb.max.fill")
-                            .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(palette.accent)
-                            .accessibilityHidden(true)
-                        Text(step.rule)
-                            .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(palette.accent)
-                    }
+                if isCompactWidth {
+                    let detailedHint: String = {
+                        if let cue = activeMisconceptionHint?.trimmingCharacters(in: .whitespacesAndNewlines),
+                           !cue.isEmpty {
+                            return cue
+                        }
+                        return "先观察上方高亮的 Redex，再确认「\(step.rule)」这一步产生的直接重写结果。"
+                    }()
 
-                    if let cue = activeMisconceptionHint, !cue.isEmpty {
-                        Text(cue)
-                            .font(EditorialFonts.scaledFootnote(fontScale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .lineSpacing(4 * fontScale.scaleMultiplier)
-                            .fixedSize(horizontal: false, vertical: true)
+                    CompactInlineFeedbackCallout(
+                        tone: .error,
+                        shortMessage: "还差一点！留意「\(step.rule)」这一步的展开。",
+                        whyTitle: "为什么？",
+                        detailedExplanation: detailedHint,
+                        initiallyExpanded: false
+                    )
+                    .id("\(variantId)-\(step.index)-\(activeMisconceptionHint ?? "hint")")
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "lightbulb.max.fill")
+                                .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(palette.accent)
+                                .accessibilityHidden(true)
+                            Text(step.rule)
+                                .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
+                                .foregroundStyle(palette.accent)
+                        }
+
+                        if let cue = activeMisconceptionHint, !cue.isEmpty {
+                            Text(cue)
+                                .font(EditorialFonts.scaledFootnote(fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineSpacing(4 * fontScale.scaleMultiplier)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .padding(.leading, 17)
+                    .padding(.trailing, 14)
+                    .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(palette.accent)
+                            .frame(width: 3)
+                            .accessibilityHidden(true)
+                    }
+                    .background(palette.accentTint)
+                    .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
                 }
-                .padding(.leading, 17)
-                .padding(.trailing, 14)
-                .padding(.vertical, 11)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(palette.accent)
-                        .frame(width: 3)
-                        .accessibilityHidden(true)
-                }
-                .background(palette.accentTint)
-                .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
             }
 
             // Celebratory Jade Bar on Correct Guess (open left-rail architectural callout)
@@ -1230,6 +1253,8 @@ struct ReductionProgressScrubber: View, Equatable {
     let palette: EditorialPalette
     let fontScale: ReaderFontScale
     let reduceMotion: Bool
+    let showStepCounter: Bool
+    let compactTrackHeight: CGFloat?
     let onJump: (Int) -> Void
     let onScrub: (Int) -> Void
 
@@ -1244,6 +1269,8 @@ struct ReductionProgressScrubber: View, Equatable {
         palette: EditorialPalette,
         fontScale: ReaderFontScale,
         reduceMotion: Bool,
+        showStepCounter: Bool = true,
+        compactTrackHeight: CGFloat? = nil,
         onJump: @escaping (Int) -> Void,
         onScrub: @escaping (Int) -> Void
     ) {
@@ -1254,6 +1281,8 @@ struct ReductionProgressScrubber: View, Equatable {
         self.palette = palette
         self.fontScale = fontScale
         self.reduceMotion = reduceMotion
+        self.showStepCounter = showStepCounter
+        self.compactTrackHeight = compactTrackHeight
         self.onJump = onJump
         self.onScrub = onScrub
     }
@@ -1265,6 +1294,8 @@ struct ReductionProgressScrubber: View, Equatable {
             && lhs.palette == rhs.palette
             && lhs.fontScale == rhs.fontScale
             && lhs.reduceMotion == rhs.reduceMotion
+            && lhs.showStepCounter == rhs.showStepCounter
+            && lhs.compactTrackHeight == rhs.compactTrackHeight
             && lhs.steps.count == rhs.steps.count
     }
 
@@ -1310,7 +1341,7 @@ struct ReductionProgressScrubber: View, Equatable {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
-                    .frame(height: EditorialMetrics.minTapTarget)
+                    .frame(height: compactTrackHeight ?? EditorialMetrics.minTapTarget)
                         .contentShape(Rectangle())
                         .onTapGesture {
                             onJump(step.index)
@@ -1354,15 +1385,17 @@ struct ReductionProgressScrubber: View, Equatable {
                 }
             }
 
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(currentIndex + 1) / \(count)")
-                    .font(EditorialFonts.scaledCode(12.5, weight: .semibold, scale: fontScale).monospacedDigit())
-                    .foregroundStyle(isAtLastStep ? palette.verified : palette.mutedInk)
-                    .contentTransition(.numericText())
-                    .animation(EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion), value: currentIndex)
-                    .accessibilityLabel("当前第 \(currentIndex + 1) 步，共 \(count) 步")
+            if showStepCounter {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(currentIndex + 1) / \(count)")
+                        .font(EditorialFonts.scaledCode(12.5, weight: .semibold, scale: fontScale).monospacedDigit())
+                        .foregroundStyle(isAtLastStep ? palette.verified : palette.mutedInk)
+                        .contentTransition(.numericText())
+                        .animation(EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion), value: currentIndex)
+                        .accessibilityLabel("当前第 \(currentIndex + 1) 步，共 \(count) 步")
 
-                Spacer(minLength: 8)
+                    Spacer(minLength: 8)
+                }
             }
         }
     }
