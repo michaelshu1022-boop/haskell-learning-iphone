@@ -1684,6 +1684,7 @@ public struct TypeclassDetailView: View {
         }
     }
 
+    @ViewBuilder
     private func detailWorkspaceContent(
         isCompactMobile: Bool,
         isCompactLandscape: Bool,

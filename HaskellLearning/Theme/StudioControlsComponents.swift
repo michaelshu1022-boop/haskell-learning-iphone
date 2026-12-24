@@ -1861,8 +1861,12 @@ public struct StudioSearchTransitionGuard<Content: View>: View {
 
     public var body: some View {
         content { animating in
-            if isSearchAnimating != animating {
-                isSearchAnimating = animating
+            // Defer state mutation to the next main-actor turn so callbacks invoked
+            // synchronously during a SwiftUI body/update pass never mutate @State in-flight.
+            Task { @MainActor in
+                if isSearchAnimating != animating {
+                    isSearchAnimating = animating
+                }
             }
         }
         .environment(\.isDirectorySearchAnimating, isSearchAnimating)
