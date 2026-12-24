@@ -427,6 +427,7 @@ struct CompactReaderTopProgressBar: View {
     let isCompactLandscape: Bool
     let onJumpToAnchor: (String, Int?) -> Void
     let onJumpToChapterAnchor: (Int, String?) -> Void
+    let onToggleSectionCompleted: ((Int, String) -> Bool)?
 
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
@@ -445,7 +446,8 @@ struct CompactReaderTopProgressBar: View {
         isDoodleMode: Bool,
         isCompactLandscape: Bool,
         onJumpToAnchor: @escaping (String, Int?) -> Void,
-        onJumpToChapterAnchor: @escaping (Int, String?) -> Void
+        onJumpToChapterAnchor: @escaping (Int, String?) -> Void,
+        onToggleSectionCompleted: ((Int, String) -> Bool)? = nil
     ) {
         self.prepared = prepared
         self.scrollState = scrollState
@@ -456,6 +458,7 @@ struct CompactReaderTopProgressBar: View {
         self.isCompactLandscape = isCompactLandscape
         self.onJumpToAnchor = onJumpToAnchor
         self.onJumpToChapterAnchor = onJumpToChapterAnchor
+        self.onToggleSectionCompleted = onToggleSectionCompleted
     }
 
     private static let duolingoReaderBlueUI = UIColor(DuolingoTactileIconKind.reader.faceColor)
@@ -572,7 +575,8 @@ struct CompactReaderTopProgressBar: View {
                         },
                         onDismissPopover: {
                             isScrubberPresented = false
-                        }
+                        },
+                        onToggleSectionCompleted: onToggleSectionCompleted
                     )
                     .environment(store)
                     .environment(repository)
@@ -607,6 +611,7 @@ struct AppleBooksReadingFolioPill: View {
     let fontScale: ReaderFontScale
     let onJumpToAnchor: (String, Int?) -> Void
     let onJumpToChapterAnchor: (Int, String?) -> Void
+    let onToggleSectionCompleted: ((Int, String) -> Bool)?
 
     @Environment(\.editorialPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -619,7 +624,8 @@ struct AppleBooksReadingFolioPill: View {
         doodleStore: ReaderDoodleStore,
         fontScale: ReaderFontScale,
         onJumpToAnchor: @escaping (String, Int?) -> Void,
-        onJumpToChapterAnchor: @escaping (Int, String?) -> Void
+        onJumpToChapterAnchor: @escaping (Int, String?) -> Void,
+        onToggleSectionCompleted: ((Int, String) -> Bool)? = nil
     ) {
         self.prepared = prepared
         self.scrollState = scrollState
@@ -627,6 +633,7 @@ struct AppleBooksReadingFolioPill: View {
         self.fontScale = fontScale
         self.onJumpToAnchor = onJumpToAnchor
         self.onJumpToChapterAnchor = onJumpToChapterAnchor
+        self.onToggleSectionCompleted = onToggleSectionCompleted
     }
 
     var body: some View {
@@ -642,7 +649,8 @@ struct AppleBooksReadingFolioPill: View {
             fontScale: fontScale,
             isScrubberPresented: $isScrubberPresented,
             onJumpToAnchor: onJumpToAnchor,
-            onJumpToChapterAnchor: onJumpToChapterAnchor
+            onJumpToChapterAnchor: onJumpToChapterAnchor,
+            onToggleSectionCompleted: onToggleSectionCompleted
         )
         .equatable()
         .opacity(isChromeVisible ? 1 : 0)
@@ -664,6 +672,27 @@ struct AppleBooksReadingFolioLivePill: View, Equatable {
     @Binding var isScrubberPresented: Bool
     let onJumpToAnchor: (String, Int?) -> Void
     let onJumpToChapterAnchor: (Int, String?) -> Void
+    let onToggleSectionCompleted: ((Int, String) -> Bool)?
+
+    init(
+        prepared: PreparedChapterContent,
+        scrollState: ReaderScrollState,
+        doodleStore: ReaderDoodleStore,
+        fontScale: ReaderFontScale,
+        isScrubberPresented: Binding<Bool>,
+        onJumpToAnchor: @escaping (String, Int?) -> Void,
+        onJumpToChapterAnchor: @escaping (Int, String?) -> Void,
+        onToggleSectionCompleted: ((Int, String) -> Bool)? = nil
+    ) {
+        self.prepared = prepared
+        self.scrollState = scrollState
+        self.doodleStore = doodleStore
+        self.fontScale = fontScale
+        self._isScrubberPresented = isScrubberPresented
+        self.onJumpToAnchor = onJumpToAnchor
+        self.onJumpToChapterAnchor = onJumpToChapterAnchor
+        self.onToggleSectionCompleted = onToggleSectionCompleted
+    }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.prepared == rhs.prepared
@@ -795,7 +824,8 @@ struct AppleBooksReadingFolioLivePill: View, Equatable {
                 },
                 onDismissPopover: {
                     isScrubberPresented = false
-                }
+                },
+                onToggleSectionCompleted: onToggleSectionCompleted
             )
             .environment(store)
             .environment(repository)
@@ -867,6 +897,7 @@ private struct AppleBooksSectionScrubberPopover: View {
     let onJumpToAnchor: (String, Int?) -> Void
     let onJumpToChapterAnchor: (Int, String?) -> Void
     let onDismissPopover: () -> Void
+    let onToggleSectionCompleted: ((Int, String) -> Bool)?
 
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
@@ -1053,8 +1084,27 @@ private struct AppleBooksSectionScrubberPopover: View {
                         if horizontalSizeClass == .compact {
                             Button {
                                 StudioHaptics.selection()
+                                var shouldDismissForPrompt = false
                                 EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
-                                    _ = store.toggleSectionCompleted(chapterId: prepared.chapterId, sectionId: section.id)
+                                    if let onToggleSectionCompleted {
+                                        shouldDismissForPrompt = onToggleSectionCompleted(prepared.chapterId, section.id)
+                                    } else {
+                                        let outcome = store.toggleSectionCompletedAndSyncDaily(
+                                            chapterId: prepared.chapterId,
+                                            sectionId: section.id,
+                                            allSectionIds: prepared.sectionsMeta.map(\.id)
+                                        )
+                                        if outcome.isNowCompleted {
+                                            store.showHud(
+                                                icon: "checkmark.circle.fill",
+                                                message: "已完成本节 · 已同步今日进度",
+                                                tone: .jade
+                                            )
+                                        }
+                                    }
+                                }
+                                if shouldDismissForPrompt {
+                                    onDismissPopover()
                                 }
                             } label: {
                                 Image(systemName: isSectionDone ? "checkmark.circle.fill" : "circle")

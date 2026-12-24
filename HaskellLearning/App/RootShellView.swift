@@ -272,6 +272,7 @@ struct RootShellView: View {
     @State private var keepAliveCoordinator = RootKeepAliveCoordinator()
     @State private var slotLatchStore = KeepAliveSlotLatchStore()
     @State private var sidebarFontScaleHost = SidebarDeferredFontScaleHost()
+    @State private var showRegularDailyWorkspace: Bool = false
 
     // Compact size class navigation state (iPhone 5-tab workspace & Slide Over)
     @State private var compactTab: CompactRootTab = .daily
@@ -299,7 +300,9 @@ struct RootShellView: View {
                 coordinator: keepAliveCoordinator,
                 latchStore: slotLatchStore,
                 compactTab: $compactTab,
-                compactMorePath: $compactMorePath
+                compactMorePath: $compactMorePath,
+                showRegularDailyWorkspace: $showRegularDailyWorkspace,
+                isRegularSizeClass: sizeClass == .regular
             )
         }
         .modifier(RootScratchpadSheetModifier())
@@ -363,48 +366,73 @@ struct RootShellView: View {
     // MARK: - Regular Width Layout (ONE Root NavigationSplitView + Lazy-On-First-Visit Keep-Alive)
 
     private var regularWorkspace: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            KeepAliveSidebarHost(
-                coordinator: keepAliveCoordinator,
-                latchStore: slotLatchStore,
-                sidebarFontScaleHost: sidebarFontScaleHost
-            )
-            .environment(\.isStudioSidebarVisible, columnVisibility != .detailOnly)
-            .navigationSplitViewColumnWidth(
-                min: EditorialMetrics.sidebarMinWidth,
-                ideal: EditorialMetrics.sidebarIdealWidth,
-                max: EditorialMetrics.sidebarMaxWidth
-            )
-            .modifier(SidebarTitleSyncModifier())
-            .navigationBarTitleDisplayMode(.inline)
-        } detail: {
-            ZStack {
-                // Single opaque 128x128 tiled paper-grain backdrop behind keep-alive detail views.
-                StudioCanvasBackdrop()
-                    .modifier(LiveStudioPaletteProvider())
-
-                KeepAliveDetailHost(
+        ZStack {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+                KeepAliveSidebarHost(
                     coordinator: keepAliveCoordinator,
                     latchStore: slotLatchStore,
                     sidebarFontScaleHost: sidebarFontScaleHost
                 )
+                .environment(\.isStudioSidebarVisible, columnVisibility != .detailOnly)
+                .navigationSplitViewColumnWidth(
+                    min: EditorialMetrics.sidebarMinWidth,
+                    ideal: EditorialMetrics.sidebarIdealWidth,
+                    max: EditorialMetrics.sidebarMaxWidth
+                )
+                .modifier(SidebarTitleSyncModifier())
+                .navigationBarTitleDisplayMode(.inline)
+            } detail: {
+                ZStack {
+                    // Single opaque 128x128 tiled paper-grain backdrop behind keep-alive detail views.
+                    StudioCanvasBackdrop()
+                        .modifier(LiveStudioPaletteProvider())
+
+                    KeepAliveDetailHost(
+                        coordinator: keepAliveCoordinator,
+                        latchStore: slotLatchStore,
+                        sidebarFontScaleHost: sidebarFontScaleHost
+                    )
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .bottom) {
+                    RootHudToastOverlayView(extraBottom: 0)
+                        .modifier(LiveStudioPaletteProvider())
+                }
+                .navigationTitle("")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    regularDetailToolbar
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .bottom) {
-                RootHudToastOverlayView(extraBottom: 0)
+            .navigationSplitViewStyle(.balanced)
+            .overlay(alignment: .topTrailing) {
+                RootAppearancePopoverOverlay()
                     .modifier(LiveStudioPaletteProvider())
             }
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                regularDetailToolbar
+            .allowsHitTesting(!showRegularDailyWorkspace)
+            .accessibilityHidden(showRegularDailyWorkspace)
+
+            if showRegularDailyWorkspace {
+                RegularDailyWorkspaceOverlay(
+                    onClose: {
+                        dismissRegularDailyWorkspace()
+                    },
+                    onOpenChapterInReader: { chapterId, sectionId in
+                        openChapterInRegularReader(chapterId: chapterId, sectionId: sectionId)
+                    },
+                    onOpenStudioTab: { mode in
+                        openRegularStudioMode(mode)
+                    }
+                )
+                .modifier(LiveStudioAppearanceProvider())
+                .transition(.opacity)
+                .zIndex(20)
             }
         }
-        .navigationSplitViewStyle(.balanced)
-        .overlay(alignment: .topTrailing) {
-            RootAppearancePopoverOverlay()
-                .modifier(LiveStudioPaletteProvider())
-        }
+        .animation(
+            EditorialMotion.resolve(EditorialMotion.smooth, reduceMotion: reduceMotion),
+            value: showRegularDailyWorkspace
+        )
         .background {
             SidebarFontScaleDelayObserver(host: sidebarFontScaleHost)
             TypeclassIdlePrewarmObserver(coordinator: keepAliveCoordinator)
@@ -412,6 +440,9 @@ struct RootShellView: View {
         .onAppear {
             sidebarFontScaleHost.syncImmediatelyIfUnset(store.readerFontScale)
             keepAliveCoordinator.ensureMounted(store.activeMode)
+            if store.dailySessionLaunchRequest != nil && !showRegularDailyWorkspace {
+                showRegularDailyWorkspace = true
+            }
         }
         .onDisappear {
             keepAliveCoordinator.cancelPending()
@@ -424,19 +455,35 @@ struct RootShellView: View {
     private var regularDetailToolbar: some ToolbarContent {
         if #available(iOS 26.0, *) {
             ToolbarItem(placement: .principal) {
-                StudioModeSwitcherToolbarItem(
-                    coordinator: keepAliveCoordinator,
-                    latchStore: slotLatchStore
-                )
+                HStack(spacing: 10) {
+                    RegularDailyToolbarButton(
+                        isActive: showRegularDailyWorkspace,
+                        onTap: {
+                            openRegularDailyWorkspace()
+                        }
+                    )
+                    StudioModeSwitcherToolbarItem(
+                        coordinator: keepAliveCoordinator,
+                        latchStore: slotLatchStore
+                    )
+                }
                 .modifier(LiveStudioPaletteProvider())
             }
             .sharedBackgroundVisibility(.hidden)
         } else {
             ToolbarItem(placement: .principal) {
-                StudioModeSwitcherToolbarItem(
-                    coordinator: keepAliveCoordinator,
-                    latchStore: slotLatchStore
-                )
+                HStack(spacing: 10) {
+                    RegularDailyToolbarButton(
+                        isActive: showRegularDailyWorkspace,
+                        onTap: {
+                            openRegularDailyWorkspace()
+                        }
+                    )
+                    StudioModeSwitcherToolbarItem(
+                        coordinator: keepAliveCoordinator,
+                        latchStore: slotLatchStore
+                    )
+                }
                 .modifier(LiveStudioPaletteProvider())
             }
         }
@@ -446,6 +493,53 @@ struct RootShellView: View {
         ToolbarItem(placement: .topBarTrailing) {
             StudioAppearanceButton(usesRootOverlay: true)
                 .modifier(LiveStudioPaletteProvider())
+        }
+    }
+
+    private func openRegularDailyWorkspace() {
+        StudioHaptics.selection()
+        if store.isAppearancePopoverPresented {
+            store.isAppearancePopoverPresented = false
+        }
+        if !repository.isCoreSecondaryLoaded {
+            Task {
+                await repository.ensureCoreSecondaryLoaded()
+            }
+        }
+        showRegularDailyWorkspace = true
+    }
+
+    private func dismissRegularDailyWorkspace() {
+        showRegularDailyWorkspace = false
+    }
+
+    private func openChapterInRegularReader(chapterId: Int, sectionId: String?) {
+        StudioHaptics.selection()
+        showRegularDailyWorkspace = false
+        let livePalette = EditorialPalette.forTheme(
+            store.readerAppearance.theme,
+            highContrast: colorSchemeContrast == .increased
+        )
+        slotLatchStore.syncMode(.reader, palette: livePalette, fontScale: store.readerFontScale)
+        keepAliveCoordinator.ensureMounted(.reader)
+        if let sectionId, !sectionId.isEmpty {
+            store.jumpToSection(chapterId: chapterId, sectionId: sectionId)
+        } else {
+            store.jumpToChapter(chapterId)
+        }
+    }
+
+    private func openRegularStudioMode(_ mode: AppMode) {
+        StudioHaptics.selection()
+        showRegularDailyWorkspace = false
+        let livePalette = EditorialPalette.forTheme(
+            store.readerAppearance.theme,
+            highContrast: colorSchemeContrast == .increased
+        )
+        slotLatchStore.syncMode(mode, palette: livePalette, fontScale: store.readerFontScale)
+        keepAliveCoordinator.ensureMounted(mode)
+        if store.activeMode != mode {
+            store.activeMode = mode
         }
     }
 }
@@ -956,6 +1050,198 @@ private struct SidebarTitleSyncModifier: ViewModifier {
     }
 }
 
+/// Isolated tactile「今日」toolbar pill for iPad Regular alongside `StudioModeSwitcherCapsule`.
+/// Keeps `store.hasStudiedToday` and `store.currentStudyStreakDays` strictly out of `RootShellView.body`.
+private struct RegularDailyToolbarButton: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    let isActive: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        let hasStudiedToday = store.hasStudiedToday
+        let streakDays = store.currentStudyStreakDays
+        let dailyAccent = DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
+
+        Button(action: onTap) {
+            pillSurface(
+                hasStudiedToday: hasStudiedToday,
+                streakDays: streakDays,
+                dailyAccent: dailyAccent
+            )
+            .frame(minHeight: EditorialMetrics.minTapTarget)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion, pressedScale: 0.96, pressedOpacity: 0.90))
+        .hoverEffect(.highlight)
+        .accessibilityLabel(
+            streakDays > 0
+                ? "今日日课，已连续学习 \(streakDays) 天\(hasStudiedToday ? "，今日已完成学习" : "，今日待打卡")"
+                : (hasStudiedToday ? "今日日课，今日已完成学习" : "今日日课，今日待打卡")
+        )
+        .accessibilityIdentifier("regularDailyToolbarButton")
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func pillSurface(
+        hasStudiedToday: Bool,
+        streakDays: Int,
+        dailyAccent: Color
+    ) -> some View {
+        let content = HStack(spacing: 6) {
+            ZStack(alignment: .topTrailing) {
+                DuolingoTactileIconView(
+                    kind: .daily,
+                    isActive: isActive || !hasStudiedToday,
+                    isDark: palette.isDark,
+                    size: 20
+                )
+
+                if !hasStudiedToday {
+                    Circle()
+                        .fill(DuolingoTactileIconKind.daily.faceColor)
+                        .frame(width: 6, height: 6)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(palette.elevatedSurface, lineWidth: 1)
+                        )
+                        .offset(x: 2, y: -2)
+                        .accessibilityHidden(true)
+                }
+            }
+
+            Text("今日")
+                .font(.subheadline)
+                .fontWeight(EditorialFonts.weight(
+                    for: legibilityWeight,
+                    regular: isActive ? .semibold : .medium,
+                    bold: .bold
+                ))
+                .foregroundStyle(isActive ? dailyAccent : palette.ink)
+                .lineLimit(1)
+
+            if streakDays > 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .accessibilityHidden(true)
+                    Text("\(streakDays)")
+                        .font(.system(size: 11, weight: .bold).monospacedDigit())
+                        .lineLimit(1)
+                }
+                .foregroundStyle(dailyAccent)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark))
+                )
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 36)
+        .fixedSize(horizontal: true, vertical: false)
+
+        if #available(iOS 26.0, *) {
+            content
+                .background(
+                    Capsule()
+                        .fill(isActive ? DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark).opacity(0.65) : Color.clear)
+                )
+                .glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            let capsuleFill = isActive
+                ? DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark)
+                : (palette.isDark ? palette.codeHeader : palette.sidebarBackground)
+            let borderColor = isActive
+                ? DuolingoTactileIconKind.daily.faceColor.opacity(palette.isDark ? 0.45 : 0.35)
+                : (palette.isHighContrast ? palette.structuralRule : palette.hairline)
+
+            content
+                .background(
+                    Capsule()
+                        .fill(capsuleFill)
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            borderColor,
+                            lineWidth: (isActive || palette.isHighContrast) ? 1.0 : 0.5
+                        )
+                )
+                .studioTopHighlight(cornerRadius: StudioRadius.pill, palette: palette)
+        }
+    }
+}
+
+/// Full-workspace iPad Regular container hosting `DailyLessonHomeView` with native return chrome.
+private struct RegularDailyWorkspaceOverlay: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let onClose: () -> Void
+    let onOpenChapterInReader: (Int, String?) -> Void
+    let onOpenStudioTab: (AppMode) -> Void
+
+    var body: some View {
+        NavigationStack {
+            DailyLessonHomeView(
+                launchRequest: store.dailySessionLaunchRequest,
+                onConsumeLaunchRequest: { requestId in
+                    store.consumeDailyLessonLaunchRequest(id: requestId)
+                },
+                onOpenChapterInReader: onOpenChapterInReader,
+                onOpenStudioTab: onOpenStudioTab
+            )
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(palette.canvas.ignoresSafeArea())
+            .navigationTitle("今日日课")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        StudioHaptics.selection()
+                        onClose()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "chevron.left")
+                                .font(.caption.weight(.bold))
+                                .accessibilityHidden(true)
+                            Text("返回工作室")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
+                    .hoverEffect(.highlight)
+                    .accessibilityLabel("返回工作室")
+                    .accessibilityIdentifier("regularDailyBackToStudioButton")
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    StudioAppearanceButton()
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            RootHudToastOverlayView(extraBottom: 0)
+                .modifier(LiveStudioPaletteProvider())
+        }
+        .background(palette.canvas.ignoresSafeArea())
+        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+    }
+}
+
 /// Isolated principal toolbar host bridging `store.activeMode` to `StudioModeSwitcherCapsule`.
 private struct StudioModeSwitcherToolbarItem: View {
     @Environment(AppStateStore.self) private var store
@@ -991,6 +1277,8 @@ private struct RootModeSyncObserver: View {
     let latchStore: KeepAliveSlotLatchStore
     @Binding var compactTab: CompactRootTab
     @Binding var compactMorePath: [AppMode]
+    @Binding var showRegularDailyWorkspace: Bool
+    let isRegularSizeClass: Bool
 
     private var shouldSyncCompactTabOnLaunch: Bool {
         if store.activeMode != .reader { return true }
@@ -1008,7 +1296,11 @@ private struct RootModeSyncObserver: View {
             .onAppear {
                 coordinator.ensureMounted(store.activeMode)
                 if store.dailySessionLaunchRequest != nil {
-                    if compactTab != .daily { compactTab = .daily }
+                    if isRegularSizeClass {
+                        if !showRegularDailyWorkspace { showRegularDailyWorkspace = true }
+                    } else if compactTab != .daily {
+                        compactTab = .daily
+                    }
                 } else if shouldSyncCompactTabOnLaunch {
                     syncCompactNavigation(for: store.activeMode)
                 }
@@ -1023,15 +1315,28 @@ private struct RootModeSyncObserver: View {
                     isHighContrast: colorSchemeContrast == .increased
                 )
                 if store.dailySessionLaunchRequest != nil && newMode == .reader {
-                    if compactTab != .daily { compactTab = .daily }
+                    if isRegularSizeClass {
+                        if !showRegularDailyWorkspace { showRegularDailyWorkspace = true }
+                    } else if compactTab != .daily {
+                        compactTab = .daily
+                    }
                 } else {
                     syncCompactNavigation(for: newMode)
                 }
                 triggerOnDemandDatasetsIfNeeded(for: newMode)
             }
             .onChange(of: store.dailySessionLaunchRequest?.id) { _, newId in
-                if newId != nil, compactTab != .daily {
-                    compactTab = .daily
+                if newId != nil {
+                    if isRegularSizeClass {
+                        if !showRegularDailyWorkspace { showRegularDailyWorkspace = true }
+                    } else if compactTab != .daily {
+                        compactTab = .daily
+                    }
+                }
+            }
+            .onChange(of: isRegularSizeClass) { _, isRegular in
+                if isRegular, store.dailySessionLaunchRequest != nil, !showRegularDailyWorkspace {
+                    showRegularDailyWorkspace = true
                 }
             }
             .onChange(of: store.readerScrollRequest?.nonce) { _, newNonce in

@@ -29,6 +29,7 @@ final class ReaderBlockActionRouter {
     var onInspectCodeSymbol: (String, CGRect) -> Bool = { _, _ in false }
     var onScrollStarted: () -> Void = {}
     var onCelebrate: (StudioCelebrationKind, String, String?) -> Void = { _, _, _ in }
+    var onToggleSectionCompleted: (Int, String) -> Void = { _, _ in }
 
     func openScratchpad(chapterId: Int) {
         ReaderInteractiveTapGate.markHandled()
@@ -60,6 +61,11 @@ final class ReaderBlockActionRouter {
 
     func celebrate(kind: StudioCelebrationKind, title: String, subtitle: String? = nil) {
         onCelebrate(kind, title, subtitle)
+    }
+
+    func toggleSectionCompleted(chapterId: Int, sectionId: String) {
+        ReaderInteractiveTapGate.markHandled()
+        onToggleSectionCompleted(chapterId, sectionId)
     }
 }
 
@@ -270,6 +276,13 @@ private final class ReaderDisplayContentBox {
     var lastDisplayed: PreparedChapterContent? = nil
 }
 
+private struct ReaderChapterCompletionPrompt: Equatable {
+    let chapterId: Int
+    let formattedNumber: String
+    let chapterTitle: String
+    let sectionCount: Int
+}
+
 
 // MARK: - Chapter Reader View (120fps Swiss-Japanese Mathematical Monograph)
 
@@ -323,6 +336,10 @@ public struct ChapterReaderView: View {
     @State private var celebrationKind: StudioCelebrationKind = .verification
     @State private var celebrationTitle: String = ""
     @State private var celebrationSubtitle: String? = nil
+
+    // Auto chapter-completion prompt when every section in a chapter is checked off
+    @State private var pendingChapterCompletionPrompt: ReaderChapterCompletionPrompt? = nil
+    @State private var deferredCompletionPromptTask: Task<Void, Never>? = nil
 
     public init(
         chapterIdOverride: Int? = nil,
@@ -435,6 +452,27 @@ public struct ChapterReaderView: View {
             title: celebrationTitle,
             subtitle: celebrationSubtitle
         )
+        .alert(
+            pendingChapterCompletionPrompt.map { "第 \($0.formattedNumber) 章全部小节已勾选" } ?? "",
+            isPresented: Binding(
+                get: { pendingChapterCompletionPrompt != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        pendingChapterCompletionPrompt = nil
+                    }
+                }
+            ),
+            presenting: pendingChapterCompletionPrompt
+        ) { prompt in
+            Button("标记本章已精读") {
+                confirmChapterCompletion(prompt)
+            }
+            Button("稍后", role: .cancel) {
+                pendingChapterCompletionPrompt = nil
+            }
+        } message: { prompt in
+            Text("你已完成本章全部 \(prompt.sectionCount) 节精读，是否将本章标记为「已精读」？")
+        }
         .onGeometryChange(for: CGFloat.self) { proxy in
             (proxy.size.width / 20.0).rounded() * 20.0
         } action: { width in
@@ -602,6 +640,13 @@ public struct ChapterReaderView: View {
                 },
                 onJumpToChapterAnchor: { targetChapterId, anchorId in
                     navigateToChapter(targetChapterId, anchorId: anchorId)
+                },
+                onToggleSectionCompleted: { chId, sectionId in
+                    handleToggleSectionCompleted(
+                        chapterId: chId,
+                        sectionId: sectionId,
+                        fromModalOverlay: true
+                    )
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -654,6 +699,13 @@ public struct ChapterReaderView: View {
             },
             onJumpToChapterAnchor: { targetChapterId, anchorId in
                 navigateToChapter(targetChapterId, anchorId: anchorId)
+            },
+            onToggleSectionCompleted: { chId, sectionId in
+                handleToggleSectionCompleted(
+                    chapterId: chId,
+                    sectionId: sectionId,
+                    fromModalOverlay: true
+                )
             }
         )
     }
@@ -678,6 +730,8 @@ public struct ChapterReaderView: View {
         prewarmTask = nil
         coldLoaderDelayTask?.cancel()
         coldLoaderDelayTask = nil
+        deferredCompletionPromptTask?.cancel()
+        deferredCompletionPromptTask = nil
         showDelayedColdLoader = false
         transitionController.cancelImmediate()
         scrollBridgeController.isSuppressingScrollCallbacks = false
@@ -695,6 +749,9 @@ public struct ChapterReaderView: View {
 
     private func handleEffectiveChapterChanged() {
         prewarmTask?.cancel()
+        deferredCompletionPromptTask?.cancel()
+        deferredCompletionPromptTask = nil
+        pendingChapterCompletionPrompt = nil
         syncActionRouter()
         if inspectedSymbol != nil {
             inspectedSymbol = nil
@@ -1092,6 +1149,87 @@ public struct ChapterReaderView: View {
                 isCelebrationPresented = true
             }
         }
+        blockActionRouter.onToggleSectionCompleted = { chId, sectionId in
+            _ = handleToggleSectionCompleted(
+                chapterId: chId,
+                sectionId: sectionId,
+                fromModalOverlay: false
+            )
+        }
+    }
+
+    @discardableResult
+    private func handleToggleSectionCompleted(
+        chapterId: Int,
+        sectionId: String,
+        fromModalOverlay: Bool
+    ) -> Bool {
+        guard chapterId >= 1, !sectionId.isEmpty else { return false }
+        let targetChapter = repository.chapter(id: chapterId)
+        let allSectionIds = targetChapter?.sections.map(\.id) ?? []
+        let outcome = store.toggleSectionCompletedAndSyncDaily(
+            chapterId: chapterId,
+            sectionId: sectionId,
+            allSectionIds: allSectionIds
+        )
+
+        if outcome.isNowCompleted {
+            store.showHud(
+                icon: "checkmark.circle.fill",
+                message: "已完成本节 · 已同步今日进度",
+                tone: .jade
+            )
+        }
+
+        let isRealChapterSection = allSectionIds.contains(sectionId)
+        let shouldPrompt = isRealChapterSection
+            && outcome.isNowCompleted
+            && outcome.allSectionsCompleted
+            && !outcome.chapterAlreadyCompleted
+
+        if shouldPrompt {
+            let formattedNumber = targetChapter?.formattedNumber ?? String(format: "%02d", chapterId)
+            let chapterTitle = targetChapter?.title ?? "第 \(formattedNumber) 章"
+            let prompt = ReaderChapterCompletionPrompt(
+                chapterId: chapterId,
+                formattedNumber: formattedNumber,
+                chapterTitle: chapterTitle,
+                sectionCount: allSectionIds.count
+            )
+            deferredCompletionPromptTask?.cancel()
+            if fromModalOverlay {
+                deferredCompletionPromptTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 320_000_000)
+                    guard !Task.isCancelled, !store.isChapterCompleted(prompt.chapterId) else { return }
+                    pendingChapterCompletionPrompt = prompt
+                }
+            } else {
+                pendingChapterCompletionPrompt = prompt
+            }
+        }
+
+        return shouldPrompt
+    }
+
+    private func confirmChapterCompletion(_ prompt: ReaderChapterCompletionPrompt) {
+        pendingChapterCompletionPrompt = nil
+        StudioHaptics.success()
+        if !store.isChapterCompleted(prompt.chapterId) {
+            EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
+                store.toggleChapterCompleted(prompt.chapterId, chapterTitle: prompt.chapterTitle)
+            }
+        }
+        blockActionRouter.celebrate(
+            kind: .chapterComplete,
+            title: "第 \(prompt.formattedNumber) 章精读完成",
+            subtitle: prompt.chapterTitle
+        )
+        store.showHud(
+            icon: "checkmark.seal.fill",
+            message: "第 \(prompt.formattedNumber) 章已标记精读",
+            badge: "已完成",
+            tone: .jade
+        )
     }
 
     private func dismissSymbolInspector() {
@@ -1798,7 +1936,12 @@ struct ReaderFlatBlockRow: View, Equatable {
                 .frame(height: 1)
 
         case .opener(let opener):
-            MonographOpenerView(opener: opener, fontScale: fontScale, isWideDetail: isWideDetail)
+            MonographOpenerView(
+                opener: opener,
+                fontScale: fontScale,
+                isWideDetail: isWideDetail,
+                actionRouter: actionRouter
+            )
 
         case .conceptMedia(let media):
             MonographConceptMediaBlockView(
@@ -1813,7 +1956,8 @@ struct ReaderFlatBlockRow: View, Equatable {
                 heading: heading,
                 fontScale: fontScale,
                 palette: palette,
-                highlightState: sectionHighlightState
+                highlightState: sectionHighlightState,
+                actionRouter: actionRouter
             )
             .equatable()
 
@@ -1891,7 +2035,8 @@ struct ReaderFlatBlockRow: View, Equatable {
                 title: title,
                 subtitle: subtitle,
                 fontScale: fontScale,
-                palette: palette
+                palette: palette,
+                actionRouter: actionRouter
             )
             .equatable()
 
@@ -1940,6 +2085,8 @@ struct ReaderFlatBlockRow: View, Equatable {
 
         case .exercise(let exercise):
             MonographExerciseBlockView(
+                chapterId: chapterId,
+                exerciseIndex: Self.parseExerciseIndex(blockId: block.id, numberLabel: exercise.numberLabel),
                 exercise: exercise,
                 fontScale: fontScale,
                 isWideDetail: isWideDetail,
@@ -1961,6 +2108,14 @@ struct ReaderFlatBlockRow: View, Equatable {
                 actionRouter: actionRouter
             )
         }
+    }
+
+    private static func parseExerciseIndex(blockId: String, numberLabel: String) -> Int {
+        if let range = blockId.range(of: "-exercise-"),
+           let parsed = Int(blockId[range.upperBound...]) {
+            return max(0, parsed)
+        }
+        return max(0, (Int(numberLabel) ?? 1) - 1)
     }
 }
 

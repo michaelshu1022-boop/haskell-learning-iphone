@@ -7,6 +7,7 @@ struct MonographOpenerView: View {
     let opener: PreparedOpener
     let fontScale: ReaderFontScale
     let isWideDetail: Bool
+    let actionRouter: ReaderBlockActionRouter?
 
     @Environment(\.editorialPalette) private var palette
     @Environment(\.legibilityWeight) private var legibilityWeight
@@ -15,11 +16,13 @@ struct MonographOpenerView: View {
     init(
         opener: PreparedOpener,
         fontScale: ReaderFontScale,
-        isWideDetail: Bool
+        isWideDetail: Bool,
+        actionRouter: ReaderBlockActionRouter? = nil
     ) {
         self.opener = opener
         self.fontScale = fontScale
         self.isWideDetail = isWideDetail
+        self.actionRouter = actionRouter
     }
 
     private var isCompactLandscape: Bool {
@@ -58,7 +61,8 @@ struct MonographOpenerView: View {
                     MonographObjectivesIndexView(
                         chapterId: opener.chapterId,
                         goals: opener.learningGoals,
-                        fontScale: fontScale
+                        fontScale: fontScale,
+                        actionRouter: actionRouter
                     )
                 } else {
                     HairlineDivider(structural: true)
@@ -450,6 +454,7 @@ struct MonographObjectivesIndexView: View {
     let chapterId: Int
     let goals: [PreparedLearningGoal]
     let fontScale: ReaderFontScale
+    let actionRouter: ReaderBlockActionRouter?
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
@@ -462,11 +467,13 @@ struct MonographObjectivesIndexView: View {
     init(
         chapterId: Int = 0,
         goals: [PreparedLearningGoal],
-        fontScale: ReaderFontScale
+        fontScale: ReaderFontScale,
+        actionRouter: ReaderBlockActionRouter? = nil
     ) {
         self.chapterId = chapterId
         self.goals = goals
         self.fontScale = fontScale
+        self.actionRouter = actionRouter
     }
 
     private var isCompactWidth: Bool {
@@ -530,7 +537,22 @@ struct MonographObjectivesIndexView: View {
                                 ReaderInteractiveTapGate.markHandled()
                                 StudioHaptics.selection()
                                 EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
-                                    _ = store.toggleSectionCompleted(chapterId: chapterId, sectionId: checklistId)
+                                    if let actionRouter {
+                                        actionRouter.toggleSectionCompleted(chapterId: chapterId, sectionId: checklistId)
+                                    } else {
+                                        let outcome = store.toggleSectionCompletedAndSyncDaily(
+                                            chapterId: chapterId,
+                                            sectionId: checklistId,
+                                            allSectionIds: []
+                                        )
+                                        if outcome.isNowCompleted {
+                                            store.showHud(
+                                                icon: "checkmark.circle.fill",
+                                                message: "已完成本节 · 已同步今日进度",
+                                                tone: .jade
+                                            )
+                                        }
+                                    }
                                 }
                             } label: {
                                 HStack(alignment: .top, spacing: 10) {
@@ -691,6 +713,7 @@ private struct MonographSectionChecklistButton: View {
     let chapterId: Int
     let sectionId: String
     let accessibilityTitle: String
+    let actionRouter: ReaderBlockActionRouter?
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
@@ -705,7 +728,22 @@ private struct MonographSectionChecklistButton: View {
                 ReaderInteractiveTapGate.markHandled()
                 StudioHaptics.selection()
                 EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
-                    _ = store.toggleSectionCompleted(chapterId: chapterId, sectionId: sectionId)
+                    if let actionRouter {
+                        actionRouter.toggleSectionCompleted(chapterId: chapterId, sectionId: sectionId)
+                    } else {
+                        let outcome = store.toggleSectionCompletedAndSyncDaily(
+                            chapterId: chapterId,
+                            sectionId: sectionId,
+                            allSectionIds: []
+                        )
+                        if outcome.isNowCompleted {
+                            store.showHud(
+                                icon: "checkmark.circle.fill",
+                                message: "已完成本节 · 已同步今日进度",
+                                tone: .jade
+                            )
+                        }
+                    }
                 }
             } label: {
                 Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
@@ -837,19 +875,22 @@ struct MonographSectionHeadingLeaf: View, Equatable {
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
     let highlightState: ReaderSectionHighlightState
+    let actionRouter: ReaderBlockActionRouter?
 
     init(
         chapterId: Int = 0,
         heading: PreparedSectionHeading,
         fontScale: ReaderFontScale,
         palette: EditorialPalette,
-        highlightState: ReaderSectionHighlightState
+        highlightState: ReaderSectionHighlightState,
+        actionRouter: ReaderBlockActionRouter? = nil
     ) {
         self.chapterId = chapterId
         self.heading = heading
         self.fontScale = fontScale
         self.palette = palette
         self.highlightState = highlightState
+        self.actionRouter = actionRouter
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -858,6 +899,7 @@ struct MonographSectionHeadingLeaf: View, Equatable {
             && lhs.fontScale == rhs.fontScale
             && lhs.palette == rhs.palette
             && lhs.highlightState === rhs.highlightState
+            && lhs.actionRouter === rhs.actionRouter
     }
 
     var body: some View {
@@ -891,7 +933,8 @@ struct MonographSectionHeadingLeaf: View, Equatable {
                 MonographSectionChecklistButton(
                     chapterId: chapterId,
                     sectionId: heading.sectionId,
-                    accessibilityTitle: "第 \(heading.indexLabel) 节"
+                    accessibilityTitle: "第 \(heading.indexLabel) 节",
+                    actionRouter: actionRouter
                 )
             }
 
@@ -2151,6 +2194,7 @@ struct MonographDivisionHeaderLeaf: View, Equatable {
     let subtitle: String?
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
+    let actionRouter: ReaderBlockActionRouter?
 
     init(
         chapterId: Int = 0,
@@ -2159,7 +2203,8 @@ struct MonographDivisionHeaderLeaf: View, Equatable {
         title: String,
         subtitle: String?,
         fontScale: ReaderFontScale,
-        palette: EditorialPalette
+        palette: EditorialPalette,
+        actionRouter: ReaderBlockActionRouter? = nil
     ) {
         self.chapterId = chapterId
         self.anchorId = anchorId
@@ -2168,6 +2213,18 @@ struct MonographDivisionHeaderLeaf: View, Equatable {
         self.subtitle = subtitle
         self.fontScale = fontScale
         self.palette = palette
+        self.actionRouter = actionRouter
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.chapterId == rhs.chapterId
+            && lhs.anchorId == rhs.anchorId
+            && lhs.indexLabel == rhs.indexLabel
+            && lhs.title == rhs.title
+            && lhs.subtitle == rhs.subtitle
+            && lhs.fontScale == rhs.fontScale
+            && lhs.palette == rhs.palette
+            && lhs.actionRouter === rhs.actionRouter
     }
 
     var body: some View {
@@ -2200,7 +2257,8 @@ struct MonographDivisionHeaderLeaf: View, Equatable {
                 MonographSectionChecklistButton(
                     chapterId: chapterId,
                     sectionId: anchorId,
-                    accessibilityTitle: title
+                    accessibilityTitle: title,
+                    actionRouter: actionRouter
                 )
             }
 
@@ -3680,6 +3738,8 @@ struct MonographExerciseDisclosuresLeaf: View {
 }
 
 struct MonographExerciseBlockView: View {
+    let chapterId: Int
+    let exerciseIndex: Int
     let exercise: PreparedExercise
     let fontScale: ReaderFontScale
     let isWideDetail: Bool
@@ -3695,11 +3755,15 @@ struct MonographExerciseBlockView: View {
     @State private var showSolution: Bool = false
 
     init(
+        chapterId: Int = 0,
+        exerciseIndex: Int = 0,
         exercise: PreparedExercise,
         fontScale: ReaderFontScale,
         isWideDetail: Bool,
         actionRouter: ReaderBlockActionRouter? = nil
     ) {
+        self.chapterId = chapterId
+        self.exerciseIndex = exerciseIndex
         self.exercise = exercise
         self.fontScale = fontScale
         self.isWideDetail = isWideDetail
@@ -3796,6 +3860,11 @@ struct MonographExerciseBlockView: View {
                     reduceMotion: reduceMotion,
                     onVerified: {
                         store.markExerciseCompleted(exercise.exerciseId)
+                        if chapterId > 0 {
+                            store.markCheckpointSolved("exercise-\(chapterId)-\(exerciseIndex)")
+                        } else {
+                            store.markCheckpointSolved(exercise.exerciseId)
+                        }
                         actionRouter?.celebrate(
                             kind: .verification,
                             title: "填空验证通过",
