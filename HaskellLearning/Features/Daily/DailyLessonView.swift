@@ -113,6 +113,62 @@ public enum DailyReferenceKind: String, CaseIterable, Identifiable, Hashable, Se
     }
 }
 
+// MARK: - Honest Per-Slice Daily Pacing Metrics (5–8 Minute Budget)
+
+public extension ChapterSection {
+    /// Raw reading duration in minutes matching `scripts/verify_daily_pacing.py`
+    /// (`prose_chars / 340.0 + code_lines * 0.08`).
+    var dailyRawReadingMinutes: Double {
+        var proseChars = (lead?.count ?? 0)
+        proseChars += content.reduce(0) { $0 + $1.count }
+        if let keyPoints {
+            proseChars += keyPoints.reduce(0) { $0 + $1.count }
+        }
+        if let pitfall {
+            proseChars += pitfall.title.count + pitfall.body.count
+        }
+        if let imperativeContrast {
+            proseChars += imperativeContrast.insight.count
+        }
+        if let derivation {
+            proseChars += derivation.steps.reduce(0) { $0 + $1.note.count }
+        }
+
+        var codeLines = 0
+        if let code {
+            codeLines += Self.dailyCountCodeLines(code.code)
+            proseChars += code.description.count
+        }
+        if let extraCodes {
+            for snippet in extraCodes {
+                codeLines += Self.dailyCountCodeLines(snippet.code)
+                proseChars += snippet.description.count
+            }
+        }
+
+        return Double(proseChars) / 340.0 + Double(codeLines) * 0.08
+    }
+
+    /// Raw Step 1 duration in minutes (prose + code reading plus 0.8 min checkpoint quiz).
+    var dailyRawStep1Minutes: Double {
+        dailyRawReadingMinutes + 0.8
+    }
+
+    /// Honest rounded Step 1 reading + quick-quiz duration clamped to 2–5 minutes.
+    var dailyEstimatedReadingMinutes: Int {
+        min(max(Int(dailyRawStep1Minutes.rounded()), 2), 5)
+    }
+
+    private static func dailyCountCodeLines(_ text: String) -> Int {
+        guard !text.isEmpty else { return 0 }
+        var count = 0
+        text.enumerateLines { _, _ in
+            count += 1
+        }
+        return count
+    }
+}
+
 public struct DailyReadingTask: Equatable, Sendable {
     public let taskId: String
     public let chapter: Chapter
@@ -131,6 +187,14 @@ public struct DailyReadingTask: Equatable, Sendable {
     public let takeawayNotes: [String]
 
     public var quiz: QuizQuestion? { takeawayQuiz }
+
+    public var rawEstimatedMinutes: Double {
+        section.dailyRawStep1Minutes
+    }
+
+    public var estimatedMinutes: Int {
+        section.dailyEstimatedReadingMinutes
+    }
 
     public var exerciseCheckpointId: String? {
         guard let exerciseIndex else { return nil }
@@ -189,6 +253,16 @@ public struct DailyTomorrowSlice: Equatable, Sendable {
         self.section = section
         self.sectionIndex = sectionIndex
         self.totalSections = totalSections
+    }
+
+    /// Raw estimated total duration matching `verify_daily_pacing.py` (`read_min + 2.8`).
+    public var rawEstimatedMinutes: Double {
+        section.dailyRawReadingMinutes + 2.8
+    }
+
+    /// Honest rounded 5–8 minute total duration for tomorrow's micro-lesson slice.
+    public var estimatedTotalMinutes: Int {
+        min(max(section.dailyEstimatedReadingMinutes + 3, 5), 8)
     }
 }
 
@@ -254,6 +328,28 @@ public struct DailyPracticeTask: Equatable, Sendable {
     public var activeIconKind: DuolingoTactileIconKind {
         effectiveKind(preferred: nil).iconKind
     }
+
+    /// Raw estimated practice duration in minutes (`1.5` min for short <= 5-state reduction or Typed Hole, `2.5` min for longer).
+    public var rawEstimatedMinutes: Double {
+        switch effectiveKind(preferred: nil) {
+        case .reduction:
+            let stepCount = reductionVariant?.steps.count ?? 4
+            return stepCount <= 5 ? 1.5 : 2.5
+        case .typedHole:
+            return 1.5
+        }
+    }
+
+    /// Honest integer practice duration (`2` min for <= 5-state reduction or Typed Hole, `3` min for longer).
+    public var estimatedMinutes: Int {
+        switch effectiveKind(preferred: nil) {
+        case .reduction:
+            let stepCount = reductionVariant?.steps.count ?? 4
+            return stepCount <= 5 ? 2 : 3
+        case .typedHole:
+            return 2
+        }
+    }
 }
 
 public struct DailyReferenceTask: Equatable, Sendable {
@@ -313,6 +409,10 @@ public struct DailyReferenceTask: Equatable, Sendable {
             return fpPattern?.summary ?? "反模式 vs 地道纯函数式写法"
         }
     }
+
+    public var rawEstimatedMinutes: Double { 0.5 }
+
+    public var estimatedMinutes: Int { 1 }
 }
 
 /// Deterministic pure daily micro-lesson plan derived from `CurriculumRepository` and `AppStateStore`.
@@ -338,6 +438,22 @@ public struct DailyLessonPlan: Equatable, Sendable {
     }
 
     public var chapter: Chapter { targetChapter }
+
+    /// Raw estimated session minutes (`read_min + 0.8 quiz + practice + 0.5 ref`), matching `verify_daily_pacing.py`.
+    public var rawEstimatedMinutes: Double {
+        readingTask.rawEstimatedMinutes + practiceTask.rawEstimatedMinutes + referenceTask.rawEstimatedMinutes
+    }
+
+    /// Honest rounded 5–8 minute total daily session estimate derived from the three active steps.
+    public var estimatedTotalMinutes: Int {
+        min(
+            max(
+                readingTask.estimatedMinutes + practiceTask.estimatedMinutes + referenceTask.estimatedMinutes,
+                5
+            ),
+            8
+        )
+    }
 
     public var allTaskIds: [String] {
         [readingTask.taskId, practiceTask.taskId, referenceTask.taskId]
@@ -706,15 +822,15 @@ public struct DailyLessonPlan: Equatable, Sendable {
         return nil
     }
 
-    /// Selects the crispest 3–5 step variant from a scenario so daily practice fits a 2–3 min rhythm.
+    /// Selects the shortest valid reduction variant (>= 2 states, preferring 2–5 states)
+    /// so Daily Step 2 stays a punchy ~2-minute interactive drill.
     private static func selectShortReductionVariant(from scenario: ReductionScenario) -> ReductionVariant? {
         let nonEmpty = scenario.variants.filter { $0.steps.count >= 2 }
         guard !nonEmpty.isEmpty else { return scenario.variants.first }
 
-        // Prefer 4–6 states (i.e. 3–5 reduction transitions), closest to 5 states (4 steps).
-        let idealBand = nonEmpty.filter { (4...6).contains($0.steps.count) }
-        if let bestIdeal = idealBand.min(by: { abs($0.steps.count - 5) < abs($1.steps.count - 5) }) {
-            return bestIdeal
+        let compactBand = nonEmpty.filter { (2...5).contains($0.steps.count) }
+        if let shortestCompact = compactBand.min(by: { $0.steps.count < $1.steps.count }) {
+            return shortestCompact
         }
         return nonEmpty.min(by: { $0.steps.count < $1.steps.count })
     }
@@ -1101,7 +1217,7 @@ public struct DailyLessonHomeView: View {
             )
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("今日微课 · 约 5–8 分钟")
+                Text("今日微课 · 约 \(plan.estimatedTotalMinutes) 分钟")
                     .font(
                         EditorialFonts.scaled(
                             compactLandscape ? 10.5 : 11.5,
@@ -1109,6 +1225,7 @@ public struct DailyLessonHomeView: View {
                             scale: fontScale
                         )
                     )
+                    .monospacedDigit()
                     .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
                     .lineLimit(1)
 
@@ -1434,7 +1551,7 @@ public struct DailyLessonHomeView: View {
             VStack(spacing: 8) {
                 dailyPathRowCard(
                     stepNumber: 1,
-                    eyebrow: "精读切片 · 约 2 分钟",
+                    eyebrow: "精读切片 · 约 \(plan.readingTask.estimatedMinutes) 分钟",
                     title: plan.readingTask.section.heading,
                     subtitle: "第 \(plan.targetChapter.formattedNumber) 章第 \(plan.readingTask.sectionIndex)/\(plan.readingTask.totalSections) 节 · 含随堂要点检查",
                     iconKind: .reader,
@@ -1448,7 +1565,7 @@ public struct DailyLessonHomeView: View {
 
                 dailyPathRowCard(
                     stepNumber: 2,
-                    eyebrow: "动手微练习 · 约 3 分钟",
+                    eyebrow: "动手微练习 · 约 \(plan.practiceTask.estimatedMinutes) 分钟",
                     title: plan.practiceTask.primaryTitle,
                     subtitle: plan.practiceTask.primarySubtitle,
                     iconKind: plan.practiceTask.activeIconKind,
@@ -1462,7 +1579,7 @@ public struct DailyLessonHomeView: View {
 
                 dailyPathRowCard(
                     stepNumber: 3,
-                    eyebrow: "速查对照卡（可选）· 约 1 分钟",
+                    eyebrow: "速查对照卡（可选）· 约 \(plan.referenceTask.estimatedMinutes) 分钟",
                     title: plan.referenceTask.primaryTitle,
                     subtitle: plan.referenceTask.primarySubtitle,
                     iconKind: .reference,
@@ -2458,7 +2575,7 @@ public struct DailyLessonResultView: View {
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
                                     .accessibilityHidden(true)
-                                Text("明天继续啃啥？")
+                                Text("明天切片 · 约 \(tomorrow.estimatedTotalMinutes) 分钟")
                                     .font(
                                         EditorialFonts.scaled(
                                             13,
@@ -2466,6 +2583,7 @@ public struct DailyLessonResultView: View {
                                             scale: fontScale
                                         )
                                     )
+                                    .monospacedDigit()
                                     .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
 
                                 Spacer(minLength: 6)
@@ -2487,7 +2605,7 @@ public struct DailyLessonResultView: View {
                                 .foregroundStyle(palette.ink)
                                 .fixedSize(horizontal: false, vertical: true)
 
-                            Text("《\(tomorrow.chapter.title)》· 明天几分钟，咱们接着把函数式直觉养得更顺手！")
+                            Text("《\(tomorrow.chapter.title)》· 明天约 \(tomorrow.estimatedTotalMinutes) 分钟，咱们接着把函数式直觉养得更顺手！")
                                 .font(EditorialFonts.scaledFootnote(fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -2726,6 +2844,7 @@ private struct DailyReadingStepView: View {
     @State private var showPitfallCodeContrast: Bool = false
     @State private var showDerivation: Bool = false
     @State private var showImperativeContrast: Bool = false
+    @State private var showBonusExercise: Bool = false
     @State private var showExerciseHint: Bool = false
     @State private var showExerciseSolution: Bool = false
     @State private var selectedOptionIndex: Int? = nil
@@ -2782,9 +2901,11 @@ private struct DailyReadingStepView: View {
                                             .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
                                     )
 
-                                Text("第 \(task.chapter.formattedNumber) 章 · \(task.sectionIndex)/\(task.totalSections) 节")
+                                Text("第 \(task.chapter.formattedNumber) 章 · \(task.sectionIndex)/\(task.totalSections) 节 · 约 \(task.estimatedMinutes) 分钟")
                                     .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
                                     .foregroundStyle(palette.mutedInk)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                             }
 
                             Text(task.section.heading)
@@ -3467,185 +3588,249 @@ private struct DailyReadingStepView: View {
         isMasteryGate: Bool
     ) -> some View {
         let verified = isExercisePassed
-        let checkpointId = "exercise-\(task.chapter.id)-\(index)"
+        let checkpointId = task.exerciseCheckpointId ?? "exercise-\(task.chapter.id)-\(index)"
         let trimmedHint = exercise.hint.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedSolution = exercise.solution.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isExpanded = isMasteryGate || showBonusExercise
 
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 8) {
-                if verified {
-                    StudioVerificationLottieBadge(size: 22, isPlaying: !reduceMotion)
-                } else {
-                    Image(systemName: "pencil.and.outline")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.accent)
-                }
-
-                Text("精练习题微挑战")
-                    .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
-                    .foregroundStyle(verified ? palette.verified : palette.accent)
-
-                Text("第 \(index + 1)/\(max(task.chapter.exercises.count, 1)) 题")
-                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale).monospacedDigit())
-                    .foregroundStyle(palette.mutedInk)
-
-                Spacer(minLength: 4)
-
-                if verified {
-                    Text("已验证")
-                        .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
-                        .foregroundStyle(palette.verified)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(palette.verifiedTint)
-                        )
-                } else if isMasteryGate {
-                    Text("必过检验")
-                        .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
-                        .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
-                        )
-                }
-            }
-
-            EditorialInlineText(
-                exercise.prompt,
-                font: EditorialFonts.scaled(
-                    14.5,
-                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold),
-                    scale: fontScale
-                ),
-                color: palette.ink,
-                codePointSize: 13,
-                lineSpacing: 3.5
-            )
-
-            // Collapsible hint & solution disclosures (Craft calm paper style)
-            VStack(alignment: .leading, spacing: 6) {
-                if !trimmedHint.isEmpty {
-                    Button {
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
-                            showExerciseHint.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "lightbulb")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(palette.accent)
-                            Text(showExerciseHint ? "收起提示" : "查看提示")
-                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                                .foregroundStyle(palette.accent)
-                            EditorialDisclosureChevron(isExpanded: showExerciseHint, tint: palette.accent)
-                            Spacer(minLength: 0)
-                        }
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
+            if isMasteryGate {
+                HStack(alignment: .center, spacing: 8) {
+                    if verified {
+                        StudioVerificationLottieBadge(size: 22, isPlaying: !reduceMotion)
+                    } else {
+                        Image(systemName: "pencil.and.outline")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.accent)
                     }
-                    .buttonStyle(.plain)
 
-                    if showExerciseHint {
-                        EditorialInlineText(
-                            trimmedHint,
-                            font: EditorialFonts.scaled(13, scale: fontScale),
-                            color: palette.secondaryInk,
-                            codePointSize: 12.5,
-                            lineSpacing: 3
-                        )
-                        .padding(11)
+                    Text("精练习题微挑战")
+                        .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
+                        .foregroundStyle(verified ? palette.verified : palette.accent)
+
+                    Text("第 \(index + 1)/\(max(task.chapter.exercises.count, 1)) 题")
+                        .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale).monospacedDigit())
+                        .foregroundStyle(palette.mutedInk)
+
+                    Spacer(minLength: 4)
+
+                    if verified {
+                        Text("已验证")
+                            .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
+                            .foregroundStyle(palette.verified)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(palette.verifiedTint)
+                            )
+                    } else {
+                        Text("必过检验")
+                            .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
+                            .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
+                            )
+                    }
+                }
+            } else {
+                Button {
+                    StudioHaptics.selection()
+                    EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                        showBonusExercise.toggle()
+                    }
+                } label: {
+                    HStack(alignment: .center, spacing: 8) {
+                        if verified {
+                            StudioVerificationLottieBadge(size: 22, isPlaying: !reduceMotion)
+                        } else {
+                            Image(systemName: "pencil.and.outline")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                                .accessibilityHidden(true)
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("加餐小练（可选 · +1 分钟）")
+                                .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
+                                .foregroundStyle(verified ? palette.verified : palette.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.9)
+
+                            Text("第 \(index + 1)/\(max(task.chapter.exercises.count, 1)) 题 · 不影响今日 5–8 分钟通关")
+                                .font(EditorialFonts.scaled(11.5, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(palette.mutedInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                                .fill(palette.canvas)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+
+                        if verified {
+                            Text("已验证")
+                                .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
+                                .foregroundStyle(palette.verified)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.5)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(palette.verifiedTint)
                                 )
+                        }
+
+                        EditorialDisclosureChevron(
+                            isExpanded: showBonusExercise,
+                            tint: verified ? palette.verified : palette.accent
                         )
                     }
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .contentShape(Rectangle())
                 }
-
-                if !trimmedSolution.isEmpty {
-                    Button {
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
-                            showExerciseSolution.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "doc.text.magnifyingglass")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(palette.secondaryInk)
-                            Text(showExerciseSolution ? "收起参考解答" : "核对参考解答")
-                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                                .foregroundStyle(palette.secondaryInk)
-                            EditorialDisclosureChevron(isExpanded: showExerciseSolution, tint: palette.secondaryInk)
-                            Spacer(minLength: 0)
-                        }
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if showExerciseSolution {
-                        CodePlateView(
-                            title: "参考解答",
-                            code: trimmedSolution,
-                            showLineNumbers: false,
-                            railColor: palette.jade
-                        )
-                    }
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showBonusExercise ? "收起加餐小练" : "展开加餐小练（可选 · +1 分钟）")
+                .accessibilityIdentifier("dailyReadingBonusExerciseToggle")
             }
 
-            Button {
-                exerciseVerified = true
-                store.markCheckpointSolved(checkpointId)
-                store.markExerciseCompleted(exercise.id)
-                StudioHaptics.success()
-                let feedback = CompanionVoice.exerciseSuccess(
-                    key: exercise.id,
-                    context: "第 \(task.chapter.formattedNumber) 章微挑战已攻克"
-                )
-                onCelebration(
-                    .verification,
-                    feedback.title,
-                    feedback.subtitle
-                )
-                store.showHud(
-                    icon: "checkmark.circle.fill",
-                    message: feedback.toast,
-                    badge: feedback.badge,
-                    tone: .jade
-                )
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: verified ? "checkmark.circle.fill" : "checkmark.shield")
-                        .font(.caption.weight(.bold))
-                        .accessibilityHidden(true)
-                    Text(verified ? "已拿下这道微挑战" : "我搞定啦！点我打卡")
-                        .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
+            if isExpanded {
+                if !isMasteryGate {
+                    HairlineDivider()
                 }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(
-                DuolingoTactileButtonStyle(
-                    kind: verified ? .reduction : .reader,
-                    foregroundColor: .white,
-                    cornerRadius: 12,
-                    lipHeight: 3,
-                    compact: true
+
+                EditorialInlineText(
+                    exercise.prompt,
+                    font: EditorialFonts.scaled(
+                        14.5,
+                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold),
+                        scale: fontScale
+                    ),
+                    color: palette.ink,
+                    codePointSize: 13,
+                    lineSpacing: 3.5
                 )
-            )
-            .accessibilityIdentifier("dailyReadingVerifyExerciseButton")
+
+                // Collapsible hint & solution disclosures (Craft calm paper style)
+                VStack(alignment: .leading, spacing: 6) {
+                    if !trimmedHint.isEmpty {
+                        Button {
+                            StudioHaptics.selection()
+                            EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                                showExerciseHint.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "lightbulb")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(palette.accent)
+                                Text(showExerciseHint ? "收起提示" : "查看提示")
+                                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                                    .foregroundStyle(palette.accent)
+                                EditorialDisclosureChevron(isExpanded: showExerciseHint, tint: palette.accent)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(minHeight: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if showExerciseHint {
+                            EditorialInlineText(
+                                trimmedHint,
+                                font: EditorialFonts.scaled(13, scale: fontScale),
+                                color: palette.secondaryInk,
+                                codePointSize: 12.5,
+                                lineSpacing: 3
+                            )
+                            .padding(11)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                    .fill(palette.canvas)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                            .strokeBorder(palette.hairline, lineWidth: 0.75)
+                                    )
+                            )
+                        }
+                    }
+
+                    if !trimmedSolution.isEmpty {
+                        Button {
+                            StudioHaptics.selection()
+                            EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                                showExerciseSolution.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc.text.magnifyingglass")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(palette.secondaryInk)
+                                Text(showExerciseSolution ? "收起参考解答" : "核对参考解答")
+                                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
+                                EditorialDisclosureChevron(isExpanded: showExerciseSolution, tint: palette.secondaryInk)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(minHeight: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if showExerciseSolution {
+                            CodePlateView(
+                                title: "参考解答",
+                                code: trimmedSolution,
+                                showLineNumbers: false,
+                                railColor: palette.jade
+                            )
+                        }
+                    }
+                }
+
+                Button {
+                    exerciseVerified = true
+                    store.markCheckpointSolved(checkpointId)
+                    store.markExerciseCompleted(exercise.id)
+                    StudioHaptics.success()
+                    let feedback = CompanionVoice.exerciseSuccess(
+                        key: exercise.id,
+                        context: "第 \(task.chapter.formattedNumber) 章微挑战已攻克"
+                    )
+                    onCelebration(
+                        .verification,
+                        feedback.title,
+                        feedback.subtitle
+                    )
+                    store.showHud(
+                        icon: "checkmark.circle.fill",
+                        message: feedback.toast,
+                        badge: feedback.badge,
+                        tone: .jade
+                    )
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: verified ? "checkmark.circle.fill" : "checkmark.shield")
+                            .font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+                        Text(verified ? "已拿下这道微挑战" : "我搞定啦！点我打卡")
+                            .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: verified ? .reduction : .reader,
+                        foregroundColor: .white,
+                        cornerRadius: 12,
+                        lipHeight: 3,
+                        compact: true
+                    )
+                )
+                .accessibilityIdentifier("dailyReadingVerifyExerciseButton")
+            }
         }
-        .padding(15)
+        .padding(isMasteryGate || showBonusExercise ? 15 : 13)
         .craftTactileCard(
             palette: palette,
             cornerRadius: StudioRadius.md,
@@ -3809,8 +3994,8 @@ private struct DailyPracticeStepView: View {
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("\(variant.label) · 共 \(max(steps.count - 1, 1)) 步归约")
-                    .font(EditorialFonts.scaledFootnote(fontScale))
+                Text("\(variant.label) · 共 \(max(steps.count - 1, 1)) 步归约 · 约 \(task.estimatedMinutes) 分钟")
+                    .font(EditorialFonts.scaledFootnote(fontScale).monospacedDigit())
                     .foregroundStyle(palette.secondaryInk)
             }
 
@@ -3967,8 +4152,8 @@ private struct DailyPracticeStepView: View {
                     showCodeBackground: false
                 )
 
-                Text(hole.conceptTag)
-                    .font(EditorialFonts.scaledFootnote(fontScale))
+                Text("\(hole.conceptTag) · 约 \(task.estimatedMinutes) 分钟")
+                    .font(EditorialFonts.scaledFootnote(fontScale).monospacedDigit())
                     .foregroundStyle(palette.secondaryInk)
             }
 
