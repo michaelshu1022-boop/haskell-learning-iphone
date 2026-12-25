@@ -1055,7 +1055,7 @@ struct ReductionPredictionDeck: View, Equatable {
                 let detailedHint: String = {
                     if let cue = activeMisconceptionHint?.trimmingCharacters(in: .whitespacesAndNewlines),
                        !cue.isEmpty {
-                        return cue
+                        return "\(cue)\n\n\(wrongNudge.hint)"
                     }
                     return wrongNudge.hint
                 }()
@@ -1064,7 +1064,7 @@ struct ReductionPredictionDeck: View, Equatable {
                     CompactInlineFeedbackCallout(
                         tone: .error,
                         shortMessage: wrongNudge.headline,
-                        whyTitle: "为啥不对？",
+                        whyTitle: "为什么？",
                         detailedExplanation: detailedHint,
                         initiallyExpanded: false
                     )
@@ -1122,17 +1122,19 @@ struct ReductionPredictionDeck: View, Equatable {
 
                     Spacer(minLength: 8)
 
-                    Button {
-                        onAdvanceNext()
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("冲下一步")
-                            Image(systemName: "arrow.right")
-                                .accessibilityHidden(true)
+                    if !isCompactWidth {
+                        Button {
+                            onAdvanceNext()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text("冲下一步")
+                                Image(systemName: "arrow.right")
+                                    .accessibilityHidden(true)
+                            }
                         }
+                        .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
+                        .fixedSize()
                     }
-                    .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
-                    .fixedSize()
                 }
                 .padding(.leading, 17)
                 .padding(.trailing, 14)
@@ -1317,54 +1319,105 @@ struct ReductionProgressScrubber: View, Equatable {
         let count = max(steps.count, 1)
 
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 5) {
-                ForEach(steps) { step in
-                    let isCurrent = step.index == currentIndex
-                    let isCompleted = step.index < currentIndex
-                    let barColor: Color = {
-                        if isCurrent {
-                            return step.isFinalStep ? palette.jade : palette.accent
-                        }
-                        if isCompleted {
-                            return palette.accent.opacity(0.46)
-                        }
-                        return palette.linen
-                    }()
+            Group {
+                if let compactHeight = compactTrackHeight {
+                    // Compact iPhone: Duolingo specular surging progress bar with full tap & drag scrub support
+                    let stepProgress = Double(min(currentIndex + 1, count)) / Double(count)
+                    let surgeFillColor: Color = isAtLastStep
+                        ? palette.jade
+                        : DuolingoTactileIconKind.reduction.faceColor
 
-                    ZStack {
-                        Capsule()
-                            .fill(barColor)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 6)
-                            .scaleEffect(x: 1.0, y: isCurrent ? 1.18 : 0.72, anchor: .center)
+                    ZStack(alignment: .center) {
+                        DuolingoSpecularProgressBar(
+                            progress: stepProgress,
+                            fillColor: surgeFillColor,
+                            trackColor: palette.linen,
+                            height: 8
+                        )
 
-                        Capsule()
-                            .strokeBorder(barColor.opacity(0.35), lineWidth: 1.5)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 11)
-                            .scaleEffect(
-                                x: (reduceMotion || isCurrent) ? 1.0 : 0.94,
-                                y: (reduceMotion || isCurrent) ? 1.0 : 0.72,
-                                anchor: .center
-                            )
-                            .opacity(isCurrent ? 1.0 : 0.0)
+                        if count > 1 && count <= 10 {
+                            HStack(spacing: 0) {
+                                ForEach(0..<count, id: \.self) { idx in
+                                    if idx > 0 {
+                                        Spacer(minLength: 0)
+                                        Circle()
+                                            .fill(
+                                                idx <= currentIndex
+                                                    ? Color.white.opacity(0.45)
+                                                    : palette.canvas.opacity(palette.isDark ? 0.35 : 0.70)
+                                            )
+                                            .frame(width: 3, height: 3)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 6)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
-                    }
-                    .frame(height: compactTrackHeight ?? EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            onJump(step.index)
                         }
-                        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
-                        .accessibilityLabel(
-                            hideRuleSpoiler && step.index >= currentIndex
-                                ? "跳转至第 \(step.index + 1) 步"
-                                : "跳转至第 \(step.index + 1) 步：\(step.rule)"
-                        )
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: compactHeight)
+                    .contentShape(Rectangle())
+                    .onTapGesture { location in
+                        let ratio = min(max(location.x / max(trackWidth, 1), 0), 0.9999)
+                        let target = min(max(Int(ratio * CGFloat(count)), 0), count - 1)
+                        onJump(target)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("归约进度，第 \(currentIndex + 1) 步，共 \(count) 步")
+                    .accessibilityValue("\(Int((stepProgress * 100).rounded()))%")
+                } else {
+                    HStack(spacing: 5) {
+                        ForEach(steps) { step in
+                            let isCurrent = step.index == currentIndex
+                            let isCompleted = step.index < currentIndex
+                            let barColor: Color = {
+                                if isCurrent {
+                                    return step.isFinalStep ? palette.jade : palette.accent
+                                }
+                                if isCompleted {
+                                    return palette.accent.opacity(0.46)
+                                }
+                                return palette.linen
+                            }()
+
+                            ZStack {
+                                Capsule()
+                                    .fill(barColor)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 6)
+                                    .scaleEffect(x: 1.0, y: isCurrent ? 1.18 : 0.72, anchor: .center)
+
+                                Capsule()
+                                    .strokeBorder(barColor.opacity(0.35), lineWidth: 1.5)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 11)
+                                    .scaleEffect(
+                                        x: (reduceMotion || isCurrent) ? 1.0 : 0.94,
+                                        y: (reduceMotion || isCurrent) ? 1.0 : 0.72,
+                                        anchor: .center
+                                    )
+                                    .opacity(isCurrent ? 1.0 : 0.0)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(height: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                onJump(step.index)
+                            }
+                            .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
+                            .accessibilityLabel(
+                                hideRuleSpoiler && step.index >= currentIndex
+                                    ? "跳转至第 \(step.index + 1) 步"
+                                    : "跳转至第 \(step.index + 1) 步：\(step.rule)"
+                            )
+                        }
+                    }
+                    .animation(EditorialMotion.resolve(ReductionChoreography.stepMorph, reduceMotion: reduceMotion), value: currentIndex)
                 }
             }
-            .animation(EditorialMotion.resolve(ReductionChoreography.stepMorph, reduceMotion: reduceMotion), value: currentIndex)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 max(proxy.size.width, 1)
             } action: { width in

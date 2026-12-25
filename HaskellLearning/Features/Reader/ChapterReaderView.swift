@@ -276,13 +276,6 @@ private final class ReaderDisplayContentBox {
     var lastDisplayed: PreparedChapterContent? = nil
 }
 
-private struct ReaderChapterCompletionPrompt: Equatable {
-    let chapterId: Int
-    let formattedNumber: String
-    let chapterTitle: String
-    let sectionCount: Int
-}
-
 
 // MARK: - Chapter Reader View (120fps Swiss-Japanese Mathematical Monograph)
 
@@ -336,10 +329,6 @@ public struct ChapterReaderView: View {
     @State private var celebrationKind: StudioCelebrationKind = .verification
     @State private var celebrationTitle: String = ""
     @State private var celebrationSubtitle: String? = nil
-
-    // Auto chapter-completion prompt when every section in a chapter is checked off
-    @State private var pendingChapterCompletionPrompt: ReaderChapterCompletionPrompt? = nil
-    @State private var deferredCompletionPromptTask: Task<Void, Never>? = nil
 
     public init(
         chapterIdOverride: Int? = nil,
@@ -452,27 +441,6 @@ public struct ChapterReaderView: View {
             title: celebrationTitle,
             subtitle: celebrationSubtitle
         )
-        .alert(
-            pendingChapterCompletionPrompt.map { "第 \($0.formattedNumber) 章全部小节都勾完啦！" } ?? "",
-            isPresented: Binding(
-                get: { pendingChapterCompletionPrompt != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        pendingChapterCompletionPrompt = nil
-                    }
-                }
-            ),
-            presenting: pendingChapterCompletionPrompt
-        ) { prompt in
-            Button("盖章：本章已精读") {
-                confirmChapterCompletion(prompt)
-            }
-            Button("先不盖章", role: .cancel) {
-                pendingChapterCompletionPrompt = nil
-            }
-        } message: { prompt in
-            Text("你已经一路啃完本章全部 \(prompt.sectionCount) 个小节，要不要给本章盖个「已精读」通关章？")
-        }
         .onGeometryChange(for: CGFloat.self) { proxy in
             (proxy.size.width / 20.0).rounded() * 20.0
         } action: { width in
@@ -717,10 +685,12 @@ public struct ChapterReaderView: View {
         ReaderTypeMetadataPrewarmer.prewarmOnce()
         MonographCodeSurfacePool.shared.scheduleGentlePrewarm()
         MonographProseSurfacePool.shared.scheduleGentlePrewarm()
-        // Pre-decode our custom Lottie loader asset off-main-thread so rare slow cold switches render cleanly
-        if LottieCache.shared.cachedAnimation(named: "chapter_loading_lambda") == nil {
-            Task.detached(priority: .utility) {
-                _ = LottieCache.shared.animation(named: "chapter_loading_lambda")
+        // Pre-decode our custom Lottie loader & celebration seals off-main-thread so transitions render cleanly on Frame 0
+        for assetName in ["chapter_loading_lambda", "chapter_complete_seal", "verification_check_flourish"] {
+            if LottieCache.shared.cachedAnimation(named: assetName) == nil {
+                Task.detached(priority: .utility) {
+                    _ = LottieCache.shared.animation(named: assetName)
+                }
             }
         }
     }
@@ -730,8 +700,6 @@ public struct ChapterReaderView: View {
         prewarmTask = nil
         coldLoaderDelayTask?.cancel()
         coldLoaderDelayTask = nil
-        deferredCompletionPromptTask?.cancel()
-        deferredCompletionPromptTask = nil
         showDelayedColdLoader = false
         transitionController.cancelImmediate()
         scrollBridgeController.isSuppressingScrollCallbacks = false
@@ -749,9 +717,6 @@ public struct ChapterReaderView: View {
 
     private func handleEffectiveChapterChanged() {
         prewarmTask?.cancel()
-        deferredCompletionPromptTask?.cancel()
-        deferredCompletionPromptTask = nil
-        pendingChapterCompletionPrompt = nil
         syncActionRouter()
         if inspectedSymbol != nil {
             inspectedSymbol = nil
@@ -1164,6 +1129,7 @@ public struct ChapterReaderView: View {
         sectionId: String,
         fromModalOverlay: Bool
     ) -> Bool {
+        _ = fromModalOverlay
         guard chapterId >= 1, !sectionId.isEmpty else { return false }
         let targetChapter = repository.chapter(id: chapterId)
         let allSectionIds = targetChapter?.sections.map(\.id) ?? []
@@ -1172,6 +1138,38 @@ public struct ChapterReaderView: View {
             sectionId: sectionId,
             allSectionIds: allSectionIds
         )
+
+        let totalSections = targetChapter?.sections.count ?? allSectionIds.count
+        let completedSectionCount = targetChapter.map { store.completedSectionCount(for: $0) }
+            ?? store.completedSectionCount(for: chapterId, sectionIds: allSectionIds)
+        let shouldAutoCompleteChapter = outcome.isNowCompleted
+            && totalSections > 0
+            && completedSectionCount == totalSections
+            && !store.isChapterCompleted(chapterId)
+
+        if shouldAutoCompleteChapter {
+            let formattedNumber = targetChapter?.formattedNumber ?? String(format: "%02d", chapterId)
+            let chapterTitle = targetChapter?.title ?? "第 \(formattedNumber) 章"
+            EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
+                store.toggleChapterCompleted(chapterId, chapterTitle: chapterTitle)
+            }
+            store.recordStudyActivity()
+            StudioHaptics.success()
+
+            let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: formattedNumber)
+            blockActionRouter.celebrate(
+                kind: .chapterComplete,
+                title: "第 \(formattedNumber) 章通关！",
+                subtitle: chapterTitle
+            )
+            store.showHud(
+                icon: "checkmark.seal.fill",
+                message: completeToast,
+                badge: "通关",
+                tone: .jade
+            )
+            return true
+        }
 
         if outcome.isNowCompleted {
             store.showHud(
@@ -1182,56 +1180,7 @@ public struct ChapterReaderView: View {
             )
         }
 
-        let isRealChapterSection = allSectionIds.contains(sectionId)
-        let shouldPrompt = isRealChapterSection
-            && outcome.isNowCompleted
-            && outcome.allSectionsCompleted
-            && !outcome.chapterAlreadyCompleted
-
-        if shouldPrompt {
-            let formattedNumber = targetChapter?.formattedNumber ?? String(format: "%02d", chapterId)
-            let chapterTitle = targetChapter?.title ?? "第 \(formattedNumber) 章"
-            let prompt = ReaderChapterCompletionPrompt(
-                chapterId: chapterId,
-                formattedNumber: formattedNumber,
-                chapterTitle: chapterTitle,
-                sectionCount: allSectionIds.count
-            )
-            deferredCompletionPromptTask?.cancel()
-            if fromModalOverlay {
-                deferredCompletionPromptTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 320_000_000)
-                    guard !Task.isCancelled, !store.isChapterCompleted(prompt.chapterId) else { return }
-                    pendingChapterCompletionPrompt = prompt
-                }
-            } else {
-                pendingChapterCompletionPrompt = prompt
-            }
-        }
-
-        return shouldPrompt
-    }
-
-    private func confirmChapterCompletion(_ prompt: ReaderChapterCompletionPrompt) {
-        pendingChapterCompletionPrompt = nil
-        StudioHaptics.success()
-        if !store.isChapterCompleted(prompt.chapterId) {
-            EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
-                store.toggleChapterCompleted(prompt.chapterId, chapterTitle: prompt.chapterTitle)
-            }
-        }
-        let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: prompt.formattedNumber)
-        blockActionRouter.celebrate(
-            kind: .chapterComplete,
-            title: "第 \(prompt.formattedNumber) 章通关！",
-            subtitle: prompt.chapterTitle
-        )
-        store.showHud(
-            icon: "checkmark.seal.fill",
-            message: completeToast,
-            badge: "通关",
-            tone: .jade
-        )
+        return false
     }
 
     private func dismissSymbolInspector() {

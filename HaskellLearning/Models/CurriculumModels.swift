@@ -176,6 +176,11 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
     public let hint: String
     public let explanation: String
     public let codeCheck: String?
+    public let sectionId: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, question, options, correctIndex, hint, explanation, codeCheck, sectionId
+    }
 
     public init(
         id: String,
@@ -184,7 +189,8 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         correctIndex: Int,
         hint: String,
         explanation: String,
-        codeCheck: String? = nil
+        codeCheck: String? = nil,
+        sectionId: String? = nil
     ) {
         self.id = id
         self.question = question
@@ -193,6 +199,21 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         self.hint = hint
         self.explanation = explanation
         self.codeCheck = codeCheck
+        self.sectionId = sectionId
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.question = try c.decode(String.self, forKey: .question)
+        self.options = try c.decode([String].self, forKey: .options)
+        self.correctIndex = try c.decode(Int.self, forKey: .correctIndex)
+        self.hint = try c.decodeIfPresent(String.self, forKey: .hint) ?? ""
+        self.explanation = try c.decodeIfPresent(String.self, forKey: .explanation) ?? ""
+        self.codeCheck = try c.decodeIfPresent(String.self, forKey: .codeCheck)
+        let rawSectionId = try c.decodeIfPresent(String.self, forKey: .sectionId)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        self.sectionId = (rawSectionId?.isEmpty == false) ? rawSectionId : nil
     }
 }
 

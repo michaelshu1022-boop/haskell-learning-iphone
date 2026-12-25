@@ -81,6 +81,7 @@ public struct DailyReviewView: View {
     @State private var isCurrentCheckpointSolved: Bool = false
     @State private var solvedCheckpointIdsInSession: Set<String> = []
     @State private var checkpointWrongShakeCount: CGFloat = 0
+    @State private var showCheckpointDockExplanation: Bool = false
     @State private var isCheckpointSessionFinished: Bool = false
 
     // Celebration overlay state
@@ -397,35 +398,24 @@ public struct DailyReviewView: View {
         let ratio = min(max(Double(flashcardIndex) / Double(total), 0.0), 1.0)
 
         return VStack(alignment: .leading, spacing: 6) {
-            ZStack(alignment: .leading) {
-                Capsule(style: .continuous)
-                    .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
-
-                Capsule(style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                DuolingoTactileIconKind.daily.faceColor,
-                                DuolingoTactileIconKind.reduction.faceColor
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .scaleEffect(x: flashcardIndex > 0 ? max(ratio, 0.04) : 0.0, y: 1.0, anchor: .leading)
-                    .opacity(flashcardIndex > 0 ? 1.0 : 0.0)
-                    .animation(
-                        EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                        value: flashcardIndex
-                    )
-            }
-            .frame(height: 6)
-            .accessibilityHidden(true)
+            reviewTactileProgressBar(
+                ratio: ratio,
+                fill: LinearGradient(
+                    colors: [
+                        DuolingoTactileIconKind.daily.faceColor,
+                        DuolingoTactileIconKind.reduction.faceColor
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                ),
+                animationValue: flashcardIndex
+            )
 
             HStack(spacing: 8) {
                 Text("本轮已掌握 \(rememberedCardIds.count) 张")
                     .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
                     .foregroundStyle(palette.secondaryInk)
+                    .contentTransition(.numericText())
 
                 Spacer(minLength: 4)
 
@@ -433,9 +423,46 @@ public struct DailyReviewView: View {
                     Text("待再巩固 \(needsReinforceCardIds.count)")
                         .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
                         .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
+                        .contentTransition(.numericText())
                 }
             }
         }
+    }
+
+    private func reviewTactileProgressBar<S: ShapeStyle>(
+        ratio: Double,
+        fill: S,
+        animationValue: Int
+    ) -> some View {
+        let clamped = min(max(ratio, 0.0), 1.0)
+        let visualScale = clamped > 0 ? max(clamped, 0.05) : 0.001
+
+        return ZStack(alignment: .leading) {
+            Capsule(style: .continuous)
+                .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
+
+            Capsule(style: .continuous)
+                .fill(fill)
+                .overlay(alignment: .top) {
+                    Capsule(style: .continuous)
+                        .fill(Color.white.opacity(palette.isDark ? 0.28 : 0.40))
+                        .frame(height: 3)
+                        .padding(.horizontal, 6)
+                        .padding(.top, 2)
+                }
+                .scaleEffect(x: visualScale, y: 1.0, anchor: .leading)
+                .opacity(clamped > 0 ? 1.0 : 0.0)
+                .animation(
+                    EditorialMotion.resolve(
+                        .spring(response: 0.42, dampingFraction: 0.78),
+                        reduceMotion: reduceMotion
+                    ),
+                    value: animationValue
+                )
+        }
+        .clipShape(Capsule(style: .continuous))
+        .frame(height: 10)
+        .accessibilityHidden(true)
     }
 
     private func flashcardFolioCard(entry: ReviewFlashcardEntry) -> some View {
@@ -907,29 +934,21 @@ public struct DailyReviewView: View {
 
     private var checkpointProgressTrack: some View {
         let total = max(checkpointQueue.count, 1)
-        let ratio = min(max(Double(checkpointIndex) / Double(total), 0.0), 1.0)
+        let completedSteps = checkpointIndex + (isCurrentCheckpointSolved ? 1 : 0)
+        let ratio = min(max(Double(completedSteps) / Double(total), 0.0), 1.0)
 
         return VStack(alignment: .leading, spacing: 6) {
-            ZStack(alignment: .leading) {
-                Capsule(style: .continuous)
-                    .fill(palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(1.25))
-
-                Capsule(style: .continuous)
-                    .fill(DuolingoTactileIconKind.reduction.faceColor)
-                    .scaleEffect(x: checkpointIndex > 0 ? max(ratio, 0.04) : 0.0, y: 1.0, anchor: .leading)
-                    .opacity(checkpointIndex > 0 ? 1.0 : 0.0)
-                    .animation(
-                        EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                        value: checkpointIndex
-                    )
-            }
-            .frame(height: 6)
-            .accessibilityHidden(true)
+            reviewTactileProgressBar(
+                ratio: ratio,
+                fill: DuolingoTactileIconKind.reduction.faceColor,
+                animationValue: completedSteps
+            )
 
             HStack(spacing: 8) {
                 Text("本轮已攻克 \(solvedCheckpointIdsInSession.count) 题")
                     .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
                     .foregroundStyle(palette.secondaryInk)
+                    .contentTransition(.numericText())
 
                 Spacer(minLength: 4)
 
@@ -938,6 +957,7 @@ public struct DailyReviewView: View {
                     Text("错题队列剩余 \(remainingMistakes) 题")
                         .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale).monospacedDigit())
                         .foregroundStyle(palette.vermilion)
+                        .contentTransition(.numericText())
                 }
             }
         }
@@ -1034,38 +1054,6 @@ public struct DailyReviewView: View {
                 }
             }
             .modifier(EditorialShakeEffect(animatableData: checkpointWrongShakeCount))
-
-            // Conversational inline feedback
-            if let chosen = selectedOptionIndex {
-                if chosen == quiz.correctIndex {
-                    let feedback = CompanionVoice.quizSuccess(
-                        key: quiz.id,
-                        context: "这个概念检查点已经稳稳拿下了！"
-                    )
-                    CompactInlineFeedbackCallout(
-                        tone: .verified,
-                        shortMessage: "\(feedback.title)！\(feedback.subtitle)",
-                        whyTitle: "为什么？",
-                        detailedExplanation: quiz.explanation,
-                        initiallyExpanded: false
-                    )
-                    .id("verified-\(quiz.id)")
-                } else {
-                    let nudge = CompanionVoice.quizMiss(key: "\(quiz.id)-\(chosen)")
-                    let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let shortMsg = hintLine.isEmpty
-                        ? "\(nudge.headline) \(nudge.hint)"
-                        : "\(nudge.headline) 提示：\(hintLine)"
-                    CompactInlineFeedbackCallout(
-                        tone: .error,
-                        shortMessage: shortMsg,
-                        whyTitle: "看看为什么",
-                        detailedExplanation: quiz.explanation,
-                        initiallyExpanded: false
-                    )
-                    .id("error-\(quiz.id)-\(chosen)")
-                }
-            }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1178,13 +1166,146 @@ public struct DailyReviewView: View {
     }
 
     private func checkpointBottomFooter(entry: DailyReviewCheckpointEntry) -> some View {
+        let quiz = entry.quiz
         let isLast = checkpointIndex + 1 >= checkpointQueue.count
-        let ctaTitle = isLast ? "收工！完成检查点巩固" : "解锁！冲下一题"
+        let ctaTitle = isLast ? "收工！完成检查点巩固" : "下一题"
+        let hasWrongSelection = selectedOptionIndex != nil && !isCurrentCheckpointSolved
+        let dockTint: Color = {
+            if isCurrentCheckpointSolved { return palette.verifiedTint }
+            if hasWrongSelection { return palette.vermilionTint }
+            return Color.clear
+        }()
+        let topBorderColor: Color = {
+            if isCurrentCheckpointSolved { return palette.verified.opacity(0.38) }
+            if hasWrongSelection { return palette.vermilion.opacity(0.42) }
+            return palette.hairline
+        }()
+        let trimmedExplanation = quiz.explanation.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return VStack(spacing: 0) {
-            HairlineDivider(structural: true)
+            Rectangle()
+                .fill(topBorderColor)
+                .frame(height: (isCurrentCheckpointSolved || hasWrongSelection) ? 1.5 : 0.75)
 
-            HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                if isCurrentCheckpointSolved {
+                    let feedback = CompanionVoice.quizSuccess(
+                        key: quiz.id,
+                        context: "这个概念检查点已经稳稳拿下了！"
+                    )
+                    let needsExpandToggle = trimmedExplanation.count > 36
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .center, spacing: 9) {
+                            StudioVerificationLottieBadge(size: 28, isPlaying: !reduceMotion)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(feedback.title)
+                                    .font(EditorialFonts.scaled(14.5, weight: .bold, scale: fontScale))
+                                    .foregroundStyle(palette.verified)
+                                    .lineLimit(1)
+
+                                if !trimmedExplanation.isEmpty {
+                                    EditorialInlineText(
+                                        trimmedExplanation,
+                                        font: EditorialFonts.scaled(12.5, scale: fontScale),
+                                        color: palette.ink,
+                                        codePointSize: 12,
+                                        lineSpacing: 2.5,
+                                        lineLimit: showCheckpointDockExplanation ? nil : 1
+                                    )
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        if needsExpandToggle {
+                            Button {
+                                StudioHaptics.selection()
+                                EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                                    showCheckpointDockExplanation.toggle()
+                                }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text(showCheckpointDockExplanation ? "收起完整解析" : "展开完整解析")
+                                        .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                                        .foregroundStyle(palette.verified)
+                                    EditorialDisclosureChevron(isExpanded: showCheckpointDockExplanation, tint: palette.verified)
+                                }
+                                .frame(minHeight: 30, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("dailyReviewCheckpointDockExplainToggle")
+                        }
+                    }
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                } else if let chosen = selectedOptionIndex, hasWrongSelection {
+                    let nudge = CompanionVoice.quizMiss(key: "\(quiz.id)-\(chosen)")
+                    let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let shortNudge = hintLine.isEmpty ? nudge.hint : "提示：\(hintLine)"
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .top, spacing: 9) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(palette.vermilion)
+                                .padding(.top, 1)
+                                .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(nudge.headline)
+                                    .font(EditorialFonts.scaled(14.5, weight: .bold, scale: fontScale))
+                                    .foregroundStyle(palette.vermilion)
+                                    .lineLimit(1)
+
+                                EditorialInlineText(
+                                    shortNudge,
+                                    font: EditorialFonts.scaled(12.5, scale: fontScale),
+                                    color: palette.ink,
+                                    codePointSize: 12,
+                                    lineSpacing: 2.5,
+                                    lineLimit: showCheckpointDockExplanation ? nil : 2
+                                )
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        if !trimmedExplanation.isEmpty {
+                            Button {
+                                StudioHaptics.selection()
+                                EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                                    showCheckpointDockExplanation.toggle()
+                                }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text(showCheckpointDockExplanation ? "收起解析" : "为什么？")
+                                        .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                                        .foregroundStyle(palette.vermilion)
+                                    EditorialDisclosureChevron(isExpanded: showCheckpointDockExplanation, tint: palette.vermilion)
+                                }
+                                .frame(minHeight: 30, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("dailyReviewCheckpointDockWhyToggle")
+
+                            if showCheckpointDockExplanation {
+                                EditorialInlineText(
+                                    trimmedExplanation,
+                                    font: EditorialFonts.scaled(12.5, scale: fontScale),
+                                    color: palette.secondaryInk,
+                                    codePointSize: 12,
+                                    lineSpacing: 3
+                                )
+                                .padding(.top, 2)
+                            }
+                        }
+                    }
+                    .modifier(EditorialShakeEffect(animatableData: checkpointWrongShakeCount))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+
                 Button {
                     advanceToNextCheckpoint()
                 } label: {
@@ -1215,7 +1336,21 @@ public struct DailyReviewView: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
         }
-        .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+        .background {
+            ZStack {
+                palette.elevatedSurface
+                dockTint
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
+        .animation(
+            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+            value: isCurrentCheckpointSolved
+        )
+        .animation(
+            EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+            value: hasWrongSelection
+        )
     }
 
     // MARK: - Completion Summary State
@@ -1643,7 +1778,10 @@ public struct DailyReviewView: View {
         let quiz = entry.quiz
         let isCorrect = optionIndex == quiz.correctIndex
 
-        selectedOptionIndex = optionIndex
+        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+            selectedOptionIndex = optionIndex
+            showCheckpointDockExplanation = false
+        }
 
         if isCorrect {
             store.recordQuizAnswer(optionIndex, for: quiz.id, isCorrect: true)
@@ -1862,6 +2000,7 @@ public struct DailyReviewView: View {
         wrongAttemptedIndices = []
         isCurrentCheckpointSolved = false
         checkpointWrongShakeCount = 0
+        showCheckpointDockExplanation = false
     }
 
     private func triggerCelebration(kind: StudioCelebrationKind, title: String, subtitle: String?) {

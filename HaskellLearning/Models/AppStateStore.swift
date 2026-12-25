@@ -306,6 +306,25 @@ public struct SectionCompletionOutcome: Equatable, Sendable {
     }
 }
 
+public struct StudyRhythmDay: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let shortLabel: String
+    public let isActive: Bool
+    public let isToday: Bool
+
+    public init(
+        id: String,
+        shortLabel: String,
+        isActive: Bool,
+        isToday: Bool
+    ) {
+        self.id = id
+        self.shortLabel = shortLabel
+        self.isActive = isActive
+        self.isToday = isToday
+    }
+}
+
 // MARK: - Compact Cross-Module Return Origin Breadcrumb
 
 public struct CompactReturnOrigin: Equatable, Sendable {
@@ -1746,6 +1765,25 @@ public final class AppStateStore {
         recordStudyActivity()
     }
 
+    @discardableResult
+    public func syncChapterCompletionIfAllSectionsCompleted(
+        chapterId: Int,
+        chapterTitle: String,
+        sectionIds: [String]
+    ) -> Bool {
+        let uniqueSectionIds = Array(Set(sectionIds.filter { !$0.isEmpty }))
+        guard chapterId >= 1,
+              !uniqueSectionIds.isEmpty,
+              completedSectionCount(for: chapterId, sectionIds: uniqueSectionIds) >= uniqueSectionIds.count,
+              !isChapterCompleted(chapterId) else {
+            return false
+        }
+        _ = chapterTitle
+        completedChapterIds.insert(chapterId)
+        recordStudyActivity()
+        return true
+    }
+
     public func completedSectionCount(for chapter: Chapter) -> Int {
         completedSectionCount(for: chapter.id, sectionIds: chapter.sections.map(\.id))
     }
@@ -2126,6 +2164,32 @@ public final class AppStateStore {
             dayOffset += 1
         }
         return streak
+    }
+
+    /// Lightweight 7-day daily study rhythm (6 days ago through today) derived strictly
+    /// from persisted `studyActiveDateKeys` — zero XP, zero leagues, calm continuity only.
+    public func recentSevenDayRhythm(now: Date = Date()) -> [StudyRhythmDay] {
+        let activeSet = Set(studyActiveDateKeys)
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: now)
+        let weekdaySymbols = ["日", "一", "二", "三", "四", "五", "六"]
+
+        var days: [StudyRhythmDay] = []
+        days.reserveCapacity(7)
+        for daysAgo in stride(from: 6, through: 0, by: -1) {
+            let targetDate = calendar.date(byAdding: .day, value: -daysAgo, to: startOfToday) ?? startOfToday
+            let dateKey = Self.todayDateKey(now: targetDate)
+            let weekdayIndex = max(0, min(calendar.component(.weekday, from: targetDate) - 1, weekdaySymbols.count - 1))
+            days.append(
+                StudyRhythmDay(
+                    id: dateKey,
+                    shortLabel: weekdaySymbols[weekdayIndex],
+                    isActive: activeSet.contains(dateKey),
+                    isToday: daysAgo == 0
+                )
+            )
+        }
+        return days
     }
 
     // MARK: - Daily Lesson Progress Helpers (Lightweight Per-Day Task Set)

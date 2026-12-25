@@ -1387,7 +1387,14 @@ public struct ReductionStepperView: View {
         celebrationKind = .normalForm
         celebrationTitle = feedback.title
         celebrationSubtitle = "\(feedback.subtitle)\n\(step.fullExpression)"
-        showCelebration = true
+        if showCelebration {
+            showCelebration = false
+            DispatchQueue.main.async {
+                showCelebration = true
+            }
+        } else {
+            showCelebration = true
+        }
         store?.showHud(
             icon: "checkmark.seal.fill",
             message: feedback.toast,

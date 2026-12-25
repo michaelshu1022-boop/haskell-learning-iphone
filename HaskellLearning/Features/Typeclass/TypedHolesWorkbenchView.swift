@@ -110,6 +110,7 @@ struct TypedHolesWorkbenchView: View {
     @State private var showCelebrationOverlay: Bool = false
     @State private var celebrationTitle: String = ""
     @State private var celebrationSubtitle: String = ""
+    @State private var holeMismatchShakeTrigger: Int = 0
     @State private var dismissedNextStepHoleIds: Set<String> = []
 
     let hole: TypedHoleChallenge?
@@ -185,6 +186,7 @@ struct TypedHolesWorkbenchView: View {
             dismissedNextStepHoleIds.remove(hole.id)
             triggerValidUnificationCelebration(candidate: candidate, hole: hole)
         } else {
+            holeMismatchShakeTrigger &+= 1
             cancelVerificationLottieFlourish()
             if showCelebrationOverlay {
                 showCelebrationOverlay = false
@@ -747,6 +749,7 @@ struct TypedHolesWorkbenchView: View {
             .fixedSize(horizontal: !allowWrap, vertical: allowWrap)
             .padding(.horizontal, 4)
             .contentTransition(.opacity)
+            .editorialShake(trigger: holeMismatchShakeTrigger, amplitude: 6)
     }
 
     private func typedHoleSingleLineExpression(
@@ -1088,7 +1091,7 @@ struct TypedHolesWorkbenchView: View {
                     }
                     .buttonStyle(
                         DuolingoTactileButtonStyle(
-                            kind: .graph,
+                            kind: .reduction,
                             cornerRadius: 14,
                             lipHeight: 3,
                             compact: isCompactLandscape
@@ -1268,15 +1271,88 @@ struct TypedHolesWorkbenchView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             if isCompactPhone && !candidate.isValid {
-                // Evaluation §2.4: Conversational error callout with progressive "为什么？" disclosure
+                // Conversational Vermilion short-cue feedback with collapsible "为什么？" explanation
                 CompactInlineFeedbackCallout(
                     tone: .error,
                     shortMessage: missNudge.headline,
-                    whyTitle: "为啥塞不进去？",
+                    whyTitle: "为什么？",
                     detailedExplanation: "\(missNudge.hint)\n\n\(compactDetailedErrorExplanation(for: candidate, hole: hole))",
                     initiallyExpanded: false
                 )
                 .id("compact-error-\(hole.id)-\(candidate.id)")
+            } else if isCompactPhone && candidate.isValid {
+                // Crisp Sage-green feedback strip with inline verification flourish;
+                // bottom compactBottomCTABar serves as the ONE clear tactile primary next-action CTA.
+                HStack(alignment: .top, spacing: 0) {
+                    Rectangle()
+                        .fill(palette.jade)
+                        .frame(width: 3.5)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        verificationStatusHeader(
+                            title: successFeedback.title,
+                            isValid: true,
+                            accent: palette.jade
+                        )
+
+                        if let evalResult = candidate.evalResult, !evalResult.isEmpty {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("跑出结果")
+                                    .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
+                                    .foregroundStyle(palette.jade)
+
+                                Text(evalResult)
+                                    .font(EditorialFonts.scaledCode(14, weight: .semibold, scale: fontScale))
+                                    .foregroundStyle(palette.ink)
+                                    .textSelection(.enabled)
+                            }
+                            .padding(.vertical, 5)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .overlay(alignment: .top) { HairlineDivider() }
+                            .overlay(alignment: .bottom) { HairlineDivider() }
+                        }
+
+                        Text(preparedCandidate.renderedExplanation)
+                            .font(EditorialFonts.scaled(14, scale: fontScale))
+                            .foregroundStyle(palette.ink)
+                            .lineSpacing(4.5 * fontScale.scaleMultiplier)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        if let relatedNode = relatedTypeclassNode, !dismissedNextStepHoleIds.contains(hole.id) {
+                            HStack(spacing: 8) {
+                                StudioCrossLinkPill(
+                                    destination: .chapter,
+                                    title: "巩固第 \(relatedNode.chapterId) 章 · \(relatedNode.id)",
+                                    prominence: .secondary,
+                                    reduceMotion: reduceMotion
+                                ) {
+                                    store.jumpToChapter(relatedNode.chapterId)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.top, 2)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .background(
+                    ZStack {
+                        palette.folio
+                        palette.jadeTint.opacity(palette.isDark ? 0.52 : 0.72)
+                    }
+                )
+                .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .strokeBorder(
+                            palette.jade.opacity(palette.isHighContrast ? 0.62 : 0.32),
+                            lineWidth: palette.isHighContrast ? 1.15 : 0.75
+                        )
+                )
+                .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
             } else {
                 HairlineDivider()
 
@@ -1357,45 +1433,6 @@ struct TypedHolesWorkbenchView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 4)
-
-                // Evaluation §1.3: Compact Next-Step Card after completing a hole
-                if isCompactPhone && candidate.isValid && !dismissedNextStepHoleIds.contains(hole.id) {
-                    if let relatedNode = relatedTypeclassNode {
-                        CompactNextStepTaskCard(
-                            eyebrow: "破案成功 · 顺手巩固",
-                            title: "趁热看看 \(relatedNode.id) · 第 \(relatedNode.chapterId) 章",
-                            subtitle: "刚刚严丝合缝拼出 `_ :: \(hole.inferredHoleType)`，回章节刷一眼印象更牢！",
-                            iconKind: .graph,
-                            primaryTitle: "去第 \(relatedNode.chapterId) 章",
-                            skipTitle: allHoles.count > 1 ? "换一题继续破案" : "先留在这里",
-                            onPrimary: {
-                                store.jumpToChapter(relatedNode.chapterId)
-                            },
-                            onSkip: {
-                                if allHoles.count > 1 {
-                                    onAdvanceToNextHole()
-                                } else {
-                                    dismissedNextStepHoleIds.insert(hole.id)
-                                }
-                            }
-                        )
-                    } else if allHoles.count > 1 {
-                        CompactNextStepTaskCard(
-                            eyebrow: "破案成功 · 手感正热",
-                            title: "下一道类型侦探题在等你",
-                            subtitle: "刚拿下 `\(hole.conceptTag)`，趁热再破一案！",
-                            iconKind: .graph,
-                            primaryTitle: "换一题继续破案",
-                            skipTitle: "先留在这里",
-                            onPrimary: {
-                                onAdvanceToNextHole()
-                            },
-                            onSkip: {
-                                dismissedNextStepHoleIds.insert(hole.id)
-                            }
-                        )
-                    }
-                }
             }
         }
     }
@@ -1578,25 +1615,17 @@ struct TypedHolesWorkbenchView: View {
         total: Int,
         activeColor: Color
     ) -> some View {
-        let progressRatio = CGFloat(clampedRevealed) / CGFloat(total)
+        let progressRatio = Double(clampedRevealed) / Double(max(total, 1))
+        let fillTint: Color = (clampedRevealed >= total)
+            ? palette.jade
+            : (isCompactPhone ? DuolingoTactileIconKind.graph.faceColor : activeColor)
 
-        return GeometryReader { barProxy in
-            let trackW = max(barProxy.size.width, 1)
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(palette.linen)
-                    .frame(height: 3.5)
-
-                Capsule()
-                    .fill(activeColor)
-                    .frame(width: max(12, trackW * progressRatio), height: 3.5)
-                    .animation(
-                        EditorialMotion.resolve(EditorialMotion.smooth, reduceMotion: reduceMotion),
-                        value: clampedRevealed
-                    )
-            }
-        }
-        .frame(height: 4)
+        return DuolingoSpecularProgressBar(
+            progress: progressRatio,
+            fillColor: fillTint,
+            trackColor: palette.linen,
+            height: 7
+        )
         .accessibilityHidden(true)
     }
 

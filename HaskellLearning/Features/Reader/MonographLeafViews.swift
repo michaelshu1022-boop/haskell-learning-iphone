@@ -2739,6 +2739,7 @@ struct MonographQuizzesHeaderView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(header: PreparedQuizHeader) {
         self.header = header
@@ -2786,12 +2787,23 @@ struct MonographQuizzesHeaderView: View {
                     .foregroundStyle(solved.count == total ? palette.jade : palette.accent)
             }
 
-            ReaderSegmentedProgressStrip(
-                total: total,
-                completedIndices: solved,
-                activeIndex: nil,
-                palette: palette
-            )
+            if horizontalSizeClass == .compact && total > 0 {
+                DuolingoSpecularProgressBar(
+                    progress: Double(solved.count) / Double(max(total, 1)),
+                    fillColor: solved.count == total
+                        ? palette.jade
+                        : DuolingoTactileIconKind.reader.faceColor,
+                    trackColor: palette.linen,
+                    height: 7
+                )
+            } else {
+                ReaderSegmentedProgressStrip(
+                    total: total,
+                    completedIndices: solved,
+                    activeIndex: nil,
+                    palette: palette
+                )
+            }
         }
     }
 }
@@ -2961,6 +2973,7 @@ struct MonographQuizOptionRow: View {
             .contentShape(rowShape)
         }
         .buttonStyle(StudioLiteTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.90))
+        .editorialShake(trigger: shakeTrigger, amplitude: 7)
         .disabled(solved)
         .accessibilityLabel(
             "选项 \(option.letter)：\(option.rawText)" +
@@ -3014,6 +3027,7 @@ struct MonographQuizHintLeaf: View {
 
 struct MonographQuizDebriefLeaf: View {
     let quiz: PreparedQuiz
+    let showSolveFlourish: Bool
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
     let actionRouter: ReaderBlockActionRouter
@@ -3022,11 +3036,13 @@ struct MonographQuizDebriefLeaf: View {
 
     init(
         quiz: PreparedQuiz,
+        showSolveFlourish: Bool = false,
         fontScale: ReaderFontScale,
         palette: EditorialPalette,
         actionRouter: ReaderBlockActionRouter
     ) {
         self.quiz = quiz
+        self.showSolveFlourish = showSolveFlourish
         self.fontScale = fontScale
         self.palette = palette
         self.actionRouter = actionRouter
@@ -3036,9 +3052,14 @@ struct MonographQuizDebriefLeaf: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.caption)
-                        .accessibilityHidden(true)
+                    if showSolveFlourish {
+                        StudioVerificationLottieBadge(size: 26)
+                            .frame(width: 22, height: 22)
+                    } else {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.caption)
+                            .accessibilityHidden(true)
+                    }
                     Text(CompanionVoice.quizSuccess(key: quiz.quizId, context: "").title)
                         .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                 }
@@ -3053,7 +3074,7 @@ struct MonographQuizDebriefLeaf: View {
             .overlay(alignment: .leading) {
                 Rectangle()
                     .fill(palette.jade)
-                    .frame(width: 2.5)
+                    .frame(width: 3)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
@@ -3062,6 +3083,10 @@ struct MonographQuizDebriefLeaf: View {
             .background(
                 RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                     .fill(palette.jadeTint)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                    .strokeBorder(palette.jade.opacity(0.28), lineWidth: 0.75)
             )
 
             if let nextAnchor = quiz.nextScrollAnchorId {
@@ -3250,11 +3275,12 @@ struct MonographQuizBlockView: View {
                     let nudge = CompanionVoice.quizMiss(key: "\(quiz.quizId)-\(wrongAttemptOptionIds.count)")
                     CompactInlineFeedbackCallout(
                         tone: .error,
-                        shortMessage: "\(nudge.headline) \(nudge.hint)",
-                        whyTitle: "偷看提示",
-                        detailedExplanation: String(quiz.hint.characters),
+                        shortMessage: nudge.headline,
+                        whyTitle: "为什么？",
+                        detailedExplanation: "\(nudge.hint)\n\n\(String(quiz.hint.characters))",
                         initiallyExpanded: false
                     )
+                    .id("\(quiz.quizId)-miss-\(wrongAttemptOptionIds.count)")
                     .padding(.top, 4)
                     .transition(.opacity)
                 } else if showHint && !solved {
@@ -3285,6 +3311,7 @@ struct MonographQuizBlockView: View {
                 if solved {
                     MonographQuizDebriefLeaf(
                         quiz: quiz,
+                        showSolveFlourish: showSolveFlourish,
                         fontScale: fontScale,
                         palette: palette,
                         actionRouter: actionRouter
@@ -3381,6 +3408,7 @@ struct MonographExercisePracticeLeaf: View {
 
     @State private var filledChoiceIds: [String?]
     @State private var verificationState: VerificationState = .editing
+    @State private var mismatchShakeTrigger: Int = 0
     @State private var showVerifiedFlourish: Bool = false
     @State private var flourishTask: Task<Void, Never>? = nil
 
@@ -3443,7 +3471,30 @@ struct MonographExercisePracticeLeaf: View {
         }()
 
         VStack(alignment: .leading, spacing: 12) {
+            if practice.expectedTokens.count > 1 {
+                let filledCount = filledChoiceIds.compactMap { $0 }.count
+                let progressColor: Color = {
+                    switch verificationState {
+                    case .verified:
+                        return palette.jade
+                    case .mismatch:
+                        return palette.vermilion
+                    case .editing:
+                        return isVerified ? palette.jade : DuolingoTactileIconKind.reader.faceColor
+                    }
+                }()
+                DuolingoSpecularProgressBar(
+                    progress: isVerified
+                        ? 1.0
+                        : Double(filledCount) / Double(max(practice.expectedTokens.count, 1)),
+                    fillColor: progressColor,
+                    trackColor: palette.linen,
+                    height: 6
+                )
+            }
+
             practiceTemplateWell(practice: practice, borderTint: borderTint)
+                .editorialShake(trigger: mismatchShakeTrigger, amplitude: 6)
             candidateTokenTray(practice: practice)
             verificationFeedbackFooter(practice: practice, isVerified: isVerified)
         }
@@ -3531,27 +3582,65 @@ struct MonographExercisePracticeLeaf: View {
                 CompactInlineFeedbackCallout(
                     tone: .error,
                     shortMessage: "红框里的拼图好像放串位置啦！点一下红框取出来重塞试试～",
-                    whyTitle: "掏一条提示",
+                    whyTitle: "为什么？",
                     detailedExplanation: String(exercise.hint.characters),
                     initiallyExpanded: false
                 )
+                .id("exercise-mismatch-\(exercise.exerciseId)-\(mismatchShakeTrigger)")
+            }
+
+            if verificationState == .verified {
+                let successCopy = CompanionVoice.exerciseSuccess(
+                    key: exercise.exerciseId,
+                    context: "练习 \(exercise.numberLabel) 稳稳拿下"
+                )
+                HStack(alignment: .center, spacing: 10) {
+                    if showVerifiedFlourish {
+                        StudioVerificationLottieBadge(size: 26)
+                            .frame(width: 22, height: 22)
+                    } else {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.jade)
+                            .accessibilityHidden(true)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(successCopy.title)
+                            .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
+                            .foregroundStyle(palette.jade)
+                        Text(successCopy.toast)
+                            .font(EditorialFonts.scaled(12, scale: fontScale))
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.leading, 14)
+                .padding(.trailing, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(palette.jade)
+                        .frame(width: 3)
+                        .accessibilityHidden(true)
+                }
+                .background(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .fill(palette.jadeTint)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .strokeBorder(palette.jade.opacity(0.28), lineWidth: 0.75)
+                )
+                .transition(.opacity)
             }
 
             HStack(spacing: 10) {
                 if verificationState == .verified {
-                    HStack(spacing: 5) {
-                        if showVerifiedFlourish {
-                            StudioVerificationLottieBadge(size: 26)
-                                .frame(width: 22, height: 22)
-                        } else {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.caption.weight(.semibold))
-                                .accessibilityHidden(true)
-                        }
-                        Text("跑通啦！")
-                            .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                    }
-                    .foregroundStyle(palette.jade)
+                    Text("已通过本题填空验证")
+                        .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale))
+                        .foregroundStyle(palette.jade)
                 } else if verificationState == .mismatch {
                     if horizontalSizeClass != .compact {
                         HStack(spacing: 5) {
@@ -3696,6 +3785,7 @@ struct MonographExercisePracticeLeaf: View {
             }
         } else {
             verificationState = .mismatch
+            mismatchShakeTrigger &+= 1
             StudioHaptics.softError()
         }
     }
@@ -4409,6 +4499,9 @@ struct MonographChapterFooterView: View {
         }
         EditorialMotion.perform(EditorialMotion.tactilePress, reduceMotion: reduceMotion) {
             store.toggleChapterCompleted(footer.chapterId, chapterTitle: footer.chapterTitle)
+        }
+        if willBeCompleted {
+            store.recordStudyActivity()
         }
     }
 

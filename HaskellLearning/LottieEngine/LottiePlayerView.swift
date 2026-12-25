@@ -609,6 +609,17 @@ public struct StudioCelebrationOverlayModifier: ViewModifier {
         }
     }
 
+    private var accentTintColor: Color {
+        switch kind {
+        case .verification:
+            return palette.verifiedTint
+        case .normalForm:
+            return palette.jadeTint
+        case .chapterComplete:
+            return DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark)
+        }
+    }
+
     private var bevelColor: Color {
         switch kind {
         case .verification:
@@ -629,7 +640,7 @@ public struct StudioCelebrationOverlayModifier: ViewModifier {
                         .padding(.horizontal, 16)
                         .opacity(isBannerVisible ? 1.0 : 0.0)
                         .offset(y: (isBannerVisible || reduceMotion) ? 0 : -14)
-                        .scaleEffect((isBannerVisible || reduceMotion) ? 1.0 : 0.94)
+                        .scaleEffect((isBannerVisible || reduceMotion) ? 1.0 : 0.92)
                         .allowsHitTesting(false)
                 }
             }
@@ -645,19 +656,45 @@ public struct StudioCelebrationOverlayModifier: ViewModifier {
                     dismissBanner(updateBinding: false)
                 }
             }
+            .onChange(of: kind) { _, _ in
+                if isPresented {
+                    presentBanner()
+                }
+            }
+            .onChange(of: title) { _, _ in
+                if isPresented {
+                    presentBanner()
+                }
+            }
             .onDisappear {
                 teardownImmediately()
             }
     }
 
     private var celebrationPill: some View {
-        HStack(spacing: 10) {
-            celebrationSeal
-                .id(celebrationNonce)
+        let badgeWellSize: CGFloat = kind == .chapterComplete ? 40 : 34
+        let pillShape = Capsule(style: .continuous)
+
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(accentTintColor)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                accentColor.opacity(palette.isDark ? 0.42 : 0.28),
+                                lineWidth: 0.75
+                            )
+                    )
+
+                celebrationSeal
+                    .id(celebrationNonce)
+            }
+            .frame(width: badgeWellSize, height: badgeWellSize)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                    .font(EditorialFonts.scaled(14, weight: .bold, scale: fontScale))
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
 
@@ -665,28 +702,41 @@ public struct StudioCelebrationOverlayModifier: ViewModifier {
                     Text(subtitle)
                         .font(EditorialFonts.scaledCaption(fontScale))
                         .foregroundStyle(palette.secondaryInk)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .padding(.leading, 12)
+        .padding(.leading, 10)
         .padding(.trailing, 18)
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
         .background {
             ZStack {
-                Capsule(style: .continuous)
+                pillShape
                     .fill(bevelColor)
                     .offset(y: 2.5)
 
-                Capsule(style: .continuous)
+                pillShape
                     .fill(palette.elevatedSurface)
+                    .overlay(alignment: .top) {
+                        pillShape
+                            .stroke(Color.white.opacity(palette.isDark ? 0.12 : 0.34), lineWidth: 1.25)
+                            .mask(
+                                VStack(spacing: 0) {
+                                    Rectangle().frame(height: 10)
+                                    Spacer(minLength: 0)
+                                }
+                            )
+                            .allowsHitTesting(false)
+                    }
                     .overlay(
-                        Capsule(style: .continuous)
+                        pillShape
                             .strokeBorder(
-                                accentColor.opacity(palette.isHighContrast ? 0.65 : 0.30),
-                                lineWidth: palette.isHighContrast ? 1.15 : 0.75
+                                accentColor.opacity(palette.isHighContrast ? 0.68 : 0.34),
+                                lineWidth: palette.isHighContrast ? 1.15 : 0.8
                             )
                     )
+                    .clipShape(pillShape)
             }
         }
         .padding(.bottom, 2.5)
@@ -705,11 +755,11 @@ public struct StudioCelebrationOverlayModifier: ViewModifier {
     private var celebrationSeal: some View {
         switch kind {
         case .verification:
-            StudioVerificationLottieBadge(size: 30, isPlaying: !reduceMotion)
+            StudioVerificationLottieBadge(size: 28, isPlaying: !reduceMotion)
         case .normalForm:
-            StudioNormalFormSealLottie(size: 30, isPlaying: !reduceMotion)
+            StudioNormalFormSealLottie(size: 28, isPlaying: !reduceMotion)
         case .chapterComplete:
-            StudioChapterCompleteSealLottie(size: 36, isPlaying: !reduceMotion)
+            StudioChapterCompleteSealLottie(size: 34, isPlaying: !reduceMotion)
         }
     }
 
@@ -718,14 +768,44 @@ public struct StudioCelebrationOverlayModifier: ViewModifier {
         dismissTask = nil
 
         celebrationNonce &+= 1
-        isBannerMounted = true
+        let holdDurationNs = UInt64((kind.autoDismissDuration * 1_000_000_000.0).rounded())
 
-        EditorialMotion.perform(EditorialMotion.hudPop, reduceMotion: reduceMotion) {
-            isBannerVisible = true
+        if reduceMotion {
+            // Instant static final-frame presentation with zero motion and zero TimelineView wakeups
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) {
+                isBannerMounted = true
+                isBannerVisible = true
+            }
+            dismissTask = Task { @MainActor in
+                do {
+                    try await Task.sleep(nanoseconds: holdDurationNs)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                await finishDismissal(updateBinding: true)
+            }
+            return
         }
 
-        let holdDurationNs = UInt64((kind.autoDismissDuration * 1_000_000_000.0).rounded())
+        // Mount in initial hidden state first so `EditorialMotion.hudPop` springs in cleanly on the next tick
+        var mountTx = Transaction()
+        mountTx.disablesAnimations = true
+        withTransaction(mountTx) {
+            isBannerMounted = true
+            isBannerVisible = false
+        }
+
         dismissTask = Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled, isBannerMounted else { return }
+
+            EditorialMotion.perform(EditorialMotion.hudPop, reduceMotion: false) {
+                isBannerVisible = true
+            }
+
             do {
                 try await Task.sleep(nanoseconds: holdDurationNs)
             } catch {

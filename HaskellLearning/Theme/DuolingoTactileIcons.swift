@@ -818,38 +818,117 @@ public struct DuolingoTactileButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed && isEnabled
-        let depressOffset: CGFloat = pressed ? min(2.0, lipHeight) : 0.0
+        let depressOffset: CGFloat = (pressed && !reduceMotion) ? max(lipHeight - 0.5, 1.5) : 0.0
+        let sheenOpacity: Double = isEnabled ? (pressed ? 0.10 : 0.24) : 0.08
+        let faceShape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
         configuration.label
             .foregroundStyle(foregroundColor.opacity(isEnabled ? 1.0 : 0.55))
             .padding(.horizontal, compact ? 14 : 18)
             .padding(.vertical, compact ? 9 : 11)
             .frame(minHeight: compact ? 38 : EditorialMetrics.minTapTarget)
+            .offset(y: depressOffset)
             .background {
                 ZStack {
-                    // Bottom physical press-lip bevel
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    // Anchored bottom physical press-lip bevel
+                    faceShape
                         .fill(lipColor.opacity(isEnabled ? 1.0 : 0.45))
                         .offset(y: lipHeight)
 
-                    // Top tactile face that depresses into the lip
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    // Top tactile face that depresses almost flush onto the bottom lip
+                    faceShape
                         .fill(faceColor.opacity(isEnabled ? 1.0 : 0.52))
                         .overlay(
-                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+                            faceShape
+                                .strokeBorder(Color.white.opacity(sheenOpacity * 0.65), lineWidth: 0.75)
                         )
+                        .overlay(alignment: .top) {
+                            // Subtle crisp top-edge specular sheen along top rounded highlight
+                            faceShape
+                                .stroke(Color.white.opacity(sheenOpacity), lineWidth: 1.5)
+                                .mask(
+                                    VStack(spacing: 0) {
+                                        Rectangle().frame(height: max(cornerRadius * 0.55, 6))
+                                        Spacer(minLength: 0)
+                                    }
+                                )
+                                .allowsHitTesting(false)
+                        }
+                        .clipShape(faceShape)
                         .offset(y: depressOffset)
                 }
             }
             .padding(.bottom, lipHeight)
-            .offset(y: depressOffset * 0.5)
+            .opacity((pressed && reduceMotion) ? 0.82 : 1.0)
             .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
             .contentShape(Rectangle())
             .animation(
-                EditorialMotion.resolve(.spring(response: 0.20, dampingFraction: 0.76), reduceMotion: reduceMotion),
+                EditorialMotion.resolve(.spring(response: 0.18, dampingFraction: 0.72), reduceMotion: reduceMotion),
                 value: pressed
             )
+    }
+}
+
+/// Reusable lightweight pure-GPU specular progress bar (`scaleEffect(x:y:anchor:)`, zero `GeometryReader`,
+/// zero Core Animation `0 from 0` warnings) with a subtle translucent top specular highlight stripe
+/// and Reduce-Motion-safe spring animation.
+public struct DuolingoSpecularProgressBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public var progress: Double
+    public var fillColor: Color
+    public var trackColor: Color
+    public var height: CGFloat
+    public var specularOpacity: Double
+
+    public init(
+        progress: Double,
+        fillColor: Color,
+        trackColor: Color,
+        height: CGFloat = 8,
+        specularOpacity: Double = 0.34
+    ) {
+        self.progress = progress
+        self.fillColor = fillColor
+        self.trackColor = trackColor
+        self.height = height
+        self.specularOpacity = specularOpacity
+    }
+
+    public var body: some View {
+        let clampedProgress = progress.isFinite ? min(max(progress, 0.0), 1.0) : 0.0
+        // Keep transform scale strictly > 0 so Core Animation never logs singular/0-from-0 warnings.
+        let safeScaleX = max(CGFloat(clampedProgress), 0.001)
+        let resolvedHeight = max(height, 3.0)
+        let barShape = Capsule(style: .continuous)
+
+        ZStack(alignment: .leading) {
+            barShape
+                .fill(trackColor)
+
+            barShape
+                .fill(fillColor)
+                .overlay(alignment: .top) {
+                    barShape
+                        .fill(Color.white.opacity(specularOpacity))
+                        .frame(height: max(1.5, resolvedHeight * 0.28))
+                        .padding(.horizontal, max(3.0, resolvedHeight * 0.45))
+                        .padding(.top, max(1.0, resolvedHeight * 0.16))
+                        .allowsHitTesting(false)
+                }
+                .scaleEffect(x: safeScaleX, y: 1.0, anchor: .leading)
+                .opacity(clampedProgress > 0.0001 ? 1.0 : 0.0)
+                .animation(
+                    EditorialMotion.resolve(.spring(response: 0.34, dampingFraction: 0.80), reduceMotion: reduceMotion),
+                    value: clampedProgress
+                )
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: resolvedHeight)
+        .clipShape(barShape)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("进度")
+        .accessibilityValue("\(Int((clampedProgress * 100).rounded()))%")
     }
 }
 
