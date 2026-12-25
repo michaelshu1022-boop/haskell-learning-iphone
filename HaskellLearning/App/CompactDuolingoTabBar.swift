@@ -1,0 +1,171 @@
+import SwiftUI
+
+// MARK: - Opaque Craft × Duolingo Tactile Bottom Tab Bar (Original Option B 2.5D Icons)
+
+struct CompactDuolingoTabBar: View {
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let selectedTab: CompactRootTab
+    let activeReferenceMode: AppMode?
+    let isLandscape: Bool
+    let onSelect: (CompactRootTab) -> Void
+
+    private static let popSpring: Animation = .spring(response: 0.26, dampingFraction: 0.72)
+
+    init(
+        selectedTab: CompactRootTab,
+        activeReferenceMode: AppMode?,
+        isLandscape: Bool,
+        onSelect: @escaping (CompactRootTab) -> Void
+    ) {
+        self.selectedTab = selectedTab
+        self.activeReferenceMode = activeReferenceMode
+        self.isLandscape = isLandscape
+        self.onSelect = onSelect
+    }
+
+    private var activeReferenceIndicatorText: String? {
+        guard let activeReferenceMode else { return nil }
+        switch activeReferenceMode {
+        case .hackage:
+            return "Hackage"
+        case .patterns:
+            return "模式"
+        default:
+            return nil
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: isLandscape ? 6 : 4) {
+            ForEach(CompactRootTab.allCases) { tab in
+                tabItemButton(for: tab)
+            }
+        }
+        .padding(.horizontal, isLandscape ? 10 : 6)
+        .padding(.top, isLandscape ? 3 : 6)
+        .padding(.bottom, isLandscape ? 3 : 4)
+        .frame(maxWidth: .infinity)
+        .frame(height: isLandscape ? 40 : nil)
+        .background {
+            palette.elevatedSurface
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .overlay(alignment: .top) {
+            HairlineDivider(structural: true)
+        }
+        .shadow(
+            color: Color.black.opacity(palette.isDark ? 0.34 : 0.06),
+            radius: 8,
+            x: 0,
+            y: -2
+        )
+    }
+
+    private func tabItemButton(for tab: CompactRootTab) -> some View {
+        let isSelected = (selectedTab == tab)
+        let kind = tab.iconKind
+        let referenceCue = (tab == .reference) ? activeReferenceIndicatorText : nil
+        let activeLabelColor = kind.foregroundAccent(isDark: palette.isDark)
+        let pillCornerRadius: CGFloat = isLandscape ? 10 : 13
+
+        return Button {
+            onSelect(tab)
+        } label: {
+            Group {
+                if isLandscape {
+                    HStack(spacing: 4.5) {
+                        DuolingoTactileIconView(
+                            kind: kind,
+                            isActive: isSelected,
+                            isDark: palette.isDark,
+                            size: 18
+                        )
+                        .offset(y: (!reduceMotion && isSelected) ? -1 : 0)
+
+                        HStack(spacing: 2.5) {
+                            Text(tab.title)
+                                .font(.system(size: 11.5, weight: isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+
+                            if let referenceCue {
+                                Text("·\(referenceCue)")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(isSelected ? activeLabelColor.opacity(0.90) : kind.foregroundAccent(isDark: palette.isDark).opacity(0.85))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                } else {
+                    VStack(spacing: 2.5) {
+                        DuolingoTactileIconView(
+                            kind: kind,
+                            isActive: isSelected,
+                            isDark: palette.isDark,
+                            size: 23
+                        )
+                        .offset(y: (!reduceMotion && isSelected) ? -1.5 : 0)
+
+                        HStack(spacing: 2.5) {
+                            Text(tab.title)
+                                .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+
+                            if referenceCue != nil {
+                                Circle()
+                                    .fill(kind.foregroundAccent(isDark: palette.isDark))
+                                    .frame(width: 4.5, height: 4.5)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .padding(.horizontal, 2)
+                    }
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                }
+            }
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                        .fill(kind.lipColor.opacity(palette.isDark ? 0.45 : 0.28))
+                        .offset(y: 2)
+
+                    RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                        .fill(kind.tintFill(isDark: palette.isDark))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+                                .strokeBorder(
+                                    kind.faceColor.opacity(palette.isDark ? 0.36 : 0.24),
+                                    lineWidth: palette.isHighContrast ? 1.2 : 0.85
+                                )
+                        )
+                }
+                .padding(.bottom, 2)
+                .opacity(isSelected ? 1.0 : 0.0)
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.16),
+                    value: isSelected
+                )
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(referenceCue.map { "\(tab.title) · \($0)" } ?? tab.title)
+        .accessibilityIdentifier("compactDuolingoTab_\(tab.rawValue)")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityHint(
+            (tab == .reference && isSelected && activeReferenceMode != nil)
+                ? "再次轻点返回速查入口"
+                : ""
+        )
+    }
+}
