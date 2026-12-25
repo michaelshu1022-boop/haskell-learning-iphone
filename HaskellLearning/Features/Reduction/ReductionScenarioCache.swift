@@ -35,9 +35,9 @@ enum PlaybackSpeed: String, CaseIterable, Equatable, Sendable, Identifiable {
 
     var menuTitle: String {
         switch self {
-        case .slow: return "0.75× · 细读"
-        case .normal: return "1.0× · 标准"
-        case .brisk: return "1.5× · 疾速"
+        case .slow: return "0.75× · 慢慢啃"
+        case .normal: return "1.0× · 顺手节奏"
+        case .brisk: return "1.5× · 飞快连拆"
         }
     }
 
@@ -286,17 +286,17 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
             let duplicated = replaceIdentifier(binding.name, with: "(\(binding.rhs))", in: binding.body)
             appendDistractor(
                 duplicated,
-                cue: "这是 Call-by-Name 的重复展开；Call-by-Need 只在堆上建立单个共享 Thunk，不会急着把绑定体复制多份。"
+                cue: "哎呀，这是把绑定体复制了两份（Call-by-Name）！Haskell 更聪明，只会在堆上挂一个共享包裹（Thunk），算一次大家一起复用。"
             )
             if let eagerRhs = evaluateSimpleBinaryArithmetic(in: binding.rhs) {
                 appendDistractor(
                     "let \(binding.name) = \(eagerRhs) in \(binding.body)",
-                    cue: "这是急切求值（Call-by-Value）；惰性求值在绑定阶段不会立即计算右侧算术表达式。"
+                    cue: "太心急啦！那是急切求值才干的事；懒惰的 Haskell 遇到绑定先存着不算，等真要用到才动手。"
                 )
                 let eagerBody = replaceIdentifier(binding.name, with: eagerRhs, in: binding.body)
                 appendDistractor(
                     eagerBody,
-                    cue: "急切求值会提前算完绑定并代入；GHC 会先进入主体，等真正需求时再强制求值。"
+                    cue: "别急着提前算完代入哦！GHC 会先走进主体，真需要这个值的时候再把它叫醒。"
                 )
             }
         }
@@ -305,21 +305,21 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
             let unshared = replaceIdentifier(binding.name, with: "(\(binding.rhs))", in: currentExpr)
             appendDistractor(
                 unshared,
-                cue: "忽略了堆节点共享（Sharing）：第一次求值后 Thunk 已被原地覆写，第二次引用直接复用结果。"
+                cue: "忘掉共享啦！第一次算完后堆上的 Thunk 已经被结果覆写，第二次拿来直接复用，不用再重算一遍～"
             )
         }
 
         if let eagerInner = reduceOneParenthesizedArithmetic(in: correctExpr) {
             appendDistractor(
                 eagerInner,
-                cue: "过早对内部子表达式执行了严格求值；惰性归约会在堆中保留未求值的 Thunk，而非立即折叠算术。"
+                cue: "手快把括号里面的算术也提前算掉啦！惰性求值只会先拆最外面那层，里面的先打包成 Thunk 留着。"
             )
         }
 
         if currentExpr.contains("take ") && currentExpr.contains("[1..]") {
             appendDistractor(
                 "take 3 [1, 2, 3]",
-                cue: "无限流不会一次性展开完整列表；take 每次仅按需驱动 enumFrom 吐出一个 (:) 构造子。"
+                cue: "无限列表可不能一口气全展开呀！take 每次只按需拽出一个 (:) 元素，后面的继续安心睡觉。"
             )
         }
 
@@ -327,17 +327,17 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
             if currentExpr.contains("False &&") {
                 appendDistractor(
                     "False && undefined",
-                    cue: "(&&) 对右操作数非严格：遇到 False 即立刻短路，绝不会去触碰右支的 undefined。"
+                    cue: "(&&) 看见左边是 False 就直接溜号短路啦，根本不会去碰右边的 undefined 地雷！"
                 )
             } else if currentExpr.contains("Nothing >>=") {
                 appendDistractor(
                     "Just (Nothing + 1)",
-                    cue: "Monad 失败态命中 Nothing >>= _ = Nothing，会直接跳过右侧整个 lambda。"
+                    cue: "左边已经是 Nothing 啦，(>>=) 直接短路收工，右边整个 lambda 根本不会上场。"
                 )
             } else if currentExpr.contains("take 0") {
                 appendDistractor(
                     "1 : 2 : 3 : enumFrom 4",
-                    cue: "take 0 _ = [] 是短路基准情形，会立即以 [] 收尾并丢弃尾部休眠 Thunk。"
+                    cue: "take 0 碰到 0 就直接交出空列表 [] 收工啦，尾巴上还在睡觉的 Thunk 统统丢掉！"
                 )
             }
         }
@@ -346,7 +346,7 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
             let wrongSeq = correctExpr.replacingOccurrences(of: ">>=", with: ">>")
             appendDistractor(
                 wrongSeq,
-                cue: "注意 `<-` 绑定必须把解包出的值传给后续作用域，去糖后应使用 `(>>=)` 与 lambda，而非丢弃值的 `(>>)`。"
+                cue: "注意 `<-` 要把拆出来的值递给后面用，所以去糖后得用 `(>>=)` 接 lambda，可不能用直接丢值的 `(>>)` 哦。"
             )
         }
 
@@ -354,19 +354,19 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
         if stepIndex + 2 < rawSteps.count {
             appendDistractor(
                 rawSteps[stepIndex + 2].fullExpression,
-                cue: "这一步跳过了中间的按需归约环节；请追踪当前外层 Redex 精确的下一步重写。"
+                cue: "嘿，这步跨太大跳过中间环节啦！先只做亮框这一小块的直接替换，咱们一步一步拆。"
             )
         }
         if stepIndex + 1 < rawSteps.count - 1, let lastStep = rawSteps.last {
             appendDistractor(
                 lastStep.fullExpression,
-                cue: "这是最终范式而非当前单步结果；先确认紧接在当前 Redex 之后的中间状态。"
+                cue: "直接剧透到大结局啦！先别一口气跳到终点，看看当前亮框这一小块下一步变成啥。"
             )
         }
         if stepIndex + 3 < rawSteps.count {
             appendDistractor(
                 rawSteps[stepIndex + 3].fullExpression,
-                cue: "步幅跨得太远了，当前只需完成单个 Redex 的等式替换。"
+                cue: "步子迈太远啦！这一步只需要把当前亮框的那一小块替换掉，别急着往后算。"
             )
         }
 
@@ -377,7 +377,7 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
             for sIdx in candidateIndices where sibling.steps.indices.contains(sIdx) {
                 appendDistractor(
                     sibling.steps[sIdx].fullExpression,
-                    cue: "这是对照变体的求值路径，注意当前变体在严格性与求值顺序上的差异。"
+                    cue: "串场啦！这是隔壁对照版本的走法，仔细瞅瞅当前版本的严格性和求值顺序不一样哦。"
                 )
             }
         }
@@ -386,14 +386,14 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
         if stepIndex > 0 {
             appendDistractor(
                 rawSteps[stepIndex - 1].fullExpression,
-                cue: "这是上一步的表达式，归约应当向前推进而不是回退。"
+                cue: "倒车啦！这是上一步的样子，咱们得顺着亮框往前拆，可不能往回退呀。"
             )
         }
 
         for idx in 0..<rawSteps.count where idx != stepIndex && idx != stepIndex + 1 {
             appendDistractor(
                 rawSteps[idx].fullExpression,
-                cue: "该表达式属于本推演中的其他阶段，并非当前 Redex 的直接下一步。"
+                cue: "这一步还没轮到它上场哦，只盯住当前亮框的那一小块替换！"
             )
         }
 
@@ -401,13 +401,13 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
             let trimmedRedex = current.redex.trimmingCharacters(in: .whitespacesAndNewlines)
             appendDistractor(
                 "\(current.before)THUNK(\(trimmedRedex))\(current.after)",
-                cue: "此处并不会将当前 Redex 原样再次封装为 Thunk。"
+                cue: "不会把当前亮框原封不动再包一层 Thunk 哦，它会直接按规则展开。"
             )
         }
         if distractors.count < 2 {
             appendDistractor(
                 "(\(correctExpr)) `seq` \(currentExpr)",
-                cue: "GHC 不会在无 `seq` 标注时插入额外的强制求值屏障。"
+                cue: "没写 `seq` 的时候，GHC 很佛系，不会自己偷偷塞强制求值屏障进去。"
             )
         }
 

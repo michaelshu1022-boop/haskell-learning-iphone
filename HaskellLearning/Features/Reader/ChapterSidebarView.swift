@@ -855,8 +855,8 @@ private final class ChapterSidebarActionRouter {
         StudioBookmarkFeedback.showHud(
             store: store,
             isBookmarked: nowBookmarked,
-            addedMessage: "已收藏第 \(numberText) 章",
-            removedMessage: "已取消收藏第 \(numberText) 章"
+            addedMessage: "第 \(numberText) 章已夹好书签！",
+            removedMessage: "已取下第 \(numberText) 章书签"
         )
     }
 
@@ -1013,27 +1013,54 @@ public struct ChapterSidebarView: View {
                         HStack(spacing: 10) {
                             ProgressView()
                                 .tint(palette.accent)
-                            Text("正在载入精读目录…")
+                            Text("正在翻开精读目录…")
                                 .font(EditorialFonts.scaledCaption(fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                         }
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 28)
                     } else if groups.isEmpty {
+                        let hasSearchQuery = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        let emptyTitle: String = {
+                            if hasSearchQuery {
+                                return CompanionVoice.emptySearchTitle(domain: "20 章目录")
+                            }
+                            switch activeFilter {
+                            case .bookmarked:
+                                return "书签夹还空着呢"
+                            case .unread:
+                                return "20 章全读完啦！"
+                            case .all:
+                                return CompanionVoice.emptySearchTitle(domain: "20 章目录")
+                            }
+                        }()
+                        let emptySubtitle: String = {
+                            if hasSearchQuery {
+                                return CompanionVoice.emptySearchSubtitle(hint: "比如搜 Monad、递归或类型类")
+                            }
+                            switch activeFilter {
+                            case .bookmarked:
+                                return "读到喜欢的章节，点一下右上角小丝带就能夹进来！"
+                            case .unread:
+                                return "未读列表已经清空，整本 Haskell 专著都被你啃透啦！"
+                            case .all:
+                                return CompanionVoice.emptySearchSubtitle(hint: "试试清空筛选看看全部章节")
+                            }
+                        }()
                         VStack(spacing: 12) {
                             StudioEmptyStateLottieView(size: 64)
 
-                            Text("未找到匹配章节")
+                            Text(emptyTitle)
                                 .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .multilineTextAlignment(.center)
 
-                            Text(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "当前筛选条件下暂无章节" : "试试更简短的关键词或清除筛选")
+                            Text(emptySubtitle)
                                 .font(EditorialFonts.scaled(12, scale: fontScale))
                                 .foregroundStyle(palette.mutedInk)
                                 .multilineTextAlignment(.center)
 
-                            Button("重置筛选") {
+                            Button("看回全部章节") {
                                 StudioHaptics.tap()
                                 searchText = ""
                                 activeFilterId = ChapterFilterKind.all.rawValue
@@ -1958,7 +1985,7 @@ private struct ChapterSidebarSearchBar: View {
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
-            prompt: "搜索章节或主题",
+            prompt: "搜章节、关键词（如 Functor）",
             accessibilityIdentifier: "chapter-sidebar-search",
             isActiveWorkspace: store.activeMode == .reader,
             onFocusTransitionChange: onFocusTransitionChange

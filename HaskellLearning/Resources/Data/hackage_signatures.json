@@ -6,10 +6,10 @@
     "signature": "map :: (a -> b) -> [a] -> [b]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "将一元函数逐元素应用于列表并保持结构长度不变。对于更一般的容器结构，对应操作为 Functor 的 fmap。",
-    "complexity": "O(n)（支持 list fusion 融合）",
+    "summary": "像流水线工人一样，把同一个小函数挨个套在列表里的每一项上，产出一条长度完全相同的新列表。如果装数据的不是列表而是 Maybe、树等别的盒子，就用更通用的 fmap。",
+    "complexity": "O(n)（编译器常能把它和前后步骤合并成一趟遍历）",
     "example": "map (*2) [1, 2, 3]  -- [2, 4, 6]",
-    "pitfall": "仅支持单链表 [a]；通用容器应使用 fmap，大数组优先 Data.Vector.map。"
+    "pitfall": "map 只认普通链表 [a]；想加工 Maybe、Either 或自定义容器请用 fmap，处理大数组请改用 Data.Vector.map。"
   },
   {
     "id": "prelude-filter",
@@ -18,10 +18,10 @@
     "signature": "filter :: (a -> Bool) -> [a] -> [a]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "按给定谓词筛选列表，惰性地保留所有使谓词返回 True 的元素，支持在无限列表上按需消费。",
-    "complexity": "O(n)（惰性按需过滤）",
+    "summary": "拿着一个“过关条件（返回 True/False 的函数）”把列表过一遍筛子，只留下过关的元素。因为 Haskell 是用到再算，甚至可以安心拿它筛无限列表，只要后面配个 take 就行。",
+    "complexity": "O(n)（用到一个才筛一个，不会一口气全算完）",
     "example": "take 3 (filter even [1..])  -- [2, 4, 6]",
-    "pitfall": "过滤后只取首元素时用 Data.List.find 而非 head . filter，避免空列表崩溃。"
+    "pitfall": "只想找“第一个满足条件的元素”时，千万别写 head (filter ...)，列表全不满足会直接崩！请改用 Data.List.find。"
   },
   {
     "id": "prelude-compose",
@@ -30,10 +30,10 @@
     "signature": "(.) :: (b -> c) -> (a -> b) -> a -> c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "右结合的函数组合运算符，定义为 (f . g) x = f (g x)，是从右向左串联纯函数转换管道的核心工具。",
-    "complexity": "O(1)（构造闭包，常被 GHC 内联消除）",
+    "summary": "把两台小机器首尾焊成一台大机器：(f . g) x 就是先把 x 喂给右边的 g，再把结果塞给左边的 f。是 Haskell 里把小函数拼成流畅管道的最常用胶水。",
+    "complexity": "O(1)（只是拼装函数，编译优化后几乎零额外开销）",
     "example": "(show . (*2) . (+1)) 5  -- \"12\"",
-    "pitfall": "组合顺序为从右向左；若更喜欢从左向右的数据流可用 Data.Function.(&) 或 Control.Arrow.(>>>)。"
+    "pitfall": "它是“从右往左”读数据的，新手容易看反方向；如果你更习惯“从左往右”一步步推，可以用 Data.Function 的 (&) 或 Control.Arrow 的 (>>>)。"
   },
   {
     "id": "prelude-apply",
@@ -42,10 +42,10 @@
     "signature": "($) :: (a -> b) -> a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "最低优先级的右结合函数应用运算符（infixr 0 $），常用于消除深层嵌套括号，或作为高阶函数参与 map ($ 3) 等表达式。",
-    "complexity": "O(1)（零运行时开销语法糖）",
+    "summary": "优先级最低的“去括号神器”：把右边一整坨表达式先算完，再交给左边的函数，从此告别层层叠叠的右括号 `))))`。它本身也是个普通函数，可以塞进 `map ($ 3)` 这种高阶玩法里。",
+    "complexity": "O(1)（零运行开销的写法简化）",
     "example": "putStrLn $ \"Total: \" <> show (sum [1..10])",
-    "pitfall": "($) 是惰性应用；在累加器热循环中强制 WHNF 需使用严格版 ($!)。"
+    "pitfall": "($) 默认偷懒，不会催右边立刻算完；在循环累加时如果想逼着参数当场算出实在的值，要换成带感叹号的严格版 ($!)。"
   },
   {
     "id": "foldable-foldr",
@@ -54,10 +54,10 @@
     "signature": "foldr :: Foldable t => (a -> b -> b) -> b -> t a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "右结合折叠。列表特化签名为 (a -> b -> b) -> b -> [a] -> b。将列表构造子 (:) 替换为函数 f、空列表 [] 替换为初始值 z；当 f 对第二参数惰性时可短路并支持无限列表流式消费。",
-    "complexity": "O(n)（支持惰性提前短路）",
+    "summary": "右折叠：想象把列表 `1 : 2 : 3 : []` 里的每个冒号 `(:)` 替换成你的合并函数 `f`，把末尾空列表 `[]` 替换成起点值 `z`。只要 `f` 有时候不用看右边参数就能拍板（比如逻辑或 `||` 遇到 `True`），它就能提前收工，甚至安全处理无限列表！",
+    "complexity": "O(n)（遇到不需要继续看后面的情况可以提前短路停下）",
     "example": "foldr (||) False [False, True, undefined]  -- True",
-    "pitfall": "用于构造输出结构或无穷流短路；数值累加若用 foldr (+) 0 大列表会占 O(n) 栈，请用 foldl'。"
+    "pitfall": "拿它构造新列表或做短路判断特别顺手；但拿 `foldr (+) 0` 去加一百万个数会压满调用栈，纯数值汇总请改用 `foldl'`。"
   },
   {
     "id": "foldable-foldl",
@@ -66,10 +66,10 @@
     "signature": "foldl :: Foldable t => (b -> a -> b) -> b -> t a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "惰性左折叠。列表特化签名为 (b -> a -> b) -> b -> [a] -> b。注意二元函数参数顺序为（累加器 -> 元素 -> 新累加器）。在大数据上会累积深层未求值 Thunk 导致空间泄漏，生产代码应优先使用 foldl'。",
-    "complexity": "O(n) 时间，但经常 O(n) 堆空间泄漏！",
+    "summary": "偷懒版的左折叠：从左往右把累加器和每个元素依次合并。注意回调参数顺序是“旧累加器在前、新元素在后”。问题是它在半路上只攒公式不真算，数据一多内存就会堆成山，写正式代码请绕开它直接用 `foldl'`！",
+    "complexity": "O(n) 时间，但经常偷偷攒出 O(n) 堆内存爆炸！",
     "example": "-- 反例：foldl (+) 0 [1..10^7]  -- 堆栈爆炸！",
-    "pitfall": "生产代码几乎永远不要用惰性 foldl！请改用严格左折叠 Data.Foldable.foldl'。"
+    "pitfall": "正式项目里几乎永远别用不带撇号的 `foldl`！多敲一个单引号换成严格左折叠 `Data.Foldable.foldl'` 就能避开内存泄漏。"
   },
   {
     "id": "foldable-foldl-strict",
@@ -78,10 +78,10 @@
     "signature": "foldl' :: Foldable t => (b -> a -> b) -> b -> t a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "严格左折叠。列表特化签名为 (b -> a -> b) -> b -> [a] -> b。每一步均通过 seq 将累加器强制求值到 WHNF，以 O(1) 常数堆空间完成左结合归约。自 GHC 9.10 (base 4.20) 起已由 Prelude 直接导出。",
-    "complexity": "O(n) 时间，O(1) 堆空间（WHNF 累加器）",
+    "summary": "勤快版的左折叠（强烈推荐）：每读进一个元素，就当场用 `seq` 催着把新累加器算出实在结果、扔掉旧草稿，只用稳稳的 O(1) 常数内存就能算完一千万个数。从 GHC 9.10 起已经直接内置进 Prelude，拿来就用。",
+    "complexity": "O(n) 时间，O(1) 常数堆空间（每步把累加器外层算实）",
     "example": "foldl' (+) 0 [1..1000000]  -- 500000500000",
-    "pitfall": "仅把累加器强制到 WHNF：若累加器是普通元组 (s, c)，字段内部仍会积累 Thunk，应使用严格记录字段 (!Int)。"
+    "pitfall": "它只把累加器剥开最外一层：如果你的累加器是个普通二元组 `(总和, 个数)`，里面两个数还是会偷偷攒草稿，请改用带 `!` 标记的严格自定义记录。"
   },
   {
     "id": "foldable-foldr1",
@@ -90,10 +90,10 @@
     "signature": "foldr1 :: Foldable t => (a -> a -> a) -> t a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "无初始值的右折叠，列表特化为 (a -> a -> a) -> [a] -> a。以最右侧元素作为起点，仅适用于非空结构；作用于空结构时会抛出运行时异常。",
+    "summary": "省去初始值的右折叠：直接拿最右边那个元素当起点，只适合“铁定非空”的容器（比如找非空列表的最大值）。一旦喂给它空列表，程序会当场报错崩溃。",
     "complexity": "O(n)",
     "example": "foldr1 max [3, 1, 9, 4]  -- 9",
-    "pitfall": "偏函数！输入空容器会抛出运行时异常，优先使用 Data.List.NonEmpty 或 foldr。"
+    "pitfall": "遇到空容器会直接抛运行时异常！想安全就改用保证非空的 `Data.List.NonEmpty`，或者老老实实用带默认起点的 `foldr`。"
   },
   {
     "id": "foldable-foldl1",
@@ -102,10 +102,10 @@
     "signature": "foldl1 :: Foldable t => (a -> a -> a) -> t a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "无初始值的惰性左折叠，列表特化为 (a -> a -> a) -> [a] -> a。以最左侧元素作为初始累加器；作用于空结构时抛出运行时异常，且与 foldl 一样存在 Thunk 堆积风险。",
-    "complexity": "O(n)（且为惰性）",
+    "summary": "省去初始值的偷懒左折叠：拿最左边元素当起点一路往右算。它同时踩了两个雷——空列表会直接崩溃，而且和 `foldl` 一样会在大数据上攒出一堆没算的草稿纸导致内存泄漏。",
+    "complexity": "O(n)（且偷懒易攒内存）",
     "example": "Data.List.foldl1' min [3, 1, 9, 4]  -- 1（或 foldl1 min [3, 1, 9, 4]）",
-    "pitfall": "空容器崩溃且惰性易泄漏；生产请用 Data.List.NonEmpty（搭配 Data.Foldable1.foldl1'）或显式初始值 + foldl'。"
+    "pitfall": "空表就崩 + 容易内存泄漏，双重陷阱！生产代码请改用 `NonEmpty` 搭配严格版 `foldl1'`，或显式给初始值用 `foldl'`。"
   },
   {
     "id": "list-scanl",
@@ -114,10 +114,10 @@
     "signature": "scanl :: (b -> a -> b) -> b -> [a] -> [b]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-List.html",
     "category": "foldable",
-    "summary": "带历史轨迹的左扫描，将每一步的累加器值依次记录到结果列表中（首元素为初始值 z，末元素满足 last (scanl f z xs) == foldl f z xs），支持惰性消费无限列表。",
-    "complexity": "O(n)（产出 n+1 个中间前缀状态）",
+    "summary": "“带全程录像的左折叠”：每一步算出来的中间累加值都会留一份放进结果列表（开头是初始值 `z`，最后一个就是 `foldl` 的最终答案）。支持边算边吐，也能用在无限列表上。",
+    "complexity": "O(n)（吐出 n+1 个一步步变化的中间快照）",
     "example": "scanl (+) 0 [1, 2, 3, 4]  -- [0, 1, 3, 6, 10]",
-    "pitfall": "保留全历史列表时使用；大列表累加中间值优先严格版 scanl'。"
+    "pitfall": "需要保留每一步中间历史（比如算余额流水、前缀和）时特别香；大列表记得换严格版 `scanl'` 防止中间值攒草稿。"
   },
   {
     "id": "list-scanr",
@@ -126,10 +126,10 @@
     "signature": "scanr :: (a -> b -> b) -> b -> [a] -> [b]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-List.html",
     "category": "foldable",
-    "summary": "带历史轨迹的右扫描，初始值 z 位于结果列表末尾，首元素满足 head (scanr f z xs) == foldr f z xs。",
+    "summary": "“带全程录像的右折叠”：从尾巴往回算，把每一步的后缀汇总都记下来——初始值 `z` 排在结果最后面，结果最开头那一项就是 `foldr` 的最终答案。",
     "complexity": "O(n)",
     "example": "scanr (+) 0 [1, 2, 3]  -- [6, 5, 3, 0]",
-    "pitfall": "从右向左累积后缀，输入无穷列表时无法产出首元素。"
+    "pitfall": "因为必须先摸到列表尾巴才能开始往回推，所以喂给它无限列表会一直卡住，永远吐不出第一个元素。"
   },
   {
     "id": "maybe-combinators",
@@ -138,10 +138,10 @@
     "signature": "maybe :: b -> (a -> b) -> Maybe a -> b\nfromMaybe :: a -> Maybe a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Maybe.html",
     "category": "function",
-    "summary": "安全解构可选值 Maybe a（Nothing | Just a）的标准组合子：maybe 对两种分支做完备消除，fromMaybe 在 Nothing 时回退到默认值，避免不安全的 fromJust。",
-    "complexity": "O(1)",
+    "summary": "安全拆开 `Maybe` 快递盒的两把顺手小刀：`maybe` 让你同时交代“空盒怎么兜底”和“有货怎么加工”；`fromMaybe` 更直白——有货拿货，空盒就用你给的默认值，彻底告别危险的 `fromJust`。",
+    "complexity": "O(1)（拆一次盒子就完事）",
     "example": "fromMaybe 8080 (lookup \"PORT\" env)",
-    "pitfall": "永远不要用偏函数 fromJust！用 maybe、fromMaybe 或模式匹配完整处理 Nothing。"
+    "pitfall": "千万别用 `fromJust` 强行拆盲盒，一碰到 `Nothing` 程序直接崩！坚持用 `maybe`、`fromMaybe` 或模式匹配把空盒情况照顾周全。"
   },
   {
     "id": "either-combinator",
@@ -150,10 +150,10 @@
     "signature": "either :: (a -> c) -> (b -> c) -> Either a b -> c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Either.html",
     "category": "function",
-    "summary": "Either a b 的完备分支消除函数。按惯例 Left a 承载错误或失败原因，Right b 承载成功结果；Functor/Applicative/Monad 实例均作用于右侧类型参数 b。",
-    "complexity": "O(1)",
+    "summary": "安全处理“成功或失败”双分支盒子 `Either a b` 的分发器：左边函数处理 `Left`（习惯放错误原因），右边函数处理 `Right`（习惯放正常结果），两边最后汇成同一种返回值。",
+    "complexity": "O(1)（判断左右分支直接转发）",
     "example": "either (\"Err: \" ++) show (Right 42)  -- \"42\"",
-    "pitfall": "约定 Left 承载错误信息、Right 承载正确值；Functor/Monad 仅作用于右侧 Right。"
+    "pitfall": "记住社区铁律：Left 放错误，Right 放“Right（正确）”的值；`fmap` 和 `>>=` 只加工右边的成功值，左边错误会原样跳过。"
   },
   {
     "id": "typeclass-functor",
@@ -162,22 +162,22 @@
     "signature": "class Functor f where\n  fmap :: (a -> b) -> f a -> f b\n  (<$) :: a -> f b -> f a\n(<$>) :: Functor f => (a -> b) -> f a -> f b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Functor.html",
     "category": "typeclass",
-    "summary": "可映射上下文的抽象（类型构造子 f 的 Kind 为 * -> *）。允许将纯函数 (a -> b) 提升进容器或计算上下文中，只变换内部值而不破坏外部结构。",
+    "summary": "“不拆快递盒直接加工里面东西”的统一能力：只要容器 `f` 实现了 `Functor`，就能用 `fmap`（或中缀符号 `<$>`）把普通纯函数送进盒子里改造内容，盒子外面的形状原封不动。",
     "laws": [
       {
         "name": "单位律 (Identity)",
         "equation": "fmap id == id",
-        "explanation": "将恒等函数映射到上下文内部，结果必须与原上下文完全一致，不得篡改结构。"
+        "explanation": "对盒子里的东西套上“啥也不干的 `id`”，盒子和内容必须原样不动，绝不能顺手搞小动作。"
       },
       {
         "name": "组合律 (Composition)",
         "equation": "fmap (f . g) == fmap f . fmap g",
-        "explanation": "先组合函数再映射一次，必须等价于连续映射两次，确保映射可安全融合优化。"
+        "explanation": "先把两个函数合体再加工一次，和先加工一遍再加工第二遍结果必须完全一样——编译器靠这条规律放心地把两趟循环合并成一趟。"
       }
     ],
-    "complexity": "取决于具体容器（如 Maybe O(1)，List O(n)）",
+    "complexity": "看具体盒子（比如 `Maybe` 只需 O(1)，列表是 O(n)）",
     "example": "fmap (+1) (Just 41)  -- Just 42",
-    "pitfall": "fmap 不得改变容器结构或顺序；对 ((->) r) 函数函子，fmap 就是函数组合 (.)。"
+    "pitfall": "`fmap` 绝不能偷偷改变盒子的形状或元素顺序；顺带一提，对普通函数 `(r -> a)` 做 `fmap`，其实就是大家熟悉的组合 `(.)`。"
   },
   {
     "id": "typeclass-applicative",
@@ -186,32 +186,32 @@
     "signature": "class Functor f => Applicative f where\n  pure   :: a -> f a\n  (<*>)  :: f (a -> b) -> f a -> f b\n  liftA2 :: (a -> b -> c) -> f a -> f b -> f c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Applicative.html",
     "category": "typeclass",
-    "summary": "介于 Functor 与 Monad 之间的上下文计算抽象。通过 pure 注入纯值、通过 (<*>) 将上下文内的函数应用于上下文内的参数，从而将任意多元纯函数提升到独立上下文中。",
+    "summary": "比 `Functor` 更进一步：能把装在盒子里的函数，直接套在装在盒子里的参数上（`<*>`），还能用 `pure` 把普通值装进盒子。适合把多个“彼此独立”的带盒子步骤拼在一起，比如同时校验表单的姓名和年龄。",
     "laws": [
       {
         "name": "单位律 (Identity)",
         "equation": "pure id <*> v == v",
-        "explanation": "用上下文中的恒等函数应用到 v，保持 v 原样不变。"
+        "explanation": "把“啥也不干的 `id`”装进盒子再去套 `v`，必须让 `v` 原封不动。"
       },
       {
         "name": "组合律 (Composition)",
         "equation": "pure (.) <*> u <*> v <*> w == u <*> (v <*> w)",
-        "explanation": "上下文中的函数应用顺序满足函数组合的结合性。"
+        "explanation": "连续多个 `<*>` 怎么打括号组合都一样，确保多层拼接不乱套。"
       },
       {
         "name": "同态律 (Homomorphism)",
         "equation": "pure f <*> pure x == pure (f x)",
-        "explanation": "对纯函数与纯值先注入再应用，等价于先应用再注入，说明 pure 不引入额外副作用。"
+        "explanation": "先装盒再套用，等价于在盒外先算完再装盒——说明 `pure` 只是老实套个壳，不夹带私货副作用。"
       },
       {
         "name": "交换律 (Interchange)",
         "equation": "u <*> pure y == pure ($ y) <*> u",
-        "explanation": "将上下文函数应用于纯值 y，等价于把“喂入 y”这一纯函数应用于上下文函数 u。"
+        "explanation": "把盒外纯值 `y` 喂给盒内函数 `u`，等价于把“喂给 `y`”这个动作装进盒再套给 `u`，先后顺序不扯皮。"
       }
     ],
-    "complexity": "取决于具体容器（支持静态并行分析）",
+    "complexity": "看具体盒子（因为步骤互不依赖，支持提前分析或并行）",
     "example": "User <$> parseName s <*> parseAge s",
-    "pitfall": "当多个步骤相互独立时优先用 Applicative 而非 Monad，可保留错误累积（Validation）或并行优化能力。"
+    "pitfall": "如果几个步骤之间互不依赖（比如解析多个独立字段），优先用 `Applicative` 别急着上 `Monad`，这样还能用 `Validation` 一次把所有错全报出来。"
   },
   {
     "id": "typeclass-semigroup",
@@ -220,17 +220,17 @@
     "signature": "class Semigroup a where\n  (<>) :: a -> a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Semigroup.html",
     "category": "typeclass",
-    "summary": "半群抽象：为类型配备一个满足结合律的二元合并运算 (<>)。自 GHC 8.4 (base 4.11) 起成为 Monoid 的超类，适用于无需空元素也可合并的数据（如 NonEmpty 列表）。",
+    "summary": "“能把两个同类东西合并成一个”的最小约定，核心符号是 `<>`（比如两段字符串拼成一段、两个区间合并）。哪怕这种类型没有“空值”（像非空列表 `NonEmpty`），照样可以放心合并！",
     "laws": [
       {
         "name": "结合律 (Associativity)",
         "equation": "(x <> y) <> z == x <> (y <> z)",
-        "explanation": "合并括号的分组方式不影响最终结果，使归约可安全切分或并行执行。"
+        "explanation": "三个东西连续合并，先合前两个还是先合后两个结果必须完全一样——这样才能拆成多份并行算，最后汇总不出错。"
       }
     ],
-    "complexity": "取决于实例（DList/Builder O(1)，List (++) O(|xs|)）",
+    "complexity": "看具体类型（DList/Builder 是 O(1)，普通链表 `(++)` 跟左边长度成正比）",
     "example": "\"Hello, \" <> \"Haskell\"  -- \"Hello, Haskell\"",
-    "pitfall": "结合律 (a<>b)<>c == a<>(b<>c) 是并行归约（MapReduce）的数学前提；避免对普通 [a] 左结合反复 (<>)。"
+    "pitfall": "合并必须满足结合律，才能放心地切片并行汇总；别在循环里对普通列表 `[a]` 反复用 `<>` 往尾巴拼，会越来越慢。"
   },
   {
     "id": "typeclass-monoid",
@@ -239,27 +239,27 @@
     "signature": "class Semigroup a => Monoid a where\n  mempty  :: a\n  mappend :: a -> a -> a\n  mconcat :: [a] -> a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Monoid.html",
     "category": "typeclass",
-    "summary": "幺半群抽象：在 Semigroup 基础上增加单位元 mempty。标准库提供 Sum、Product、Any、All、Ordering 等 newtype 包装器以区分同一类型的不同幺半群结构。",
+    "summary": "在“能合并（`Semigroup`）”的基础上，再配一个“啥都不影响别人的空起点 `mempty`”（比如加法的 `0`、乘法的 `1`、空列表 `[]`）。有了起点，就算面对空列表也能稳稳汇总出结果。",
     "laws": [
       {
         "name": "左单位元 (Left Identity)",
         "equation": "mempty <> x == x",
-        "explanation": "在左侧与单位元合并不会改变原值。"
+        "explanation": "空起点贴在左边合并，原值纹丝不动。"
       },
       {
         "name": "右单位元 (Right Identity)",
         "equation": "x <> mempty == x",
-        "explanation": "在右侧与单位元合并不会改变原值。"
+        "explanation": "空起点贴在右边合并，原值也纹丝不动。"
       },
       {
         "name": "结合律 (Associativity)",
         "equation": "x <> (y <> z) == (x <> y) <> z",
-        "explanation": "继承自 Semigroup 的结合律；且 mconcat 必须等价于 foldr (<>) mempty。"
+        "explanation": "合并满足结合律，而且批量合并 `mconcat` 的结果必须和从右折叠一遍完全一致。"
       }
     ],
-    "complexity": "取决于实例",
+    "complexity": "看具体类型的合并效率",
     "example": "mconcat [Sum 10, Sum 20, Sum 12]  -- Sum 42",
-    "pitfall": "整数对加法与乘法都是 Monoid，所以需用 Sum / Product newtype 消除二义性。"
+    "pitfall": "数字既可以按加法合并（起点 0），也可以按乘法合并（起点 1），为了不让编译器犯难，记得包上 `Sum` 或 `Product` 标签再合并。"
   },
   {
     "id": "typeclass-monad",
@@ -268,27 +268,27 @@
     "signature": "class Applicative m => Monad m where\n  (>>=)  :: m a -> (a -> m b) -> m b\n  (>>)   :: m a -> m b -> m b\n  return :: a -> m a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "支持依赖上下文的顺序计算抽象。与 Applicative 不同，bind 运算符 (>>=) 允许下一步计算的结构动态依赖前一步解包出的具体值；do 语法正是 (>>=) 与 (>>) 的语法糖。",
+    "summary": "“带上下文的接力流水线”：和 `Applicative` 最大的不同在于，接力棒 `(>>=)` 允许你先偷看上一步拆出来的具体结果，再现场决定下一步走哪条岔路（比如查到用户再查他的订单，查不到就立刻停）。平时写的 `do` 代码块就是它的贴心语法糖。",
     "laws": [
       {
         "name": "左单位元 (Left Identity)",
         "equation": "return a >>= k == k a",
-        "explanation": "将纯值注入上下文后再喂给 Kleisli 函数 k，必须等价于直接调用 k a。"
+        "explanation": "把纯值刚装进盒子就立刻递给下一步 `k`，和直接把纯值交个 `k` 没区别。"
       },
       {
         "name": "右单位元 (Right Identity)",
         "equation": "m >>= return == m",
-        "explanation": "将上下文值 m 绑定给 return 重新包装，必须还原为 m 本身。"
+        "explanation": "拆出值后啥也不干又原样装回盒子，结果必须跟原来一模一样。"
       },
       {
         "name": "结合律 (Associativity)",
         "equation": "(m >>= k) >>= h == m >>= (\\x -> k x >>= h)",
-        "explanation": "连续嵌套的 bind 链无论按哪种分组展开都保持语义一致，保证 do 代码块可自由重构提取子函数。"
+        "explanation": "一长串接力步骤怎么分组拆成小函数，最终行为都完全一致——你可以放心重构 `do` 代码块。"
       }
     ],
-    "complexity": "取决于具体效应（ReaderT/IO 近似 O(1)）",
+    "complexity": "看具体上下文（像 `ReaderT`/`IO` 每步接近 O(1)）",
     "example": "lookup k m >>= \\v -> guard (v > 0) >> pure v",
-    "pitfall": "不要为了用 do 语法而把本可纯函数或 Applicative 表达的逻辑硬塞进 Monad。"
+    "pitfall": "别因为觉得 `do` 语法长得像命令式语言，就把明明用纯函数或 `Applicative` 一行就能搞定的逻辑硬塞进 `Monad`。"
   },
   {
     "id": "typeclass-monadfail",
@@ -297,17 +297,17 @@
     "signature": "class Monad m => MonadFail m where\n  fail :: String -> m a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad-Fail.html",
     "category": "monad",
-    "summary": "自 GHC 8.8 (base 4.13) 起从 Monad 分离出的模式匹配失败协议。当 do 块中发生可失败的模式匹配（如 (x:xs) <- action）时，GHC 自动调用 fail 而非粗暴崩溃。",
+    "summary": "专门管“`do` 代码块里拆包匹配失败了怎么办”的兜底协议（GHC 8.8 起独立出来）。当你在 `do` 块里写 `Just x <- action` 却撞上 `Nothing` 时，支持它的容器会优雅触发 `fail` 收尾，而不是糊里糊涂崩溃。",
     "laws": [
       {
         "name": "左零元 (Left Zero)",
         "equation": "fail s >>= f == fail s",
-        "explanation": "一旦进入 fail 失败分支，后续通过 (>>=) 连接的计算必须短路传播该失败。"
+        "explanation": "只要中途触发了 `fail`，后面接再多 `(>>=)` 步骤都会立刻跳过，直接把失败传到底。"
       }
     ],
-    "complexity": "O(1)",
+    "complexity": "O(1)（立刻触发失败收尾）",
     "example": "do Just x <- pure Nothing; pure x  -- Nothing",
-    "pitfall": "在 do 块写不可归约模式（如 Just x <- ...）会隐式引入 MonadFail 约束；在 IO 中失败会抛出 IOError。"
+    "pitfall": "在 `do` 块左侧写“可能匹配不上”的模式（比如 `(x:xs) <- ...`）会悄悄要求容器实现 `MonadFail`；注意在 `IO` 里触发 `fail` 会直接抛出 `IOError` 异常。"
   },
   {
     "id": "monad-join",
@@ -316,10 +316,10 @@
     "signature": "join :: Monad m => m (m a) -> m a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "将两层嵌套的同构 Monad 展平为一层（join m = m >>= id）。从范畴论视角看，m >>= f 等价于 join (fmap f m)，直观揭示了 Monad 相比 Functor 多出的“压平”能力。",
-    "complexity": "取决于 Monad 实例",
+    "summary": "“拆掉多余的一层套娃”：把两层一样的盒子 `m (m a)` 压扁成一层 `m a`（比如 `Just (Just 42)` 变成 `Just 42`，二维列表压成一维）。其实接力 `m >>= f` 本质上就是先用 `fmap f` 套一层，再用 `join` 压扁！",
+    "complexity": "看具体容器（`Maybe` 是 O(1)，列表等同于 `concat`）",
     "example": "join (Just (Just 42))  -- Just 42",
-    "pitfall": "对列表 join 即 concat；任何 Monad 都满足 m >>= f == join (fmap f m)。"
+    "pitfall": "对列表来说 `join` 就是 `concat`；记住恒等式 `m >>= f == join (fmap f m)`，一下就能看透 `Monad` 比 `Functor` 多出的那点本事。"
   },
   {
     "id": "monad-liftm",
@@ -328,10 +328,10 @@
     "signature": "liftM :: Monad m => (a -> b) -> m a -> m b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "历史遗留的 Monad 函数提升工具（AMP 之前 Monad 尚无 Functor 超类约束）。在现代 GHC 中语义完全等价于 fmap，推荐直接编写 fmap 或 (<$>)。",
-    "complexity": "同 fmap",
+    "summary": "历史老古董版的 `fmap`：早年 Haskell 里 `Monad` 还没强制继承 `Functor`，大家只好用 `liftM` 把普通函数送进 `Monad` 盒子。如今它和 `fmap` 干的活完全一样，新代码直接写 `fmap` 或 `<$>` 就行。",
+    "complexity": "与 `fmap` 完全一致",
     "example": "fmap (+1) action  -- 现代代码直接用 fmap / (<$>)",
-    "pitfall": "liftM 是 AMP（GHC 7.10）前的历史遗留；现代代码直接用 fmap 与 liftA2。"
+    "pitfall": "看到老代码里的 `liftM` / `liftM2` 别慌，直接把它们心里翻译成 `fmap` / `liftA2`，自己写新代码就别再用它们了。"
   },
   {
     "id": "monad-filterm",
@@ -340,10 +340,10 @@
     "signature": "filterM :: Applicative m => (a -> m Bool) -> [a] -> m [a]",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "带上下文谓词的列表过滤（现代 base 已放宽为 Applicative 约束）。经典用法包括配合 Writer 记录过滤日志，以及利用 List 上下文 filterM (const [True, False]) 一行求幂集。",
-    "complexity": "O(n) 效应步数（List 实例为 O(2^n) 幂集）",
+    "summary": "“筛选条件本身也带上下文”的列表过滤器：比如每筛一个元素还要查数据库、记日志，或者在列表上下文里用 `filterM (const [True, False])` 一行魔法求出所有子集（幂集）！",
+    "complexity": "O(n) 次检查（但在列表分支模式下会展开成 O(2^n) 个子集）",
     "example": "filterM (const [True, False]) [1,2]  -- [[1,2],[1],[2],[]]",
-    "pitfall": "在列表 Monad 中 filterM 会指数级展开所有子集，切勿传入长列表。"
+    "pitfall": "拿它配列表分支求幂集很酷，但结果数量是指数级暴涨的，千万别传个二三十项的长列表进去把内存炸了。"
   },
   {
     "id": "monad-foldm",
@@ -352,10 +352,10 @@
     "signature": "foldM :: (Foldable t, Monad m) => (b -> a -> m b) -> b -> t a -> m b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "foldl 的 Monadic 泛化版本，沿 Foldable 结构自左向右传递累加器。每步返回 m b，可在 Maybe 或 Either 中实现遇错即停的安全 RPN 求值与校验流程。",
-    "complexity": "O(n)（基于 foldlM）",
+    "summary": "“每步汇总都可能失败或带副作用”的左折叠：从左往右滚雪球，但每滚一步都返回带盒子的结果 `m b`。像连环安全除法，只要哪一步除以 0 变成 `Nothing`，立刻提前刹车。",
+    "complexity": "O(n)（按顺序一步步推进）",
     "example": "foldM safeDiv 100 [2, 5]  -- Just 10",
-    "pitfall": "在 IO/State 等大列表累加时注意 foldM 的累加器不会自动严格求值，大循环宜显式 BangPattern (!acc)。"
+    "pitfall": "在 `IO` 或 `State` 里拿 `foldM` 跑超大列表汇总时，累加器不会自动严格求值，记得给回调里的累加参数加上 `!acc` 防内存堆积。"
   },
   {
     "id": "monad-kleisli",
@@ -364,10 +364,10 @@
     "signature": "(<=<) :: Monad m => (b -> m c) -> (a -> m b) -> a -> m c\n(>=>) :: Monad m => (a -> m b) -> (b -> m c) -> a -> m c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad.html",
     "category": "monad",
-    "summary": "Kleisli 箭头组合运算符（俗称“鱼运算符”）。(<=<) 对应纯函数右向左组合 (.)，(>=>) 则是从左到右的管道组合，令 Monad 三定律可直接写成单位元与结合律的标准范畴形式。",
-    "complexity": "O(1) 构造组合函数",
+    "summary": "专门用来焊接“带盒子的接力函数”的鱼形胶水：`(>=>)` 从左往右顺着拼管道（比如 `解析 >=> 校验 >=> 入库`），`(<=<)` 从右往左拼（和普通函数的 `(.)` 同方向），让链式校验代码清爽到像读中文。",
+    "complexity": "O(1)（拼装组合函数）",
     "example": "(parseUser >=> validateAge >=> saveDB) raw",
-    "pitfall": "(>=>) 从左到右阅读数据管道，(<=<) 则与普通 (.) 同向；适合编写无点式（Point-free）校验流水线。"
+    "pitfall": "记住鱼头朝哪边、数据就往哪边游：`(>=>)` 从左到右读最顺眼，`(<=<)` 则和 `(.)` 方向一致。"
   },
   {
     "id": "trans-writer",
@@ -376,10 +376,10 @@
     "signature": "type Writer w = WriterT w Identity\nrunWriter :: Writer w a -> (a, w)\ntell :: Monad m => w -> WriterT w m ()",
     "hackageUrl": "https://hackage.haskell.org/package/transformers/docs/Control-Monad-Trans-Writer.html",
     "category": "monad",
-    "summary": "附加只写日志/审计流的 Monad。要求日志类型 w 是 Monoid，每步通过 tell 追加日志并自动以 (<>) 合并；对高频左结合追加建议使用 Difference List 或严格/CPS 变体以避免二次方开销。",
-    "complexity": "依赖日志 Monoid（DList/Seq 为 O(1) 单步）",
+    "summary": "一边干主业、一边顺手往“只增不减的小账本”里记日志的盒子。只要日志类型支持合并（`Monoid`），随时 `tell` 一句就能自动拼起来，最后 `runWriter` 连同结果和整本日志一起交给你。",
+    "complexity": "取决于日志怎么拼接（用 `DList` 或 `Seq` 每次记账只需 O(1)）",
     "example": "runWriter (tell [\"ok\"] >> pure 42)",
-    "pitfall": "传统 WriterT（即便 Strict 版）在长循环中仍存在著名空间泄漏，生产请用 Control.Monad.Trans.Writer.CPS！"
+    "pitfall": "大坑预警：传统 `WriterT`（哪怕是 Strict 版）在长循环里依然容易内存泄漏！正式项目要记大量日志，请改用 `Control.Monad.Trans.Writer.CPS`。"
   },
   {
     "id": "trans-reader",
@@ -388,10 +388,10 @@
     "signature": "type Reader r = ReaderT r Identity\nrunReader :: Reader r a -> r -> a\nask :: Monad m => ReaderT r m r",
     "hackageUrl": "https://hackage.haskell.org/package/transformers/docs/Control-Monad-Trans-Reader.html",
     "category": "monad",
-    "summary": "共享只读环境/配置的 Monad（其函数原型即为 (->) r 实例）。通过 ask 读取隐式传入的环境 r，通过 local 在局部子计算中临时变换环境而不污染外层。",
-    "complexity": "O(1)（零分配闭包传递）",
+    "summary": "全队共享的“只读全局配置袋”：不用把配置参数从头到尾在十几个函数里传来传去，想用时直接 `ask` 拿出来看；想在某个子任务里临时改个配置，用 `local` 局部覆盖，出了子任务外头丝毫不受影响。",
+    "complexity": "O(1)（基本就是免费传个环境参数）",
     "example": "runReader (asks (*2)) 21  -- 42",
-    "pitfall": "生产服务的黄金架构是 ReaderT AppEnv IO，把不可变配置与 TVar/连接池放进 AppEnv。"
+    "pitfall": "写 Haskell 后端服务的黄金搭档就是 `ReaderT AppEnv IO`：把不可变配置、数据库连接池和并发 `TVar` 全装进 `AppEnv`。"
   },
   {
     "id": "trans-state",
@@ -400,10 +400,10 @@
     "signature": "type State s = StateT s Identity\nrunState :: State s a -> s -> (a, s)\nget :: Monad m => StateT s m s\nput :: Monad m => s -> StateT s m ()",
     "hackageUrl": "https://hackage.haskell.org/package/transformers/docs/Control-Monad-Trans-State.html",
     "category": "monad",
-    "summary": "纯函数式状态传递抽象，内部封装状态转换函数 s -> (a, s)。通过 get、put、modify 在不引入可变变量的前提下组合栈操作、伪随机数生成器等有状态流程。",
-    "complexity": "O(1) 单步状态传递",
+    "summary": "不用真改内存变量，也能像写游戏存档一样传递状态的盒子：背后其实就是悄悄把“旧状态 -> (结果, 新状态)”串起来。用 `get` 读当前状态、`put` 换新状态、`modify'` 按规则更新，写栈或随机数特别爽。",
+    "complexity": "O(1)（每步轻巧传递状态）",
     "example": "execState (modify' (+1) >> modify' (*3)) 4  -- 15",
-    "pitfall": "务必使用 Control.Monad.Trans.State.Strict + modify'；并发多线程状态请用 STM TVar 而非 StateT。"
+    "pitfall": "一定要导入严格版 `Control.Monad.Trans.State.Strict` 并用带撇号的 `modify'`；如果要多线程共享状态，请换成 `STM` 的 `TVar`。"
   },
   {
     "id": "traversable-traverse",
@@ -412,22 +412,22 @@
     "signature": "class (Functor t, Foldable t) => Traversable t where\n  traverse  :: Applicative f => (a -> f b) -> t a -> f (t b)\n  sequenceA :: Applicative f => t (f a) -> f (t a)",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Traversable.html",
     "category": "typeclass",
-    "summary": "保持容器形状 t 不变的同时，为每个元素施加 Applicative 效应 f 并把效应翻转到最外层。复杂度 O(n)。常见场景：traverse parseInt [\"1\",\"2\"] 得到 Maybe [Int]；配合 Validation 可一次性收集全部校验错误。",
+    "summary": "“挨个办带盒子的事，顺便把里外两层盒子翻个面”：比如对字符串列表逐个解析数字，本来会得到一堆 `[Maybe Int]`，用 `traverse` 一口气就能翻成 `Maybe [Int]`——全成功才给整张表，有一个失败整体变 `Nothing`！",
     "laws": [
       {
         "name": "恒等律 (Identity)",
         "equation": "traverse Identity == Identity",
-        "explanation": "使用无效应的 Identity 函子遍历，必须完整保留容器形状与所有元素。"
+        "explanation": "套上啥副作用都没有的 `Identity` 壳走一圈，容器形状和每个元素都必须分毫不差。"
       },
       {
         "name": "组合律 (Composition)",
         "equation": "traverse (Compose . fmap g . f) == Compose . fmap (traverse g) . traverse f",
-        "explanation": "两次独立遍历可以融合成一次单趟遍历，兼具清晰语义与高性能。"
+        "explanation": "接连做两次带效应的遍历，可以放心合体成一趟走完，语义不变还省一次循环。"
       }
     ],
-    "complexity": "O(n) 单趟结构保持遍历",
+    "complexity": "O(n)（一趟走完，容器形状丝毫不乱）",
     "example": "traverse readMaybe [\"10\", \"20\"] :: Maybe [Int]  -- Just [10, 20]",
-    "pitfall": "不需要返回值时优先用 traverse_ / for_（Data.Foldable），避免白白构造巨大的 [()] 列表！"
+    "pitfall": "如果你只关心副作用（比如挨个打印日志）不想要返回值，千万换用 `traverse_` 或 `for_`，免得白白在内存里拼出一大串没用的 `[(), (), ...]`！"
   },
   {
     "id": "foldable-foldmap",
@@ -436,17 +436,17 @@
     "signature": "foldMap :: (Foldable t, Monoid m) => (a -> m) -> t a -> m\nfoldMap' :: (Foldable t, Monoid m) => (a -> m) -> t a -> m",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Foldable.html",
     "category": "foldable",
-    "summary": "先将每个元素投影到任意 Monoid（如 Sum、All、Any、First、Set、Builder），再用 (<>) 折叠汇总。复杂度 O(n)。避坑：对大容器汇总数值优先使用严格版 foldMap'（base >= 4.13），避免 Thunk 堆积。",
+    "summary": "万能汇总器：先把容器里的每个元素转换成你想要的“可合并类型”（比如转成 `Sum` 求和、`All` 判全真、`Set` 去重），再一口气用 `<>` 全合并成一个总结果。",
     "laws": [
       {
         "name": "与 foldr 一致性",
         "equation": "foldMap f == foldr (mappend . f) mempty",
-        "explanation": "foldMap 与 foldr 在任意 Foldable 实例上必须保持相同遍历顺序与语义。"
+        "explanation": "用 foldMap 靠 Monoid 汇总，必须和用 foldr 从右折叠得到完全一致的顺序和答案。"
       }
     ],
-    "complexity": "O(n)（大集合请用严格版 foldMap'）",
+    "complexity": "O(n)（汇总大集合请务必换严格版 `foldMap'`）",
     "example": "foldMap (\\x -> (Sum x, Sum 1)) [10, 20, 30]",
-    "pitfall": "惰性 foldMap 在大容器累加 Sum/Product 时会堆积 Thunk，base >= 4.13 请使用 foldMap'。"
+    "pitfall": "不带撇号的 `foldMap` 是偷懒的，拿它给大列表累加 `Sum` 或 `Product` 会攒满内存草稿；在 base >= 4.13 里直接用严格版 `foldMap'`！"
   },
   {
     "id": "typeclass-bifunctor",
@@ -455,22 +455,22 @@
     "signature": "class Bifunctor p where\n  bimap  :: (a -> b) -> (c -> d) -> p a c -> p b d\n  first  :: (a -> b) -> p a c -> p b c\n  second :: (b -> c) -> p a b -> p a c",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Bifunctor.html",
     "category": "typeclass",
-    "summary": "双协变类型构造子（如 Either e a、(a, b)）的映射接口。实用场景：用 first 统一转换 Either 的错误类型（如把底层 ParseError 映射为 DomainError），无需手写 case 样板。",
+    "summary": "“左右两边都能分别加工”的双通道盒子（比如 `Either` 左右分支、二元组 `(a, b)`）。最常见的偷懒神器是用 `first` 一行把 `Either` 左边的底层报错换成你的业务报错，再也不用写啰嗦的 `case`。",
     "laws": [
       {
         "name": "恒等律",
         "equation": "bimap id id == id",
-        "explanation": "左右通道同时映射 id 不改变原值。"
+        "explanation": "左右两边都啥也不改（套 `id`），整个值原封不动。"
       },
       {
         "name": "融合律",
         "equation": "bimap (f . g) (h . i) == bimap f h . bimap g i",
-        "explanation": "双通道映射可与普通 Functor 一样自由融合。"
+        "explanation": "左右两边各自把两步加工合并成一步，和分两次加工结果完全一样。"
       }
     ],
-    "complexity": "O(1)（Either / Tuple）",
+    "complexity": "O(1)（对 `Either` 和二元组瞬间完成）",
     "example": "first (\"Parse error: \" <>) (Left \"unexpected EOF\")",
-    "pitfall": "仅当两个类型参数都处于协变位置时才是 Bifunctor；函数类型 (a -> b) 是 Profunctor 而非 Bifunctor。"
+    "pitfall": "只有左右两个坑位都是“装输出值”的容器才是 `Bifunctor`；普通函数 `(a -> b)` 的左边是输入、右边是输出，属于 `Profunctor` 而不是 `Bifunctor`。"
   },
   {
     "id": "typeclass-contravariant",
@@ -479,17 +479,17 @@
     "signature": "class Contravariant f where\n  contramap :: (a -> b) -> f b -> f a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Functor-Contravariant.html",
     "category": "typeclass",
-    "summary": "面向“消费者”（如 Predicate、Comparison、JSON 编码器、日志 Sink）的逆变映射：通过预处理输入 (a -> b) 把消费 b 的组件复用到类型 a。记住口诀：Functor 改输出，Contravariant 改输入。",
+    "summary": "专门改造“吃数据的消费者”（比如判断条件 `Predicate`、比较器、编码器）：手头有个吃 `Int` 的质检员，你想拿它检 `String`？用 `contramap length` 在入口加道翻译，把字符串先量成长度喂进去就行！口诀：Functor 改出口，Contravariant 改入口。",
     "laws": [
       {
         "name": "逆序组合律",
         "equation": "contramap (g . f) == contramap f . contramap g",
-        "explanation": "箭头方向与 Functor 相反：先经过 f 再经过 g 预处理输入。"
+        "explanation": "入口加工顺序跟出口刚好反过来：先过 `f` 再过 `g` 预处理输入，等价于先把消费者用 `g` 适配再套 `f`。"
       }
     ],
-    "complexity": "O(1)（构造输入适配闭包）",
+    "complexity": "O(1)（在入口接一个小转换函数）",
     "example": "getPredicate (contramap length (Predicate (> 3))) \"Haskell\"  -- True",
-    "pitfall": "初学容易把 contramap 的函数参数方向写反：参数是 (新类型 -> 旧类型)，先把新输入转成消费者认识的旧输入。"
+    "pitfall": "新手最容易把函数方向写反：传给 `contramap` 的是 `(新类型 -> 旧类型)`，负责把新来的货翻译成老质检员认识的样子。"
   },
   {
     "id": "function-fix",
@@ -498,10 +498,10 @@
     "signature": "fix :: (a -> a) -> a\n(&) :: a -> (a -> b) -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Function.html",
     "category": "function",
-    "summary": "fix f = let x = f x in x 通过堆上自指共享构造无名递归与循环结构（如 O(1) 空间的 fix (1 :)）；(&) 是反向应用算子，在 Lens/Optics 更新链（record & field .~ val）与流水线中极为常用。",
-    "complexity": "共享打结构造 O(1) 堆节点",
+    "summary": "`fix` 是“自己指向自己”的无限循环魔术师（比如 `fix (1 :)` 只占一个内存节点就能吐出无限个 1）；`(&)` 则是倒过来传参的管道符号 `数据 & 加工1 & 加工2`，读起来像水流从左往右，在 Lens 更新链里天天见。",
+    "complexity": "O(1)（自指循环只建一个共享节点，不反复分配）",
     "example": "take 4 (fix (1 :))  -- [1, 1, 1, 1]",
-    "pitfall": "若函数体 f 在产生外层构造子前就严格需求递归参数 rec，fix f 会立即陷入死循环（<<loop>>）。"
+    "pitfall": "用 `fix` 时，函数体必须先吐出一点外层结构才能去碰递归参数，要是上来就急着算自己，会立刻卡死报 `<<loop>>`。"
   },
   {
     "id": "coerce-zero-cost",
@@ -510,10 +510,10 @@
     "signature": "coerce :: Coercible a b => a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Data-Coerce.html",
     "category": "function",
-    "summary": "O(1) 零运行时成本的表示等价转换！因为 newtype 在运行时会被完全擦除，coerce 可瞬间把 [UserId] 转成 [Int] 或 Map k (Sum Int) 转成 Map k Int，避免 O(n) 的 fmap unUserId 遍历。这也是 DerivingVia 的底层基石。",
-    "complexity": "O(1) 零运行时成本",
+    "summary": "O(1) 瞬间剥壳/套壳的黑科技！因为 `newtype` 运行时根本没有外壳，`coerce` 能一眨眼把 `[UserId]` 变成 `[Int]`，或者把 `Map k (Sum Int)` 变成 `Map k Int`，连遍历列表的时间都省了。",
+    "complexity": "O(1)（编译完直接消失，零运行成本）",
     "example": "coerce ([UserId 1, UserId 2] :: [UserId]) :: [Int]",
-    "pitfall": "当容器类型参数标注了 nominal role（如 Map 的键类型 k，因 Ord 实例可能不同）时，GHC 会安全拒绝 coerce 键。"
+    "pitfall": "遇到 `Map` 的键类型 `k` 时编译器会拦住你不让随便 `coerce`——这是在保护你，因为不同 `newtype` 的排序规则（`Ord`）可能完全相反，强转会把树顺序搞坏。"
   },
   {
     "id": "strict-seq-bang",
@@ -522,10 +522,10 @@
     "signature": "seq  :: a -> b -> b\n($!) :: (a -> b) -> a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Prelude.html",
     "category": "function",
-    "summary": "把第一参数强迫归约到弱头范式（WHNF）后再返回第二参数。避坑：seq 只剥一层最外层构造子！对元组 (a+b, c+d) 或列表 (x:xs) 调用 seq 不会求值内部字段，深层强制请用 strict 字段 (!) 或 Control.DeepSeq.deepseq。",
-    "complexity": "O(1) 仅强制外层至 WHNF",
+    "summary": "“别偷懒，先把最外层算出来！”：`seq a b` 会先催着把 `a` 算到最外层露出真面目（WHNF），再继续返回 `b`；`($!)` 则是先算实参数再传给函数。日常代码里更常用简洁的感叹号 `!x` 来表达。",
+    "complexity": "O(1)（只剥最外面那一层，不往里深挖）",
     "example": "let !x = expensive 10 in x + 1",
-    "pitfall": "不要误以为 seq 会递归求值列表或元组内部元素；需要全树强制时应使用 NFData + deepseq。"
+    "pitfall": "千万别以为 `seq` 会把元组或列表里头所有元素全算透——它只看最外层的括号或冒号！真要从头到脚全算实，请用严格字段 `!` 或 `deepseq`。"
   },
   {
     "id": "exception-bracket",
@@ -534,10 +534,10 @@
     "signature": "bracket :: IO a -> (a -> IO b) -> (a -> IO c) -> IO c\nfinally :: IO a -> IO b -> IO a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Exception.html",
     "category": "monad",
-    "summary": "异步异常安全的确定性资源获取-使用-释放模式（类似 RAII/try-finally）。acquire 与 release 在 mask 状态下运行，确保即使遇到超时或线程取消，文件句柄与网络连接也绝不泄漏。",
-    "complexity": "O(1) 包装，确保释放钩子执行",
+    "summary": "“借东西必还”的防弹托管模板（类似 RAII / try-finally）：把“打开资源、关闭资源、使用资源”交给 `bracket`，就算中间报错、超时或被别的线程强行取消，关闭动作也绝对百分百执行，绝不漏文件句柄。",
+    "complexity": "O(1)（极轻量包装，换来铁打的资源安全）",
     "example": "bracket (openFile p ReadMode) hClose hGetContents'",
-    "pitfall": "切勿在 bracket 内部返回惰性读取的 hGetContents 字符串——离开作用域文件已被关闭，后续读取会截断或报错！"
+    "pitfall": "千万别在 `bracket` 里用偷懒读取 `hGetContents` 并把字符串带出作用域——离开 `bracket` 文件就关了，后面真读字符串时只能拿到半截甚至报错！"
   },
   {
     "id": "containers-map-strict",
@@ -546,10 +546,10 @@
     "signature": "lookup    :: Ord k => k -> Map k a -> Maybe a\ninsert    :: Ord k => k -> a -> Map k a -> Map k a\ninsertWith :: Ord k => (a -> a -> a) -> k -> a -> Map k a -> Map k a\nalter     :: Ord k => (Maybe a -> Maybe a) -> k -> Map k a -> Map k a",
     "hackageUrl": "https://hackage.haskell.org/package/containers/docs/Data-Map-Strict.html",
     "category": "容器与集合",
-    "summary": "基于权重平衡二叉树的不可变有序字典：查询/插入/删除均为 O(log n)，支持范围切片与有序遍历。关键避坑：生产环境 99% 场景请用 Data.Map.Strict 而非 Data.Map.Lazy！Lazy 版在循环 insertWith (+) 计数时会积累巨型 Thunk 链导致 OOM。",
-    "complexity": "查询/插入/删除 O(log n)；合并 O(m log(n/m + 1))",
+    "summary": "有序不可变字典（底层是平衡二叉树）：查、插、删都很稳，还支持按区间切片和按顺序遍历。血泪忠告：99% 的业务请务必导入 `Data.Map.Strict`，千万别用 Lazy 版——拿 Lazy 版统计词频会攒出海量草稿直接撑爆内存！",
+    "complexity": "查/插/删 O(log n)；合并两张表 O(m log(n/m + 1))",
     "example": "Map.insertWith (+) \"haskell\" 1 wordCounts",
-    "pitfall": "99% 场景请导入 Data.Map.Strict！Data.Map.Lazy 的 insertWith (+) 在循环统计词频时必发空间泄漏。"
+    "pitfall": "99% 场景请无脑选 `Data.Map.Strict`！`Data.Map.Lazy` 里反复 `insertWith (+)` 计数几乎必发内存泄漏。"
   },
   {
     "id": "containers-set",
@@ -558,10 +558,10 @@
     "signature": "fromList :: Ord a => [a] -> Set a\nmember   :: Ord a => a -> Set a -> Bool\nunion    :: Ord a => Set a -> Set a -> Set a\nintersection :: Ord a => Set a -> Set a -> Set a",
     "hackageUrl": "https://hackage.haskell.org/package/containers/docs/Data-Set.html",
     "category": "容器与集合",
-    "summary": "有序不可变集合：member/insert/delete 均为 O(log n)，集合并/交/差集利用树结构合并可达 O(m log(n/m + 1))。避坑：永远不要用 Data.List.nub 去重（O(n²)），用 Set.fromList 或 ordNub（O(n log n)）！",
-    "complexity": "member/insert/delete O(log n)；建集 O(n log n)",
+    "summary": "有序不可变集合：查重、插入、删除都很利索，做交集/并集/差集还能利用树形结构飞快合并。记住：给列表去重千万别用标准库慢到吐血的 `Data.List.nub`（O(n²)），直接扔进 `Set` 提速百倍！",
+    "complexity": "查/插/删 O(log n)；整表建集合 O(n log n)",
     "example": "Set.toList (Set.fromList [3, 1, 2, 1])  -- [1, 2, 3]",
-    "pitfall": "永远用 Set 或 ordNub 替代 Data.List 的 O(n²) nub 函数。"
+    "pitfall": "永远别拿 `Data.List.nub` 给大列表去重（平方级龟速），用 `Set.fromList` 或基于 `Set` 的 `ordNub` 替代。"
   },
   {
     "id": "containers-seq",
@@ -570,10 +570,10 @@
     "signature": "(<|)   :: a -> Seq a -> Seq a\n(|>)   :: Seq a -> a -> Seq a\n(><)   :: Seq a -> Seq a -> Seq a\nlookup :: Int -> Seq a -> Maybe a",
     "hackageUrl": "https://hackage.haskell.org/package/containers/docs/Data-Sequence.html",
     "category": "容器与集合",
-    "summary": "基于 2-3 Finger Tree 的通用双向不可变序列：首尾插入 (<|)/(|>) 均摊 O(1)，拼接 (><) 与任意下标访问 O(log(min(i, n-i)))，长度查询 O(1)。需要高频尾部追加或双端队列时首选 Seq 而非 []。",
-    "complexity": "首尾 (<|)/(|>) 均摊 O(1)；拼接/索引 O(log min(i, n-i))",
+    "summary": "两头都快的全能不可变序列（底层 2-3 Finger Tree）：往开头插 `(<|)`、往尾巴追 `(|>)` 都是均摊 O(1)，拼两段、按位置查也很快，查长度更是瞬间 O(1)。需要频繁往尾部加元素或当双端队列时，直接换掉普通列表 `[]`！",
+    "complexity": "两头插入均摊 O(1)；拼接与按位查找 O(log min(i, n-i))",
     "example": "Seq.fromList [1, 2] |> 3  -- fromList [1, 2, 3]",
-    "pitfall": "切勿用 Seq.index（越界抛异常），请用安全版 Seq.lookup 返回 Maybe a。"
+    "pitfall": "别用 `Seq.index`（下标越界直接崩溃），改用安全版 `Seq.lookup`，越界会温和返回 `Nothing`。"
   },
   {
     "id": "unordered-hashmap-strict",
@@ -582,10 +582,10 @@
     "signature": "lookup     :: (Eq k, Hashable k) => k -> HashMap k v -> Maybe v\ninsert     :: (Eq k, Hashable k) => k -> v -> HashMap k v -> HashMap k v\ninsertWith :: (Eq k, Hashable k) => (v -> v -> v) -> k -> v -> HashMap k v -> HashMap k v",
     "hackageUrl": "https://hackage.haskell.org/package/unordered-containers/docs/Data-HashMap-Strict.html",
     "category": "容器与集合",
-    "summary": "基于 32 叉 HAMT（Hash Array Mapped Trie）的不可变哈希表：查询与更新为 O(log32 n)（实际近似 O(1)）。对 Text/ByteString 键的大字典常比 Data.Map.Strict 更快；同样务必选择 Strict 模块。",
-    "complexity": "查询/更新 O(log32 n) ≈ O(1) 均摊",
+    "summary": "基于 32 叉哈希树的不可变哈希表：查和改快到近似 O(1)。拿 `Text` 或 `ByteString` 当键建超大字典时，通常比有序的 `Data.Map.Strict` 还要快；同样记得认准 `Strict` 版！",
+    "complexity": "查找与更新 O(log32 n)，实际体接近 O(1)",
     "example": "HM.lookup \"user_id\" cacheMap",
-    "pitfall": "HashMap 不保序且需防范恶意哈希碰撞（公网不可信键大量插入时可考虑有序 Data.Map.Strict）。"
+    "pitfall": "它不保证遍历顺序；如果键来自公网不可信用户输入，提防恶意哈希碰撞攻击，稳妥场景可换有序的 `Data.Map.Strict`。"
   },
   {
     "id": "text-core",
@@ -594,10 +594,10 @@
     "signature": "pack   :: String -> Text\nunpack :: Text -> String\nstrip  :: Text -> Text\nconcat :: [Text] -> Text",
     "hackageUrl": "https://hackage.haskell.org/package/text/docs/Data-Text.html",
     "category": "文本与字节",
-    "summary": "现代 Haskell 生产文本标准（text 2.0+ 内部采用紧凑 UTF-8 字节数组，支持流融合）。避坑：Prelude 的 String 是单链表 [Char]，每个字符占用约 24~40 字节且缓存极不友好！生产代码一律开启 {-# LANGUAGE OverloadedStrings #-} 并使用 Data.Text。",
-    "complexity": "切片 O(1)（UTF-8 共享视图）；拼接建议 Text.concat 或 Builder",
+    "summary": "正式 Haskell 项目的标准文本类型（内部是紧凑连续的 UTF-8 字节数组，省内存又快）。千万记住：默认的 `String` 其实是散装字符链表 `[Char]`，存一个字要浪费几十字节！做项目一律开 `OverloadedStrings` 用 `Data.Text`。",
+    "complexity": "切片 O(1) 共享底层视图；大量拼接请用 `Text.concat` 或 `Builder`",
     "example": "T.strip (T.pack \"  Hello Haskell  \")",
-    "pitfall": "避免在热循环中反复使用 Text 的 (<>) 拼接成千上万小段（会反复拷贝数组），请改用 Data.Text.Lazy.Builder。"
+    "pitfall": "别在循环里成千上万次用 `<>` 拼小段 `Text`（每次都要复制整段数组），批量拼大文本请改用 `Data.Text.Lazy.Builder`。"
   },
   {
     "id": "text-encoding",
@@ -606,10 +606,10 @@
     "signature": "encodeUtf8  :: Text -> ByteString\ndecodeUtf8' :: ByteString -> Either UnicodeException Text\ndecodeUtf8Lenient :: ByteString -> Text",
     "hackageUrl": "https://hackage.haskell.org/package/text/docs/Data-Text-Encoding.html",
     "category": "文本与字节",
-    "summary": "在文本（Text）与网络/文件原始字节流（ByteString）之间安全转换 UTF-8。避坑：不要在外部不可信输入上直接调用 decodeUtf8（非法 UTF-8 会抛出纯异常！），务必使用返回 Either 的 decodeUtf8' 或替换非法字符的 decodeUtf8Lenient。",
-    "complexity": "O(n) SIMD 加速 UTF-8 校验与编解码",
+    "summary": "负责在可读文本 `Text` 和网络/磁盘原始字节 `ByteString` 之间安全做 UTF-8 互转。切记：遇到外部发来的不可信字节，绝对别直接调 `decodeUtf8`（碰上坏字节会直接抛纯异常崩掉），乖乖用返回 `Either` 的 `decodeUtf8'` 或自动替换坏字的 `decodeUtf8Lenient`。",
+    "complexity": "O(n)（底层有 SIMD 硬件指令加速校验和转码）",
     "example": "decodeUtf8' rawBytes :: Either UnicodeException Text",
-    "pitfall": "严禁对网络/文件外部字节直接用 decodeUtf8（非法字节会抛出不可捕获的纯异常），一律用 decodeUtf8'！"
+    "pitfall": "严禁对网络或文件读进来的原始字节直接调 `decodeUtf8`！一定用带撇号的 `decodeUtf8'` 把非法字节当成普通 `Left` 错误安全接住。"
   },
   {
     "id": "bytestring-core",
@@ -618,10 +618,10 @@
     "signature": "readFile  :: FilePath -> IO ByteString\nwriteFile :: FilePath -> ByteString -> IO ()\ntoStrict  :: Lazy.ByteString -> Strict.ByteString",
     "hackageUrl": "https://hackage.haskell.org/package/bytestring/docs/Data-ByteString.html",
     "category": "文本与字节",
-    "summary": "紧凑连续内存字节缓冲（Strict 版零额外分片开销，Lazy 版是 32KB 块链表）。避坑：Lazy ByteString 的惰性 IO（Lazy.readFile）可能延迟关闭文件句柄，大文件流式处理应改用 conduit + Strict ByteString 分块。",
-    "complexity": "切片 O(1) 零拷贝；严格读取一次性分配连续内存",
+    "summary": "贴着内存紧密排列的原始字节数组：Strict 版一整块连续内存最干脆，Lazy 版是 32KB 一小块的链表。处理图片、压缩包、网络协议报文全靠它；但读超大文件别贪懒用 `Lazy.readFile`，容易卡住文件句柄不释放。",
+    "complexity": "切片 O(1) 零拷贝；严格读取一次性装入连续内存",
     "example": "BS.readFile \"payload.bin\"",
-    "pitfall": "Lazy ByteString 的 readFile 使用惰性 IO，可能导致文件描述符耗尽；大文件请用 conduit 分块流式处理。"
+    "pitfall": "`Lazy.ByteString.readFile` 底层是危险的惰性 IO，高并发下容易把系统文件句柄耗光；大文件流处理请上 `conduit` 分块读。"
   },
   {
     "id": "bytestring-builder",
@@ -630,10 +630,10 @@
     "signature": "byteString    :: ByteString -> Builder\nintDec        :: Int -> Builder\ntoLazyByteString :: Builder -> Lazy.ByteString",
     "hackageUrl": "https://hackage.haskell.org/package/bytestring/docs/Data-ByteString-Builder.html",
     "category": "文本与字节",
-    "summary": "O(1) 均摊拼接的流式字节构造器（Monoid），将多次拼接直接写入连续输出缓冲区而不产生中间 ByteString 拷贝。构建 HTTP 响应、JSON 序列化或日志输出时的性能利器。",
-    "complexity": "单次追加 O(1) 均摊，零中间缓冲区拷贝",
+    "summary": "专门用来高速拼装大块字节流的“缓冲组装器”：每次往里追加几乎都是 O(1)，最后一次性刷成连续输出，中间不产生多余的临时字节拷贝。拼 HTTP 响应、序列化 JSON、打日志都是性能神器。",
+    "complexity": "单次追加均摊 O(1)，告别反复拷贝临时数组",
     "example": "toLazyByteString (byteString \"id=\" <> intDec 42)",
-    "pitfall": "适合一次性批量拼装大字节流；若只需对小字节块做随机切片，直接用 Strict ByteString。"
+    "pitfall": "适合把很多小片段一口气拼成大块字节输出；如果只是对一小段现成字节做随机切片，直接用 `Strict ByteString` 更省事。"
   },
   {
     "id": "vector-unboxed",
@@ -642,10 +642,10 @@
     "signature": "(!?)     :: Unbox a => Vector a -> Int -> Maybe a\nfromList :: Unbox a => [a] -> Vector a\nmap      :: (Unbox a, Unbox b) => (a -> b) -> Vector a -> Vector b\nfoldl'   :: Unbox a => (b -> a -> b) -> b -> Vector a -> b",
     "hackageUrl": "https://hackage.haskell.org/package/vector/docs/Data-Vector-Unboxed.html",
     "category": "性能与内存",
-    "summary": "支持 O(1) 随机访问与 GHC 流融合（Stream Fusion）的高性能数组。Unboxed Vector 直接在连续内存存储拆箱原始值（如 Int/Double/Bool），零指针间接寻址、零 GC 扫描负担；优先用安全索引 (!?) 替代可能越界崩溃的 (!)。",
-    "complexity": "索引 O(1)；map/filter/fold 经 Stream Fusion 零中间数组",
+    "summary": "做大规模数值计算的极速数组：像 `Int`、`Double`、`Bool` 直接脱掉外盒紧贴着排在连续内存里，零指针开销、不给垃圾回收添乱，而且 `map`/`filter`/`sum` 串在一起会被自动融成一条无临时数组的极速循环！",
+    "complexity": "随机下标读取 O(1)；多步变换经流融合零中间数组",
     "example": "VU.sum $ VU.map (*2) $ VU.enumFromN (1 :: Int) 100000",
-    "pitfall": "优先使用安全索引 (!?) 而非 (!)；普通递归列表逻辑不要频繁来回 toList/fromList 破坏融合。"
+    "pitfall": "按序号取值优先用返回 `Maybe` 的安全版 `(!?)`，别用越界直接崩的 `(!)`；也别在热点循环里反复 `toList`/`fromList` 把融合优化打断。"
   },
   {
     "id": "deepseq-nfdata",
@@ -654,10 +654,10 @@
     "signature": "class NFData a where\n  rnf :: a -> ()\ndeepseq :: NFData a => a -> b -> b\nforce   :: NFData a => a -> a",
     "hackageUrl": "https://hackage.haskell.org/package/deepseq/docs/Control-DeepSeq.html",
     "category": "性能与内存",
-    "summary": "把数据结构递归彻底求值到范式（Normal Form），不留任何悬置 Thunk。可通过 DeriveGeneric + DeriveAnyClass 自动派生。典型场景：跨线程传值、关闭资源前物化数据、消除缓存字典中的 Thunk 泄漏。",
-    "complexity": "O(n) 全树遍历强制至 NF",
+    "summary": "“从里到外彻底算干净”的大扫除工具：`seq` 只剥最外一层，而 `deepseq` / `force` 会钻进整个树或列表的每个角落，把所有藏着的待算草稿纸（Thunk）全清零。跨线程传数据或关闭文件前物化结果特别有用。",
+    "complexity": "O(n)（整棵数据结构遍历一遍全部算实）",
     "example": "evaluate (force parsedConfig)",
-    "pitfall": "不要在 O(n) 循环内部每步都调用 deepseq（会变成 O(n²)！），应改用严格数据结构字段并在边界处 force 一次。"
+    "pitfall": "千万别在循环里每走一步都调一次 `deepseq`，会把 O(n) 拖成 O(n²) 龟速！正确姿势是用带 `!` 的严格字段，只在边界处 `force` 一次。"
   },
   {
     "id": "mtl-monadreader",
@@ -666,10 +666,10 @@
     "signature": "ask   :: MonadReader r m => m r\nasks  :: MonadReader r m => (r -> a) -> m a\nlocal :: MonadReader r m => (r -> r) -> m a -> m a",
     "hackageUrl": "https://hackage.haskell.org/package/mtl/docs/Control-Monad-Reader.html",
     "category": "monad",
-    "summary": "只读依赖注入的标准类型类，支撑生产级 ReaderT Env IO 架构。用 asks 投影配置字段，用 local 在局部请求上下文中追加 TraceId 或覆写超时，全程纯函数无全局状态污染。",
-    "complexity": "O(1) 环境读取与局部覆写",
+    "summary": "声明“我只需要读一份共享环境”的轻量能力标签：业务函数写上 `MonadReader` 就能用 `asks` 取配置字段，用 `local` 在局部子任务里临时加上 `TraceId` 或改短超时，全程纯洁无全局污染。",
+    "complexity": "O(1)（瞬间读取与局部覆写环境）",
     "example": "local (\\env -> env { reqTimeout = 5 }) fetchRemote",
-    "pitfall": "遵循 Has 模式（如 HasLogger env）而非直接依赖巨型 God-Object AppEnv，可大幅提升单元测试隔离性。"
+    "pitfall": "别让所有函数都紧抱一个巨无霸 `AppEnv`，拆成 `HasLogger`、`HasDB` 这种小接口，写单元测试时只需塞极简假数据，轻松很多。"
   },
   {
     "id": "mtl-monadstate",
@@ -678,10 +678,10 @@
     "signature": "get     :: MonadState s m => m s\nput     :: MonadState s m => s -> m ()\nmodify' :: MonadState s m => (s -> s) -> m ()",
     "hackageUrl": "https://hackage.haskell.org/package/mtl/docs/Control-Monad-State-Strict.html",
     "category": "monad",
-    "summary": "线程化状态读写接口。避坑：始终导入 Control.Monad.State.Strict 并使用严格版 modify' 而非惰性 modify；且 StateT 仅适合单线程算法状态，多线程共享状态请改用 STM TVar 或 IORef。",
-    "complexity": "O(1) 单步读写",
+    "summary": "声明“我要在当前流程里读写一份状态”的能力标签：提供 `get` 读、`put` 写、`modify'` 严格更新。适合单线程算法状态机；一旦涉及多线程抢同一份数据，赶紧换成 `STM` 的 `TVar`。",
+    "complexity": "O(1)（单步读写状态）",
     "example": "execState (replicateM_ 1000 (modify' (+1))) 0",
-    "pitfall": "千万别用惰性 modify (+1) 跑十万次循环——它会构建十万层 (+1) Thunk！始终用严格版 modify'。"
+    "pitfall": "千万别用不带撇号的惰性 `modify (+1)` 跑十万次循环——内存里会叠出十万层 `(+1)` 待算草稿！永远认准带撇号的 `modify'`。"
   },
   {
     "id": "mtl-monaderror",
@@ -690,10 +690,10 @@
     "signature": "throwError :: MonadError e m => e -> m a\ncatchError :: MonadError e m => m a -> (e -> m a) -> m a\nrunExceptT :: ExceptT e m a -> m (Either e a)",
     "hackageUrl": "https://hackage.haskell.org/package/mtl/docs/Control-Monad-Except.html",
     "category": "monad",
-    "summary": "在 Monad 栈上显式追踪可预期领域错误（如 ValidationError、NotFound）。避坑：在生产服务中不要把大量业务全部包在 ExceptT IO 中，建议外层保持 ReaderT Env IO，仅在局部纯/边界流程用 ExceptT 组合 Either。",
-    "complexity": "O(1) 短路或捕获",
+    "summary": "把“意料之中的业务失败”（如参数不合法、余额不足、找不到记录）明明白白写进函数类型：用 `throwError` 提前报错短路，用 `catchError` 接住恢复。和底层突发 `IO` 崩溃划分得清清楚楚。",
+    "complexity": "O(1)（遇错立刻短路或转交恢复函数）",
     "example": "runExceptT (validateInput x >>= persistOrder)",
-    "pitfall": "注意 ExceptT 与 IO 异步异常的区别：ExceptT 只捕获显式 throwError，不拦截系统级 IOException 或超时中断。"
+    "pitfall": "分清界限：`ExceptT` 只接你自己用 `throwError` 抛出的业务错，拦不住系统级的磁盘读写异常或线程超时取消！"
   },
   {
     "id": "trans-monadtrans-io",
@@ -702,10 +702,10 @@
     "signature": "lift   :: (MonadTrans t, Monad m) => m a -> t m a\nliftIO :: MonadIO m => IO a -> m a",
     "hackageUrl": "https://hackage.haskell.org/package/base/docs/Control-Monad-IO-Class.html",
     "category": "monad",
-    "summary": "lift 将紧邻内层 Monad 的动作提升一层；liftIO 无论当前堆叠了多少层 Transformer，都能一步穿透到底层 IO。在业务函数中使用 MonadIO m 约束可显著降低对具体 Transformer 栈顺序的耦合。",
-    "complexity": "lift 每层 O(1)，深层堆叠可带来内联压力",
+    "summary": "在多层“效应套娃”里上下传话的两个梯子：`lift` 帮你把紧邻内层的动作往上抬一层；`liftIO` 更省心，不管套了多少层，直接一竿子穿透到底层执行真实 `IO`。",
+    "complexity": "每抬一层 O(1)，但套娃太深会让编译器优化吃力",
     "example": "liftIO $ putStrLn \"Connected to PostgreSQL\"",
-    "pitfall": "避免堆叠超过 2~3 层 Monad Transformer；现代生产项目更推崇扁平的 ReaderT Env IO 或 effectful。"
+    "pitfall": "套娃尽量别超过两三层，满屏 `lift . lift` 既难读又拖慢速度；现代项目更流行扁平的 `ReaderT Env IO` 或 `effectful`。"
   },
   {
     "id": "stm-core",
@@ -714,10 +714,10 @@
     "signature": "newTVar    :: a -> STM (TVar a)\nreadTVar   :: TVar a -> STM a\nwriteTVar  :: TVar a -> a -> STM ()\natomically :: STM a -> IO a\nretry      :: STM a\norElse     :: STM a -> STM a -> STM a",
     "hackageUrl": "https://hackage.haskell.org/package/stm/docs/Control-Concurrent-STM.html",
     "category": "并发与流",
-    "summary": "软件事务内存（Software Transactional Memory）：无死锁、可组合的乐观并发事务！多个 STM 操作用 do 自由组合后经 atomically 一次性原子提交；retry 自动挂起直到所读 TVar 变化，orElse 实现原子多路备用队列读取。STM 类型内禁止任意 IO，编译期保证重试安全。",
-    "complexity": "乐观事务提交，无全局锁死锁风险",
+    "summary": "不用手写锁、也绝不会死锁的并发黑魔法（软件事务内存）：把共享变量放进 `TVar`，把多个读写检查像积木一样用 `do` 拼成一个大事务，交给 `atomically` 一口气原子提交！条件不满足调 `retry` 会安静睡觉等变化，不占 CPU；`orElse` 还能在两条路间无缝切备胎。",
+    "complexity": "乐观并发提交，无全局锁死锁风险",
     "example": "atomically $ do bal <- readTVar acc; check (bal >= amt); writeTVar acc $! (bal - amt)",
-    "pitfall": "严禁在 STM 事务中塞入长耗时纯计算或 unsafeIOToSTM，否则冲突重试会成倍放大开销且破坏原子性！"
+    "pitfall": "千万别往 `STM` 事务里塞耗时的重计算或强行偷渡 `IO`（`unsafeIOToSTM`），一旦撞车重跑不仅拖慢全局，还会把副作用重复执行好几次！"
   },
   {
     "id": "stm-tbqueue",
@@ -726,10 +726,10 @@
     "signature": "newTBQueue   :: Natural -> STM (TBQueue a)\nwriteTBQueue :: TBQueue a -> a -> STM ()\nreadTBQueue  :: TBQueue a -> STM a",
     "hackageUrl": "https://hackage.haskell.org/package/stm/docs/Control-Concurrent-STM-TBQueue.html",
     "category": "并发与流",
-    "summary": "有界事务阻塞队列：队列满时 writeTBQueue 自动 retry 施加背压（Backpressure），防止快生产者拖垮内存；队列空时 readTBQueue 自动挂起。可与 orElse 组合实现多队列优先级消费。",
-    "complexity": "入队/出队均摊 O(1)，满队自动背压阻塞",
+    "summary": "自带“限流刹车（背压）”的线程安全队列：设好最大容量后，队列一满生产者调 `writeTBQueue` 就会自动歇着等空位，防止生产太快撑爆内存；队列一空消费者调 `readTBQueue` 自动睡觉等新活。配上 `orElse` 几行就能写出多优先级调度。",
+    "complexity": "入队/出队均摊 O(1)，队满自动温和刹车",
     "example": "atomically $ readTBQueue highPrio `orElse` readTBQueue lowPrio",
-    "pitfall": "生产消费队列务必优先选用有界 TBQueue 而非无界 TQueue，防止下游变慢时内存无限膨胀。"
+    "pitfall": "正式项目做生产者-消费者队列，务必选有上限的 `TBQueue`，别选无上限的 `TQueue`，不然下游一慢内存就会无限膨胀。"
   },
   {
     "id": "async-structured",
@@ -738,10 +738,10 @@
     "signature": "concurrently    :: IO a -> IO b -> IO (a, b)\nrace            :: IO a -> IO b -> IO (Either a b)\nmapConcurrently :: Traversable t => (a -> IO b) -> t a -> IO (t b)\nwithAsync       :: IO a -> (Async a -> IO b) -> IO b",
     "hackageUrl": "https://hackage.haskell.org/package/async/docs/Control-Concurrent-Async.html",
     "category": "并发与流",
-    "summary": "Haskell 结构化并发（Structured Concurrency）标准库！相比裸 forkIO：concurrently 在任一分支抛异常时自动取消另一分支并传播异常，race 在先完成者返回后立刻取消落后者，withAsync 保证作用域退出时零孤儿线程泄漏。",
-    "complexity": "GHC 绿色轻量线程创建仅 ~KB 级内存",
+    "summary": "Haskell 结构化并发的标准武器库！比裸写 `forkIO` 安全十倍：`concurrently` 同时跑两件事，谁崩了自动叫停另一个并把错报出来；`race` 谁先赢就立刻取消慢的那个；`withAsync` 离开作用域自动清理子线程，绝不留孤儿线程。",
+    "complexity": "GHC 轻量绿色线程极省内存（KB 级），开几万个都轻松",
     "example": "(user, orders) <- concurrently (fetchUser uid) (fetchOrders uid)",
-    "pitfall": "切忌在生产代码随手写裸 forkIO（子线程异常会被静默吞掉且易泄漏）；始终使用 withAsync / concurrently / race。"
+    "pitfall": "正式代码千万别随手写裸 `forkIO`——子线程崩了悄无声息还容易泄漏线程！老老实实用 `withAsync`、`concurrently` 或 `race`。"
   },
   {
     "id": "conduit-pipeline",
@@ -750,10 +750,10 @@
     "signature": "(.|)       :: Monad m => ConduitT a b m () -> ConduitT b c m r -> ConduitT a c m r\nrunConduit :: Monad m => ConduitT () Void m r -> m r\nrunConduitRes :: MonadUnliftIO m => ConduitT () Void (ResourceT m) r -> m r",
     "hackageUrl": "https://hackage.haskell.org/package/conduit/docs/Conduit.html",
     "category": "并发与流",
-    "summary": "常数内存、确定性资源释放的流式数据处理管道。把生产者（Source）、变换器（Conduit）与消费者（Sink）用 (.|) 拼接：无论输入文件是 10MB 还是 100GB，内存占用恒定，且下游提前终止时上游文件句柄立即关闭。",
-    "complexity": "常数 O(1) 堆空间流式处理任意大输入",
+    "summary": "像接自来水管一样的常数内存流处理框架：用 `.|` 把数据源（Source）、加工段（Conduit）和终点池（Sink）接起来。不管处理 10MB 还是 100GB 大文件，内存占用稳如泰山，下游提前喊停时上游文件立刻关闭。",
+    "complexity": "O(1) 常数堆空间，多大文件都能一口气匀速跑完",
     "example": "runConduitRes $ sourceFile \"big.log\" .| linesUnboundedAsciiC .| lengthC",
-    "pitfall": "切勿把大文件直接 .| sinkList（会把全流拉进内存破坏常数空间保证），应使用 foldlC / sinkFile 等流式汇点。"
+    "pitfall": "千万别把超大文件最后接个 `.| sinkList`——那等于把整条大河全灌进内存水缸，瞬间撑爆！改用 `foldlC` 或 `sinkFile` 边流边消化。"
   },
   {
     "id": "aeson-json",
@@ -762,10 +762,10 @@
     "signature": "eitherDecode :: FromJSON a => Lazy.ByteString -> Either String a\nencode       :: ToJSON a => a -> Lazy.ByteString\n(.:)         :: FromJSON a => Object -> Key -> Parser a\n(.:?)        :: FromJSON a => Object -> Key -> Parser (Maybe a)",
     "hackageUrl": "https://hackage.haskell.org/package/aeson/docs/Data-Aeson.html",
     "category": "解析与序列化",
-    "summary": "Haskell 事实标准的 JSON 库。支持 GHC.Generics 自动派生，也可手写 Applicative 风格的 withObject + (.:) 解码器以实现严格“Parse, Don't Validate”。优先使用 eitherDecode 获取详细错误路径而非 decode。",
-    "complexity": "O(n) 解析与序列化",
+    "summary": "Haskell 生态里的标准 JSON 编解码工具：简单结构体可以靠 `GHC.Generics` 自动生成解析器，复杂业务也能手写 `withObject` + `(.:)` 做严格的“解析即校验”。读外部 JSON 优先用 `eitherDecode`，出错会告诉你精准字段路径。",
+    "complexity": "O(n)（按 JSON 长度线性解析和生成）",
     "example": "eitherDecode rawJson :: Either String User",
-    "pitfall": "Aeson 默认 Generic 派生在字段多时会增加编译时间，大型项目可显式手写 FromJSON 或配置 fieldLabelModifier。"
+    "pitfall": "结构体字段特别多时，默认 Generic 自动派生会让编译变慢；大项目里可以手写简洁的 `FromJSON` 或定制字段命名规则。"
   },
   {
     "id": "megaparsec-core",
@@ -774,10 +774,10 @@
     "signature": "type Parsec e s = ParsecT e s Identity\nrunParser :: Parsec e s a -> FilePath -> s -> Either (ParseErrorBundle s e) a\ntry       :: MonadParsec e s m => m a -> m a\n(<?>)     :: MonadParsec e s m => m a -> String -> m a",
     "hackageUrl": "https://hackage.haskell.org/package/megaparsec/docs/Text-Megaparsec.html",
     "category": "解析与序列化",
-    "summary": "工业级组合子解析库，直接支持 Text/ByteString 并输出带源码行号高亮的高品质错误诊断。避坑：(<|>) 在左侧已消费输入时默认不回溯（保证 O(n) 与精准报错），仅在确需前瞻分支时局部包裹 try。",
-    "complexity": "LL(1) 线性 O(n)；滥用 try 回溯可能退化为指数级",
+    "summary": "工业级积木式语法解析库：直接啃 `Text`/`ByteString`，而且解析出错时会吐出带行号、列号和贴心提示的漂亮报错信息，写配置文件、DSL 或编译器前端都特别顺手。",
+    "complexity": "常规前瞻线性 O(n)；滥用 `try` 回溯可能变指数级卡顿",
     "example": "runParser (decimal <* eof) \"input\" \"42\"",
-    "pitfall": "把 try 缩小到最短必要前缀，并善用 (<?>) 给组合子加上人性化中文/英文期望标签。"
+    "pitfall": "默认 `(<|>)` 一旦左边吃掉了字符就不会回头试右边（这样更快、报错更准）；只在真需要回头试探的最短前缀外包一层 `try`，并多用 `(<?>)` 给报错起人话名字。"
   },
   {
     "id": "optics-lens-core",
@@ -786,10 +786,10 @@
     "signature": "type Lens' s a = forall f. Functor f => (a -> f a) -> s -> f s\nview :: Lens' s a -> s -> a       -- (^.)\nset  :: Lens' s a -> a -> s -> s  -- (.~)\nover :: Lens' s a -> (a -> a) -> s -> s  -- (%~)",
     "hackageUrl": "https://hackage.haskell.org/package/optics/docs/Optics.html",
     "category": "光学与效应",
-    "summary": "不可变嵌套记录的组合式访问与更新抽象：Lens 聚焦积类型（Record 字段），Prism 聚焦和类型（ADT 构造子），Traversal 聚焦 0..N 个目标。optics 包提供更清晰的抽象类型与报错，lens 包则以 Van Laarhoven 编码与普通函数 (.) 直接组合。",
-    "complexity": "O(1) 嵌套读写，经 GHC 内联后媲美手写记录更新",
+    "summary": "专治“多层嵌套不可变数据难修改”的精准聚焦工具包：`Lens` 瞄准记录字段、`Prism` 瞄准枚举分支、`Traversal` 一次瞄准一串目标，像地址栏导航一样一路点进去读或改，100% 不可变且类型安全。",
+    "complexity": "O(1) 嵌套读写，编译内联后跟手写记录更新一样快",
     "example": "company & ceo % salary %~ (+ 5000)  -- optics 用 (%) 组合，lens 用 (.) 组合",
-    "pitfall": "不要为了炫技把简单单层记录访问也全写成晦涩符号；深层嵌套不可变更新与 JSON/AST 遍历才是 Optics 真正发光之处。"
+    "pitfall": "别为了炫技把简单的一层字段读写也全换成火星符号；嵌套三四层以上或遍历复杂 JSON/语法树时，才是 Optics 真正大显身手的地方。"
   },
   {
     "id": "effectful-core",
@@ -798,10 +798,10 @@
     "signature": "type (:>) :: Effect -> [Effect] -> Constraint\nrunEff :: Eff '[IOE] a -> IO a\nrunReader :: r -> Eff (Reader r : es) a -> Eff es a\nrunError :: Eff (Error e : es) a -> Eff es (Either (CallStack, e) a)\nrunErrorNoCallStack :: Eff (Error e : es) a -> Eff es (Either e a)",
     "hackageUrl": "https://hackage.haskell.org/package/effectful/docs/Effectful.html",
     "category": "光学与效应",
-    "summary": "新一代高性能可扩展效应系统：内部基于 ReaderT Env IO 表示，既拥有类似 mtl/代数效应的声明式约束（如 [Reader Config, Error AppErr, IOE] :>> es），又彻底消除了多层 Monad Transformer 堆叠带来的 O(n) lift 开销与性能衰减。",
-    "complexity": "O(1) 效应分派，零 Transformer 堆叠开销",
+    "summary": "新一代超快可扩展效应系统：外表像 `mtl` 一样可以优雅列举所需能力清单（比如读配置、报错、IO），骨子里却悄悄用扁平的 `ReaderT Env IO` 跑，彻底消灭了多层套娃堆叠带来的性能损耗。",
+    "complexity": "O(1) 效应分派，零套娃堆叠开销",
     "example": "runEff . runReader cfg . runError @AppErr $ appMain",
-    "pitfall": "无需再为 N 个效应手写 N² 个 mtl 提升实例，且静态效应与 IO 异常/资源清理（UnliftIO）天然兼容。"
+    "pitfall": "再也不用为 N 个效应手写 N² 份提升样板，而且和系统异常、安全资源清理（`UnliftIO`）天生绝配。"
   },
   {
     "id": "servant-api",
@@ -810,10 +810,10 @@
     "signature": "type UserAPI =\n       \"users\" :> Capture \"id\" UserId :> Get '[JSON] User\n  :<|> \"users\" :> ReqBody '[JSON] NewUser :> PostCreated '[JSON] User",
     "hackageUrl": "https://hackage.haskell.org/package/servant/docs/Servant-API.html",
     "category": "Web 与工程",
-    "summary": "用类型级 DSL 声明 HTTP 路由、查询参数、请求体与响应编码：同一份 API 类型在编译期同时衍生服务端 Handler 签名校验、类型安全 HTTP 客户端、OpenAPI 文档与安全链接生成器，路由与接口永远不会漂移。",
-    "complexity": "编译期类型级路由校验，运行时树状高效分发",
+    "summary": "把整份 HTTP 接口文档直接写成 Haskell 类型！写完这一份类型，编译器自动帮你同时检查后端处理函数签名、免费生成类型安全客户端、导出 OpenAPI 文档和拼安全 URL，文档、后端和前端接口永远不会各写各的。",
+    "complexity": "编译期把关路由类型，运行时树状高速分发请求",
     "example": "type PingAPI = \"ping\" :> Get '[PlainText] Text",
-    "pitfall": "类型级 API 报错初看较长，建议按业务子域拆分成独立小 API 类型再用 (:<|>) 组合。"
+    "pitfall": "类型级路由报错一开始看着有点长，建议按业务模块拆成几个小 API 类型，再用 `(:<|>)` 拼成大路由，排查轻松十倍。"
   },
   {
     "id": "quickcheck-property",
@@ -822,10 +822,10 @@
     "signature": "quickCheck :: Testable prop => prop -> IO ()\nforAll     :: (Show a, Testable prop) => Gen a -> (a -> prop) -> Property\n(==>)      :: Testable prop => Bool -> prop -> Property",
     "hackageUrl": "https://hackage.haskell.org/package/QuickCheck/docs/Test-QuickCheck.html",
     "category": "测试与工程",
-    "summary": "基于性质的测试（Property-Based Testing）鼻祖：只需声明代数定律（如 decode (encode x) == Right x、reverse (reverse xs) == xs），框架自动生成上百组随机边界用例并在发现反例时自动收缩（Shrink）至最小反例。",
-    "complexity": "默认每条性质生成 100 组随机用例 + 自动收缩",
+    "summary": "“按规律自动轰炸测试”的开山鼻祖：不用苦哈哈手写一堆固定例子，只需写下铁律（比如“反转两次等于原列表”或“编码再解码还原”），它会自动狂造上百组刁钻随机数据帮你找漏洞，抓到还自动缩成最迷你反例！",
+    "complexity": "默认每条规律跑 100 组随机用例 + 自动瘦身反例",
     "example": "quickCheck (\\xs -> reverse (reverse (xs :: [Int])) == xs)",
-    "pitfall": "避免用 (==>) 写极难满足的前置条件（丢弃过多样本会导致测试直接放弃），应编写专用的合规 Gen 生成器。"
+    "pitfall": "别用 `(==>)` 写太苛刻的过滤条件（随机生成的 99% 都被扔掉会导致测试直接放弃），遇到复杂约束请写专用的 `Gen` 生成器。"
   },
   {
     "id": "hedgehog-property",
@@ -834,10 +834,10 @@
     "signature": "forAll   :: (Monad m, Show a, HasCallStack) => Gen a -> PropertyT m a\n(===)    :: (MonadTest m, Eq a, Show a, HasCallStack) => a -> a -> m ()\nproperty :: HasCallStack => PropertyT IO () -> Property",
     "hackageUrl": "https://hackage.haskell.org/package/hedgehog/docs/Hedgehog.html",
     "category": "测试与工程",
-    "summary": "现代性质测试库：核心创新是“集成收缩（Integrated Shrinking）”——无需像 QuickCheck 那样额外手写 Arbitrary/shrink 实例，从任何 Gen 组合子派生的生成器都自动保证收缩后的反例依然满足生成约束，且 diff 输出极易阅读。",
-    "complexity": "默认 100 组随机用例 + 集成收缩（零孤儿实例）",
+    "summary": "现代升级版规律测试库：最大亮点是“集成收缩”——不用像 QuickCheck 那样额外手写缩小规则，凡是从生成器造出来的数据，出错缩小时依然严格遵守所有约束，而且失败时的彩色对比 diff 一目了然。",
+    "complexity": "默认跑 100 组随机用例 + 自动带约束瘦身反例",
     "example": "forAll (Gen.list (Range.linear 0 50) (Gen.int (Range.linear 0 100)))",
-    "pitfall": "由于使用集成收缩，请优先用 Applicative/Gen 组合子构造数据，减少不必要的 Monad 依赖以获得最佳收缩质量。"
+    "pitfall": "为了让自动收缩效果最好，拼装生成器时尽量用 `Applicative` 风格，少用不必要的 `Monad` 依赖链。"
   },
   {
     "id": "time-utc",
@@ -846,10 +846,10 @@
     "signature": "getCurrentTime :: IO UTCTime\ndiffUTCTime    :: UTCTime -> UTCTime -> NominalDiffTime\naddUTCTime     :: NominalDiffTime -> UTCTime -> UTCTime",
     "hackageUrl": "https://hackage.haskell.org/package/time/docs/Data-Time-Clock.html",
     "category": "Web 与工程",
-    "summary": "精确处理 UTC 时间戳与时间间隔。工程建议：业务逻辑与数据库存储统一使用 UTCTime，仅在界面展示边界转换为 LocalTime / ZonedTime；测量代码耗时请用单调时钟（GHC.Clock.getMonotonicTimeNSec），不要用可被 NTP 回调的 UTCTime。",
-    "complexity": "O(1) 时间算术",
+    "summary": "精准处理全球统一时间（UTC）与时间差的标准库。工程铁律：程序内部计算和数据库存盘统统用 `UTCTime`，只在给用户看的界面最后一公里转成本地时区！",
+    "complexity": "O(1)（轻量时间加减与比较）",
     "example": "now <- getCurrentTime; pure (addUTCTime 3600 now)",
-    "pitfall": "不要用 UTCTime 差值测量微秒级代码性能（可能受系统时钟回拨影响），基准测试请用单调时钟或 tasty-bench。"
+    "pitfall": "别拿 `UTCTime` 相减来测代码跑了几微秒——系统时钟可能被网络对时往回调！测性能耗时请用单调时钟或 `tasty-bench`。"
   },
   {
     "id": "filepath-directory",
@@ -858,9 +858,9 @@
     "signature": "(</>)         :: FilePath -> FilePath -> FilePath\ntakeExtension :: FilePath -> String\ndoesFileExist :: FilePath -> IO Bool\nlistDirectory :: FilePath -> IO [FilePath]",
     "hackageUrl": "https://hackage.haskell.org/package/filepath/docs/System-FilePath.html",
     "category": "Web 与工程",
-    "summary": "跨平台文件路径组合与文件系统操作。避坑：永远不要用字符串拼接 \"dir/\" ++ name 拼路径，用 (</>)；读取目录内容优先用 listDirectory（自动排除 \".\" 和 \"..\"）而非旧版 getDirectoryContents。",
-    "complexity": "O(path length)",
+    "summary": "跨平台拼文件路径和查目录的标配工具：不管是在 macOS、Linux 还是 Windows，用 `(</>)` 拼路径会自动选对斜杠；列目录优先用 `listDirectory`，自动帮你滤掉烦人的 `.` 和 `..`。",
+    "complexity": "O(路径长度)",
     "example": "let target = baseDir </> \"reports\" </> \"summary.json\"",
-    "pitfall": "在 Windows 与 macOS/Linux 跨平台构建时，绝对不要手写正斜杠/反斜杠拼接，坚持使用 (</>)。"
+    "pitfall": "绝对不要手写 `\"dir/\" ++ name` 硬拼斜杠！统一用 `(</>)` 才能在 Windows 和 Unix 系统间无缝通用。"
   }
 ]

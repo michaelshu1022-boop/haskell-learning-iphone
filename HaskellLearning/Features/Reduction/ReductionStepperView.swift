@@ -1010,13 +1010,13 @@ public struct ReductionStepperView: View {
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(isCompactDetailsExpanded ? "收起步骤解说与推导记录" : "查看步骤解说与推导记录")
+                        Text(isCompactDetailsExpanded ? "收起拆解笔记与步骤记录" : "为啥这一步这么变？展开拆解")
                             .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                             .foregroundStyle(palette.ink)
                             .lineLimit(1)
 
                         if !isCompactDetailsExpanded {
-                            Text(hideSpoiler ? "完成预测后揭晓当前规则解析" : "\(step.rule) · 共 \(steps.count) 步推导")
+                            Text(hideSpoiler ? "猜完这一步，马上揭晓背后原因～" : "\(step.rule) · 共 \(steps.count) 步拆解")
                                 .font(EditorialFonts.scaled(12, scale: fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .lineLimit(1)
@@ -1086,12 +1086,12 @@ public struct ReductionStepperView: View {
         let isAtLastStep = steps.isEmpty || safeStepIndex >= steps.count - 1
 
         let primaryTitle: String = {
-            if isAutoPlaying { return "自动演进中 · 暂停" }
-            if isAtLastStep { return "已达范式 · 重演" }
+            if isAutoPlaying { return "自动拆解中 · 先停一下" }
+            if isAtLastStep { return "拆到底啦！再来一轮" }
             if isPredictChallengeStep {
-                return solvedCurrentStepInSession ? "预测正确 · 下一步" : "跳过本步 · 下一步"
+                return solvedCurrentStepInSession ? "猜对了！冲下一步" : "先偷看这一步"
             }
-            return "轻点归约 · 下一步"
+            return "拆这一步！"
         }()
 
         let primarySystemImage: String = {
@@ -1232,7 +1232,7 @@ public struct ReductionStepperView: View {
 
     @ViewBuilder
     private func compactSecondaryControlsMenuItems(variant: PreparedReductionVariant) -> some View {
-        Section("互动模式") {
+        Section("玩法切换") {
             ForEach(ReductionInteractionMode.allCases) { mode in
                 let isSelected = (mode == .predict) == isPredictModeActive
                 Button {
@@ -1247,7 +1247,7 @@ public struct ReductionStepperView: View {
             }
         }
 
-        Section("表达式视图") {
+        Section("换个视角看") {
             ForEach(ReductFadingLevel.allCases) { level in
                 Button {
                     StudioHaptics.selection()
@@ -1264,7 +1264,7 @@ public struct ReductionStepperView: View {
 
         let variants = prepared?.variants ?? []
         if variants.count > 1 {
-            Section("评估策略切换") {
+            Section("换个版本对比") {
                 ForEach(Array(variants.enumerated()), id: \.element.id) { idx, item in
                     Button {
                         selectVariant(idx, fireHaptics: true)
@@ -1280,13 +1280,13 @@ public struct ReductionStepperView: View {
             }
         }
 
-        Section("演进控制") {
+        Section("播放小工具") {
             if !isPredictModeActive {
                 Button {
                     toggleAutoPlay()
                 } label: {
                     Label(
-                        isAutoPlaying ? "暂停自动演进" : "自动演进",
+                        isAutoPlaying ? "先停一下" : "自动帮我拆",
                         systemImage: isAutoPlaying ? "pause.fill" : "play.fill"
                     )
                 }
@@ -1304,24 +1304,24 @@ public struct ReductionStepperView: View {
                         }
                     }
                 } label: {
-                    Label("演进倍速（\(playbackSpeed.label)）", systemImage: "gauge.with.needle")
+                    Label("拆解倍速（\(playbackSpeed.label)）", systemImage: "gauge.with.needle")
                 }
             }
 
             Button {
                 resetSteps(fireHaptics: true)
             } label: {
-                Label("重置步骤", systemImage: "arrow.counterclockwise")
+                Label("回到第 1 步", systemImage: "arrow.counterclockwise")
             }
             .disabled(safeStepIndex == 0 && !isAutoPlaying)
         }
 
         if onJumpToChapter != nil, let typeclassId = relatedTypeclassId, let onJumpToTypeclass {
-            Section("延伸关联") {
+            Section("顺路逛逛") {
                 Button {
                     onJumpToTypeclass(typeclassId)
                 } label: {
-                    Label("在图谱中查看 \(typeclassId)", systemImage: "point.3.connected.trianglepath.dotted")
+                    Label("去图谱看看 \(typeclassId)", systemImage: "point.3.connected.trianglepath.dotted")
                 }
             }
         }
@@ -1332,12 +1332,12 @@ public struct ReductionStepperView: View {
         if dismissedNextStepCardScenarioId != scenario.id {
             if let onJumpToChapter {
                 CompactNextStepTaskCard(
-                    eyebrow: "下一步建议",
+                    eyebrow: "顺手再逛逛",
                     title: relatedChapterTitle ?? scenario.relatedChapterLabel,
-                    subtitle: "回到精读章节巩固「\(prepared?.title ?? scenario.title)」的推导原理。",
+                    subtitle: "趁热打铁！回精读章节把「\(prepared?.title ?? scenario.title)」的来龙去脉顺一遍。",
                     iconKind: .reader,
                     primaryTitle: "前往延伸精读",
-                    skipTitle: "先留在这里",
+                    skipTitle: "再玩一会儿",
                     onPrimary: {
                         onJumpToChapter(scenario.relatedChapterId)
                     },
@@ -1355,12 +1355,12 @@ public struct ReductionStepperView: View {
                     return typeclassId
                 }()
                 CompactNextStepTaskCard(
-                    eyebrow: "下一步建议",
+                    eyebrow: "顺手再逛逛",
                     title: typeclassLabel,
-                    subtitle: "在类型类图谱中查看 \(typeclassId) 的代数结构与核心定律。",
+                    subtitle: "去类型类图谱找找 \(typeclassId) 的亲戚关系与核心定律吧～",
                     iconKind: .graph,
-                    primaryTitle: "在图谱中查看",
-                    skipTitle: "先留在这里",
+                    primaryTitle: "去图谱逛逛",
+                    skipTitle: "再玩一会儿",
                     onPrimary: {
                         onJumpToTypeclass(typeclassId)
                     },
@@ -1382,14 +1382,15 @@ public struct ReductionStepperView: View {
         let key = "\(scenario.id)::\(variant.id)"
         guard celebratedNormalFormKey != key else { return }
         celebratedNormalFormKey = key
+        let feedback = CompanionVoice.reductionNormalForm(key: key)
         StudioHaptics.success()
         celebrationKind = .normalForm
-        celebrationTitle = "已到达范式"
-        celebrationSubtitle = step.fullExpression
+        celebrationTitle = feedback.title
+        celebrationSubtitle = "\(feedback.subtitle)\n\(step.fullExpression)"
         showCelebration = true
         store?.showHud(
             icon: "checkmark.seal.fill",
-            message: "已到达范式（Normal Form）",
+            message: feedback.toast,
             badge: variant.shortLabel,
             tone: .jade
         )
@@ -1806,7 +1807,7 @@ public struct ReductionStepperView: View {
             Image(systemName: "arrow.triangle.branch")
                 .foregroundStyle(palette.mutedInk)
                 .accessibilityHidden(true)
-            Text("当前归约场景暂无可用步骤。")
+            Text("这一关的推演步骤还在路上，先换个场景玩吧～")
                 .font(EditorialFonts.scaledCaption(fontScale))
                 .foregroundStyle(palette.secondaryInk)
         }
@@ -1851,14 +1852,18 @@ public struct ReductionStepperView: View {
             cancelAutoAdvance()
 
             if !compact {
+                let feedback = CompanionVoice.quizSuccess(
+                    key: "\(scenario.id)::\(variant.id)::\(step.index)",
+                    context: step.rule
+                )
                 celebrationKind = .verification
-                celebrationTitle = "预测正确！"
+                celebrationTitle = feedback.title
                 celebrationSubtitle = step.rule
                 showCelebration = true
                 store?.showHud(
                     icon: "checkmark.seal.fill",
-                    message: "预测正确！",
-                    badge: step.rule,
+                    message: feedback.toast,
+                    badge: feedback.badge,
                     tone: .jade
                 )
             }

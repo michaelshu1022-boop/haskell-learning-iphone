@@ -356,8 +356,8 @@ public struct DailyReviewView: View {
 
     private var loadingPlaceholder: some View {
         EditorialLottieLoadingView(
-            title: "正在整理复习队列…",
-            subtitle: "按到期闪卡与薄弱检查点编排本轮复习",
+            title: "围巾袋熊正在给你洗牌…",
+            subtitle: "把快忘掉的闪卡和错题排到最前面",
             glyphSize: 78
         )
     }
@@ -594,7 +594,7 @@ public struct DailyReviewView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.mutedInk)
                     .accessibilityHidden(true)
-                Text("先在心中回忆推导，再点击下方按钮翻转核对解析")
+                Text("先在脑子里偷偷演一遍，再点下面翻牌揭晓！")
                     .font(EditorialFonts.scaled(12.5, scale: fontScale))
                     .foregroundStyle(palette.mutedInk)
             }
@@ -619,12 +619,12 @@ public struct DailyReviewView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.secondaryInk)
                         .accessibilityHidden(true)
-                    Text(showPromptReferenceOnBack ? "收起题面" : "回顾题面")
+                    Text(showPromptReferenceOnBack ? "收起题面" : "再瞄一眼题面")
                         .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
                         .foregroundStyle(palette.secondaryInk)
                     EditorialDisclosureChevron(isExpanded: showPromptReferenceOnBack, tint: palette.secondaryInk)
                     Spacer(minLength: 0)
-                    Text("背面解析")
+                    Text("答案揭晓")
                         .font(EditorialFonts.scaledCode(11, weight: .bold, scale: fontScale))
                         .foregroundStyle(palette.verified)
                         .padding(.horizontal, 8)
@@ -698,7 +698,7 @@ public struct DailyReviewView: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(palette.accent)
                         .accessibilityHidden(true)
-                    Text("核心直觉")
+                    Text("一句话抓直觉")
                         .font(
                             EditorialFonts.scaled(
                                 12.5,
@@ -786,7 +786,7 @@ public struct DailyReviewView: View {
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .font(.subheadline.weight(.bold))
                                 .accessibilityHidden(true)
-                            Text("翻转查看解析")
+                            Text("翻牌看答案")
                                 .font(EditorialFonts.scaled(15.5, weight: .bold, scale: fontScale))
                         }
                         .frame(maxWidth: .infinity)
@@ -805,12 +805,19 @@ public struct DailyReviewView: View {
                         Button {
                             handleFlashcardReview(entry: entry, remembered: false)
                         } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrow.counterclockwise")
-                                    .font(.subheadline.weight(.semibold))
-                                    .accessibilityHidden(true)
-                                Text("再巩固")
-                                    .font(EditorialFonts.scaled(15, weight: .semibold, scale: fontScale))
+                            VStack(spacing: 1) {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "arrow.counterclockwise")
+                                        .font(.caption.weight(.bold))
+                                        .accessibilityHidden(true)
+                                    Text("还差点火候")
+                                        .font(EditorialFonts.scaled(14.5, weight: .bold, scale: fontScale))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.84)
+                                }
+                                Text("稍后再练")
+                                    .font(EditorialFonts.scaled(10.5, weight: .medium, scale: fontScale))
+                                    .foregroundStyle(palette.secondaryInk)
                                     .lineLimit(1)
                             }
                             .frame(maxWidth: .infinity)
@@ -824,7 +831,7 @@ public struct DailyReviewView: View {
                                 lipHeight: 3.5
                             )
                         )
-                        .accessibilityLabel("再巩固，稍后再次复习这张卡片")
+                        .accessibilityLabel("还差点火候，稍后再练这张卡片")
                         .accessibilityIdentifier("dailyReviewNeedsReinforceButton")
 
                         Button {
@@ -834,9 +841,10 @@ public struct DailyReviewView: View {
                                 Image(systemName: "checkmark")
                                     .font(.subheadline.weight(.bold))
                                     .accessibilityHidden(true)
-                                Text("已掌握")
+                                Text("牢记于心")
                                     .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.84)
                                 Text("+\(nextIntervalDays)天")
                                     .font(EditorialFonts.scaledCode(11.5, weight: .bold, scale: fontScale).monospacedDigit())
                                     .padding(.horizontal, 6)
@@ -856,7 +864,7 @@ public struct DailyReviewView: View {
                                 lipHeight: 3.5
                             )
                         )
-                        .accessibilityLabel("已掌握，\(nextIntervalDays) 天后再次复习")
+                        .accessibilityLabel("牢记于心，\(nextIntervalDays) 天后再次复习")
                         .accessibilityIdentifier("dailyReviewMasteredButton")
                     }
                 }
@@ -1030,23 +1038,28 @@ public struct DailyReviewView: View {
             // Conversational inline feedback
             if let chosen = selectedOptionIndex {
                 if chosen == quiz.correctIndex {
+                    let feedback = CompanionVoice.quizSuccess(
+                        key: quiz.id,
+                        context: "这个概念检查点已经稳稳拿下了！"
+                    )
                     CompactInlineFeedbackCallout(
                         tone: .verified,
-                        shortMessage: "回答正确！这个概念检查点已经攻克。",
+                        shortMessage: "\(feedback.title)！\(feedback.subtitle)",
                         whyTitle: "为什么？",
                         detailedExplanation: quiz.explanation,
                         initiallyExpanded: false
                     )
                     .id("verified-\(quiz.id)")
                 } else {
+                    let nudge = CompanionVoice.quizMiss(key: "\(quiz.id)-\(chosen)")
                     let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
                     let shortMsg = hintLine.isEmpty
-                        ? "这个选项还不准确，再结合题意试一次。"
-                        : "再想想看：\(hintLine)"
+                        ? "\(nudge.headline) \(nudge.hint)"
+                        : "\(nudge.headline) 提示：\(hintLine)"
                     CompactInlineFeedbackCallout(
                         tone: .error,
                         shortMessage: shortMsg,
-                        whyTitle: "为什么？",
+                        whyTitle: "看看为什么",
                         detailedExplanation: quiz.explanation,
                         initiallyExpanded: false
                     )
@@ -1166,7 +1179,7 @@ public struct DailyReviewView: View {
 
     private func checkpointBottomFooter(entry: DailyReviewCheckpointEntry) -> some View {
         let isLast = checkpointIndex + 1 >= checkpointQueue.count
-        let ctaTitle = isLast ? "完成检查点巩固" : "下一题"
+        let ctaTitle = isLast ? "收工！完成检查点巩固" : "解锁！冲下一题"
 
         return VStack(spacing: 0) {
             HairlineDivider(structural: true)
@@ -1176,7 +1189,7 @@ public struct DailyReviewView: View {
                     advanceToNextCheckpoint()
                 } label: {
                     HStack(spacing: 7) {
-                        Text(isCurrentCheckpointSolved ? ctaTitle : "答对后解锁下一题")
+                        Text(isCurrentCheckpointSolved ? ctaTitle : "先答对这题再放行")
                             .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                         if isCurrentCheckpointSolved {
                             Image(systemName: isLast ? "checkmark.seal.fill" : "arrow.right")
@@ -1231,7 +1244,11 @@ public struct DailyReviewView: View {
                         StudioVerificationLottieBadge(size: 44, isPlaying: !reduceMotion)
                             .padding(.top, 8)
 
-                        Text(completedTab == .flashcards ? "本轮闪卡复习完成" : "检查点巩固完成")
+                        Text(
+                            completedTab == .flashcards
+                                ? CompanionVoice.reviewAllClearTitle(rememberedCount: rememberedCardIds.count)
+                                : (solvedCheckpointIdsInSession.isEmpty ? "检查点队列干干净净！" : "错题检查点全拿下啦！")
+                        )
                             .font(
                                 EditorialFonts.scaled(
                                     23,
@@ -1245,8 +1262,12 @@ public struct DailyReviewView: View {
 
                         Text(
                             completedTab == .flashcards
-                                ? "你的间隔重复调度已更新，核心概念将按 1 → 3 → 7 → 14 天节奏自动回访。"
-                                : "已攻克的检查点已从待巩固队列移除，并同步记录到精读章节。"
+                                ? CompanionVoice.reviewAllClearSubtitle(rememberedCount: rememberedCardIds.count)
+                                : (
+                                    solvedCheckpointIdsInSession.isEmpty
+                                        ? "眼下没有卡壳的检查点，去精读新章节或刷几张闪卡吧。"
+                                        : "刚攻克 \(solvedCheckpointIdsInSession.count) 道检查点，它们都乖乖同步回精读章节啦！"
+                                )
                         )
                         .font(EditorialFonts.scaledFootnote(fontScale))
                         .foregroundStyle(palette.secondaryInk)
@@ -1259,7 +1280,7 @@ public struct DailyReviewView: View {
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
                                 .accessibilityHidden(true)
-                            Text("连续学习 \(max(streakDays, 0)) 天")
+                            Text(streakDays > 0 ? "连续打卡 \(streakDays) 天" : "今天开启第 1 天")
                                 .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale).monospacedDigit())
                                 .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
                         }
@@ -1279,7 +1300,7 @@ public struct DailyReviewView: View {
 
                     // Reviewed summary metrics card
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("本轮复习记录")
+                        Text("本轮刷卡战果")
                             .font(
                                 EditorialFonts.scaled(
                                     13,
@@ -1313,7 +1334,7 @@ public struct DailyReviewView: View {
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
                                     .accessibilityHidden(true)
-                                Text("另有 \(needsReinforceCardIds.count) 张闪卡保留在今日待巩固队列，可随时再来一轮。")
+                                Text("另有 \(needsReinforceCardIds.count) 张卡先留在待巩固小本本里，随时点进来再练一遍！")
                                     .font(EditorialFonts.scaled(13, scale: fontScale))
                                     .foregroundStyle(palette.secondaryInk)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -1347,8 +1368,8 @@ public struct DailyReviewView: View {
                                 .accessibilityHidden(true)
                                 Text(
                                     completedTab == .flashcards
-                                        ? "继续巩固检查点（\(max(checkpointQueue.count - checkpointIndex, 0)) 题）"
-                                        : "继续复习到期闪卡（\(max(flashcardQueue.count - flashcardIndex, 0)) 张）"
+                                        ? "顺手把检查点也清了（\(max(checkpointQueue.count - checkpointIndex, 0)) 题）"
+                                        : "顺手把到期闪卡也刷了（\(max(flashcardQueue.count - flashcardIndex, 0)) 张）"
                                 )
                                 .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                             }
@@ -1376,7 +1397,7 @@ public struct DailyReviewView: View {
                                 Image(systemName: "arrow.clockwise")
                                     .font(.caption.weight(.bold))
                                     .accessibilityHidden(true)
-                                Text("再练一轮到期闪卡（剩余 \(remainingDueCards) 张）")
+                                Text("手感正热，再刷一轮到期卡（剩 \(remainingDueCards) 张）")
                                     .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
                             }
                             .foregroundStyle(palette.secondaryInk)
@@ -1393,7 +1414,7 @@ public struct DailyReviewView: View {
                                 Image(systemName: "sparkles")
                                     .font(.caption.weight(.bold))
                                     .accessibilityHidden(true)
-                                Text("拓展巩固更多概念闪卡")
+                                Text("意犹未尽？随便抽几张旧卡热热身")
                                     .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
                             }
                             .foregroundStyle(palette.secondaryInk)
@@ -1421,7 +1442,7 @@ public struct DailyReviewView: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.subheadline.weight(.bold))
                             .accessibilityHidden(true)
-                        Text("完成复习 · 返回今日")
+                        Text("收工！返回今日日课")
                             .font(EditorialFonts.scaled(15.5, weight: .bold, scale: fontScale))
                     }
                     .frame(maxWidth: .infinity)
@@ -1565,8 +1586,11 @@ public struct DailyReviewView: View {
             needsReinforceCardIds.remove(card.id)
             store.showHud(
                 icon: "checkmark.circle.fill",
-                message: "已掌握 · \(expectedNextInterval) 天后回访",
-                badge: "+\(expectedNextInterval)d",
+                message: CompanionVoice.reviewRememberedToast(
+                    nextIntervalDays: expectedNextInterval,
+                    key: card.id
+                ),
+                badge: "+\(expectedNextInterval)天",
                 tone: .jade
             )
         } else {
@@ -1579,15 +1603,15 @@ public struct DailyReviewView: View {
                 )
                 store.showHud(
                     icon: "arrow.triangle.2.circlepath",
-                    message: "已加入本轮稍后再巩固",
-                    badge: "再巩固",
+                    message: CompanionVoice.reviewReinforceToast(key: card.id),
+                    badge: "稍后再练",
                     tone: .accent
                 )
             } else {
                 store.showHud(
                     icon: "bookmark.fill",
-                    message: "已保留在今日待巩固队列",
-                    badge: "今日到期",
+                    message: CompanionVoice.reviewReinforceToast(key: "\(card.id)-tail"),
+                    badge: "待巩固",
                     tone: .accent
                 )
             }
@@ -1606,8 +1630,8 @@ public struct DailyReviewView: View {
         if isFlashcardSessionFinished {
             triggerCelebration(
                 kind: .verification,
-                title: "本轮闪卡复习完成！",
-                subtitle: "已掌握 \(rememberedCardIds.count) 张核心概念卡"
+                title: CompanionVoice.reviewAllClearTitle(rememberedCount: rememberedCardIds.count),
+                subtitle: CompanionVoice.reviewAllClearSubtitle(rememberedCount: rememberedCardIds.count)
             )
         }
 
@@ -1631,14 +1655,18 @@ public struct DailyReviewView: View {
                 isCurrentCheckpointSolved = true
             }
 
+            let feedback = CompanionVoice.quizSuccess(
+                key: quiz.id,
+                context: "第 \(entry.chapterNumber) 章检查点已拿下"
+            )
             triggerCelebration(
                 kind: .verification,
-                title: "检查点已攻克！",
-                subtitle: "第 \(entry.chapterNumber) 章 · 已记录掌握"
+                title: feedback.title,
+                subtitle: feedback.subtitle
             )
             store.showHud(
                 icon: "checkmark.circle.fill",
-                message: "检查点已攻克",
+                message: feedback.toast,
                 badge: "第 \(entry.chapterNumber) 章",
                 tone: .jade
             )
@@ -1743,7 +1771,7 @@ public struct DailyReviewView: View {
             ?? checkpointQueue.last?.chapterId
             ?? store.activeChapterId
         let fallbackChapterTitle = repository.chapter(id: fallbackChapterId)?.title ?? "概念复习"
-        return (fallbackChapterId, fallbackChapterTitle, "本轮复习已完成")
+        return (fallbackChapterId, fallbackChapterTitle, "本轮复习清仓啦！")
     }
 
     private func conciseSingleLineTitle(from raw: String, fallback: String) -> String {

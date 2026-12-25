@@ -981,8 +981,8 @@ public struct TypeclassSidebarView: View {
             TypeclassSidebarSearchBar(
                 text: activeSearchBinding,
                 prompt: isGraphSubmode
-                    ? "搜索 Functor、Monad、模块…"
-                    : "搜索空洞类型、概念标签…",
+                    ? "找找 Functor、Monad 或模块…"
+                    : "搜搜空洞类型或侦探线索…",
                 onFocusTransitionChange: onFocusTransitionChange
             )
 
@@ -1122,7 +1122,7 @@ public struct TypeclassSidebarView: View {
                     .multilineTextAlignment(.center)
             }
 
-            Button("重置筛选", action: onReset)
+            Button("清空再找", action: onReset)
                 .buttonStyle(EditorialOutlineButtonStyle(compact: true))
                 .padding(.top, 4)
         }
@@ -1139,8 +1139,8 @@ public struct TypeclassSidebarView: View {
             Section {
                 StudioSidebarEmptyState(
                     systemImage: "point.3.connected.trianglepath.dotted",
-                    title: "正在载入代数图谱",
-                    message: "核心类型类层级数据即将就绪。",
+                    title: "围巾袋熊正在铺开类型类地图",
+                    message: "马上就能看到大家的亲戚关系啦～",
                     resetLabel: nil,
                     onReset: nil
                 )
@@ -1148,8 +1148,8 @@ public struct TypeclassSidebarView: View {
         } else if groups.isEmpty {
             Section {
                 typeclassSidebarLottieEmptyState(
-                    title: "未找到匹配的类型类",
-                    message: "请尝试清空关键词或切换回“全部”分类。"
+                    title: CompanionVoice.emptySearchTitle(domain: "类型类地图"),
+                    message: CompanionVoice.emptySearchSubtitle(hint: "说不定它躲在别的家族簇里哦！")
                 ) {
                     resetGraphFilters()
                 }
@@ -1178,8 +1178,8 @@ public struct TypeclassSidebarView: View {
             Section {
                 StudioSidebarEmptyState(
                     systemImage: "questionmark.square.dashed",
-                    title: "暂无 Typed Holes 练习",
-                    message: "类型推导数据集尚未加载。",
+                    title: "类型空洞题库还在路上",
+                    message: "稍等片刻，侦探破案题马上送到～",
                     resetLabel: nil,
                     onReset: nil
                 )
@@ -1187,8 +1187,8 @@ public struct TypeclassSidebarView: View {
         } else if items.isEmpty {
             Section {
                 typeclassSidebarLottieEmptyState(
-                    title: "没有匹配的推导题",
-                    message: "请尝试清空搜索词以查看全部题目。"
+                    title: CompanionVoice.emptySearchTitle(domain: "空洞题库"),
+                    message: CompanionVoice.emptySearchSubtitle(hint: "清空搜索词就能看到全部破案题～")
                 ) {
                     holeSearchQuery = ""
                 }
@@ -1203,7 +1203,7 @@ public struct TypeclassSidebarView: View {
                     )
                 }
             } header: {
-                StudioSidebarSectionHeader("Hindley-Milner 推导题", countText: "\(items.count)")
+                StudioSidebarSectionHeader("类型侦探破案题", countText: "\(items.count)")
             }
         }
     }
@@ -2017,7 +2017,7 @@ private struct TypedHoleRelatedToolbarButton: View {
                 }
                 studio.requestFocus(on: relatedTC, in: repository, forceCenter: true)
             } label: {
-                Label("查看 \(relatedTC)", systemImage: "point.3.connected.trianglepath.dotted")
+                Label("去图谱看 \(relatedTC)", systemImage: "point.3.connected.trianglepath.dotted")
             }
             .accessibilityLabel("切换到类型类图谱并定位 \(relatedTC)")
         }
@@ -2388,9 +2388,9 @@ struct TypeclassGraphStageHost: View {
     ) -> some View {
         if dataset.nodes.isEmpty {
             ContentUnavailableView(
-                "正在载入 Typeclassopedia 代数图谱",
+                "正在铺开 Typeclassopedia 地图",
                 systemImage: "point.3.connected.trianglepath.dotted",
-                description: Text("核心类型类节点与超类关系即将就绪。")
+                description: Text("核心类型类节点与亲戚关系马上就绪～")
             )
         } else if useCompactGraphLayout && !showFullscreenGraphCanvas {
             // Layer 1 Compact Default (Plan §2.2): 「今日地图」

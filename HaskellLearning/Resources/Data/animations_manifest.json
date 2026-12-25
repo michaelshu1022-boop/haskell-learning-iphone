@@ -2,8 +2,8 @@
   {
     "id": "lottie-lambda-masthead-pulse",
     "title": "λ 演算脉冲徽记",
-    "subtitle": "Lambda Calculus · 抽象与归约之源",
-    "description": "以几何 λ 字形描边与双层轨道环勾勒函数抽象（Abstraction）与 β-归约（Application）的静谧数学韵律。",
+    "subtitle": "把公式封装成机器，再把数字喂进去算出结果",
+    "description": "一条发光的 λ 折线配着两圈轨道，带你用 3 秒看懂函数式编程最底层的两步魔法：先用占位符写好规则（函数抽象），再把具体数值代进去算出来（β-归约）。",
     "kind": "lottie",
     "resourceName": "lambda_masthead_pulse",
     "durationLabel": "0:03",
@@ -13,31 +13,31 @@
       "引用透明"
     ],
     "relatedChapterId": 1,
-    "keyTakeaway": "所有 Haskell 程序本质上都可以归约到纯 λ 抽象与函数应用。",
+    "keyTakeaway": "再庞大的 Haskell 程序，拆到最底层都只是“写好规则（λ 抽象）”和“把值代进去算（函数应用）”这两件事。",
     "storyBeats": [
       {
         "id": "lottie-lambda-phase-1",
         "timeRange": "阶段 1",
         "startSeconds": 0.0,
-        "title": "λ 骨架显现：用形参抽象纯函数",
+        "title": "第 1 步 · 画好 λ 骨架：先立规矩，不急着算",
         "formula": "λx. e  （函数抽象 Abstraction）",
-        "explanation": "几何 λ 字形与双层轨道展开，象征用形参绑定表达式——相同输入永远对应唯一输出，零隐藏状态。"
+        "explanation": "屏幕中央亮起 λ 字形和双层轨道，就像在数学草稿纸上写下“给我一个 x，我就按公式算”。只要规矩定好，不偷偷改外部状态，同样的输入永远产出同样的结果。"
       },
       {
         "id": "lottie-lambda-phase-2",
         "timeRange": "阶段 2",
         "startSeconds": 0.34,
-        "title": "脊线光流与顶点脉冲：执行 β-归约",
+        "title": "第 2 步 · 光点流过顶点：把数字代进去算（β-归约）",
         "formula": "(λx. e) v  ──▶  e[x := v]",
-        "explanation": "高光脉冲沿 λ 脊线流过顶点，对应函数应用时将实参纯洁代换进函数体的无副作用归约过程。"
+        "explanation": "一道亮光沿着 λ 的脊背滑过顶点，就像把具体数字 v 填进公式里的占位符 x。这种干净的“对号入座替换”，在函数式里就叫 β-归约，全程零副作用。"
       },
       {
         "id": "lottie-lambda-phase-3",
         "timeRange": "阶段 3",
         "startSeconds": 0.67,
-        "title": "双轨平衡闭合：引用透明恒定语义",
+        "title": "第 3 步 · 双轨稳稳归位：一样的值随便互换（引用透明）",
         "formula": "x = y  ⇒  f x = f y",
-        "explanation": "内外轨道平稳收束回位，体现纯函数式编程的核心保障：任意位置都能用等值表达式安全替换。"
+        "explanation": "内外两圈轨道平静合拢。因为纯函数绝不暗藏小动作，只要两个式子算出来相等，你在程序任何角落都能放心互相替换——这就是“引用透明”。"
       }
     ],
     "relatedChapterIds": [
@@ -53,8 +53,8 @@
   {
     "id": "lottie-fold-reduction-flow",
     "title": "Fold 归约轨迹：foldr 与 foldl' 实时对比",
-    "subtitle": "右结合构造括号 vs 严格滑动累加器",
-    "description": "双轨道交互动效直观对照 foldr 的右结合嵌套括号弧与 Data.List.foldl' 严格压实累加器，将四个数据节点沿路径折合为单个常空间结果。",
+    "subtitle": "先挂满待算括号（foldr） vs 边走边算账（foldl'）",
+    "description": "两条轨道同场赛跑：上轨 `foldr` 从外往里一层层套括号，适合半路提前叫停；下轨 `foldl'` 像随身带算盘的会计，读一个数就当场算出最新合计，把四个节点稳稳收成同一个结果。",
     "kind": "lottie",
     "resourceName": "fold_reduction_flow",
     "durationLabel": "0:04",
@@ -64,31 +64,31 @@
       "O(1) 堆空间"
     ],
     "relatedChapterId": 6,
-    "keyTakeaway": "上轨 `foldr` 从外向内展开支持短路，下轨 `foldl'` 边走边算把堆空间压到 O(1)。",
+    "keyTakeaway": "上轨 `foldr` 先搭架子再算、能随时提前叫停（短路）；下轨 `foldl'` 边走边把合计压成实数，全程只占 1 个格子的内存（O(1) 空间）。",
     "storyBeats": [
       {
         "id": "lottie-fold-phase-1",
         "timeRange": "阶段 1",
         "startSeconds": 0.0,
-        "title": "双轨起步：上轨展开右括号，下轨立刻累加",
+        "title": "第 1 步 · 双轨起跑：上轨先画大括号，下轨立刻算第一笔",
         "formula": "foldr: 1 + (...)  |  foldl': acc = 0 → 1",
-        "explanation": "上轨 `foldr` 先画第一道右结合括号弧等待尾部；下轨 `foldl'` 读入首节点立刻算出新累加值。"
+        "explanation": "发令枪响！上轨 `foldr` 还没动手加，先把第一道右结合括号挂起来等后面的数；下轨 `foldl'` 拿到第一个数 1，当场算出合计 1，一点不拖欠。"
       },
       {
         "id": "lottie-fold-phase-2",
         "timeRange": "阶段 2",
         "startSeconds": 0.34,
-        "title": "中段分化：上轨弧线叠加，下轨单槽推进",
+        "title": "第 2 步 · 中途拉开差距：上轨越挂越多，下轨只守一个小槽",
         "formula": "foldr 挂起括号链  |  foldl' 单槽覆写 O(1)",
-        "explanation": "对比最清晰的一刻：上轨括号弧逐个挂起等待回溯，下轨严格累加器沿箭头滑行并原地覆盖旧值。"
+        "explanation": "最直观的对比出现了：上轨的弧线一层叠一层，等着最后从右往左回算；下轨的严格累加器沿着轨道向前滑，每算完一步就原地覆盖旧数字，内存纹丝不动。"
       },
       {
         "id": "lottie-fold-phase-3",
         "timeRange": "阶段 3",
         "startSeconds": 0.67,
-        "title": "归约收官：`foldl'` 定格常空间绿色结果",
+        "title": "第 3 步 · 终点撞线：`foldl'` 亮出省内存的绿色答卷",
         "formula": "foldl' (+) 0 [1,2,3,4] → 10  (O(1) 空间)",
-        "explanation": "四个数据节点全部吸收完成，下轨直接点亮常空间结果胶囊与验证光环，全程无未求值 Thunk 堆积。"
+        "explanation": "四个数字全部收进囊中，下轨亮起绿色结果胶囊和完成光环。因为每一步都当场结清，一路上没有积压任何“待算纸条（Thunk）”，只靠 O(1) 恒定空间就拿下答案。"
       }
     ],
     "relatedChapterIds": [
@@ -105,8 +105,8 @@
   {
     "id": "lottie-functor-applicative-monad",
     "title": "Functor → Applicative → Monad 三重提升",
-    "subtitle": "fmap · (<*>) · (>>=)",
-    "description": "三幕渐进式矢量演示：fmap 将纯函数映射入 Just 容器，(<*>) 沿贝塞尔轨道合并双上下文盒，(>>=) 通过 join 展平双层嵌套盒为单层结果。",
+    "subtitle": "往盒里递工具（fmap）· 双盒合并（<*>）· 拆掉双层套盒（>>=）",
+    "description": "三列动画由简到深讲透三大“盒子工具”：第一列 `fmap` 把普通函数伸进 `Just` 盒子改数值；第二列 `(<*>)` 让装函数和装数字的两个盒子牵手合并；第三列 `(>>=)` 把套成两层的盒子融化成单层，还支持看上一步结果再决定下一步。",
     "kind": "lottie",
     "resourceName": "functor_applicative_monad",
     "durationLabel": "0:05",
@@ -116,31 +116,31 @@
       ">>= 顺序绑定与展平"
     ],
     "relatedChapterId": 11,
-    "keyTakeaway": "从 `fmap`、`(<*>)` 到 `(>>=)`，函数对上下文的控制力逐步增强，最终允许按前值动态决定下一步。",
+    "keyTakeaway": "从 `fmap`、`(<*>)` 到 `(>>=)`，你对“带包装的值”的掌控力步步升级：先能改盒里的数，再能合并多路盒子，最后还能按上一步的值动态拐弯。",
     "storyBeats": [
       {
         "id": "lottie-monad-phase-1",
         "timeRange": "阶段 1",
         "startSeconds": 0.0,
-        "title": "Functor (`fmap`)：盒外纯函数沿弧线送进盒内",
+        "title": "第 1 步 · Functor（fmap）：把盒外的纯函数伸进盒子里",
         "formula": "fmap (+1) (Just 3) → Just 4",
-        "explanation": "左侧第一列激活：纯函数圆点沿弧线飞入 `Just` 容器完成数值变换，外层盒子形状完全不变。"
+        "explanation": "左侧第一列亮起：数字 3 舒舒服服待在 `Just` 快递盒里，外面的 `(+1)` 小圆点沿弧线飞进去帮它变成 4，外面的盒子样式一点没变。"
       },
       {
         "id": "lottie-monad-phase-2",
         "timeRange": "阶段 2",
         "startSeconds": 0.34,
-        "title": "Applicative (`<*>`)：双盒沿并行轨道独立合并",
+        "title": "第 2 步 · Applicative（<*>）：两个独立盒子沿轨道牵手合并",
         "formula": "Just (+3) <*> Just 4 → Just 7",
-        "explanation": "中间第二列激活：装有函数与装有值的两个独立盒子沿上下轨道汇拢，合并成单个结果容器。"
+        "explanation": "中间第二列亮起：一个盒子里装着函数 `(+3)`，另一个盒子里装着数字 4。两路互不打扰，沿着上下弧线靠拢，打开算出 7 再合装进一个新盒子。"
       },
       {
         "id": "lottie-monad-phase-3",
         "timeRange": "阶段 3",
         "startSeconds": 0.67,
-        "title": "Monad (`>>=`)：融化双层嵌套盒并自动展平",
+        "title": "第 3 步 · Monad（>>=）：融化俄罗斯套娃，自动拍平双层盒",
         "formula": "Just 4 >>= safeDiv 2 → Just 2",
-        "explanation": "右侧第三列激活：嵌套的外层盒壳收缩消失，内置 `join` 将双层盒子展平为单层绿色结果并亮起校验涟漪。"
+        "explanation": "右侧第三列亮起：当下一步自己也会返回新盒子时，容易套出“盒中盒”。`(>>=)` 自带的 `join` 会悄悄把多余的那层盒壳融化，展平为干净的单层绿色结果。"
       }
     ],
     "relatedChapterIds": [
@@ -157,8 +157,8 @@
   {
     "id": "lottie-lazy-thunk-sharing",
     "title": "惰性求值与 Thunk 图归约共享",
-    "subtitle": "Call-by-Need · 原地覆写一次求值",
-    "description": "展示 let x = 2 + 3 in x * x 的堆图共享：双指针汇向虚线 Thunk 节点，首次求值脉冲将其就地转化为实心值 5，两次引用同步复用零重复计算。",
+    "subtitle": "用到才动手，算完就地贴上答案供大家共用（按需调用）",
+    "description": "看懂 `let x = 2 + 3 in x * x` 在内存里的真实旅程：左右两条线指向同一张“待算纸条”（虚线 Thunk），只有真正要算乘法时才现算一次，算完立刻原地改成实心数字 5，另一边直接白嫖结果。",
     "kind": "lottie",
     "resourceName": "lazy_thunk_sharing",
     "durationLabel": "0:04",
@@ -168,31 +168,31 @@
       "WHNF 弱头范式"
     ],
     "relatedChapterId": 1,
-    "keyTakeaway": "Haskell 采用按需调用（Call-by-Need）：同一局部绑定 `x` 首次算出结果后会就地覆写，后续直接复用。",
+    "keyTakeaway": "Haskell 像“现点现做还带记事本”的厨师（按需调用 Call-by-Need）：同一个名字 `x` 第一次用到时才算，算出后原地写死，后面再用到直接抄答案。",
     "storyBeats": [
       {
         "id": "lottie-lazy-phase-1",
         "timeRange": "阶段 1",
         "startSeconds": 0.0,
-        "title": "按需触发：左侧指针向下发送求值脉冲",
+        "title": "第 1 步 · 先记下待办，用到时才发催单信号",
         "formula": "let x = 2 + 3 in x * x  （首次需要 x）",
-        "explanation": "左右两条指针都指向同一个虚线 Thunk；直到根节点要算乘法时，才沿左分支发出一道求值脉冲。"
+        "explanation": "乘法节点伸出左右两条指针，都指着同一张虚线“待算纸条”（Thunk）。一开始谁都不急着算 `2 + 3`，直到顶上要算乘法了，左路才发出一道脉冲去催结果。"
       },
       {
         "id": "lottie-lazy-phase-2",
         "timeRange": "阶段 2",
         "startSeconds": 0.34,
-        "title": "原地覆写：虚线 Thunk 坍缩为实心值 5",
+        "title": "第 2 步 · 原地盖章：虚线纸条瞬间变成实心数字 5",
         "formula": "Thunk (2 + 3) ──▶ 原地更新为 WHNF 值 5",
-        "explanation": "脉冲命中虚线节点并激起求值涟漪，算出 `5` 后直接原地覆写该堆节点，原加法表达式就此释放。"
+        "explanation": "脉冲撞上虚线节点激起一圈涟漪，`2 + 3` 当场算出 5，并直接把原来那张纸条原地覆盖成实心的 5（求值到最外层可见结果 WHNF），旧算式立刻丢掉释放内存。"
       },
       {
         "id": "lottie-lazy-phase-3",
         "timeRange": "阶段 3",
         "startSeconds": 0.67,
-        "title": "双指针共享复用：零重复计算得到 25",
+        "title": "第 3 步 · 两边一起抄答案：零重复计算拿下 25",
         "formula": "x * x ──▶ 5 * 5 = 25  （只算一次 2+3）",
-        "explanation": "左右双支路同步沿高亮路径把已算好的 `5` 传回根节点完成乘法，右侧引用完全无需再算一遍。"
+        "explanation": "左路和右路顺着亮起的通道，把已经算好的实心 5 同时送回顶端的乘法器算出 25。右路根本不用再算一遍 `2 + 3`，这就是“图归约共享”的省工秘诀。"
       }
     ],
     "relatedChapterIds": [
@@ -208,8 +208,8 @@
   {
     "id": "lottie-zipper-tree-focus",
     "title": "Zipper 二叉树焦点滑移与面包屑栈",
-    "subtitle": "Focus Ring · Breadcrumbs 结构共享",
-    "description": "焦点环沿二叉树根节点平滑下潜至左子树与右孙节点，右侧同步压入 LeftCrumb / RightCrumb 面包屑轨迹，并在回溯重建时实现 O(1) 局部不可变更新。",
+    "subtitle": "聚光灯走一步，顺手把路过的树枝折进“面包屑收纳栈”",
+    "description": "一盏焦点光环沿着二叉树往下滑，每拐一个弯，右侧就顺手把没走的那半边树枝存进“面包屑栈”（Breadcrumbs）；到了叶子原地一秒改值（O(1)），往回拉合时只需重串路径上的几个父节点。",
     "kind": "lottie",
     "resourceName": "zipper_tree_focus",
     "durationLabel": "0:04",
@@ -219,31 +219,31 @@
       "不可变结构共享"
     ],
     "relatedChapterId": 14,
-    "keyTakeaway": "把树拆成“当前焦点 + 走过的面包屑栈”，就能在不破坏不可变性的前提下做 O(1) 局部编辑。",
+    "keyTakeaway": "不想改一个叶子就复印整棵大树？把树拆成“手头盯着的焦点 + 走过路程的面包屑栈”，既保住原树不可变，又能 O(1) 闪电改局部。",
     "storyBeats": [
       {
         "id": "lottie-zipper-phase-1",
         "timeRange": "阶段 1",
         "startSeconds": 0.0,
-        "title": "向左下潜：焦点离开根节点并压入 LeftCrumb",
+        "title": "第 1 步 · 向左钻进树冠：焦点下移，留下一枚左转面包屑",
         "formula": "goLeft  |  栈顶压入 LeftCrumb",
-        "explanation": "焦点环从根节点沿左分支滑下，右侧面包屑栈立即记录第一枚 `LeftCrumb`，保存父节点与未改动的右子树。"
+        "explanation": "焦点光环从树根顺着左枝滑下去，右侧面包屑栈立刻压入一枚 `LeftCrumb`——就像在岔路口插张便签，记住刚才的父节点和没动过的右半棵树。"
       },
       {
         "id": "lottie-zipper-phase-2",
         "timeRange": "阶段 2",
         "startSeconds": 0.34,
-        "title": "抵达目标：压入 RightCrumb 并 O(1) 局部高亮替换",
+        "title": "第 2 步 · 抵达目标叶子：右转记账，O(1) 原地换新值",
         "formula": "goRight → modifyFocus  |  O(1) 原地替换",
-        "explanation": "焦点继续右潜至目标叶节点并压入 `RightCrumb`，焦点光圈闪亮完成局部更新，其余子树零拷贝不动。"
+        "explanation": "光环继续右拐落到目标叶子上，栈顶再压一枚 `RightCrumb`。光圈闪亮一下就把焦点换成了新值，耗时 O(1)，树上其他未碰到的分支一比特都没拷贝。"
       },
       {
         "id": "lottie-zipper-phase-3",
         "timeRange": "阶段 3",
         "startSeconds": 0.67,
-        "title": "沿栈回溯拉合：依次弹出面包屑重建新根",
+        "title": "第 3 步 · 沿路拉上拉链：倒序拆便签，拼回一整棵新树",
         "formula": "goUp → goUp  |  仅新建路径脊柱",
-        "explanation": "右侧栈按顺序弹出 `RightCrumb` 与 `LeftCrumb`，焦点平滑回到根节点，仅沿途新建父节点即得到完整新树。"
+        "explanation": "要回到树根时，按后进先出顺序从栈顶弹出 `RightCrumb` 和 `LeftCrumb`，顺手把没改过的旧树枝挂回原位——只新建沿途几个父节点，一棵全新的不可变树就拉合完毕。"
       }
     ],
     "relatedChapterIds": [
@@ -257,8 +257,8 @@
   {
     "id": "lottie-typeclass-constellation",
     "title": "Typeclass 代数星图与超类脉动",
-    "subtitle": "Eq→Ord · Semigroup→Monoid · Functor→Monad",
-    "description": "展示 Haskell 核心类型类超类格网，沿继承边传递的描边信号脉冲清晰揭示 Eq、Semigroup 与 Functor 三条主脉的代数演进关系。",
+    "subtitle": "从比相等、比大小，到一步步升级成能编排流程的“超级盒子”",
+    "description": "把 Haskell 最常用的能力契约（Typeclass）画成一张星空连线图：沿着发光的继承箭头往右走，你会一眼看清 `Eq → Ord`、`Semigroup → Monoid` 和 `Functor → Applicative → Monad` 三条能力进阶主线。",
     "kind": "lottie",
     "resourceName": "typeclass_constellation",
     "durationLabel": "0:04",
@@ -268,31 +268,31 @@
       "多态契约"
     ],
     "relatedChapterId": 3,
-    "keyTakeaway": "超类箭头代表能力递增：越往右抽象能力越强，所需满足的代数定律也越严格。",
+    "keyTakeaway": "星图里的超类箭头就像“技能前置条件”：越往右能力越强，但前提是必须先把左边的基础功和数学约定全部达标。",
     "storyBeats": [
       {
         "id": "lottie-typeclass-phase-1",
         "timeRange": "阶段 1",
         "startSeconds": 0.0,
-        "title": "基础代数脉动：Eq → Ord 与 Semigroup → Monoid",
+        "title": "第 1 步 · 点亮基本功：先会判相等，再比大小；先会拼接，再有零元",
         "formula": "Eq a => Ord a  |  Semigroup a => Monoid a",
-        "explanation": "星图左侧先点亮两条基础脉络：先能判等 (`Eq`) 才能比大小 (`Ord`)，先有结合律 (`Semigroup`) 再添单位元成 `Monoid`。"
+        "explanation": "星图左侧两条基础线先亮起来：想排大小（`Ord`）得先知道怎么算相等（`Eq`）；想当带“空白起点”的拼接工具（`Monoid`），得先把两两合并的结合律（`Semigroup`）做好。"
       },
       {
         "id": "lottie-typeclass-phase-2",
         "timeRange": "阶段 2",
         "startSeconds": 0.34,
-        "title": "容器提升跃迁：脉冲穿越 Functor → Applicative",
+        "title": "第 2 步 · 盒子能力升级：光脉冲从 Functor 跃迁到 Applicative",
         "formula": "Functor f => Applicative f",
-        "explanation": "信号沿主干向右点亮 `Applicative` 光环：在单容器映射 `fmap` 之上，获得 `pure` 与 `(<*>)` 多上下文组合能力。"
+        "explanation": "能量沿着主干向右点亮 `Applicative`：在能对单个盒子改值（`Functor` 的 `fmap`）的基础上，新增了“把普通值装箱（`pure`）”和“合并多个独立盒子（`<*>`）”的本领。"
       },
       {
         "id": "lottie-typeclass-phase-3",
         "timeRange": "阶段 3",
         "startSeconds": 0.67,
-        "title": "效应脊柱收束：脉冲抵达 Monad 完整贯通",
+        "title": "第 3 步 · 主线贯通：抵达能随机应变的 Monad 节点",
         "formula": "Applicative m => Monad m  (>>=)",
-        "explanation": "最终光环在 `Monad` 节点展开：在前序能力全部具备的前提下，解锁按上一步值动态编排下一步计算的 `(>>=)`。"
+        "explanation": "最后一道光环在 `Monad` 节点绽放：集齐前面所有前置技能后，终于解锁 `(>>=)`——能拆开上一步的结果，现场决定下一步该走哪条路。"
       }
     ],
     "relatedChapterIds": [
@@ -308,8 +308,8 @@
   {
     "id": "lottie-chapter-complete-seal",
     "title": "章节研读完成印章",
-    "subtitle": "Editorial Monograph Seal",
-    "description": "手绘描边圆印与校验勾号，用于庆祝章节精读、测验满分与 Typed Holes 推导验证通过。",
+    "subtitle": "一章精读通关的专属手绘盖章",
+    "description": "一笔落下的圆印配着干脆利落的完成勾号，每当你读完一章、拿下测验满分或亲手填对类型空洞拼图时，都会为你盖下这枚成长印记。",
     "kind": "lottie",
     "resourceName": "chapter_complete_seal",
     "durationLabel": "0:01.5",
@@ -318,7 +318,7 @@
       "校验通过反馈"
     ],
     "relatedChapterId": null,
-    "keyTakeaway": "章节精读与验证通过的完成印记。",
+    "keyTakeaway": "每盖下一枚印章，就代表又一块 Haskell 核心直觉稳稳装进了你的脑海。",
     "relatedChapterIds": [
       1,
       20
@@ -328,8 +328,8 @@
   {
     "id": "video-fold-reduction",
     "title": "Fold 归约对比：为什么 `foldl` 会爆内存？",
-    "subtitle": "foldl vs foldl' vs foldr · 三幕慢速高清精讲（含画内标注）",
-    "description": "放慢至每幕 12 秒并在画面内配齐 ①②③ 分步标注与 3 秒小结定格，直观对照普通 `foldl` 的 O(n) Thunk 堆积、`Data.List.foldl'` 的 O(1) 原地覆写，以及 `foldr` 在无限流上的零开销短路。",
+    "subtitle": "一账拖到底（foldl）vs 边走边清账（foldl'）vs 随时能叫停（foldr）",
+    "description": "三幕慢速高清动画配上 ①②③ 画面标注，用“待办便签堆成山”的故事对比三种折叠：为什么普通 `foldl` 会把内存撑爆、`foldl'` 怎样把空间稳稳锁在 O(1)，以及 `foldr` 凭什么敢接无限长的列表。",
     "kind": "video",
     "resourceName": "fold_reduction",
     "durationLabel": "0:36",
@@ -339,31 +339,31 @@
       "foldr 短路与无限流"
     ],
     "relatedChapterId": 6,
-    "keyTakeaway": "长列表求单个数值用 `foldl'`（恒定 O(1) 空间），需要短路或构造惰性流用 `foldr`，日常应避免普通 `foldl`。",
+    "keyTakeaway": "长列表算总数、求统计一定要用 `foldl'`（永远只占 1 格内存）；需要半路提前叫停或处理无限列表用 `foldr`；日常写代码请尽量别碰普通 `foldl`。",
     "storyBeats": [
       {
         "id": "fold-act-1",
         "timeRange": "0:00–0:12",
         "startSeconds": 0.0,
-        "title": "第 1 幕 · `foldl` 惰性堆积（易爆内存）",
+        "title": "第 1 幕 · 普通 `foldl`：光记账不算账，便签堆成山",
         "formula": "foldl (+) 0 [1,2,3] → (((0 + 1) + 2) + 3)",
-        "explanation": "读到每个元素都不立刻算加法，而是写成待办便签（Thunk）一层套一层挂进堆内存；堆空间涨到 O(n)，百万元素拆包直接栈溢出。"
+        "explanation": "每路过一个数字，普通 `foldl` 都不真动手加，而是写张“待算便签（Thunk）”一层压一层塞进堆内存。列表有百万项就堆百万张便签（O(n) 空间），最后一口气拆开直接把栈撑爆。"
       },
       {
         "id": "fold-act-2",
         "timeRange": "0:12–0:24",
         "startSeconds": 12.0,
-        "title": "第 2 幕 · `foldl'` 严格求值（O(1) 恒定空间）",
+        "title": "第 2 幕 · 严格 `foldl'`：算完一笔划掉旧账，永远只占 1 格",
         "formula": "foldl' (+) 0 [1,2,3] → 0 → 1 → 3 → 6",
-        "explanation": "每步用 `seq` 强制立刻算出结果并原地覆写同一槽位（1→3→6），旧值当场回收；全程只占 1 个槽位，无论列表多长都是 O(1) 内存。"
+        "explanation": "`foldl'` 每迈出一步都用 `seq` 拍桌子要求“现在就算出实数”，把新结果直接写回同一个格子（0→1→3→6），旧值当场交给垃圾回收。不管列表多长，内存始终稳在 O(1)。"
       },
       {
         "id": "fold-act-3",
         "timeRange": "0:24–0:36",
         "startSeconds": 24.0,
-        "title": "第 3 幕 · `foldr` 右结合短路（支持无限流）",
+        "title": "第 3 幕 · 右结合 `foldr`：先看开头，够了就原地收工",
         "formula": "foldr (||) False (True : ...) → True",
-        "explanation": "先展开最外层首元素 `True || <其余>`；逻辑或左侧已是 `True` 直接决定结果，右侧无限尾巴永不求值、零开销安全跳过。"
+        "explanation": "`foldr` 先把最外层第一个元素掀开，拼成 `True || <后面无限串>`。逻辑或一看到左边已经是 `True`，直接拍板返回 `True`，后面那条无限尾巴连碰都不碰，零开销安全短路。"
       }
     ],
     "relatedChapterIds": [
@@ -380,8 +380,8 @@
   {
     "id": "video-functor-applicative-monad",
     "title": "一图看懂 Functor · Applicative · Monad 差异",
-    "subtitle": "fmap (<$>) · (<*>) · (>>=) · 三幕慢速高清精讲（含画内标注）",
-    "description": "放慢至每幕 12 秒并加入画内 ①②③ 编号气泡与 3 秒小结定格，用盒子模型一步步拆解盒外纯函数 `fmap`、双盒独立合并 `(<*>)` 与自动展平并支持动态分支的 `(>>=)`。",
+    "subtitle": "用“快递盒三部曲”看懂 fmap · (<*>) · (>>=)",
+    "description": "每幕 12 秒慢速精讲配合 ①②③ 画面气泡，把听起来最吓人的三大概念变成三个生活动作：伸手改盒里的东西（`fmap`）、两盒各拆各的再合体（`<*>`）、看完盒里结果再决定下一个盒子并拍平双层包装（`>>=`）。",
     "kind": "video",
     "resourceName": "functor_applicative_monad",
     "durationLabel": "0:36",
@@ -391,31 +391,31 @@
       ">>= 依赖下一步与展平"
     ],
     "relatedChapterId": 11,
-    "keyTakeaway": "区别在于“函数在哪”和“下一步是否依赖前值”：盒外纯变换用 `fmap`，多路独立合并用 `(<*>)`，动态串联并展平用 `(>>=)`。",
+    "keyTakeaway": "挑哪一个，只看两个问题：函数在盒外还是盒里？下一步要不要偷看上一步的结果？改单盒用 `fmap`，拼独立多盒用 `(<*>)`，按前值动态接力并展平用 `(>>=)`。",
     "storyBeats": [
       {
         "id": "monad-act-1",
         "timeRange": "0:00–0:12",
         "startSeconds": 0.0,
-        "title": "第 1 幕 · Functor (`fmap`)：盒外函数送进盒子",
+        "title": "第 1 幕 · Functor（fmap）：工具在盒外，伸手把盒里的数改完装回",
         "formula": "fmap (+1) (Just 3) → Just 4",
-        "explanation": "值 `3` 被安全装在 `Just` 盒子里、函数 `(+1)` 在盒外；`fmap` 负责拆盒算出 `4` 再自动装回原盒，盒子结构完全不变。"
+        "explanation": "数字 `3` 稳稳待在 `Just` 盒子里，普通函数 `(+1)` 站在盒外。`fmap` 帮你小心打开盒盖算出 `4`，再原样盖回 `Just 4`——盒子还是那个盒子，如果本来是空盒 `Nothing` 就原样跳过。"
       },
       {
         "id": "monad-act-2",
         "timeRange": "0:12–0:24",
         "startSeconds": 12.0,
-        "title": "第 2 幕 · Applicative (`<*>`)：两路独立盒子合并",
+        "title": "第 2 幕 · Applicative（<*>）：两个互不相干的盒子一起拆开合体",
         "formula": "Just (+3) <*> Just 4 → Just 7",
-        "explanation": "函数 `(+3)` 和值 `4` 分别装在两个独立盒子里；`(<*>)` 同时解开两盒且互不依赖，算出 `7` 合并进单个结果盒 `Just 7`。"
+        "explanation": "这次连工具 `(+3)` 自己也装在盒子里，数字 `4` 在另一个盒子里。`(<*>)` 同时拆开两只互不依赖的盒子，把里面的工具和数字一碰算出 `7`，整整齐齐装进一个结果盒 `Just 7`。"
       },
       {
         "id": "monad-act-3",
         "timeRange": "0:24–0:36",
         "startSeconds": 24.0,
-        "title": "第 3 幕 · Monad (`>>=`)：按前值决定下一步 + 展平",
+        "title": "第 3 幕 · Monad（>>=）：看清前一步的数再发新盒，并顺手撕掉多余外盒",
         "formula": "Just 4 >>= safeDiv 2 → Just 2  |  safeDiv 0 → Nothing",
-        "explanation": "取出 `4` 喂给返回新盒子的 `safeDiv 2`，若用 `fmap` 会套成双层 `Just (Just 2)`；`(>>=)` 内置 `join` 融化内壁展平为 `Just 2`（除零则短路 `Nothing`）。"
+        "explanation": "拆出 `4` 交给会返回新盒子的 `safeDiv 2`：要是硬用 `fmap` 会套成笨重的双层盒 `Just (Just 2)`；`(>>=)` 自带 `join` 把多余内壁融化拍平为 `Just 2`，一旦遇到除零就立刻安全短路成 `Nothing`。"
       }
     ],
     "relatedChapterIds": [
@@ -433,8 +433,8 @@
   {
     "id": "video-zipper-navigation",
     "title": "Zipper 拉链结构：不可变树的 O(1) 局部修改",
-    "subtitle": "goLeft · goRight · modifyFocus · goUp · 三幕慢速高清精讲（含画内标注）",
-    "description": "放慢至每幕 12 秒并加入画内 ①②③ 编号气泡与 3 秒小结定格，一步步看懂焦点下潜记录面包屑栈、O(1) 原地替换与零拷贝共享子树，以及沿栈拉合重建最小路径。",
+    "subtitle": "像拉外套拉链一样，在不可变大树里闪电移动与改值",
+    "description": "每幕 12 秒配合 ①②③ 画面气泡，带你跟着焦点光环钻进二叉树：往下走时顺手把路过的分支收进面包屑栈，到了目标位置 O(1) 一秒换值且绝不乱拷贝，最后沿栈把拉链一格格拉回树顶。",
     "kind": "video",
     "resourceName": "zipper_navigation",
     "durationLabel": "0:36",
@@ -444,31 +444,31 @@
       "Breadcrumbs 最小路径回溯"
     ],
     "relatedChapterId": 14,
-    "keyTakeaway": "Zipper 把树拆成“焦点 + 路径栈”，修改焦点只需 O(1)，回溯仅重建路径脊柱，其余 80%+ 子树全部零拷贝共享。",
+    "keyTakeaway": "Zipper 把一棵大树拆成“手头盯着的焦点 + 走过路程的面包屑栈”：原地改值只要 O(1)，拉回树根也只新建路径上那几个节点，其余 80%+ 子树直接零拷贝共用。",
     "storyBeats": [
       {
         "id": "zipper-act-1",
         "timeRange": "0:00–0:12",
         "startSeconds": 0.0,
-        "title": "第 1 幕 · 焦点下潜并压入面包屑栈",
+        "title": "第 1 幕 · 带着面包屑往树下走：不迷路，也不丢树枝",
         "formula": "goLeft → goRight  |  [RightCrumb 5, LeftCrumb 10]",
-        "explanation": "焦点环从根 `10` 左走到 `5` 记下右子树 `15`，再右走到 `7` 压入左子树 `2`；焦点加面包屑完整保留位置与未改子树。"
+        "explanation": "焦点光环从树根 `10` 向左走到 `5`，顺手把没走的右子树 `15` 记进面包屑；再向右走到 `7`，再把左子树 `2` 压进栈顶。手里拿着当前焦点，兜里装着回家的完整地图。"
       },
       {
         "id": "zipper-act-2",
         "timeRange": "0:12–0:24",
         "startSeconds": 12.0,
-        "title": "第 2 幕 · O(1) 原地替换焦点 & 零拷贝共享",
+        "title": "第 2 幕 · 到达目标一秒换值：只动一点，其余全共享",
         "formula": "modifyFocus (const 99) zipper  ::  O(1)",
-        "explanation": "只替换当前焦点 `7 → 99`，耗时 O(1) 无需重走整棵树；子树 `2` 与 `15` 用内存指针 100% 零拷贝共享，原树完好无副作用。"
+        "explanation": "把眼前的焦点 `7` 换成 `99`，根本不用从树根重新扫描，耗时只要 O(1)。旁边的子树 `2` 和 `15` 通过内存指针 100% 零拷贝共享，原树纹丝不动，随时能撤销回退。"
       },
       {
         "id": "zipper-act-3",
         "timeRange": "0:24–0:36",
         "startSeconds": 24.0,
-        "title": "第 3 幕 · 沿面包屑逐层拉合重建最小路径",
+        "title": "第 3 幕 · 倒序拉回拉链：只需重建回家路上的几个父节点",
         "formula": "goUp → goUp  |  仅新建 10' → 5' → 99",
-        "explanation": "依次弹出 `RightCrumb 5` 与 `LeftCrumb 10`，挂回共享子树 `2` 与 `15` 重建 `5'`、`10'`，仅新建路径上 2 个父节点就得到全新不可变树。"
+        "explanation": "依次从栈顶取出 `RightCrumb 5` 和 `LeftCrumb 10`，把一路存好的旧子树 `2` 和 `15` 原封不动挂回两侧。只新建了回家路上的 2 个节点 `5'` 和 `10'`，一棵全新的不可变树就大功告成。"
       }
     ],
     "relatedChapterIds": [
@@ -482,8 +482,8 @@
   {
     "id": "video-monad-transformer-stack",
     "title": "Monad Transformer 三层栈：逐层剥离与 lift 提升",
-    "subtitle": "ReaderT Config (ExceptT Err IO) a · 三幕慢速高清精讲（含画内标注）",
-    "description": "每幕 12 秒配合 ①②③ 画内标注与 3 秒小结定格，系统拆解 `ReaderT Config (ExceptT Err IO) a` 的逐层 `run*` 剥离、`lift` / `liftIO` 效应抬升，以及用 `mtl` 能力约束彻底解耦具体栈顺序的工程模式。",
+    "subtitle": "像剥洋葱一样给多层能力解包，再用统一接口彻底告别嵌套 lift",
+    "description": "每幕 12 秒配上 ①②③ 画面标注，看懂真实项目如何把“读配置、报错误、做输入输出”叠成三层洋葱（`ReaderT Config (ExceptT Err IO) a`）：怎么一层层剥壳跑起来，怎么用 `lift`/`liftIO` 跨层传话，以及为什么用 `mtl` 能力标签能让你再也不用数层数。",
     "kind": "video",
     "resourceName": "monad_transformer_stack",
     "durationLabel": "0:36",
@@ -502,39 +502,39 @@
       "either-railway-bind",
       "monad-desugar"
     ],
-    "keyTakeaway": "组合效应由外向内用 `runReaderT` / `runExceptT` 逐层剥离；业务逻辑优先写 `mtl` 类型类约束（`MonadReader` / `MonadError` / `MonadIO`），告别脆弱的嵌套 `lift`。",
+    "keyTakeaway": "组合多种能力时，启动阶段从外往里用 `runReaderT` / `runExceptT` 逐层剥壳；写业务代码时优先写 `mtl` 能力约束（`MonadReader` / `MonadError` / `MonadIO`），既不用手数 `lift`，测试时还能轻松换成纯模拟环境。",
     "storyBeats": [
       {
         "id": "transformer-act-1",
         "timeRange": "0:00–0:12",
         "startSeconds": 0.0,
-        "title": "第 1 幕 · 三层栈由外向内逐层剥离",
+        "title": "第 1 幕 · 剥洋葱启动：从最外层开始，逐层调用 run* 解包",
         "formula": "runExceptT (runReaderT app cfg) :: IO (Either Err a)",
-        "explanation": "外层 `ReaderT Config` 注入只读配置，中层 `ExceptT Err` 承接业务错误，底层稳坐 `IO`；每次调用 `run*` 剥掉一层壳，最终化简为标准 `IO (Either Err a)`。"
+        "explanation": "把应用想成三层套盒：最外层 `ReaderT Config` 负责广播只读配置，中间层 `ExceptT Err` 负责接住业务报错，最底层是能连外部世界的 `IO`。每调一次 `run*` 就剥掉一层壳，最后交出干干净净的 `IO (Either Err a)`。"
       },
       {
         "id": "transformer-act-2",
         "timeRange": "0:12–0:24",
         "startSeconds": 12.0,
-        "title": "第 2 幕 · `lift` 逐层抬升与 `liftIO` 一步直达",
+        "title": "第 2 幕 · 跨层传话：`lift` 爬一层楼梯，`liftIO` 坐直达电梯",
         "formula": "lift :: (MonadTrans t, Monad m) => m a -> t m a",
-        "explanation": "`do` 块内所有动作必须对齐同一顶层类型；`lift` 每次向上抬升 1 层，而 `liftIO` 自动穿透全部中间层把底层 `IO` 一步送达栈顶。"
+        "explanation": "在同一个 `do` 代码块里，每一步动作都得站在同一层高度上。内层的小动作想上台发言，用 `lift` 每次向上抬一层；而最底层的 `IO` 动作只要喊一声 `liftIO`，就能坐直达电梯一口气穿到栈顶。"
       },
       {
         "id": "transformer-act-3",
         "timeRange": "0:24–0:36",
         "startSeconds": 24.0,
-        "title": "第 3 幕 · `mtl` 类型类能力解耦与零改动单测",
+        "title": "第 3 幕 · `mtl` 能力标签：只说“我要什么能力”，不管洋葱怎么叠",
         "formula": "(MonadReader Config m, MonadError Err m, MonadIO m) => m User",
-        "explanation": "通过 `mtl` 能力约束直接调用 `ask` / `throwError` / `liftIO`，彻底消除手写 `lift . lift`；生产跑 `ReaderT IO`，单测可无缝切换纯 `Mock` 栈。"
+        "explanation": "给业务函数挂上 `MonadReader`、`MonadError`、`MonadIO` 这些能力标签后，直接写 `ask`、`throwError`、`liftIO` 就行，再也不用写脆弱的 `lift . lift`。上线接真实的 `ReaderT IO`，单测无缝切换纯内存 `Mock`，一行业务代码都不用改。"
       }
     ]
   },
   {
     "id": "video-thunk-space-leak",
     "title": "Thunk 空间泄漏实战：从 O(n) 堆链到 O(1) 严格求值",
-    "subtitle": "foldl · foldl' · StrictData · deepseq · 三幕慢速高清精讲（含画内标注）",
-    "description": "每幕 12 秒配合实时堆内存监视与 ①②③ 画内标注，看懂普通 `foldl` 制造 O(n) 延迟闭包链、`foldl'` 搭配 `seq` / `!acc` 实现恒定 O(1) 原地覆写，以及用严格数据字段 `!Field` 封堵元组内部暗藏 Thunk 的实战技巧。",
+    "subtitle": "揪出悄悄吃光内存的“待算纸条”，把内存曲线压成一条水平线",
+    "description": "每幕 12 秒配上实时内存仪表盘和 ①②③ 画面标注，手把手带你抓出 Haskell 最著名的内存坑：看普通 `foldl` 怎样堆出百万层待算纸条（Thunk），`foldl'` 配 `!acc` 怎样把内存压平到 O(1)，以及为什么元组里藏着的暗雷得靠严格字段 `!Field` 才能彻底拆掉。",
     "kind": "video",
     "resourceName": "thunk_space_leak",
     "durationLabel": "0:36",
@@ -554,39 +554,39 @@
       "fold-comparison",
       "lazy-sharing"
     ],
-    "keyTakeaway": "标量累加必用 `foldl'`（O(1) 堆空间），复合累加器必用严格记录字段（`!Field` / `StrictData`）堵住 WHNF 内部漏洞，跨边界用 `deepseq` 彻底求值。",
+    "keyTakeaway": "算单个数值用 `foldl'` 把内存锁死在 O(1)；累加多个字段（比如算平均数）别用普通惰性元组，改用带 `!` 的严格记录字段或 `StrictData`；需要整棵树一次算透时请出 `deepseq`。",
     "storyBeats": [
       {
         "id": "thunk-act-1",
         "timeRange": "0:00–0:12",
         "startSeconds": 0.0,
-        "title": "第 1 幕 · `foldl` 构造 O(n) 未求值 Thunk 堆链",
+        "title": "第 1 幕 · 内存警报：`foldl` 在堆里攒出一条 O(n) 待算纸条链",
         "formula": "foldl (+) 0 [1..1000000]  -- ✗ O(n) Space Leak",
-        "explanation": "每次迭代仅在堆上分配延迟闭包而不算整数，百万元素导致堆内存线性暴涨且历史值无法被 GC 回收，最终拆包引发严重停顿或爆栈。"
+        "explanation": "普通 `foldl` 每次循环都不算加法，只是往堆内存里不断塞“待会儿再算”的纸条（延迟闭包 Thunk）。一百万个数就攒一百万张纸条，旧数据全被拽着没法回收，内存曲线一路飙红直到卡顿或爆栈。"
       },
       {
         "id": "thunk-act-2",
         "timeRange": "0:12–0:24",
         "startSeconds": 12.0,
-        "title": "第 2 幕 · `foldl'` 与 `!acc` 恒定 O(1) 原地覆写",
+        "title": "第 2 幕 · 当场结账：`foldl'` 配 `!acc` 把内存压成水平线",
         "formula": "foldl' f !acc (x:xs) = foldl' f (f acc x) xs",
-        "explanation": "每步用 `seq` / `BangPatterns` 强制化简累加器至 WHNF，立刻算出新整数并覆写唯一槽位，旧值当场回收，堆曲线压平为恒定 O(1)。"
+        "explanation": "换成 `foldl'` 或在累加器前加感叹号 `!acc`（BangPatterns）后，每步都会当场算出最新整数并覆盖进唯一的一个格子。旧数字立刻回收，堆内存曲线瞬间趴平为恒定的 O(1)。"
       },
       {
         "id": "thunk-act-3",
         "timeRange": "0:24–0:36",
         "startSeconds": 24.0,
-        "title": "第 3 幕 · 严格数据字段 (`!Field`) 根除内部暗藏 Thunk",
+        "title": "第 3 幕 · 拆掉隐藏暗雷：用严格字段 `!Field` 堵住元组内部漏洞",
         "formula": "data Mean = Mean !Double !Int",
-        "explanation": "普通二元组 `(s+x, c+1)` 的 WHNF 仅停在外层 `(,)` 构造子，内部仍会悄悄泄漏两条 Thunk 链；改用严格记录字段配合 `deepseq` 可彻底根治。"
+        "explanation": "如果累加器是普通二元组 `(s + x, c + 1)`，`foldl'` 看到外层一对括号 `(,)` 就以为算完了（只求值到最外层 WHNF），里面两个加法照样偷偷堆纸条！改写成 `data Mean = Mean !Double !Int` 配合 `deepseq`，才能把漏洞彻底焊死。"
       }
     ]
   },
   {
     "id": "video-stm-transaction-retry",
     "title": "STM 软件事务内存：乐观提交、冲突回滚与 retry 唤醒",
-    "subtitle": "atomically · TVar · TLog · retry · 三幕慢速高清精讲（含画内标注）",
-    "description": "每幕 12 秒配合私有事务日志 TLog 监视器与 ①②③ 画内标注，拆解 Haskell `STM` 如何无锁记录乐观读写、利用类型系统禁止 `IO` 实现零副作用自动冲突回滚，以及用 `retry` 实现 0% CPU 事件驱动唤醒。",
+    "subtitle": "不抢锁也能安全并发转账：先写草稿、撞车重来、没钱就安心打盹",
+    "description": "每幕 12 秒配上“私人草稿本（TLog）”监视器与 ①②③ 画面标注，看懂软件事务内存（STM）为什么不怕死锁：大家各写各的草稿，交卷前发现撞车就悄悄重跑（因为编译器禁止里面干外部副作用），条件不够时喊一声 `retry` 就能零耗电睡到有人存钱再醒。",
     "kind": "video",
     "resourceName": "stm_transaction_retry",
     "durationLabel": "0:36",
@@ -603,31 +603,31 @@
       "state-monad-threading",
       "either-railway-bind"
     ],
-    "keyTakeaway": "Haskell 在编译期禁止 `STM` 内执行 `IO`，从而让乐观事务日志、冲突回滚重跑与 `retry` / `orElse` 声明式阻塞天然安全且可任意组合。",
+    "keyTakeaway": "Haskell 在编译期就拦住了 `STM` 里的外部 `IO` 副作用，所以“先写草稿、撞车就安全重来”和 `retry` / `orElse` 自动等待才天生不会出乱子，还能像积木一样自由拼装。",
     "storyBeats": [
       {
         "id": "stm-act-1",
         "timeRange": "0:00–0:12",
         "startSeconds": 0.0,
-        "title": "第 1 幕 · `atomically` 私有 TLog 无锁乐观提交",
+        "title": "第 1 幕 · 先在私人草稿本（TLog）上记账，交卷时一口气生效",
         "formula": "atomically $ do { a <- readTVar accA; writeTVar accA (a-50) }",
-        "explanation": "事务期间所有 `TVar` 读写均暂存于线程私有日志 `TLog`，外部完全隔离不可见；结束时校验读集合无改动后一次性原子提交主存。"
+        "explanation": "进入 `atomically` 后，所有对共享变量 `TVar` 的读写都不直接改主存，而是先悄悄记在线程自己的草稿本 `TLog` 上，别人完全看不见。临交卷时确认没人动过原账本，就一口气原子落盘，全程不用抢锁。"
       },
       {
         "id": "stm-act-2",
         "timeRange": "0:12–0:24",
         "startSeconds": 12.0,
-        "title": "第 2 幕 · 并发冲突检测与零副作用透明回滚",
+        "title": "第 2 幕 · 撞车也不怕：撕掉草稿重跑一遍，绝无副作用泄漏",
         "formula": "Conflict (100 → 80)  ⇒  Abort TLog & Re-run",
-        "explanation": "若其他线程中途修改了已读 `TVar`，提交校验失败并立即丢弃私有 `TLog`；由于类型系统禁止 `STM` 内执行 `IO`，透明重跑绝无副作用泄漏。"
+        "explanation": "要是交卷瞬间发现另一条线程刚把余额从 100 改成了 80，系统立刻把当前草稿本揉掉重跑。因为类型系统早把发邮件、扣款这类 `IO` 挡在 `STM` 门外，重跑十次也像什么都没发生过一样干净。"
       },
       {
         "id": "stm-act-3",
         "timeRange": "0:24–0:36",
         "startSeconds": 24.0,
-        "title": "第 3 幕 · `retry` 声明式休眠与自动事件唤醒",
+        "title": "第 3 幕 · 余额不够就 `retry`：零耗电睡觉，到账瞬间自动叫醒",
         "formula": "when (bal < 50) retry  |  txA `orElse` txB",
-        "explanation": "条件不满足时调用 `retry`，运行时自动将线程挂到已读 `TVar` 的观察队列上以 0% CPU 休眠，一旦另一线程更新该 `TVar` 即刻唤醒重跑。"
+        "explanation": "发现余额不足时调用 `retry`，运行时不会傻傻循环空转烧 CPU，而是把线程挂在刚读过的 `TVar` 门铃上以 0% CPU 安心打盹；一旦有别的线程往里存了钱，门铃立刻把它精准叫醒继续办理。"
       }
     ]
   }

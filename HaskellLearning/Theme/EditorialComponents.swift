@@ -1091,6 +1091,7 @@ public struct StudioHorizontalOverflowHintView: View {
 // MARK: - Code Plate View (Sculpted Architectural Code Well — Zero Copy-Button Clutter)
 
 public struct CodePlateView: View {
+    @Environment(AppStateStore.self) private var store: AppStateStore?
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.legibilityWeight) private var legibilityWeight
@@ -1260,6 +1261,20 @@ public struct CodePlateView: View {
         )
         .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
         .draggable(code)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = code
+                StudioHaptics.tap()
+                store?.showHud(
+                    icon: "doc.on.doc.fill",
+                    message: "代码已装进口袋！",
+                    badge: languageLabel,
+                    tone: .jade
+                )
+            } label: {
+                Label("复制这段代码", systemImage: "doc.on.doc")
+            }
+        }
     }
 
     @ViewBuilder
@@ -1520,6 +1535,7 @@ public struct CodePlateView: View {
 // MARK: - Pitfall Callout View (Editorial 3pt Vermilion Rail — Zero Copy-Button Clutter)
 
 public struct PitfallCalloutView: View {
+    @Environment(AppStateStore.self) private var store: AppStateStore?
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -1620,7 +1636,7 @@ public struct PitfallCalloutView: View {
                         .accessibilityHidden(true)
 
                     EditorialInlineText(
-                        "易错点 · \(title)",
+                        "踩坑预警 · \(title)",
                         font: EditorialFonts.scaled(
                             16.5,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
@@ -1681,7 +1697,7 @@ public struct PitfallCalloutView: View {
                             }
                         } label: {
                             HStack(spacing: 6) {
-                                Text(isWhyExpanded ? "收起原因" : "为什么？")
+                                Text(isWhyExpanded ? "懂啦，收起来" : "为什么会这样？")
                                     .font(
                                         EditorialFonts.scaled(
                                             13,
@@ -1741,16 +1757,16 @@ public struct PitfallCalloutView: View {
            let wrongCode, !wrongCode.isEmpty,
            let rightCode, !rightCode.isEmpty {
             HStack(alignment: .top, spacing: 12) {
-                contrastBlock(label: "常见误写", code: wrongCode, isWrong: true)
-                contrastBlock(label: "地道写法", code: rightCode, isWrong: false)
+                contrastBlock(label: "容易踩的坑", code: wrongCode, isWrong: true)
+                contrastBlock(label: "更顺手的写法", code: rightCode, isWrong: false)
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 if let wrongCode, !wrongCode.isEmpty {
-                    contrastBlock(label: "常见误写", code: wrongCode, isWrong: true)
+                    contrastBlock(label: "容易踩的坑", code: wrongCode, isWrong: true)
                 }
                 if let rightCode, !rightCode.isEmpty {
-                    contrastBlock(label: "地道写法", code: rightCode, isWrong: false)
+                    contrastBlock(label: "更顺手的写法", code: rightCode, isWrong: false)
                 }
             }
         }
@@ -1783,6 +1799,20 @@ public struct PitfallCalloutView: View {
                 .strokeBorder(accent.opacity(palette.isHighContrast ? 0.55 : 0.22), lineWidth: palette.isHighContrast ? 1.25 : 0.5)
         )
         .draggable(code)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = code
+                StudioHaptics.tap()
+                store?.showHud(
+                    icon: "doc.on.doc.fill",
+                    message: "代码已装进口袋！",
+                    badge: label,
+                    tone: .jade
+                )
+            } label: {
+                Label("复制这段代码", systemImage: "doc.on.doc")
+            }
+        }
     }
 }
 

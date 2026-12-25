@@ -2146,13 +2146,13 @@ private struct CompactReferenceHubView: View {
                     return "当前停留：\(pkg.name) v\(pkg.version)"
                 }
             }
-            return "继续上次的 Hackage 类型与生态检索"
+            return "接着翻上次查的 Hackage 签名和生态包"
         case .patterns:
             if let id = store.selectedPatternId,
                let item = repository.fpPattern(id: id) {
                 return "当前停留：\(item.num) · \(item.title)"
             }
-            return "继续上次的工程模式与反模式对比"
+            return "接着对比上次看的函数式惯用写法"
         default:
             return mode.subtitle
         }
@@ -2176,7 +2176,7 @@ private struct CompactReferenceHubView: View {
                             .foregroundStyle(palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
 
-                        Text("类型签名检索、工程模式对照与交互工坊")
+                        Text("查函数签名、避常见坑、顺手去工坊玩两把，都在这儿！")
                             .font(EditorialFonts.scaledFootnote(fontScale))
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
@@ -2190,7 +2190,7 @@ private struct CompactReferenceHubView: View {
                     let resumeKind = iconKind(for: lastMode)
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 8) {
-                            Text("上次停留 · 继续速查")
+                            Text("接着上次看")
                                 .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
                                 .foregroundStyle(resumeKind.foregroundAccent(isDark: palette.isDark))
                                 .padding(.horizontal, 9)
@@ -2231,7 +2231,7 @@ private struct CompactReferenceHubView: View {
                             Button {
                                 onOpenMode(lastMode)
                             } label: {
-                                Text("继续")
+                                Text("接着看")
                                     .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
                             }
                             .buttonStyle(DuolingoTactileButtonStyle(kind: resumeKind, compact: true))
@@ -2248,7 +2248,7 @@ private struct CompactReferenceHubView: View {
 
                 // Core Reference Library Cards
                 VStack(alignment: .leading, spacing: 12) {
-                    EditorialSectionHeader(title: "速查书架")
+                    EditorialSectionHeader(title: "随手速查书架")
 
                     ForEach(modes) { mode in
                         let kind = iconKind(for: mode)
@@ -2305,7 +2305,7 @@ private struct CompactReferenceHubView: View {
 
                 // Interactive Workshop Quick-Jump Card (Showcases Option B `.workshop` Brick Icon)
                 VStack(alignment: .leading, spacing: 12) {
-                    EditorialSectionHeader(title: "动手实验")
+                    EditorialSectionHeader(title: "动手小实验室")
 
                     Button {
                         onOpenWorkshop()
@@ -2324,7 +2324,7 @@ private struct CompactReferenceHubView: View {
                                         .font(EditorialFonts.scaledCardTitle(fontScale))
                                         .foregroundStyle(palette.ink)
 
-                                    Text("直达实验室")
+                                    Text("进来玩玩")
                                         .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
                                         .foregroundStyle(DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark))
                                         .padding(.horizontal, 7)
@@ -2335,7 +2335,7 @@ private struct CompactReferenceHubView: View {
                                         )
                                 }
 
-                                Text("魔方群作用、音乐循环与递归画布，边调滑块边看纯函数求值")
+                                Text("魔方群作用、音乐循环、递归画布——边拨滑块边看纯函数怎么运转！")
                                     .font(EditorialFonts.scaledFootnote(fontScale))
                                     .foregroundStyle(palette.secondaryInk)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -2361,7 +2361,7 @@ private struct CompactReferenceHubView: View {
 
                 // Desktop Widget Card
                 VStack(alignment: .leading, spacing: 12) {
-                    EditorialSectionHeader(title: "桌面小组件")
+                    EditorialSectionHeader(title: "主屏小搭子")
 
                     HStack(alignment: .center, spacing: 14) {
                         DuolingoTactileIconView(
@@ -2372,12 +2372,12 @@ private struct CompactReferenceHubView: View {
                         )
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("每日概念卡片")
+                            Text("每日一张 Haskell 概念卡")
                                 .font(EditorialFonts.scaledCardTitle(fontScale))
                                 .foregroundStyle(palette.ink)
                                 .fixedSize(horizontal: false, vertical: true)
 
-                            Text("在 iPhone 主屏幕添加 λ Haskell 小组件，每日轮换核心函数式概念卡片")
+                            Text("把 λ 小组件放到 iPhone 主屏幕，每天亮屏瞄一眼就能顺手多记一个概念。")
                                 .font(EditorialFonts.scaledFootnote(fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -2970,6 +2970,10 @@ struct EditorialLoadingSplashView: View {
             Text("Haskell")
                 .font(EditorialFonts.chapterTitle)
                 .foregroundStyle(palette.ink)
+
+            Text("围巾袋熊正在铺好书桌…")
+                .font(EditorialFonts.scaledFootnote(.standard))
+                .foregroundStyle(palette.secondaryInk)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(StudioCanvasBackdrop())

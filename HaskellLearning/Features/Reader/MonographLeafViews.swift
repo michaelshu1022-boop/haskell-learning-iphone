@@ -276,8 +276,8 @@ private struct AppleBooksBookmarkRibbonButton: View {
             StudioBookmarkFeedback.showHud(
                 store: store,
                 isBookmarked: nowBookmarked,
-                addedMessage: "已收藏第 \(formattedNumber) 章",
-                removedMessage: "已取消收藏第 \(formattedNumber) 章"
+                addedMessage: "第 \(formattedNumber) 章已夹好书签，回头随时翻开！",
+                removedMessage: "已取下第 \(formattedNumber) 章书签"
             )
         } label: {
             ZStack(alignment: .top) {
@@ -548,7 +548,8 @@ struct MonographObjectivesIndexView: View {
                                         if outcome.isNowCompleted {
                                             store.showHud(
                                                 icon: "checkmark.circle.fill",
-                                                message: "已完成本节 · 已同步今日进度",
+                                                message: CompanionVoice.sectionCheckedToast(key: "\(chapterId)::\(checklistId)"),
+                                                badge: "已同步",
                                                 tone: .jade
                                             )
                                         }
@@ -739,7 +740,8 @@ private struct MonographSectionChecklistButton: View {
                         if outcome.isNowCompleted {
                             store.showHud(
                                 icon: "checkmark.circle.fill",
-                                message: "已完成本节 · 已同步今日进度",
+                                message: CompanionVoice.sectionCheckedToast(key: "\(chapterId)::\(sectionId)"),
+                                badge: "已同步",
                                 tone: .jade
                             )
                         }
@@ -1840,8 +1842,8 @@ struct MonographReductionBridgeView: View {
                         title: handoff.rawTitle,
                         subtitle: subtitleText,
                         iconKind: .reduction,
-                        primaryTitle: "进入归约推演",
-                        skipTitle: "先继续精读",
+                        primaryTitle: "走，去归约台拆一拆",
+                        skipTitle: "先接着往下读",
                         onPrimary: {
                             ReaderInteractiveTapGate.markHandled()
                             store.jumpToReduction(handoff.scenarioId)
@@ -2038,7 +2040,7 @@ struct MonographPlaygroundBridgeView: View {
                         subtitle: bridge.description,
                         iconKind: .workshop,
                         primaryTitle: bridge.ctaLabel,
-                        skipTitle: "先继续精读",
+                        skipTitle: "先接着往下读",
                         onPrimary: {
                             ReaderInteractiveTapGate.markHandled()
                             EditorialMotion.perform(EditorialMotion.smooth, reduceMotion: reduceMotion) {
@@ -2415,8 +2417,8 @@ struct MonographCrossLinksView: View {
                 title: "在图谱中查看 \(firstTypeclass.label)",
                 subtitle: "直观对照抽象层级、最小完备定义与代数定律。",
                 iconKind: .graph,
-                primaryTitle: "在图谱中查看",
-                skipTitle: "先继续精读",
+                primaryTitle: "进图谱逛逛",
+                skipTitle: "先接着往下读",
                 onPrimary: {
                     ReaderInteractiveTapGate.markHandled()
                     store.jumpToTypeclass(firstTypeclass.target)
@@ -2434,8 +2436,8 @@ struct MonographCrossLinksView: View {
                 title: firstPlayground.label,
                 subtitle: "动手演练本章核心概念，实时观察求值与类型变化。",
                 iconKind: .workshop,
-                primaryTitle: "进入工坊",
-                skipTitle: "先继续精读",
+                primaryTitle: "进工坊玩玩",
+                skipTitle: "先接着往下读",
                 onPrimary: {
                     ReaderInteractiveTapGate.markHandled()
                     store.jumpToPlayground(firstPlayground.kind)
@@ -2453,8 +2455,8 @@ struct MonographCrossLinksView: View {
                 title: firstReduction.label,
                 subtitle: "在归约实验台逐步拆解惰性求值与等式替换过程。",
                 iconKind: .reduction,
-                primaryTitle: "进入归约推演",
-                skipTitle: "先继续精读",
+                primaryTitle: "去归约台拆一拆",
+                skipTitle: "先接着往下读",
                 onPrimary: {
                     ReaderInteractiveTapGate.markHandled()
                     store.jumpToReduction(firstReduction.target)
@@ -2812,7 +2814,7 @@ struct MonographQuizHeaderLeaf: View {
 
         let showStatusPill = solved || lastAttemptWasWrong
         let statusIcon: String = solved ? "checkmark.seal.fill" : "lightbulb.fill"
-        let statusLabel: String = solved ? "已掌握" : "再试一次"
+        let statusLabel: String = solved ? "稳过" : "再试一发"
         let statusFg: Color = solved ? palette.jade : palette.vermilion
         let statusBg: Color = solved ? palette.jadeTint : palette.vermilionTint
 
@@ -2940,7 +2942,7 @@ struct MonographQuizOptionRow: View {
                         .foregroundStyle(palette.jade)
                         .accessibilityHidden(true)
                 } else if wasTriedWrong {
-                    Text("再想想")
+                    Text("差一点")
                         .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale))
                         .foregroundStyle(palette.vermilion)
                         .lineLimit(1)
@@ -3037,7 +3039,7 @@ struct MonographQuizDebriefLeaf: View {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.caption)
                         .accessibilityHidden(true)
-                    Text("已掌握")
+                    Text(CompanionVoice.quizSuccess(key: quiz.quizId, context: "").title)
                         .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                 }
                 .foregroundStyle(palette.jade)
@@ -3069,7 +3071,7 @@ struct MonographQuizDebriefLeaf: View {
                         actionRouter.scrollToAnchor(chapterId: quiz.chapterId, anchorId: nextAnchor)
                     } label: {
                         HStack(spacing: 6) {
-                            Text(quiz.nextScrollLabel ?? "继续下一节")
+                            Text(quiz.nextScrollLabel ?? "接着啃下一节")
                                 .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                             Image(systemName: "arrow.down")
                                 .font(.caption.weight(.bold))
@@ -3245,10 +3247,11 @@ struct MonographQuizBlockView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if horizontalSizeClass == .compact && lastAttemptWasWrong && !solved {
+                    let nudge = CompanionVoice.quizMiss(key: "\(quiz.quizId)-\(wrongAttemptOptionIds.count)")
                     CompactInlineFeedbackCallout(
                         tone: .error,
-                        shortMessage: "这个选项还不完全准确，换个角度再想想吧。",
-                        whyTitle: "为什么？",
+                        shortMessage: "\(nudge.headline) \(nudge.hint)",
+                        whyTitle: "偷看提示",
                         detailedExplanation: String(quiz.hint.characters),
                         initiallyExpanded: false
                     )
@@ -3320,14 +3323,18 @@ struct MonographQuizBlockView: View {
                 store.markCheckpointSolved(quiz.quizId)
             }
             let totalCheckpoints = max(quiz.chapterQuizIds.count, 1)
+            let feedback = CompanionVoice.quizSuccess(
+                key: quiz.quizId,
+                context: "检查点 \(quiz.quizIndex + 1)/\(totalCheckpoints) 已拿下"
+            )
             actionRouter.celebrate(
                 kind: .verification,
-                title: "概念检验通过",
-                subtitle: "检查点 \(quiz.quizIndex + 1)/\(totalCheckpoints) 已掌握"
+                title: feedback.title,
+                subtitle: feedback.subtitle
             )
             store.showHud(
                 icon: "checkmark.seal.fill",
-                message: "概念检验已掌握",
+                message: feedback.toast,
                 badge: "\(quiz.quizIndex + 1)/\(totalCheckpoints)",
                 tone: .jade
             )
@@ -3523,8 +3530,8 @@ struct MonographExercisePracticeLeaf: View {
             if horizontalSizeClass == .compact && verificationState == .mismatch {
                 CompactInlineFeedbackCallout(
                     tone: .error,
-                    shortMessage: "标红空位还不太对，轻点红框可取出重填。",
-                    whyTitle: "为什么？",
+                    shortMessage: "红框里的拼图好像放串位置啦！点一下红框取出来重塞试试～",
+                    whyTitle: "掏一条提示",
                     detailedExplanation: String(exercise.hint.characters),
                     initiallyExpanded: false
                 )
@@ -3541,7 +3548,7 @@ struct MonographExercisePracticeLeaf: View {
                                 .font(.caption.weight(.semibold))
                                 .accessibilityHidden(true)
                         }
-                        Text("验证通过")
+                        Text("跑通啦！")
                             .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
                     }
                     .foregroundStyle(palette.jade)
@@ -3551,7 +3558,7 @@ struct MonographExercisePracticeLeaf: View {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.caption.weight(.semibold))
                                 .accessibilityHidden(true)
-                            Text("红色空位有偏差，轻点空位可重填")
+                            Text("标红的空位差一丢丢，点一下取出来重填～")
                                 .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
                         }
                         .foregroundStyle(palette.vermilion)
@@ -3561,12 +3568,12 @@ struct MonographExercisePracticeLeaf: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.caption.weight(.semibold))
                             .accessibilityHidden(true)
-                        Text("已完成验证，可重新练习")
+                        Text("这道题已经拿下了，想练手感随时重填")
                             .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
                     }
                     .foregroundStyle(palette.jade)
                 } else {
-                    Text("按顺序轻点下方符号填入空位（\(filledChoiceIds.compactMap { $0 }.count) / \(practice.expectedTokens.count)）")
+                    Text("按顺序轻点下面代码积木填进去（\(filledChoiceIds.compactMap { $0 }.count) / \(practice.expectedTokens.count)）")
                         .font(EditorialFonts.scaled(12, weight: .regular, scale: fontScale))
                         .foregroundStyle(palette.mutedInk)
                 }
@@ -3593,7 +3600,7 @@ struct MonographExercisePracticeLeaf: View {
                         Image(systemName: "checkmark.shield.fill")
                             .font(.caption.weight(.bold))
                             .accessibilityHidden(true)
-                        Text("核验填空")
+                        Text("验一下代码")
                             .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                     }
                     .frame(maxWidth: .infinity)
@@ -3842,7 +3849,7 @@ struct MonographExerciseBlockView: View {
                         Image(systemName: "pencil.and.outline")
                             .font(.caption.weight(.bold))
                             .accessibilityHidden(true)
-                        Text("开始交互填空验证")
+                        Text("动手！开始填空验证")
                             .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                     }
                     .frame(maxWidth: .infinity)
@@ -3865,15 +3872,19 @@ struct MonographExerciseBlockView: View {
                         } else {
                             store.markCheckpointSolved(exercise.exerciseId)
                         }
+                        let feedback = CompanionVoice.exerciseSuccess(
+                            key: exercise.exerciseId,
+                            context: "练习 \(exercise.numberLabel) 稳稳拿下"
+                        )
                         actionRouter?.celebrate(
                             kind: .verification,
-                            title: "填空验证通过",
-                            subtitle: "练习 \(exercise.numberLabel) 已完成"
+                            title: feedback.title,
+                            subtitle: feedback.subtitle
                         )
                         store.showHud(
                             icon: "checkmark.circle.fill",
-                            message: "练习 \(exercise.numberLabel) 验证通过",
-                            badge: "已验证",
+                            message: feedback.toast,
+                            badge: feedback.badge,
                             tone: .jade
                         )
                     }
@@ -4001,7 +4012,7 @@ struct MonographNotesSectionView: View {
                             .accessibilityLabel("第 \(chapterId) 章学习笔记输入框")
 
                         if draftNote.isEmpty {
-                            Text("记录本章笔记…")
+                            Text("记下灵光一闪的想法、疑问或口诀…")
                                 .font(EditorialFonts.scaledCaption(fontScale))
                                 .foregroundStyle(palette.mutedInk)
                                 .padding(.horizontal, 19)
@@ -4018,7 +4029,7 @@ struct MonographNotesSectionView: View {
                     } label: {
                         Group {
                             if draftNote.isEmpty {
-                                Text("记录本章笔记…")
+                                Text("记下灵光一闪的想法、疑问或口诀…")
                                     .font(EditorialFonts.scaledCaption(fontScale))
                                     .foregroundStyle(palette.mutedInk)
                             } else {
@@ -4139,7 +4150,7 @@ struct MonographFooterPreviewLeaf: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("下一章预告")
+                Text("下一章等着你")
                     .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
                     .foregroundStyle(palette.accent)
                 if let nextNum = preview.nextNumber {
@@ -4305,7 +4316,7 @@ struct MonographChapterFooterView: View {
                             .symbolEffect(.bounce, value: isCompleted)
                             .symbolEffectsRemoved(reduceMotion)
                             .accessibilityHidden(true)
-                        Text(isCompleted ? "本章已精读" : "标记本章已精读")
+                        Text(isCompleted ? "本章已通关精读" : "读完啦！标记本章已精读")
                             .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     }
                     .frame(maxWidth: .infinity)
@@ -4368,15 +4379,16 @@ struct MonographChapterFooterView: View {
             sealTask?.cancel()
             showCompleteSeal = true
             let chapterTag = String(format: "%02d", footer.chapterId)
+            let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: chapterTag)
             actionRouter.celebrate(
                 kind: .chapterComplete,
-                title: "第 \(chapterTag) 章精读完成",
+                title: "第 \(chapterTag) 章通关！",
                 subtitle: footer.chapterTitle
             )
             store.showHud(
                 icon: "checkmark.seal.fill",
-                message: "第 \(chapterTag) 章已标记精读",
-                badge: "已完成",
+                message: completeToast,
+                badge: "通关",
                 tone: .jade
             )
             sealTask = Task { @MainActor in
@@ -4391,7 +4403,7 @@ struct MonographChapterFooterView: View {
             showCompleteSeal = false
             store.showHud(
                 icon: "checkmark.circle",
-                message: "已取消本章精读标记",
+                message: "已先撤回本章精读章，随时再回来盖！",
                 tone: .neutral
             )
         }

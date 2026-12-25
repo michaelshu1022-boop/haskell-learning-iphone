@@ -246,7 +246,7 @@ struct ReductionHeroStage: View, Equatable {
                 Image(systemName: "hand.tap")
                     .font(.system(size: 9.5, weight: .semibold))
                     .accessibilityHidden(true)
-                Text("轻点归约")
+                Text("点它拆开！")
                     .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
                     .lineLimit(1)
             }
@@ -411,7 +411,7 @@ struct ReductionHeroStage: View, Equatable {
                             HStack(spacing: 4) {
                                 Text("?")
                                     .font(EditorialFonts.scaledCode(13, weight: .bold, scale: fontScale))
-                                Text("待预测")
+                                Text("猜猜看")
                                     .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
                             }
                             .foregroundStyle(palette.accent)
@@ -461,7 +461,7 @@ struct ReductionHeroStage: View, Equatable {
                                 .foregroundStyle(palette.jade)
                                 .accessibilityHidden(true)
                         }
-                        Text("已达范式")
+                        Text("拆到底啦（范式）")
                             .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
                             .foregroundStyle(palette.jade)
                             .lineLimit(1)
@@ -923,7 +923,7 @@ struct ReductionPredictionDeck: View, Equatable {
                     .symbolEffectsRemoved(reduceMotion)
                     .accessibilityHidden(true)
 
-                Text("下一步会规约为什么？")
+                Text("猜猜下一秒会变成啥？")
                     .font(EditorialFonts.scaled(
                         16,
                         weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
@@ -1004,7 +1004,7 @@ struct ReductionPredictionDeck: View, Equatable {
                                     .transition(.scale(scale: 0.65).combined(with: .opacity))
                                     .accessibilityHidden(true)
                             } else if isWrong {
-                                Text("再想想")
+                                Text("差一点")
                                     .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale))
                                     .foregroundStyle(palette.vermilion)
                                     .fixedSize(horizontal: true, vertical: false)
@@ -1049,19 +1049,22 @@ struct ReductionPredictionDeck: View, Equatable {
 
             // Socratic Constructive Hint (revealed smoothly on wrong guess — encouraging, non-punitive!)
             EditorialFluidReveal(isExpanded: !wrongOptionIds.isEmpty && !isSolved) {
-                if isCompactWidth {
-                    let detailedHint: String = {
-                        if let cue = activeMisconceptionHint?.trimmingCharacters(in: .whitespacesAndNewlines),
-                           !cue.isEmpty {
-                            return cue
-                        }
-                        return "先观察上方高亮的 Redex，再确认「\(step.rule)」这一步产生的直接重写结果。"
-                    }()
+                let wrongNudge = CompanionVoice.reductionWrongPredict(
+                    key: "\(variantId)::\(step.index)::\(wrongOptionIds.count)"
+                )
+                let detailedHint: String = {
+                    if let cue = activeMisconceptionHint?.trimmingCharacters(in: .whitespacesAndNewlines),
+                       !cue.isEmpty {
+                        return cue
+                    }
+                    return wrongNudge.hint
+                }()
 
+                if isCompactWidth {
                     CompactInlineFeedbackCallout(
                         tone: .error,
-                        shortMessage: "还差一点！留意「\(step.rule)」这一步的展开。",
-                        whyTitle: "为什么？",
+                        shortMessage: wrongNudge.headline,
+                        whyTitle: "为啥不对？",
                         detailedExplanation: detailedHint,
                         initiallyExpanded: false
                     )
@@ -1073,18 +1076,16 @@ struct ReductionPredictionDeck: View, Equatable {
                                 .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
                                 .foregroundStyle(palette.accent)
                                 .accessibilityHidden(true)
-                            Text(step.rule)
+                            Text("\(wrongNudge.headline) · \(step.rule)")
                                 .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
                                 .foregroundStyle(palette.accent)
                         }
 
-                        if let cue = activeMisconceptionHint, !cue.isEmpty {
-                            Text(cue)
-                                .font(EditorialFonts.scaledFootnote(fontScale))
-                                .foregroundStyle(palette.secondaryInk)
-                                .lineSpacing(4 * fontScale.scaleMultiplier)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        Text(detailedHint)
+                            .font(EditorialFonts.scaledFootnote(fontScale))
+                            .foregroundStyle(palette.secondaryInk)
+                            .lineSpacing(4 * fontScale.scaleMultiplier)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.leading, 17)
                     .padding(.trailing, 14)
@@ -1114,7 +1115,7 @@ struct ReductionPredictionDeck: View, Equatable {
                             .accessibilityHidden(true)
                     }
 
-                    Text("预测准确 · \(step.rule)")
+                    Text("猜对了！· \(step.rule)")
                         .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                         .foregroundStyle(palette.jade)
                         .lineLimit(2)
@@ -1125,7 +1126,7 @@ struct ReductionPredictionDeck: View, Equatable {
                         onAdvanceNext()
                     } label: {
                         HStack(spacing: 4) {
-                            Text("下一步")
+                            Text("冲下一步")
                             Image(systemName: "arrow.right")
                                 .accessibilityHidden(true)
                         }
@@ -1190,6 +1191,8 @@ struct ReductionPredictCompletionBanner: View {
     let onNextVariant: (() -> Void)?
 
     var body: some View {
+        let feedback = CompanionVoice.reductionNormalForm(key: variant.id)
+
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
@@ -1197,9 +1200,16 @@ struct ReductionPredictCompletionBanner: View {
                     .foregroundStyle(palette.jade)
                     .accessibilityHidden(true)
 
-                Text("已推演至最终范式")
-                    .font(EditorialFonts.scaledCardTitle(fontScale))
-                    .foregroundStyle(palette.ink)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(feedback.title)
+                        .font(EditorialFonts.scaledCardTitle(fontScale))
+                        .foregroundStyle(palette.ink)
+
+                    Text(feedback.subtitle)
+                        .font(EditorialFonts.scaledCaption(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 Spacer(minLength: 8)
             }
@@ -1208,7 +1218,7 @@ struct ReductionPredictCompletionBanner: View {
                 Button {
                     onReplay()
                 } label: {
-                    Label("重新推演", systemImage: "arrow.counterclockwise")
+                    Label("再来一轮", systemImage: "arrow.counterclockwise")
                 }
                 .buttonStyle(EditorialOutlineButtonStyle(compact: true))
 
@@ -1217,7 +1227,7 @@ struct ReductionPredictCompletionBanner: View {
                         onNextVariant()
                     } label: {
                         HStack(spacing: 5) {
-                            Text("切换对比变体 (\(currentVariantIndex + 1)/\(totalVariants))")
+                            Text("换个版本对比 (\(currentVariantIndex + 1)/\(totalVariants))")
                             Image(systemName: "arrow.right")
                                 .accessibilityHidden(true)
                         }
@@ -1492,7 +1502,7 @@ struct ReductionTransportBar: View, Equatable {
                     .symbolEffect(.bounce, value: isAutoPlaying)
                     .symbolEffectsRemoved(reduceMotion)
                     .accessibilityHidden(true)
-                Text(isAutoPlaying ? "暂停" : "自动演进")
+                Text(isAutoPlaying ? "先停一下" : "自动拆解")
                     .font(.subheadline.weight(.bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
@@ -1620,7 +1630,7 @@ struct ReductionTransportBar: View, Equatable {
                     .symbolEffect(.bounce, value: isAutoPlaying)
                     .symbolEffectsRemoved(reduceMotion)
                     .accessibilityHidden(true)
-                Text(isAutoPlaying ? "暂停" : "自动演进")
+                Text(isAutoPlaying ? "先停一下" : "自动拆解")
                     .contentTransition(.opacity)
                     .animation(
                         EditorialMotion.resolve(EditorialMotion.tactilePress, reduceMotion: reduceMotion),
@@ -1639,7 +1649,7 @@ struct ReductionTransportBar: View, Equatable {
         Button(action: onNext) {
             HStack(spacing: 5) {
                 if showButtonTitles {
-                    Text(isPredictMode ? "跳过本步" : "下一步")
+                    Text(isPredictMode ? "先偷看" : "拆下一步")
                         .lineLimit(1)
                 }
                 Image(systemName: "chevron.right")
@@ -1748,7 +1758,7 @@ struct ReductionStepInsightPanel: View, Equatable {
                         .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                         .foregroundStyle(palette.accent)
                         .accessibilityHidden(true)
-                    Text("预测后揭晓解析")
+                    Text("先猜一猜，答完立马揭晓背后原理～")
                         .font(EditorialFonts.scaled(
                             15,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
@@ -1916,7 +1926,7 @@ struct ReductionProofLedger: View, Equatable {
                 HairlineDivider()
             }
 
-            Text("等式推导记录")
+            Text("完整拆解足迹")
                 .font(EditorialFonts.scaled(
                     15.5,
                     weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
@@ -2011,7 +2021,7 @@ private struct ReductionLedgerRow: View, Equatable {
                             .font(.caption2)
                             .foregroundStyle(palette.mutedInk)
                             .accessibilityHidden(true)
-                        Text("待预测")
+                        Text("猜完解锁")
                             .font(EditorialFonts.scaledFootnote(fontScale))
                             .foregroundStyle(palette.mutedInk)
                             .lineLimit(1)
@@ -2091,7 +2101,7 @@ struct RuleKindPresentation: Equatable, Sendable {
 
         // Final Normal Form strictly uses Muted Sage (.verified)
         if isFinalStep && (self.normalizedKind == "normal" || self.normalizedKind == "nf" || self.normalizedKind == "share") {
-            self.semanticBadgeTitle = "已达范式"
+            self.semanticBadgeTitle = "拆到底啦"
             self.badgeTone = .verified
             self.systemImage = "checkmark.seal"
             return
@@ -2146,12 +2156,12 @@ struct RuleKindPresentation: Equatable, Sendable {
 
         // Muted Sage strictly for Normal Form
         case "normal", "nf":
-            self.semanticBadgeTitle = "已达范式"
+            self.semanticBadgeTitle = "拆到底啦"
             self.badgeTone = .verified
             self.systemImage = "checkmark.seal"
 
         default:
-            self.semanticBadgeTitle = isFinalStep ? "已达范式" : "等式归约"
+            self.semanticBadgeTitle = isFinalStep ? "拆到底啦" : "等式归约"
             self.badgeTone = isFinalStep ? .verified : .neutral
             self.systemImage = isFinalStep ? "checkmark.seal" : "arrow.right.circle"
         }

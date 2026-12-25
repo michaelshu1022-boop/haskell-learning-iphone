@@ -68,9 +68,9 @@ public final class StudySessionActivityController {
 
         // Never present an uncompleted label (e.g. "λ 练习 3/3") once today's 3/3 goal is reached.
         let isAllDone = safeCompleted >= safeTotal
-        let resolvedStepShortTitle = isAllDone ? "已完成" : safeStepShortTitle
+        let resolvedStepShortTitle = isAllDone ? "稳了" : safeStepShortTitle
         let resolvedStepIdentifier = isAllDone ? "result" : safeStepIdentifier
-        let resolvedHeadline = isAllDone ? "今日日课已达成" : safeHeadline
+        let resolvedHeadline = isAllDone ? "今日三步全拿下！" : safeHeadline
         let deepLink = "haskelllearning://daily?source=liveactivity&step=\(resolvedStepIdentifier)"
 
         enqueue { [weak self] in
@@ -167,12 +167,12 @@ public final class StudySessionActivityController {
 
             let state = StudySessionAttributes.ContentState(
                 sessionKind: .daily,
-                stepShortTitle: "已完成",
+                stepShortTitle: "稳了",
                 stepIdentifier: "result",
                 completedCount: safeCompleted,
                 totalCount: safeTotal,
                 remainingReviewCount: 0,
-                headline: "今日日课已达成",
+                headline: "今日三步全拿下！",
                 streakDays: safeStreak,
                 isCompleted: true,
                 deepLinkURLString: deepLink,
@@ -279,12 +279,12 @@ public final class StudySessionActivityController {
 
             let state = StudySessionAttributes.ContentState(
                 sessionKind: .review,
-                stepShortTitle: isAllDone ? "已完成" : "复习",
+                stepShortTitle: isAllDone ? "稳了" : "复习",
                 stepIdentifier: "review",
                 completedCount: isAllDone ? safeTotal : safeReviewed,
                 totalCount: safeTotal,
                 remainingReviewCount: safeRemaining,
-                headline: isAllDone ? "本轮复习已完成" : safeCardTitle,
+                headline: isAllDone ? "本轮复习清仓啦！" : safeCardTitle,
                 streakDays: safeStreak,
                 isCompleted: isAllDone,
                 deepLinkURLString: deepLink,
@@ -343,12 +343,12 @@ public final class StudySessionActivityController {
 
             let state = StudySessionAttributes.ContentState(
                 sessionKind: .review,
-                stepShortTitle: "已完成",
+                stepShortTitle: "稳了",
                 stepIdentifier: "review",
                 completedCount: safeReviewed,
                 totalCount: safeTotal,
                 remainingReviewCount: 0,
-                headline: "本轮复习已完成",
+                headline: "本轮复习清仓啦！",
                 streakDays: safeStreak,
                 isCompleted: true,
                 deepLinkURLString: deepLink,

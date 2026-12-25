@@ -1,5 +1,6 @@
 import Observation
 import SwiftUI
+import UIKit
 
 // MARK: - Namespaced Hackage Bookmark Keys & Cross-Column Jump Coordinator
 
@@ -695,11 +696,11 @@ public struct HackageSidebarView: View {
     private var searchPrompt: String {
         switch store.hackageScope {
         case .curated:
-            return "搜索函数名、签名或模块"
+            return "找找常用函数、签名或模块…"
         case .indexSignatures:
-            return "搜索函数名或类型，如 (a -> b)"
+            return "搜函数名或类型，比如 (a -> b)"
         case .packages:
-            return "搜索生态包名、简介或领域"
+            return "搜生态包名、简介或领域…"
         }
     }
 
@@ -1284,8 +1285,8 @@ public struct HackageSidebarView: View {
         StudioBookmarkFeedback.showHud(
             store: store,
             isBookmarked: nowBookmarked,
-            addedMessage: "已收藏 \(displayName)",
-            removedMessage: "已取消收藏 \(displayName)"
+            addedMessage: "已把 \(displayName) 收进口袋！",
+            removedMessage: "已从口袋拿出 \(displayName)"
         )
     }
 
@@ -1751,17 +1752,19 @@ private struct HackageCuratedScopeList: View {
                     Section {
                         if selectedCategory == HackageBookmarkKey.filterId {
                             HackageSidebarEmptyStateView(
-                                title: "暂无收藏",
-                                message: "长按任意签名即可加入收藏书签。",
-                                resetLabel: "查看全部"
+                                title: "口袋里还没收藏呢",
+                                message: "长按任意喜欢的签名，就能把它收进口袋～",
+                                resetLabel: "先逛逛全部"
                             ) {
                                 onResetCategory()
                             }
                         } else {
                             HackageSidebarEmptyStateView(
-                                title: "无匹配签名",
-                                message: searchText.isEmpty ? "当前分类下暂无条目。" : "精选库未命中，可前往全量 Hoogle 索引继续查找。",
-                                resetLabel: searchText.isEmpty ? "显示全部" : "转到全量索引"
+                                title: CompanionVoice.emptySearchTitle(domain: "精选签名库"),
+                                message: searchText.isEmpty
+                                    ? "这个分类里暂时空荡荡的，换个看看？"
+                                    : CompanionVoice.emptySearchSubtitle(hint: "也可以去全量 Hoogle 索引里继续翻翻！"),
+                                resetLabel: searchText.isEmpty ? "看全部" : "去全量索引找找"
                             ) {
                                 if searchText.isEmpty {
                                     onResetCategory()
@@ -1866,7 +1869,7 @@ private struct HackageIndexSignaturesScopeList: View {
                 if !isIndexLoaded {
                     Section {
                         HackageSidebarLoadingRow(
-                            message: "载入索引…",
+                            message: "正在搬运全量索引…",
                             palette: palette,
                             fontScale: fontScale
                         )
@@ -1875,17 +1878,17 @@ private struct HackageIndexSignaturesScopeList: View {
                     Section {
                         if selectedPackage == HackageBookmarkKey.filterId {
                             HackageSidebarEmptyStateView(
-                                title: "暂无收藏",
-                                message: "长按全量索引中的任意签名即可收藏。",
-                                resetLabel: "查看全部"
+                                title: "口袋里还没收藏呢",
+                                message: "长按全量索引里的任意签名就能顺手收藏～",
+                                resetLabel: "先逛逛全部"
                             ) {
                                 onResetBookmarks()
                             }
                         } else {
                             HackageSidebarEmptyStateView(
-                                title: "无匹配签名",
-                                message: "尝试清空关键词或重置包/种类筛选。",
-                                resetLabel: "重置筛选"
+                                title: CompanionVoice.emptySearchTitle(domain: "全量 Hoogle 索引"),
+                                message: CompanionVoice.emptySearchSubtitle(hint: "或者把包和种类筛选先清掉吧～"),
+                                resetLabel: "清空再找"
                             ) {
                                 onResetFilters()
                             }
@@ -1956,7 +1959,7 @@ private struct HackagePackagesScopeList: View {
             if !isIndexLoaded {
                 Section {
                     HackageSidebarLoadingRow(
-                        message: "载入生态包…",
+                        message: "正在搬运生态包…",
                         palette: palette,
                         fontScale: fontScale
                     )
@@ -1965,17 +1968,17 @@ private struct HackagePackagesScopeList: View {
                 Section {
                     if selectedCategory == HackageBookmarkKey.filterId {
                         HackageSidebarEmptyStateView(
-                            title: "暂无收藏",
-                            message: "长按生态包条目即可收藏常用依赖。",
-                            resetLabel: "查看全部"
+                            title: "还没收藏生态包呢",
+                            message: "长按常用依赖包就能收进随身工具箱～",
+                            resetLabel: "先逛逛全部"
                         ) {
                             onResetBookmarks()
                         }
                     } else {
                         HackageSidebarEmptyStateView(
-                            title: "无匹配生态包",
-                            message: "请尝试调整关键词或切换回全部分类。",
-                            resetLabel: "重置筛选"
+                            title: CompanionVoice.emptySearchTitle(domain: "生态包目录"),
+                            message: CompanionVoice.emptySearchSubtitle(hint: "切回全部分类也许马上就冒出来啦！"),
+                            resetLabel: "清空再找"
                         ) {
                             onResetFilters()
                         }
@@ -2497,8 +2500,8 @@ private struct HackageCuratedDetailSlot: View {
         StudioBookmarkFeedback.showHud(
             store: store,
             isBookmarked: nowBookmarked,
-            addedMessage: "已收藏 \(displayName)",
-            removedMessage: "已取消收藏 \(displayName)"
+            addedMessage: "已把 \(displayName) 收进口袋！",
+            removedMessage: "已从口袋拿出 \(displayName)"
         )
     }
 
@@ -2538,7 +2541,7 @@ private struct HackageCuratedDetailSlot: View {
                                             store.hackageJumpNonce &+= 1
                                             store.showHud(
                                                 icon: "magnifyingglass",
-                                                message: "在全量索引中检索 \(sig.name)",
+                                                message: "正在全量索引里翻找 \(sig.name)…",
                                                 tone: .accent
                                             )
                                         }
@@ -2566,7 +2569,7 @@ private struct HackageCuratedDetailSlot: View {
                 }
             } else {
                 HackageEmptyDetailView(
-                    title: "未选择签名",
+                    title: "从目录里挑一个签名看看吧～",
                     systemImage: "books.vertical",
                     palette: palette
                 )
@@ -2636,8 +2639,8 @@ private struct HackageIndexSignatureDetailSlot: View {
         StudioBookmarkFeedback.showHud(
             store: store,
             isBookmarked: nowBookmarked,
-            addedMessage: "已收藏 \(displayName)",
-            removedMessage: "已取消收藏 \(displayName)"
+            addedMessage: "已把 \(displayName) 收进口袋！",
+            removedMessage: "已从口袋拿出 \(displayName)"
         )
     }
 
@@ -2674,7 +2677,7 @@ private struct HackageIndexSignatureDetailSlot: View {
                                         store.hackageJumpNonce &+= 1
                                         store.showHud(
                                             icon: "line.3.horizontal.decrease.circle",
-                                            message: "已筛选 \(pkgName) 包内签名",
+                                            message: "只看 \(pkgName) 包里的签名啦",
                                             tone: .accent
                                         )
                                     }
@@ -2698,13 +2701,13 @@ private struct HackageIndexSignatureDetailSlot: View {
                 }
             } else if !repository.isHackageIndexLoaded {
                 HackageLoadingDetailView(
-                    message: "载入索引…",
+                    message: "正在搬运全量索引…",
                     palette: palette,
                     fontScale: fontScale
                 )
             } else {
                 HackageEmptyDetailView(
-                    title: "无匹配签名",
+                    title: CompanionVoice.emptySearchTitle(domain: "索引"),
                     systemImage: "books.vertical",
                     palette: palette
                 )
@@ -2731,8 +2734,8 @@ private struct HackagePackageDetailSlot: View {
         StudioBookmarkFeedback.showHud(
             store: store,
             isBookmarked: nowBookmarked,
-            addedMessage: "已收藏 \(displayName)",
-            removedMessage: "已取消收藏 \(displayName)"
+            addedMessage: "已把 \(displayName) 收进口袋！",
+            removedMessage: "已从口袋拿出 \(displayName)"
         )
     }
 
@@ -2771,7 +2774,7 @@ private struct HackagePackageDetailSlot: View {
                                         store.hackageJumpNonce &+= 1
                                         store.showHud(
                                             icon: "function",
-                                            message: "已切换至 \(pkgName) 签名列表",
+                                            message: "切到 \(pkgName) 的签名清单啦",
                                             tone: .accent
                                         )
                                     }
@@ -2795,13 +2798,13 @@ private struct HackagePackageDetailSlot: View {
                 }
             } else if !repository.isHackageIndexLoaded {
                 HackageLoadingDetailView(
-                    message: "载入生态包…",
+                    message: "正在搬运生态包…",
                     palette: palette,
                     fontScale: fontScale
                 )
             } else {
                 HackageEmptyDetailView(
-                    title: "无匹配生态包",
+                    title: CompanionVoice.emptySearchTitle(domain: "生态包"),
                     systemImage: "shippingbox",
                     palette: palette
                 )
@@ -2863,7 +2866,7 @@ private struct HackageReverseLinksSection: View {
     var body: some View {
         if !chapters.isEmpty || !typeclasses.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                EditorialSectionHeader(title: "延伸精读")
+                EditorialSectionHeader(title: "顺路精读")
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -3055,7 +3058,7 @@ private struct CuratedSignatureDocView: View {
                 // 范式示例
                 if let example = signature.example, !example.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        EditorialSectionHeader(title: "范式示例")
+                        EditorialSectionHeader(title: "顺手怎么用（示例）")
 
                         CodePlateView(code: example)
                     }
@@ -3064,7 +3067,7 @@ private struct CuratedSignatureDocView: View {
                 // 工程避坑 (Overlay vertical rail — prevents HStack from vertically crushing pitfall prose)
                 if let pitfall = signature.pitfall, !pitfall.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        EditorialSectionHeader(title: "工程避坑")
+                        EditorialSectionHeader(title: "小心踩坑")
 
                         EditorialInlineText(
                             pitfall,
@@ -3100,7 +3103,7 @@ private struct CuratedSignatureDocView: View {
                 // 代数定律 (Clean hairline-ruled Swiss specification table)
                 if let laws = signature.laws, !laws.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
-                        EditorialSectionHeader(title: "代数定律")
+                        EditorialSectionHeader(title: "背后的代数铁律")
 
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(laws.enumerated()), id: \.element.id) { index, law in
@@ -3448,7 +3451,7 @@ private struct IndexPackageDocView: View {
                 )
 
                 VStack(alignment: .leading, spacing: 14) {
-                    EditorialSectionHeader(title: "包规格")
+                    EditorialSectionHeader(title: "这个包的档案")
 
                     VStack(spacing: 0) {
                         specRow(label: "最新版本", value: "v\(package.version)")
@@ -3666,6 +3669,7 @@ private struct HeroDeclarationPlate: View {
     let importLine: String
     private let highlighted: AttributedString
 
+    @Environment(AppStateStore.self) private var store: AppStateStore?
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -3887,6 +3891,32 @@ private struct HeroDeclarationPlate: View {
         )
         .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
         .draggable(declaration)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = declaration
+                StudioHaptics.tap()
+                store?.showHud(
+                    icon: "doc.on.doc.fill",
+                    message: "签名已复制，拿去用吧",
+                    tone: .jade
+                )
+            } label: {
+                Label("复制类型签名", systemImage: "doc.on.doc")
+            }
+
+            Button {
+                UIPasteboard.general.string = importLine
+                StudioHaptics.tap()
+                store?.showHud(
+                    icon: "doc.on.doc.fill",
+                    message: "代码已装进口袋！",
+                    badge: "import",
+                    tone: .jade
+                )
+            } label: {
+                Label("复制导入语句", systemImage: "square.and.arrow.down.on.square")
+            }
+        }
     }
 }
 

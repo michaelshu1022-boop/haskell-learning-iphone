@@ -81,6 +81,21 @@ public struct InteractivePlaygroundsDetailView: View {
         }
     }
 
+    private func companionLabIntro(for kind: InteractivePlaygroundKind) -> String {
+        switch kind {
+        case .cubeComposer:
+            return "像搭积木一样把 map / filter / fold 拼成流水线，亲眼看数据一步步变身！"
+        case .ensoDataflow:
+            return "把值丢进 Maybe / Either 管道里跑一圈，看它出错时怎么优雅短路、不炸程序。"
+        case .opticsLens:
+            return "不用把深层嵌套对象全拆散重组，用 Lens 精准对焦改你想改的那一小格！"
+        case .strudelRhythm:
+            return "用纯函数变换敲出 16 拍循环鼓点圆环——原来写 Haskell 也能搓碟打节奏！"
+        case .songStudio:
+            return "多轨纯函数编曲台：叠上鼓点、贝斯与和弦，自由拼出属于你的 4 小节曲子！"
+        }
+    }
+
     private var playgroundMasthead: some View {
         let kind = store.selectedPlayground
         let titleLockup = HStack(alignment: .top, spacing: 12) {
@@ -98,12 +113,10 @@ public struct InteractivePlaygroundsDetailView: View {
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if !kind.subtitle.isEmpty {
-                    Text(kind.subtitle)
-                        .font(EditorialFonts.scaledCaption(fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(companionLabIntro(for: kind))
+                    .font(EditorialFonts.scaledCaption(fontScale))
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -115,7 +128,7 @@ public struct InteractivePlaygroundsDetailView: View {
             HStack(spacing: 5) {
                 Image(systemName: "book.closed")
                     .font(.caption.weight(.semibold))
-                Text("第 \(String(format: "%02d", kind.relatedChapterId)) 章")
+                Text("第 \(String(format: "%02d", kind.relatedChapterId)) 章精读")
                     .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
                     .lineLimit(1)
             }
@@ -123,7 +136,7 @@ public struct InteractivePlaygroundsDetailView: View {
         }
         .buttonStyle(EditorialOutlineButtonStyle(compact: true))
         .fixedSize()
-        .accessibilityLabel("前往关联章节第 \(kind.relatedChapterId) 章")
+        .accessibilityLabel("前往关联章节第 \(kind.relatedChapterId) 章精读")
 
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 12) {
@@ -182,15 +195,15 @@ public struct InteractivePlaygroundSidebarRows: View {
     private func sidebarSubtitle(for kind: InteractivePlaygroundKind) -> String {
         switch kind {
         case .cubeComposer:
-            return "高阶函数流水线"
+            return "拼积木玩转高阶函数流水线"
         case .ensoDataflow:
-            return "类型自适应数据流"
+            return "看 Maybe / Either 优雅短路"
         case .opticsLens:
-            return "不可变数据焦点镜"
+            return "隔空精准改深层嵌套数据"
         case .strudelRhythm:
-            return "纯函数循环节拍"
+            return "用纯函数敲出循环节拍"
         case .songStudio:
-            return "多乐器编曲工作台"
+            return "多乐器纯函数自由编曲台"
         }
     }
 }

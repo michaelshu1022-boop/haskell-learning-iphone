@@ -453,7 +453,7 @@ public struct ChapterReaderView: View {
             subtitle: celebrationSubtitle
         )
         .alert(
-            pendingChapterCompletionPrompt.map { "第 \($0.formattedNumber) 章全部小节已勾选" } ?? "",
+            pendingChapterCompletionPrompt.map { "第 \($0.formattedNumber) 章全部小节都勾完啦！" } ?? "",
             isPresented: Binding(
                 get: { pendingChapterCompletionPrompt != nil },
                 set: { isPresented in
@@ -464,14 +464,14 @@ public struct ChapterReaderView: View {
             ),
             presenting: pendingChapterCompletionPrompt
         ) { prompt in
-            Button("标记本章已精读") {
+            Button("盖章：本章已精读") {
                 confirmChapterCompletion(prompt)
             }
-            Button("稍后", role: .cancel) {
+            Button("先不盖章", role: .cancel) {
                 pendingChapterCompletionPrompt = nil
             }
         } message: { prompt in
-            Text("你已完成本章全部 \(prompt.sectionCount) 节精读，是否将本章标记为「已精读」？")
+            Text("你已经一路啃完本章全部 \(prompt.sectionCount) 个小节，要不要给本章盖个「已精读」通关章？")
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             (proxy.size.width / 20.0).rounded() * 20.0
@@ -577,10 +577,10 @@ public struct ChapterReaderView: View {
                 Image(systemName: "book.closed")
                     .font(.largeTitle)
                     .foregroundStyle(palette.mutedInk)
-                Text("未找到第 \(effectiveChapterId) 章内容")
+                Text("翻遍书架也没找到第 \(effectiveChapterId) 章")
                     .font(EditorialFonts.scaledHeading(studioFontScale))
                     .foregroundStyle(palette.ink)
-                Button("返回第 01 章") {
+                Button("回到第 01 章接着读") {
                     navigateToChapter(1)
                 }
                 .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
@@ -1176,7 +1176,8 @@ public struct ChapterReaderView: View {
         if outcome.isNowCompleted {
             store.showHud(
                 icon: "checkmark.circle.fill",
-                message: "已完成本节 · 已同步今日进度",
+                message: CompanionVoice.sectionCheckedToast(key: "\(chapterId)::\(sectionId)"),
+                badge: "已同步",
                 tone: .jade
             )
         }
@@ -1219,15 +1220,16 @@ public struct ChapterReaderView: View {
                 store.toggleChapterCompleted(prompt.chapterId, chapterTitle: prompt.chapterTitle)
             }
         }
+        let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: prompt.formattedNumber)
         blockActionRouter.celebrate(
             kind: .chapterComplete,
-            title: "第 \(prompt.formattedNumber) 章精读完成",
+            title: "第 \(prompt.formattedNumber) 章通关！",
             subtitle: prompt.chapterTitle
         )
         store.showHud(
             icon: "checkmark.seal.fill",
-            message: "第 \(prompt.formattedNumber) 章已标记精读",
-            badge: "已完成",
+            message: completeToast,
+            badge: "通关",
             tone: .jade
         )
     }

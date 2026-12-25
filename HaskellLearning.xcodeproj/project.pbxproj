@@ -60,6 +60,7 @@
 		DA3378995605831A7AE47E19 /* HaskellLearningWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724FD09C4A93DECEC13CF3F2 /* HaskellLearningWidgetBundle.swift */; };
 		DE89A8BBCF50C7A0DC177109 /* ReductionStepperView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5F481C70D4360530A10C94 /* ReductionStepperView.swift */; };
 		E10D4908DB7298058B27D415 /* StrudelSongStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C1816D5BA3D285E92CB481 /* StrudelSongStudioView.swift */; };
+		E39C4E1B4D8AFA6A2C5E2FA6 /* CompanionVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C77897FEBD1221C80C82E5 /* CompanionVoice.swift */; };
 		E6314BEDABE289F2C95FE6CE /* HackageExplorerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DADCEF52A04DC946D651AD /* HackageExplorerView.swift */; };
 		EF04DF50F3A62410E0E91C2C /* flashcards.json in Resources */ = {isa = PBXBuildFile; fileRef = 0FC1339F1F1970401C365128 /* flashcards.json */; };
 		EF2CDAE2A2B6EC8774893BB2 /* ReductionStageSubViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A19AECD6B84F4377B7A405A /* ReductionStageSubViews.swift */; };
@@ -136,6 +137,7 @@
 		9C3F25C44092BBF32F49298C /* ReductionLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionLabView.swift; sourceTree = "<group>"; };
 		9D766D33DDB9871688F7CA89 /* EditorialTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorialTheme.swift; sourceTree = "<group>"; };
 		A1579A401DC2BAD1F1DF2293 /* InteractivePlaygroundsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractivePlaygroundsView.swift; sourceTree = "<group>"; };
+		A2C77897FEBD1221C80C82E5 /* CompanionVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionVoice.swift; sourceTree = "<group>"; };
 		ABC6A3DFD210874956AA6208 /* ChapterPreparationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterPreparationEngine.swift; sourceTree = "<group>"; };
 		AD80CE395A8BEE188CED1FE1 /* Media */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Media; sourceTree = "<group>"; };
 		B42F975503C7EAB7A95A122B /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
@@ -216,6 +218,7 @@
 		198CBF230C7DD4E19D4F2DBA /* Theme */ = {
 			isa = PBXGroup;
 			children = (
+				A2C77897FEBD1221C80C82E5 /* CompanionVoice.swift */,
 				FF53F255B458CA42C4E00C73 /* DuolingoTactileIcons.swift */,
 				0157F8690A0C671712407B43 /* EditorialComponents.swift */,
 				19F8100EE98E317C2F2B5E3D /* EditorialConceptMediaCard.swift */,
@@ -540,6 +543,7 @@
 				A6EEC60C62FF11F5CAF6532C /* CurriculumRepository.swift in Sources */,
 				5D12954E420C3CA6E369AFE6 /* StudySessionActivityController.swift in Sources */,
 				CDDE0D4F4DB420DCDEBFCC8F /* StudioShaders.metal in Sources */,
+				E39C4E1B4D8AFA6A2C5E2FA6 /* CompanionVoice.swift in Sources */,
 				9CE60C21A5D15970649D85D6 /* DuolingoTactileIcons.swift in Sources */,
 				A44D00D40C9EF4733CC149D1 /* EditorialComponents.swift in Sources */,
 				AEC2BA98775C8EB3BFAAB630 /* EditorialConceptMediaCard.swift in Sources */,

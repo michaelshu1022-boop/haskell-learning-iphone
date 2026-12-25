@@ -124,7 +124,7 @@ private extension StudySessionAttributes.ContentState {
     /// Ultra-short 2-char Chinese label for narrow/landscape Compact Leading without ever clipping.
     var compactLeadingTitle: String {
         if isSessionCompleted {
-            return "完成"
+            return "稳了"
         }
         switch sessionKind {
         case .review:
@@ -138,7 +138,7 @@ private extension StudySessionAttributes.ContentState {
 
     var expandedStepPillTitle: String {
         if isSessionCompleted {
-            return "已完成"
+            return "全拿下"
         }
         switch sessionKind {
         case .daily:
@@ -150,9 +150,9 @@ private extension StudySessionAttributes.ContentState {
 
     var primaryActionTitle: String {
         if isSessionCompleted {
-            return "查看小结"
+            return "看战绩"
         }
-        return sessionKind == .review ? "继续复习" : "继续学习"
+        return sessionKind == .review ? "继续刷卡" : "接着学"
     }
 }
 
@@ -409,7 +409,7 @@ private struct DailyLockScreenCard: View {
                         Image(systemName: "flame.fill")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(palette.warmGold)
-                        Text("连续 \(context.state.streakDays) 天")
+                        Text("连学 \(context.state.streakDays) 天")
                             .font(.system(size: 11.5, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
@@ -468,7 +468,7 @@ private struct ReviewLockScreenCard: View {
                     Text("概念复习")
                         .font(.system(size: 14.5, weight: .semibold, design: .serif))
                         .foregroundStyle(palette.ink)
-                    Text("· 间隔闪卡")
+                    Text("· 趁热刷卡")
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(palette.mutedInk)
                 }
@@ -780,7 +780,7 @@ private struct StudySessionExpandedCenterView: View {
 
     private var titleText: String {
         if context.state.sessionKind == .review {
-            return "概念复习 · 间隔闪卡"
+            return "概念复习 · 趁热刷卡"
         }
         return "第 \(context.attributes.formattedChapterNumber) 章 · \(context.attributes.chapterTitle)"
     }
@@ -829,16 +829,16 @@ private struct StudySessionExpandedBottomView: View {
 
     private var metadataLine: String {
         if context.state.sessionKind == .review {
-            let tally = "本轮 \(context.state.completedCount)/\(max(1, context.state.totalCount))"
+            let tally = "已刷 \(context.state.completedCount)/\(max(1, context.state.totalCount))"
             if context.state.streakDays > 0 {
-                return "\(tally) · 连续 \(context.state.streakDays) 天"
+                return "\(tally) · 连学 \(context.state.streakDays) 天"
             }
             return tally
         } else {
             if context.state.streakDays > 0 {
-                return "连续学习 \(context.state.streakDays) 天"
+                return "连学 \(context.state.streakDays) 天 · 手感在线"
             }
-            return "今日 3 步微课 · \(context.state.completedCount)/\(max(1, context.state.totalCount))"
+            return "今日三步微课 · \(context.state.completedCount)/\(max(1, context.state.totalCount))"
         }
     }
 

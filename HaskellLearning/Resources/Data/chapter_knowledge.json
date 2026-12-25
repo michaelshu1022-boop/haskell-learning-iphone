@@ -7,7 +7,7 @@
         "pragma": "{-# LANGUAGE NumericUnderscores #-}",
         "since": "GHC 8.6.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "允许在十进制、十六进制、二进制与浮点数字面量中使用下划线分隔位数，显著提升大数值常量（如 1_000_000）的可读性。",
+        "summary": "数百万的大数字连着写一堆 0 很容易数错位？开启它就能像银行对账单用逗号一样，用下划线把数字分段（比如 1_000_000 或 0xFF_00_AB），十进制、十六进制、小数都能写，丝毫不影响运行速度。",
         "example": "maxItems :: Int\nmaxItems = 1_000_000\nmask = 0xFF_00_AB"
       },
       {
@@ -15,23 +15,23 @@
         "pragma": "{-# LANGUAGE OverloadedStrings #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "将字符串字面量的类型从固定的 String 泛化为 IsString a => a，使同一双引号语法可直接构造高性能的 Text 与 ByteString。",
+        "summary": "写代码时顺手敲出的双引号文本 \"Hello\"，默认只能当慢吞吞的普通 String。开启后，编译器会自动把双引号文字适配成更省内存的 Text 或 ByteString（底层泛化为 IsString a => a），写法照旧、性能直接翻倍。",
         "example": "{-# LANGUAGE OverloadedStrings #-}\nimport Data.Text (Text)\ngreeting :: Text\ngreeting = \"Hello, Haskell!\""
       }
     ],
     "deepInsights": [
       {
-        "title": "“=” 是永恒数学等式，if-then-else 是求值表达式而非控制语句",
+        "title": "“=” 是数学里的永远相等，if-then-else 也必须两边都有返回值",
         "tag": "常见误区",
         "source": "HaskellWiki · Common Misunderstandings",
-        "body": "初学者常把 Haskell 的 if 误解为命令式分支语句而漏写 else。实际上 if cond then a else b 必须永远产出一个同类型的值（类似 C/JS 的三元运算符 cond ? a : b）；同理，x = x + 1 并非自增变量，而是定义了一个永不收敛的递归底值（⊥）。",
+        "body": "很多刚从 Python/JS 转过来的朋友写 if 时习惯省掉 else。但在 Haskell 里，if cond then a else b 不是“满足条件就顺手做点事”的语句，而是必须算成一个具体结果的表达式（类似三元运算符 cond ? a : b），所以 else 绝不能漏，且两边结果类型得一致。同理，等号 = 表示“左右永远相等”，写 x = x + 1 不是给变量加 1，而是立下了一个永远算不到头的死循环（数学上称底值 ⊥）。",
         "code": "-- 正确：if 两个分支必须返回同一类型\nlabel n = if even n then \"even\" else \"odd\""
       },
       {
-        "title": "惰性求值 = 非严格语义（Non-strictness）+ 共享（Sharing）",
+        "title": "“用到才算”加“算完记下来”：看懂 Haskell 的惰性求值",
         "tag": "工程实践",
         "source": "HaskellWiki · Performance/Strictness",
-        "body": "Haskell 规范只要求“非严格语义”（未使用的参数不求值），而 GHC 用“惰性求值（Call-by-Need）”实现它：在堆上构造 Thunk，并在首次被求值到 WHNF 后用结果覆盖该 Thunk，确保同一个绑定名不会被重复计算。",
+        "body": "Haskell 语言标准只约定了一件事：用不到的参数千万别瞎算（非严格语义）。而编译器 GHC 用“按需调用（Call-by-Need）”落地了这个承诺——先把还没算的式子写成一张“待算纸条（Thunk）”存进内存，等第一次真要看它结果时，算到最外层可见形态（WHNF）后立刻把答案原地覆写上去，后面再用到同一个名字直接抄答案，绝不白算第二遍。",
         "code": "-- x 只在首次需要时计算一次，第二次引用直接复用结果 3\nlet x = 1 + 2 in x * x"
       }
     ],
@@ -52,7 +52,7 @@
         "pragma": "{-# LANGUAGE NumericUnderscores #-}",
         "since": "GHC 8.6.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "在列表区间 [1..1_000_000] 或大整数常量中用下划线分组数字，零运行时开销且与 GHCi 完全兼容。",
+        "summary": "写长列表范围 [1..1_000_000] 或长小数时，用下划线给数字分分组，肉眼一眼看清几个零；编译完会自动忽略下划线，零额外开销，在 GHCi 交互窗口里也能直接用。",
         "example": "sum [1..1_000_000]\npiApprox = 3.141_592_65"
       },
       {
@@ -60,22 +60,22 @@
         "pragma": "{-# LANGUAGE OverloadedStrings #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "虽然第二章把 String 视作 [Char] 便于练习列表操作，但在真实工程中配合 OverloadedStrings 使用 Data.Text 才是主流做法。",
+        "summary": "第 2 章把字符串 String 当成字符列表 [Char] 来练手特别方便；但真做项目处理大段文字时，开启 OverloadedStrings 后直接把双引号文字交给高速的 Data.Text，才是日常工程的主流习惯。",
         "example": "{-# LANGUAGE OverloadedStrings #-}\nimport qualified Data.Text as T\nmsg :: T.Text\nmsg = \"List comprehension\""
       }
     ],
     "deepInsights": [
       {
-        "title": "String 即 [Char] 单向链表：学习方便，生产慎用",
+        "title": "默认 String 其实是“一串字符珠子”：练手很香，真干活要换 Text",
         "tag": "空间泄漏",
         "source": "HaskellWiki · Strings",
-        "body": "Prelude 中的 String = [Char] 每个字符都要占用多个机器字（构造子 + 指针 + 字符盒装），处理数 MB 以上文本时会带来严重内存膨胀。教材阶段用 String 精通列表操作，真实项目处理文本请果断切换为 Data.Text 或 Data.ByteString。"
+        "body": "新手最容易忽略的一点：内置的 String 其实就是单向链表 [Char]，每个字符都要单独挂节点和指针，占的内存比你想的多出十倍。刚学列表操作时拿它练手很顺手，但只要真实项目里要读写几 MB 的文本或接口数据，请果断换成紧凑存储的 Data.Text 或 Data.ByteString。"
       },
       {
-        "title": "警惕 head、tail、(!!) 等“偏函数（Partial Functions）”",
+        "title": "小心 head、tail、(!!) 这些“遇到空列表就崩”的危险函数",
         "tag": "常见误区",
         "source": "HaskellWiki · Partial functions",
-        "body": "head [] 或 [1,2] !! 5 不会在编译期报错，而是在运行期抛出异常导致程序崩溃。工程实践中优先使用模式匹配、Data.Maybe.listToMaybe 或 Data.List.NonEmpty 把“非空”约束提升到类型层面。",
+        "body": "像 head []（向空列表要第一项）或 [1,2] !! 5（下标越界）编译时不会拦你，一运行就直接抛异常把程序炸掉——这种只对部分输入有效的函数叫“偏函数（Partial Functions）”。写正式代码时，尽量用模式匹配把空和非空都接住，或者用安全返回 Maybe 的 listToMaybe，甚至直接用 Data.List.NonEmpty 在类型上就保证列表绝不为空。",
         "code": "safeHead :: [a] -> Maybe a\nsafeHead []    = Nothing\nsafeHead (x:_) = Just x"
       }
     ],
@@ -96,7 +96,7 @@
         "pragma": "{-# LANGUAGE TypeApplications #-}",
         "since": "GHC 8.0.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "允许使用 @Type 语法在调用点显式指定多态函数的类型变量（Visible Type Application），比写冗长的 :: 类型注解清爽得多。",
+        "summary": "有时函数太通用，编译器猜不出你要哪种具体类型（比如把 \"42\" 转成数字，到底转 Int 还是 Double？）。以前得在外面包一长串 :: 类型标注，现在直接在函数后写 @Int（可见类型应用）就能秒速指明，清爽得多。",
         "example": "-- 消除 read 与 maxBound 的多态返回类型歧义：\nread @Int \"42\"\nmaxBound @Int"
       },
       {
@@ -104,22 +104,22 @@
         "pragma": "{-# LANGUAGE ScopedTypeVariables #-}",
         "since": "GHC 6.8.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "当顶层函数签名显式写出 forall a. 时，允许在函数体内部的 where / let 局部签名中复用同一个类型变量 a（否则局部签名中的 a 会被视作全新独立变量）。",
+        "summary": "在函数内部写 where / let 小助手并加类型签名时，默认情况下局部签名里的字母 a 会被当成一个全新的、和外层毫无关系的变量。只要外层签名显式写上 forall a.，开启这个扩展就能让内外层的 a 指向同一个类型，不再莫名其妙报类型不匹配。",
         "example": "pairWith :: forall a. a -> [a] -> [(a, a)]\npairWith x xs = map tag xs\n  where tag :: a -> (a, a)\n        tag y = (x, y)"
       }
     ],
     "deepInsights": [
       {
-        "title": "类型类（Typeclass）不是 OOP 的 Class，而是编译期“字典传递”",
+        "title": "类型类（Typeclass）不是面向对象的“类”，更像一份能力协议",
         "tag": "常见误区",
         "source": "HaskellWiki · OOP vs type classes",
-        "body": "Haskell 的类型类（如 Eq、Ord、Show）更像 Rust 的 Trait 或数学里的代数结构契约，而不是带继承树与虚表指针的面向对象类。编译时 GHC 会把约束 Eq a 翻译成一个隐式传入的方法字典参数，且支持按返回类型多态分发（例如 read :: Read a => String -> a）。"
+        "body": "别被名字里的“类”字误导了！Haskell 的 Eq、Ord、Show 不是带继承树和对象状态的那种 OOP Class，而更像 Rust 的 Trait 或一份“能力认证契约”：只要某个类型签了 Eq 协议，就保证能比较相等。编译时 GHC 会悄悄把这份能力实现打包成一张方法表（词典传递）传给函数，甚至能根据你想要的返回值类型自动挑对版本（比如 read \"42\"）。"
       },
       {
-        "title": "Int vs Integer 与数值字面量多态（Num a => a）",
+        "title": "为什么数字 5 既能当 Int 又能当 Double，变量却不行？",
         "tag": "工程实践",
         "source": "HaskellWiki · Common Misunderstandings",
-        "body": "整数字面量 5 在 Haskell 中并非固定 Int，而是多态值 Num a => a，因此能直接参与 Double 或 Integer 运算；但已定型的 Int 不会自动隐式转为 Double，必须显式调用 fromIntegral。",
+        "body": "代码里直接写出来的数字 5 还没定死身份，它像一张通用代金券（多态类型 Num a => a），谁需要就能变成 Int、Integer 或 Double。但一旦某个值已经定型成 Int，Haskell 就不会偷偷帮你做隐式转换——想拿 Int 除以 Double，必须显式调用 fromIntegral 把它转换过去，避免悄悄丢失精度。",
         "code": "-- fromIntegral 将任意 Integral 提升为通用 Num\naverage :: [Int] -> Double\naverage xs = fromIntegral (sum xs) / fromIntegral (length xs)"
       }
     ],
@@ -142,7 +142,7 @@
         "pragma": "{-# LANGUAGE LambdaCase #-}",
         "since": "GHC 7.6.1",
         "status": "GHC2024 默认启用",
-        "summary": "把常见的 \\x -> case x of ... 缩写为 \\case ...，避免为仅做一次模式分发的匿名函数发明多余形参名；GHC 9.4+ 还支持多参数 \\cases。",
+        "summary": "写匿名函数时，常常只是为了接过一个参数立刻做 case 分类，不得不硬起一个只用一次的变量名 x（\\x -> case x of ...）。开启后直接写成 \\case，省掉多余形参；GHC 9.4+ 还支持一次匹配多参数的 \\cases。",
         "example": "describe :: Maybe Int -> String\ndescribe = \\case\n  Nothing -> \"empty\"\n  Just n  -> \"value: \" ++ show n"
       },
       {
@@ -150,7 +150,7 @@
         "pragma": "{-# LANGUAGE MultiWayIf #-}",
         "since": "GHC 7.6.1",
         "status": "按需启用",
-        "summary": "允许在表达式位置直接写出类似函数守卫的多分支条件判断 if | cond1 -> e1 | otherwise -> e2，消除层层嵌套的 if-else。",
+        "summary": "遇到好几个并列条件要判断时，一连串 if ... else if ... else 会缩进得像楼梯一样难看。开启后可以在表达式里直接用竖线守卫语法写多路分支（if | 条件1 -> 结果1 | otherwise -> 兜底），平整又好读。",
         "example": "bmiTag bmi = if\n  | bmi < 18.5 -> \"偏轻\"\n  | bmi < 25.0 -> \"正常\"\n  | otherwise  -> \"偏高\""
       },
       {
@@ -158,23 +158,23 @@
         "pragma": "{-# LANGUAGE ViewPatterns #-}",
         "since": "GHC 6.10.1",
         "status": "按需启用",
-        "summary": "在模式匹配位置先对值应用一个视图函数再匹配其结果（expr -> pat），适合对抽象类型（如 Data.Sequence 或 Text）做清晰解构。",
+        "summary": "有些封装好的类型（比如 Data.Text 或 Data.Sequence）不让你直接拆开内部构造子做模式匹配。开启后，可以在匹配前先自动调用一个“拆箱小函数”再匹配它的结果（写成 函数 -> 模式），既保护封装又保留模式匹配的清爽。",
         "example": "{-# LANGUAGE ViewPatterns #-}\nimport qualified Data.Text as T\nstartsWithA :: T.Text -> Bool\nstartsWithA (T.uncons -> Just ('A', _)) = True\nstartsWithA _ = False"
       }
     ],
     "deepInsights": [
       {
-        "title": "let ... in ... 与 where 不仅仅是“位置不同”",
+        "title": "let ... in 和 where 不只是“写前面还是写后面”的区别",
         "tag": "工程实践",
         "source": "HaskellWiki · Let vs. Where",
-        "body": "let ... in ... 是真正的表达式，可以放在任何需要值的地方（包括元组、列表推导、do 块与 Lambda 内部）；而 where 是依附于函数方程的语法子句，其最大优势是可以在同一条方程的所有守卫分支（| guard -> ...）之间共享局部定义。",
+        "body": "记清这两个小工具的分工：let ... in 自己就是一个能算出值的表达式，所以能塞进元组、列表、Lambda 甚至另一个表达式正中间；而 where 只能挂在函数定义末尾当“注脚”，它的绝活是可以一口气服务同一条方程下面的所有守卫分支（| guard -> ...），省得把同一个中间量算好几遍。",
         "code": "-- where 绑定可跨越多个守卫共享：\nclassify x\n  | sq > 100  = \"large\"\n  | sq > 10   = \"medium\"\n  | otherwise = \"small\"\n  where sq = x * x"
       },
       {
-        "title": "开启 -Wall / -Wincomplete-patterns 及早拦截遗漏分支",
+        "title": "打开 -Wincomplete-patterns，让编译器帮你抓出漏写的分支",
         "tag": "常见误区",
         "source": "HaskellWiki · Common Misunderstandings",
-        "body": "如果模式匹配漏掉了某个构造子（例如只写了 f (x:xs) 没写 f []），程序编译时默认只给警告或静默通过，运行期却会抛出 Non-exhaustive patterns 异常。工程中务必打开 -Wincomplete-patterns 让 GHC 帮你静态证明穷尽性。"
+        "body": "做模式匹配时，如果不小心只写了非空列表 (x:xs) 却忘了处理空列表 []，默认情况下程序依然能编译通过，直到某天线上真的撞见空列表才当场崩溃（Non-exhaustive patterns）。项目里务必打开 -Wall 或 -Wincomplete-patterns，把这种漏网之鱼在编译阶段就全部拦下来。"
       }
     ],
     "relatedReductionIds": [
@@ -194,23 +194,23 @@
         "pragma": "{-# LANGUAGE BangPatterns #-}",
         "since": "GHC 6.6.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "在模式前加感叹号 !acc 强制在进入函数体前将该参数求值到弱头部范式（WHNF），是消除尾递归累加器空间泄漏的直接手段。",
+        "summary": "有时候你不想等以后再算，就想让某个参数一进函数门立刻算出实数（比如递归里的计数器）。开启后只要在参数前加个感叹号 !acc，就能在进函数体前强制把它算到最外层可见形态（WHNF），是治好尾递归内存爆炸的特效药。",
         "example": "sumStrict :: [Int] -> Int\nsumStrict = go 0\n  where\n    go !acc []     = acc\n    go !acc (x:xs) = go (acc + x) xs"
       }
     ],
     "deepInsights": [
       {
-        "title": "惰性语言里的常见陷阱：普通“尾递归累加器”照样会爆内存",
+        "title": "从其他语言转来最容易踩的坑：普通尾递归照样会撑爆内存！",
         "tag": "空间泄漏",
         "source": "HaskellWiki · Tail recursion & Performance/Strictness",
-        "body": "从 C/Scheme 转来的开发者常把递归改写成 go acc (x:xs) = go (acc + x) xs 期望拿到 O(1) 栈空间。但在 Haskell 惰性求值下，acc + x 不会被立即计算，而是不断堆叠成巨大的 Thunk 链 (((0+1)+2)+...)。必须为累加器加上 BangPattern（!acc）或 seq，才能真正实现 O(1) 常数空间。",
+        "body": "写惯 C 或 Scheme 的人常把求和改成尾递归 go acc (x:xs) = go (acc + x) xs，以为这样就能稳稳只占 O(1) 内存。但在 Haskell “用到才算”的规则下，acc + x 根本不会被当场加起来，反而堆出一条百万层的“待算纸条链”（Thunk）：(((0+1)+2)+...)。一定要给累加器加上感叹号 !acc（或用 seq / foldl'），强迫它每一步都算成实打实的数字，才算真省内存。",
         "code": "-- 危险：acc 累积百万层 Thunk\ngo acc (x:xs) = go (acc + x) xs\n-- 安全：!acc 每步压实为具体整数\ngo !acc (x:xs) = go (acc + x) xs"
       },
       {
-        "title": "递归 vs 共递归（Corecursion）：为什么无限流不会死循环？",
+        "title": "为什么无限斐波那契数列没有终止条件却不会死循环？",
         "tag": "工程实践",
         "source": "HaskellWiki · Maintaining laziness",
-        "body": "普通递归不断把输入变小直至触及边界条件；而共递归（如 repeat x = x : repeat x 或 fibs = 0 : 1 : zipWith (+) fibs (tail fibs)）则由惰性数据构造子 (:) “守护”，每次消费只展开一步，从而安全地生成无限数据结构。"
+        "body": "平时说的递归（Recursion）是把大问题越拆越小，直到撞上停机条件；而像 repeat x = x : repeat x 或 fibs 这种写法其实是反过来的“共递归（Corecursion）”——先交出一个现成的列表头，剩下的尾巴藏在惰性构造子 (:) 后面。只要消费方只按需拿前几项（如 take 10 fibs），程序就只往外挤 10 个数然后优雅收工，而且算过的项还会自动缓存复用。"
       }
     ],
     "relatedReductionIds": [
@@ -231,7 +231,7 @@
         "pragma": "{-# LANGUAGE BangPatterns #-}",
         "since": "GHC 6.6.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "既用于手写严格循环，也揭示了标准库 foldl' 的底层实现原理——每步对新累加器强制求值到 WHNF，防止 Thunk 链堆积。",
+        "summary": "除了自己手写不漏内存的严格循环，它也一下子揭开了标准库 foldl' 为什么比 foldl 省内存的秘密——不过是在每一步递归入口给累加器加了个感叹号 !z，逼着它在走下一步前先把当前合计压实成实数（WHNF）。",
         "example": "myFoldl' :: (b -> a -> b) -> b -> [a] -> b\nmyFoldl' _ !z []     = z\nmyFoldl' f !z (x:xs) = myFoldl' f (f z x) xs"
       },
       {
@@ -239,23 +239,23 @@
         "pragma": "{-# LANGUAGE StrictData #-}",
         "since": "GHC 8.0.1",
         "status": "按需启用",
-        "summary": "将当前模块中所有 data 声明的字段默认设为严格（等价于自动加 !），若需保留某个字段惰性则显式写 ~。配合 foldl' 聚合复合统计状态（如均值 = (和, 计数)）时，可避免隐藏在元组或记录内部的 Thunk 堆积。",
+        "summary": "每次定义数据结构都要手动给每个字段敲感叹号太麻烦，漏敲一个又怕悄悄藏内存雷？开启后，当前文件里所有 data 字段默认全部立刻求值，真想保留某个字段“用到再算”时再单独标上 ~。配合 foldl' 统计复合对象（如平均数的总和与个数）特别安心。",
         "example": "{-# LANGUAGE StrictData #-}\ndata AvgAcc = AvgAcc { total :: Double, count :: Int }\n-- 用 foldl' 折叠 AvgAcc 时，total 与 count 都会被严格求值"
       }
     ],
     "deepInsights": [
       {
-        "title": "HaskellWiki 黄金法则：几乎永远不要在生产代码中使用惰性 foldl",
+        "title": "一条能救你无数次的铁律：写正式代码几乎永远别用普通 foldl",
         "tag": "空间泄漏",
         "source": "HaskellWiki · Foldr Foldl Foldl'",
-        "body": "foldl 在遍历结束前绝不会归约内部表达式，导致对长列表求和时在堆上构造 O(n) 深的 Thunk 链并触发栈溢出。只要你需要把整个列表严格规约为标量、集合或统计对象，请一律使用 Data.List.foldl'（GHC 9.10+ 已由 Prelude 默认导出）。注意：如果累加器是元组 (s, c)，foldl' 只会强制到元组外壳（WHNF），内部字段仍需 BangPattern 或 StrictData 强制。",
+        "body": "普通 foldl 从头走到尾一路光记账不算账，会在堆内存里堆出和列表一样长的“待算纸条（Thunk）”，列表一长立马爆栈。只要你想把列表浓缩成一个数字、集合或统计结果，一律换用 Data.List.foldl'（GHC 9.10+ 已直接内置可用）。顺便留个心眼：如果累加器是二元组 (s, c)，foldl' 只会催促最外层括号成形，里面的 s 和 c 照样偷懒，记得用 StrictData 记录或感叹号 (!s, !c) 把里面也压实。",
         "code": "-- 警惕元组陷阱：foldl' 仅强制外层 (,) 构造子\n-- 正确：使用严格记录类型或手动 seq 两个分量\nfoldl' (\\(!s, !c) x -> (s + x, c + 1)) (0, 0) [1..100000]"
       },
       {
-        "title": "什么时候反而应该坚持使用 foldr？",
+        "title": "既然 foldl' 这么稳，什么时候反而该坚持用 foldr？",
         "tag": "工程实践",
         "source": "HaskellWiki · Foldr Foldl Foldl' & Maintaining laziness",
-        "body": "当折叠函数在其第二参数上是惰性的（例如逻辑与 (&&)、或列表构造子 (:) 用于 map/filter/concat），foldr 能够做到即时短路、支持无限列表，并能触发 GHC 的 build/foldr 列表融合优化（List Fusion），省去中间列表分配。"
+        "body": "千万别一棍子打死 foldr！只要你的合并函数“看一眼左边就能拍板，不一定非要看右边”（比如逻辑与 (&&) 遇到 False 立刻停，或者用 (:) 一边遍历一边往外吐新列表做 map/filter），foldr 就能半路提前收工、轻松接无限长列表，还能触发编译器 GHC 的列表融合优化（build/foldr），连中间临时列表都省掉不分配。"
       }
     ],
     "relatedReductionIds": [
@@ -277,7 +277,7 @@
         "pragma": "{-# LANGUAGE ImportQualifiedPost #-}",
         "since": "GHC 8.10.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "允许将 qualified 关键字写在模块名之后（import Data.Map.Strict qualified as Map），使所有导入行的模块名整齐左对齐，成为现代 Haskell 社区推荐的排版风格。",
+        "summary": "以前写限定导入得把 qualified 塞在 import 和模块名中间，导致有的行缩进、有的行不缩进，代码排得参差不齐。开启后可以把 qualified 移到模块名后面（import Data.Map.Strict qualified as Map），所有模块名立刻像队列一样整齐左对齐。",
         "example": "import Data.List (foldl', sortOn)\nimport Data.Map.Strict qualified as Map\nimport Data.Text qualified as T"
       },
       {
@@ -285,23 +285,23 @@
         "pragma": "{-# LANGUAGE PackageImports #-}",
         "since": "GHC 6.10.1",
         "status": "按需启用",
-        "summary": "当依赖树中两个不同包暴露了同名模块时，允许在 import 语句中显式注明来源包名以消除模块歧义。",
+        "summary": "如果项目同时引了两个不同的第三方包，偏偏它们里面都有一个一模一样名字的模块，编译器就会犯迷糊。开启后可以在 import 后面用双引号直接写明“我要哪个包里的那个模块”，瞬间消除撞名烦恼。",
         "example": "{-# LANGUAGE PackageImports #-}\nimport \"bytestring\" Data.ByteString qualified as BS\nimport \"containers\" Data.Map.Strict qualified as Map"
       }
     ],
     "deepInsights": [
       {
-        "title": "Data.Map.Strict vs Data.Map.Lazy：警惕“值位置空间泄漏”",
+        "title": "选字典模块一定看清后缀：为什么 99% 要用 Data.Map.Strict？",
         "tag": "空间泄漏",
         "source": "HaskellWiki · Space leak",
-        "body": "Data.Map 默认指向 Lazy 版本：虽然键（Key）在插入时是严格的，但值（Value）保持惰性。如果用 Data.Map.Lazy.insertWith (+) 统计词频，同一个键下会悄悄积攒出成千上万层 (1 + (1 + ...)) Thunk。除非你明确需要把无限结构存进 Map，否则一律导入 Data.Map.Strict。",
+        "body": "直接 import Data.Map 默认拿到的是惰性版 Data.Map.Lazy：虽然它的键（Key）会立刻算清，但值（Value）默认偷懒不立刻算。拿它的 insertWith (+) 统计词频时，同一个词下面会悄悄攒出成千上万层 (1 + (1 + ...)) 待算纸条把内存吃光。除非你刻意要往字典里塞无限结构，否则一律选用 Data.Map.Strict。",
         "code": "import Data.Map.Strict qualified as Map\nfreq :: Ord a => [a] -> Map.Map a Int\nfreq = foldl' (\\m k -> Map.insertWith (+) k 1 m) Map.empty"
       },
       {
-        "title": "适度 Point-free 与显式导出列表是可维护模块的双保险",
+        "title": "显式写好导出清单，写 Point-free 别为了炫技把自己绕晕",
         "tag": "工程实践",
         "source": "HaskellWiki · Pointfree",
-        "body": "模块头部显式列出导出清单 module Foo (Config, parseConfig) where 可以隐藏内部实现细节、让编译器识别死代码；同时，不要为了炫技把可读的函数强行改成难以理解的“无意义（Pointless）”多阶组合。"
+        "body": "在模块开头写清楚 module Foo (Config, parseConfig) where，就像给店铺挂出清晰菜单：既把内部小工具藏好不被外界乱改，也能帮编译器自动揪出没用上的死代码。另外，省略参数的 Point-free 写法确实优雅，但一旦连串组合到连自己明天都看不懂（被戏称为 Pointless），请果断把参数名写回来！"
       }
     ],
     "relatedReductionIds": [
@@ -322,7 +322,7 @@
         "pragma": "{-# LANGUAGE GADTs #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用（GHC2024 默认仅启用 GADTSyntax，完整 GADTs 需显式启用）",
-        "summary": "广义代数数据类型（Generalised Algebraic Data Types）允许每个构造子显式声明更精确的返回类型索引，可在编译期保证表达式树、状态机或长度向量的类型安全。",
+        "summary": "普通的 data 类型里，所有分支造出来的结果类型都得一模一样。如果你在写表达式求值器或状态机，希望“整数节点”就是 Expr Int、“布尔节点”就是 Expr Bool，开启 GADTs（广义代数数据类型）就能让每个构造子精准指定自己的返回类型，把“拿整数加布尔”这种低级错误直接扼杀在编译期。",
         "example": "data Expr a where\n  LitInt  :: Int  -> Expr Int\n  LitBool :: Bool -> Expr Bool\n  Add     :: Expr Int -> Expr Int -> Expr Int\n  If      :: Expr Bool -> Expr a -> Expr a -> Expr a"
       },
       {
@@ -330,7 +330,7 @@
         "pragma": "{-# LANGUAGE DerivingVia #-}",
         "since": "GHC 8.6.1",
         "status": "按需启用（隐含 DerivingStrategies）",
-        "summary": "通过指定一个底层表示同构（Coercible）的已有包装类型来零成本派生类型类实例，大幅减少 Semigroup/Monoid/JSON 编解码等手写样板代码。",
+        "summary": "给自定义包装类型（如 newtype Score = Score Int）手写加法合并（Semigroup/Monoid）或 JSON 编解码太啰嗦？开启后，只要指明“照着现成的 Sum Int 的套路来”（via Sum Int），编译器就能零额外开销帮你自动生成整套实现（底层利用内存表示一致的 Coercible）。",
         "example": "{-# LANGUAGE DerivingVia #-}\nimport Data.Monoid (Sum(..))\nnewtype Score = Score Int\n  deriving (Semigroup, Monoid) via (Sum Int)"
       },
       {
@@ -338,7 +338,7 @@
         "pragma": "{-# LANGUAGE DataKinds #-}",
         "since": "GHC 7.4.1",
         "status": "GHC2024 默认启用",
-        "summary": "将数据类型的构造子提升（Promote）到类型层级成为 Kind，可用于在类型签名里静态编码状态（如 'Open / 'Closed）或自然数长度。",
+        "summary": "平时我们把值分成不同类型；如果想让“门开着/关着（Open/Closed）”这种状态直接写进类型签名，让编译器在写代码时就拦住“对着已经关上的门再关一次”的蠢事，开启 DataKinds 就能把普通构造子升级成类型层面的标签（Kind）来用。",
         "example": "data DoorState = Open | Closed\ndata Door (s :: DoorState) = UnsafeDoor"
       },
       {
@@ -346,23 +346,23 @@
         "pragma": "{-# LANGUAGE RecordWildCards #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "在记录模式匹配与构造时使用 {..} 通配符一次性把所有字段引入作用域，极大简化大字段记录的样板代码。",
+        "summary": "遇到有七八个字段的大记录类型，每次模式匹配或拼装都要把每个字段名手抄一遍非常枯燥。开启后只要写个 User{..}，就能一键把所有字段名引入当前作用域，代码瞬间瘦身一大半。",
         "example": "data User = User { userName :: String, userAge :: Int }\nshowUser User{..} = userName ++ \" (\" ++ show userAge ++ \")\""
       }
     ],
     "deepInsights": [
       {
-        "title": "记录字段默认惰性 & 多构造子记录的部分选择器陷阱",
+        "title": "记录类型的两个暗坑：字段默认偷懒 + 多分支记录字段会炸",
         "tag": "空间泄漏",
         "source": "HaskellWiki · Record access & Performance/Strictness",
-        "body": "普通的 data Counter = Counter { count :: Int } 字段默认是惰性的，反复更新 c { count = count c + 1 } 会在堆上留下未求值的加法链——务必加上严格标记 !Int 或启用 StrictData。另外，避免在拥有多个构造子的 sum type 中使用记录语法（否则字段访问函数会成为运行期崩溃的偏函数）。",
+        "body": "写 data Counter = Counter { count :: Int } 时，字段默认是惰性的，反复加 1 会在内存里悄悄堆出一条加法待算链，记得加感叹号 !Int 或开启 StrictData。另一个大坑是：不要在带多个分支（用 | 隔开）的和类型里用记录字段语法，因为某个分支没有的字段依然会生成取值函数，一调就当场报错崩溃。",
         "code": "-- 推荐：为值类型记录字段加严格标记 !\ndata Stats = Stats { sCount :: !Int, sSum :: !Double }"
       },
       {
-        "title": "用“智能构造子（Smart Constructors）”把业务不变量锁进类型系统",
+        "title": "用“智能构造子（Smart Constructors）”当守门员，非法数据休想进门",
         "tag": "工程实践",
         "source": "HaskellWiki · Smart constructors",
-        "body": "只导出类型名（如 Email）而不导出原始数据构造子，同时提供一个返回 Maybe Email 或 Either Error Email 的校验构造入口。一旦拿到 Email 类型的值，整个程序其余所有函数都无需重复校验合法性。"
+        "body": "想保证程序里每个 Email 都合法，又不想在几十个函数里一遍遍写格式检查？最优雅的招数是：模块只对外暴露 Email 类型名，把原始构造子藏起来，只提供一个先校验再放行的入口函数（返回 Maybe Email 或 Either Error Email）。只要手里拿到一个 Email 值，后面所有代码都能 100% 放心用，彻底告别重复判空。"
       }
     ],
     "relatedReductionIds": [
@@ -383,7 +383,7 @@
         "pragma": "{-# LANGUAGE OverloadedStrings #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "I/O 密集型程序通常使用 Data.Text.IO 与 Data.ByteString 替代 String。开启 OverloadedStrings 后可直接用双引号书写字节流与文本常量，避免频繁调用 pack/unpack。",
+        "summary": "读写文件和网络数据时，用 Data.Text.IO 和 Data.ByteString 比默认 String 快得多，但每次写字面量都要套一层 pack 太烦人。开启它之后，双引号字符串直接就能当 Text 或 ByteString 用，省心又高速。",
         "example": "{-# LANGUAGE OverloadedStrings #-}\nimport Data.ByteString.Char8 qualified as BS\nmain = BS.putStrLn \"Fast strict ByteString I/O\""
       },
       {
@@ -391,23 +391,23 @@
         "pragma": "{-# LANGUAGE TypeApplications #-}",
         "since": "GHC 8.0.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "在 Control.Exception.try / catch 处理异常或解析命令行参数（read @Int）时，用 @IOException 精准指明异常类型，代码清晰无歧义。",
+        "summary": "用 try / catch 捕获异常，或者把命令行文字解析成数字时，编译器常不知道你想接哪种异常、转哪种类型。直接顺手贴一个 @IOException 或 @Int 标签，编译器秒懂，代码也一眼明朗。",
         "example": "import Control.Exception (IOException, try)\nres <- try @IOException (readFile \"config.txt\")"
       }
     ],
     "deepInsights": [
       {
-        "title": "惰性 I/O（getContents / readFile）的资源泄漏与提前关闭陷阱",
+        "title": "惰性读文件（readFile / getContents）暗藏“句柄关太早”的坑",
         "tag": "空间泄漏",
         "source": "HaskellWiki · Lazy IO",
-        "body": "传统 Prelude.readFile 使用惰性 I/O：如果在 withFile 作用域内惰性读文件，却在句柄关闭后才真正消费字符串，内容会被截断为空。同时，未消费完的惰性文件会持续占用操作系统文件描述符。生产代码推荐使用严格读取（Data.Text.IO.readFile / Data.ByteString.readFile）或流式库（conduit / streaming）。",
+        "body": "标准库 Prelude.readFile 是边用边读的惰性 I/O：如果你在 withFile 里读了内容却忘了在退出前用完它，文件门一关，后面拿到手的字符串就会被截断成空的；要是只读了一半丢一边，文件句柄还会一直占着操作系统名额不放。真实项目请优先使用一次性严格读入的 Data.Text.IO.readFile / Data.ByteString.readFile，大文件则上流式库（conduit / streaming）。",
         "code": "-- 推荐：严格文本读取，不留悬空文件句柄\nimport Data.Text.IO qualified as TIO\ncontent <- TIO.readFile \"data.txt\""
       },
       {
-        "title": "Avoiding IO：“纯函数核心 + 极薄 IO 外壳”架构准则",
+        "title": "把脏活累活关在最外层：“纯函数内核 + 极薄 IO 外壳”",
         "tag": "工程实践",
         "source": "HaskellWiki · Avoiding IO",
-        "body": "IO 具有传染性，但业务逻辑不应被锁死在 IO 里。最佳工程实践是把解析、校验、计算、格式化全部写成纯函数（例如 String -> Result），仅在 main 入口处用几行 IO 完成读取、调用纯函数与写出，让核心代码保持 100% 易测可推理。"
+        "body": "一旦函数沾上 IO，测试和推理就会变麻烦。写好 Haskell 项目最爽的架构心法，是把解析、校验、算账、排版全部写成干干净净的纯函数，只在 main 入口用短短几行 IO 负责“把数据读进来 → 交给纯函数处理 → 把结果写出去”。这样核心代码 100% 好测又稳当。"
       }
     ],
     "relatedReductionIds": [
@@ -428,7 +428,7 @@
         "pragma": "{-# LANGUAGE RecordWildCards #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "在算法建模（如伦敦希思罗路径 Section、状态机配置）时用 {..} 简洁解构记录字段，让核心转移方程一目了然。",
+        "summary": "写路径规划、状态机这类带好几个字段的算法题（比如路段 Section 的 A、B、C 三条边）时，用 {..} 一下子把字段摊开，核心计算公式一目了然，不再被一堆冗长的取值函数淹没。",
         "example": "data Section = Section { getA :: !Int, getB :: !Int, getC :: !Int }\nstep (pA, pB) Section{..} = ..."
       },
       {
@@ -436,22 +436,22 @@
         "pragma": "{-# LANGUAGE StrictData #-}",
         "since": "GHC 8.0.1",
         "status": "按需启用",
-        "summary": "在动态规划递推、图搜索与解析栈中默认严格化数据结构字段，避免中间路径权重或栈状态积累隐性 Thunk。",
+        "summary": "做动态规划递推、图搜索或栈计算时，每一步都会产生新的中间状态。开启后让状态记录里的数值字段默认严格计算，防止算着算着在内存里悄悄攒出一堆未求值的待算纸条（Thunk）。",
         "example": "{-# LANGUAGE StrictData #-}\ndata PathState = PathState { costA :: Int, costB :: Int }"
       }
     ],
     "deepInsights": [
       {
-        "title": "把“求解步骤”建模为数据变换管道 + 严格折叠",
+        "title": "把“边读输入边改变量”的算法，变成一条干净的数据折叠管道",
         "tag": "工程实践",
         "source": "HaskellWiki · Foldr Foldl Foldl' & Performance/Strictness",
-        "body": "逆波兰计算器（solveRPN）和最短路径（optimalPath）的共同思路，是把命令式“边读输入边改状态”改写为 foldl' step initialState tokens。在长输入序列上，务必用 foldl' 替代 foldl 以保证堆空间平稳。"
+        "body": "无论是逆波兰计算器（solveRPN）还是伦敦到希思罗最短路径（optimalPath），表面看都要维护不断变化的栈或路径，换个视角其实都是同一套路：把当前状态放进累加器，用 foldl' 一步步把输入吃进去吐出新状态。长输入时记得用严格版 foldl'，内存稳如泰山。"
       },
       {
-        "title": "用 Maybe / Either 取代 error，将算法升级为全函数（Total Functions）",
+        "title": "别让算法遇到脏输入就崩溃：把报错改造成 Maybe 或 Either",
         "tag": "常见误区",
         "source": "HaskellWiki · Partial functions",
-        "body": "教学版 solveRPN 遇到非法 token 或空栈时会直接模式匹配崩溃。在真实工程中，把折叠步函数改为 foldM step [] tokens（返回 Either String [Double]），只需几行改动就能把脆弱脚本升级为健壮解析器。",
+        "body": "书里的教学版 solveRPN 为了简短，一旦遇到非法字符或空栈就会直接模式匹配崩溃。在真实工程里，只要把折叠换成带失败通道的 foldM（返回 Either String [Double]），寥寥几行就能把脆弱小脚本升级成“任何输入都不会炸”的全函数（Total Function）解析器。",
         "code": "import Control.Monad (foldM)\nsafeRPN :: String -> Either String Double\nsafeRPN input = ... -- 配合 foldM 清晰返回错误信息"
       }
     ],
@@ -473,7 +473,7 @@
         "pragma": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}",
         "since": "GHC 6.8.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "允许 newtype 直接复用其底层类型的任意类型类实例（不仅仅是 Eq/Ord/Show，还包括 Num、Semigroup、Monoid、Functor 等），编译后零运行时开销。",
+        "summary": "为了不把“美元”和“普通整数”搞混，我们常写 newtype Dollars = Dollars Int 包一层外壳，但包完后连加减号 (+) 都不能用了，还得自己重写一遍 Num？开启后直接在 deriving 里写上 Num、Monoid 等，就能零额外开销直接复用底层 Int 的全部能力。",
         "example": "newtype Dollars = Dollars Int\n  deriving (Eq, Ord, Show, Num)"
       },
       {
@@ -481,7 +481,7 @@
         "pragma": "{-# LANGUAGE DeriveTraversable #-}",
         "since": "GHC 7.10.1",
         "status": "GHC2021 / GHC2024 默认启用（隐含 DeriveFunctor 与 DeriveFoldable）",
-        "summary": "由编译器自动为自定义容器（如 Tree a）生成符合全部代数定律的 Functor、Foldable 与 Traversable 实例，省去手写样板代码并避免误破定律。",
+        "summary": "自己造了一个树或自定义容器（如 Tree a），想让它支持批量改值（Functor）、折叠汇总（Foldable）和带效应遍历（Traversable）？不用手写容易出错的样板代码，开启后编译器自动帮你生成 100% 遵守数学定律的完整实例。",
         "example": "data Tree a = Empty | Node a (Tree a) (Tree a)\n  deriving (Show, Eq, Functor, Foldable, Traversable)"
       },
       {
@@ -489,23 +489,23 @@
         "pragma": "{-# LANGUAGE DerivingVia #-}",
         "since": "GHC 8.6.1",
         "status": "按需启用",
-        "summary": "显式声明借用哪种 Monoid/Applicative 策略（例如 via Sum Int 或 via Dual [a]），在一行内赋予业务类型清晰的代数语义。",
+        "summary": "数字既可以按加法合并（Sum），也可以按乘法合并（Product）。开启后，用一句 via (Product Double) 就能像贴标签一样，在一行内清楚交代这个业务类型到底借用哪种合并规则，既直观又零样板。",
         "example": "{-# LANGUAGE DerivingVia #-}\nimport Data.Monoid (Product(..))\nnewtype Scale = Scale Double\n  deriving (Semigroup, Monoid) via (Product Double)"
       }
     ],
     "deepInsights": [
       {
-        "title": "newtype 与 data 的语义差异：不仅是零开销，更是惰性匹配",
+        "title": "newtype 和 data 的区别，不只是“有没有多余外壳开销”",
         "tag": "常见误区",
         "source": "HaskellWiki · Newtype",
-        "body": "很多人只记住 newtype 运行时无包装开销，却忽略了它在底值（undefined）上的语义不同：data 声明会引入额外一层惰性盒子（D undefined 与 undefined 不同），而 newtype 构造子在运行时完全擦除，匹配 newtype 模式是不可驳回（irrefutable）的，因此 N undefined 与 undefined 等价。",
+        "body": "大家都知道 newtype 运行时会被擦除、零性能损耗，但还有个微妙细节常被漏掉：data 会真实包一层外壳，拆箱时得先确认外壳存在（所以匹配 D undefined 会触发报错）；而 newtype 运行时根本没有那层壳，模式匹配 N _ 不会去碰里面的内容（不可驳回匹配），遇到 N undefined 也能安然返回，行为和直接传 undefined 一模一样。",
         "code": "data    D = D Int\nnewtype N = N Int\n-- (\\(D _) -> 1) undefined  ==>  抛异常\n-- (\\(N _) -> 1) undefined  ==>  返回 1（不强制求值构造子）"
       },
       {
-        "title": "Typeclassopedia 黄金原则：能用 Applicative 就不要急着上 Monad",
+        "title": "能用 Applicative 搞定的事，就别急着请出更重的 Monad",
         "tag": "工程实践",
         "source": "HaskellWiki · Typeclassopedia (Applicative)",
-        "body": "Applicative 组合的各个计算分支彼此独立，计算结构在运行前即已静态确定。这让库作者可以做并发批量拉取（如 Meta 的 Haxl）或收集全部表单校验错误（Validation），而 Monad 因允许动态依赖前值只能串行执行并在首个错误处停下。"
+        "body": "为什么老手总劝你“克制一点”？因为 Applicative 拼起来的几个步骤彼此独立，程序还没跑之前结构就已经一清二楚——这让框架能自动帮你并发批量查数据（比如 Meta 的 Haxl），或者把表单里所有填错的项一次性全收集出来（Validation）。而 Monad 因为允许看上一步结果再决定下一步，只能老老实实一步接一步串行跑，撞见第一个错就停。"
       }
     ],
     "relatedReductionIds": [
@@ -532,7 +532,7 @@
         "pragma": "{-# LANGUAGE ApplicativeDo #-}",
         "since": "GHC 8.0.1",
         "status": "按需启用",
-        "summary": "让编译器自动分析 do 块中各语句的数据依赖：若两步彼此独立，自动去糖为 (<$>) / (<*>) 而非 (>>=)，既支持纯 Applicative 类型使用 do 语法，又能解锁并发优化。",
+        "summary": "写多个互不依赖的步骤时，大家都喜欢用整齐的 do 块一行行往下排，但普通 do 块默认会翻译成串行的 Monad (>>=)。开启后，编译器会自动帮你看清哪几行其实互不依赖，悄悄改写成更轻量的 Applicative（<$> / <*>），让你既写得顺手又能白捡并发优化。",
         "example": "{-# LANGUAGE ApplicativeDo #-}\npairA :: Applicative f => f a -> f b -> f (a, b)\npairA fa fb = do\n  a <- fa\n  b <- fb\n  pure (a, b)  -- 编译为 (,) <$> fa <*> fb"
       },
       {
@@ -540,7 +540,7 @@
         "pragma": "{-# LANGUAGE LambdaCase #-}",
         "since": "GHC 7.6.1",
         "status": "GHC2024 默认启用",
-        "summary": "在 (>>=) 链式管道中直接按上一步结果做模式分发，让 Monad 管道无需嵌套额外缩进或临时变量名。",
+        "summary": "顺着 (>>=) 一路往下传数据时，经常想直接对上一步解出的结果做分支处理（比如查不到用户就报错，查到了再继续）。配合 \\case 不用再多起临时变量名，也不用多缩进一层，整条业务管道丝滑到底。",
         "example": "lookupUser uid >>= \\case\n  Nothing   -> Left \"User not found\"\n  Just user -> validateUser user"
       },
       {
@@ -548,23 +548,23 @@
         "pragma": "{-# LANGUAGE RankNTypes #-}",
         "since": "GHC 6.8.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "允许在函数参数内部出现显式 forall 量化，是 Control.Monad.ST.runST :: (forall s. ST s a) -> a 静态隔离局部可变状态不逃逸的理论基石。",
+        "summary": "有时候你想写一个“绝对安全的小沙盒”，比如在纯函数内部借用可变数组提速，但要让编译器铁板钉钉保证这个可变引用绝不能偷偷漏到外面去（Control.Monad.ST.runST）。开启后允许在参数内部写 forall 作用域锁，从数学根源封死状态逃逸的可能。",
         "example": "import Control.Monad.ST (ST, runST)\n-- forall s 保证 STRef s 绝对无法逃逸到外部世界\nrunST :: (forall s. ST s a) -> a"
       }
     ],
     "deepInsights": [
       {
-        "title": "return 不是提前退出控制流，且 fail 已移入独立的 MonadFail",
+        "title": "大误区：do 块里的 return 绝不是“提前结束函数返回”！",
         "tag": "常见误区",
         "source": "HaskellWiki · Common Misunderstandings & Typeclassopedia",
-        "body": "在 do 块中间写 return x 绝不会中止后续语句，它只等价于 pure x >> nextAction，结果会被立刻丢弃。同时，自 GHC 8.8 起，do 块中可能失败的模式匹配（如 Just x <- m）要求约束 MonadFail m 而非仅仅 Monad m，防止不支持失败的 Monad 静默崩溃。",
+        "body": "受 C/Java/Python 影响，新手看到 do 块中间写了一行 return 1 常常以为函数这就退出了。大错特错！Haskell 里的 return 只等于 pure（把普通值装进盒子里），放在半路啥都不会中止，反而会被下一行顺手丢掉（就像写完一个值没接住）。另外从 GHC 8.8 开始，do 块里写可能失败的模式匹配（如 Just x <- m）需要单独的 MonadFail 约束，防止不支持失败的容器莫名崩溃。",
         "code": "-- 注意：第一行 return 1 不会阻止执行第二行\ndo { return 1; Just 2 }  ==  Just 2"
       },
       {
-        "title": "用 Kleisli 组合 (>=>) 瞬间看懂 Monad 三定律的对称美",
+        "title": "记不住 Monad 三定律？换成“接力组合符” (>=>) 一秒看懂！",
         "tag": "工程实践",
         "source": "HaskellWiki · Monad laws",
-        "body": "直接背诵 >>= 版本的结合律容易晕头转向；换成 Control.Monad.(>=>) :: (a -> m b) -> (b -> m c) -> a -> m c 后，三条定律瞬间还原为最朴素的幺半群/范畴定律：return >=> f == f、f >=> return == f、(f >=> g) >=> h == f >=> (g >=> h)。"
+        "body": "直接硬背带 >>= 和一堆括号的 Monad 结合律，十个人九个晕。只要换成把两个带盒子函数接在一起的“鱼形接力符” (>=>) :: (a -> m b) -> (b -> m c) -> a -> m c，三条定律立刻变成小学生都能看懂的常识：前面接个空包装 return 不变、后面接个空包装不变、三个步骤先合前两个还是先合后两个完全一样！"
       }
     ],
     "relatedReductionIds": [
@@ -588,7 +588,7 @@
         "pragma": "{-# LANGUAGE FlexibleContexts #-}",
         "since": "GHC 6.8.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "放宽 Haskell 98 对类型类约束的语法限制，允许在函数签名中书写 mtl 风格的多参类型类约束（如 MonadState Int m、MonadError Text m）。",
+        "summary": "老旧的 Haskell 98 规定类型约束里只能出现干巴巴的单个类型变量，连 MonadState Int m 这种写清楚“状态是整数”的常见写法都会报错。开启后就能放开手脚写清楚具体类型（如 MonadError Text m），是写 mtl 风格代码的基本前提。",
         "example": "tick :: (MonadState Int m, MonadWriter [String] m) => m ()\ntick = modify' (+1) >> tell [\"tick\"]"
       },
       {
@@ -596,7 +596,7 @@
         "pragma": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}",
         "since": "GHC 6.8.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "构建真实应用栈 newtype App a = App (ReaderT Env (ExceptT AppErr IO) a) 时，一行 deriving 即可自动获得 Functor、Applicative、Monad、MonadReader、MonadError 与 MonadIO 实例。",
+        "summary": "项目大了以后，我们常把配置、报错、IO 叠成自己的应用类型 newtype App a = App (ReaderT Env (ExceptT AppErr IO) a)。开启后，一行 deriving 就能把整套 Monad、MonadReader、MonadError、MonadIO 能力一次性打包继承，零样板、零开销。",
         "example": "newtype App a = App { unApp :: ReaderT Env IO a }\n  deriving (Functor, Applicative, Monad, MonadReader Env, MonadIO)"
       },
       {
@@ -604,23 +604,23 @@
         "pragma": "{-# LANGUAGE TypeFamilies #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "支持关联类型族与类型级函数，是现代效应系统与 mtl/transformers 生态进行类型级抽象与泛型容器关联的重要基石。",
+        "summary": "想定义一个通用的“容器”接口，让列表的元素类型自动对应 a、Text 的元素类型自动对应 Char？开启 TypeFamilies（类型族）就能让类型之间建立“查表映射关系”，它也是现代效应系统与泛型容器库的重要地基。",
         "example": "class Container c where\n  type Elem c\n  emptyC :: c"
       }
     ],
     "deepInsights": [
       {
-        "title": "惰性 Writer 与 State 的著名空间泄漏陷阱",
+        "title": "小心传统 Writer 和惰性 State 的经典内存坑",
         "tag": "空间泄漏",
         "source": "HaskellWiki · Monad Transformers & Space leak",
-        "body": "标准 Control.Monad.Writer.Lazy 与 Control.Monad.Writer.Strict 甚至在 Strict 版中仍可能因元组拆包时机导致日志 Monoid 产生空间泄漏；而在长循环中使用惰性 State 同样会累积状态 Thunk。现代工程规范建议：状态管理首选 Control.Monad.Trans.State.Strict（配合 modify'），日志收集优先使用 Control.Monad.Trans.Writer.CPS 或 ReaderT Env IO。",
+        "body": "别以为导入名字里带 Strict 的 Control.Monad.Writer.Strict 就高枕无忧了——传统 WriterT 因为要等递归返回才把两段日志粘起来，长循环里照样会悄悄漏内存；惰性 State 也会把状态更新攒成待算纸条。现代工程的稳妥套路是：管状态用 Control.Monad.Trans.State.Strict 并配合严格版 modify'；记日志则改用 Control.Monad.Trans.Writer.CPS，或干脆在 ReaderT Env IO 里直接写日志句柄。",
         "code": "-- 优先使用 modify' 而非 modify，避免状态值退化为 Thunk 链\nimport Control.Monad.Trans.State.Strict (State, modify')\ncountSteps = modify' (+1)"
       },
       {
-        "title": "Monad 变换器（transformers vs mtl）与堆叠顺序决定语义",
+        "title": "叠能力“洋葱”讲究先后顺序：谁包在外面，出错时就听谁的",
         "tag": "工程实践",
         "source": "HaskellWiki · Monad Transformers Explained",
-        "body": "transformers 包提供具体变换器（ReaderT、StateT、ExceptT），mtl 在其上叠加类型类（MonadReader、MonadState）以消除层层 lift。特别注意：变换器堆叠顺序不满足交换律——ExceptT e (State s) a 发生错误时仍保留已修改的状态 s，而 StateT s (Either e) a 发生错误时会直接回滚丢弃状态。"
+        "body": "transformers 提供具体的每一层能力（ReaderT、StateT、ExceptT），mtl 在上面加了一层统一接口让你少写 lift。但切记：层的顺序绝不能随便互换！比如 ExceptT e (State s) a 出错时，之前改过的状态 s 会原样留下来（适合留审计记录）；反过来 StateT s (Either e) a 一旦出错，状态会跟着错误一起清零回滚。"
       }
     ],
     "relatedReductionIds": [
@@ -649,7 +649,7 @@
         "pragma": "{-# LANGUAGE RankNTypes #-}",
         "since": "GHC 6.8.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "从 Zipper 迈向现代 Haskell 光学库（lens / optics）的关键基础：Van Laarhoven Lens 通过 forall f. Functor f => 将“聚焦读取”与“不可变局部更新”统一进一条函数签名，并用 (.) 组合深层嵌套字段。",
+        "summary": "从 Zipper 进一步走向现代 Haskell 光学库（lens / optics）的敲门砖：当你有多层嵌套记录（如 公司 -> CEO -> 薪水）想优雅地只改最里面那一项时，Van Laarhoven Lens 借助参数里的 forall f. Functor f =>，让你只用普通的函数组合点号 (.) 就能像拧放大镜一样一路钻到底完成不可变更新。",
         "example": "type Lens s t a b = forall f. Functor f => (a -> f b) -> s -> f t\n-- 任意多层嵌套记录只需用 (.) 串联：\n-- over (company . ceo . salary) (+1000) org"
       },
       {
@@ -657,22 +657,22 @@
         "pragma": "{-# LANGUAGE TypeFamilies #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "允许把不同数据结构（列表、二叉树、多叉树）各自对应的单洞上下文（Crumb / Context）关联成统一的类型族，构建泛型可逆 Zipper 与通用树遍历接口。",
+        "summary": "列表、二叉树、多叉树各有各的“面包屑（Crumb）”结构。开启 TypeFamilies 后，可以把每种树和它专属的面包屑类型绑定成一张关联表，从而写出同一套通用的 goUp / 导航接口来统一操作各种树。",
         "example": "class Zippable t where\n  type Crumb t\n  goUp :: (t, [Crumb t]) -> Maybe (t, [Crumb t])"
       }
     ],
     "deepInsights": [
       {
-        "title": "Zipper 是类型的“形式导数”：从单洞上下文通往 Lens 生态",
+        "title": "一个美妙的数学巧合：Zipper 竟然就是数据类型的“求导”！",
         "tag": "工程实践",
         "source": "HaskellWiki · Zipper",
-        "body": "Conor McBride 指出了这一简洁的代数对应：对递归代数类型 T(x) 求形式导数 dT/dx，得到的恰好就是该类型挖去一个焦点后剩余的“单洞上下文（One-Hole Context）”。掌握 Zipper 的结构共享后，再过渡到 lens / optics 会自然得多。"
+        "body": "计算机科学家 Conor McBride 发现了一件超级酷的事：把代数数据类型当成多项式（| 是加号，字段组合是乘号），对它做微积分里的形式求导 dT/dx，算出来的公式不多不少，正好就是“把树挖掉一个焦点后剩下的周围环境（面包屑）”！吃透了 Zipper 的结构共享思想，以后学 lens / optics 会顺畅得多。"
       },
       {
-        "title": "始终用 Maybe 守护导航操作，保持 100% 全函数与历史快照安全",
+        "title": "给每次移动套上 Maybe 安全带，还能免费白嫖“撤销/重做”功能",
         "tag": "常见误区",
         "source": "HaskellWiki · Zipper & Partial functions",
-        "body": "裸写 goLeft (Node x l r, bs) 在叶子 Empty 处调用会触发模式匹配崩溃；而将其返回类型升级为 Maybe (Zipper a) 后，既能用 >>= 串联连续移动（如 return z >>= goLeft >>= goRight），又因原树完全不可变而免费获得 O(1) 撤销/重做快照。",
+        "body": "如果直接硬写 goLeft (Node x l r, bs)，一旦走到空叶子再往左就会直接模式匹配崩溃。把返回类型升级成 Maybe (Zipper a) 后，既能用 >>= 串出丝滑的导航链（撞墙自动变 Nothing 不崩），又因为原树全程不可变，把每一步的历史快照存进列表，瞬间白得 O(1) 撤销与重做！",
         "code": "goLeft :: Zipper a -> Maybe (Zipper a)\ngoLeft (Node x l r, bs) = Just (l, LeftCrumb x r : bs)\ngoLeft (Empty, _)       = Nothing"
       }
     ],
@@ -695,7 +695,7 @@
         "pragma": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}",
         "since": "GHC 6.8.1",
         "status": "工程标配（建议搭配 DerivingStrategies）",
-        "summary": "允许把 ReaderT/ExceptT 等 Transformer 栈包装为应用专属 newtype App 后，一行自动派生 MonadReader、MonadError、MonadIO 等所有 mtl 实例，零运行时开销。",
+        "summary": "把 ReaderT / ExceptT 栈包进自己项目的专属类型 newtype App a 后，不用再为十几个类型类手写无聊的转发代码；配合 DerivingStrategies 一行 deriving newtype 全部自动生成，运行时零多余成本。",
         "example": "newtype App a = App { unApp :: ReaderT AppEnv IO a }\n  deriving newtype (Functor, Applicative, Monad, MonadReader AppEnv, MonadIO)"
       },
       {
@@ -703,22 +703,22 @@
         "pragma": "{-# LANGUAGE MultiParamTypeClasses, FunctionalDependencies #-}",
         "since": "GHC 6.8.1",
         "status": "MultiParamTypeClasses 已入 GHC2021/GHC2024；FunctionalDependencies 按需启用",
-        "summary": "mtl 中的 class Monad m => MonadReader r m | m -> r 通过函数依赖 | m -> r 告知 GHC：一旦确定了栈类型 m，环境类型 r 就唯一确定，避免调用 ask 时出现歧义类型报错。",
+        "summary": "当你调用 ask 读取配置时，编译器怎么知道要读哪一种配置类型？mtl 在定义 MonadReader r m | m -> r 时加了一条“函数依赖”规则，等于提前告诉 GHC：只要定了外层栈 m，里面的配置类型 r 就唯一确定，彻底告别“类型有歧义”的烦人报错。",
         "example": "class Monad m => MonadState s m | m -> s where\n  get :: m s\n  put :: s -> m ()"
       }
     ],
     "deepInsights": [
       {
-        "title": "为何工业界偏爱 ReaderT AppEnv IO 而非多层 Transformer 嵌套",
+        "title": "为什么真实后端服务偏爱扁平的 ReaderT AppEnv IO，而少叠多层 Transformer？",
         "tag": "工程实践",
         "source": "FP Complete · The ReaderT Design Pattern",
-        "body": "多层 Monad Transformer 不仅会引入 O(n) 的 lift 样板和 GHC 跨层内联退化，更重要的是 StateT/ExceptT 无法实现 MonadUnliftIO，导致难以安全使用 bracket、withAsync 等资源清理原语。将可变状态转为 TVar/IORef 放进 AppEnv，即可兼得扁平高性能与异常安全。"
+        "body": "把好几层 Transformer 叠成高塔，不仅每层都要写 lift、还容易拖慢编译器优化；更致命的是，StateT 和 ExceptT 遇到并发超时取消或 bracket 资源清理时，没法安全地把状态无损交回给 IO（即无法实现 MonadUnliftIO）。工业界的简洁答案是：只留一层 ReaderT AppEnv IO，把需要并发共享的可变状态装进 TVar/IORef 放进 AppEnv，既快又异常安全。"
       },
       {
-        "title": "控制反转与效应演进：从 mtl、Tagless Final 到 effectful",
+        "title": "效应管理的三重演进：从小巧的 ReaderT，到大规模服务的 effectful",
         "tag": "架构视野",
         "source": "Modern Haskell Ecosystem",
-        "body": "在中小项目中 ReaderT + mtl / Has 模式已经极其优雅；若大型服务拥有十余种自定义副作用且希望彻底规避 mtl 的 N² 实例样板，effectful 基于同一底层 ReaderT Env IO 实现了 O(1) 动态/静态可扩展效应。",
+        "body": "中小项目用 ReaderT + mtl / Has 模式已经非常清爽好维护；但当大型服务拥有十几种自定义能力（数据库、缓存、监控、消息队列……）时，经典 mtl 会遇到 N×M 个样板实例爆炸的烦恼。现代库 effectful 在底层依然稳坐高效的 ReaderT Env IO，却让你能以 O(1) 开销按需拼装任意多种效应，既好测又跑得飞快。",
         "code": "runService :: Eff '[Reader Config, Error AppErr, IOE] a -> IO (Either (CallStack, AppErr) a)"
       }
     ],
@@ -743,7 +743,7 @@
         "pragma": "{-# LANGUAGE BangPatterns #-}",
         "since": "GHC 6.6.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "在模式匹配变量前加 ! 强制将绑定归约到 WHNF，是编写常数空间尾递归与严格累加器最直观的语法工具。",
+        "summary": "发觉递归循环内存一路飙升？在累加器变量前加个感叹号 !acc，等于叮嘱编译器“别偷懒挂纸条，进门前先算成实数（WHNF）”。这是把尾递归修成恒定 O(1) 空间最立竿见影的武器。",
         "example": "go !acc []     = acc\ngo !acc (x:xs) = go (acc + x) xs"
       },
       {
@@ -751,22 +751,22 @@
         "pragma": "{-# LANGUAGE StrictData #-}",
         "since": "GHC 8.0.1",
         "status": "现代生产项目默认推荐",
-        "summary": "把当前模块中所有 data 定义的字段默认设为严格，防止配置结构、领域实体与累加器偷偷包裹未求值 Thunk；需要惰性字段时再显式加 ~。",
+        "summary": "真实服务里，绝大多数配置项、业务实体和统计计数器本来就需要现成的实数，根本用不着惰性。开启后模块里所有 data 字段默认严格求值，从源头杜绝对象肚子里偷偷藏待算纸条（Thunk）；真有极少数想惰性的字段再单独标上 ~。",
         "example": "{-# LANGUAGE StrictData #-}\ndata Counter = Counter { cTotal :: Int, cErrors :: Int }"
       }
     ],
     "deepInsights": [
       {
-        "title": "用 GHC 堆剖析器（+RTS -s / -hy / -hc）代替猜测",
+        "title": "抓内存泄漏别靠猜：用 GHC 自带的“体检仪”（+RTS -s / -hy）一查一个准",
         "tag": "性能调优",
         "source": "GHC User's Guide · Profiling",
-        "body": "诊断空间泄漏的黄金流程：先跑 +RTS -s 观察 Maximum residency（常驻堆峰值）与 GC 时间占比；若发现常驻内存随输入线性暴涨，再以 -prof -fprof-auto 编译并运行 +RTS -hc -p 生成堆栈分配画像，5 分钟内直指泄漏源头。"
+        "body": "觉得程序变慢或内存飙涨时，千万别盲改代码！标准排查三步曲：先跑 ./App +RTS -s 看一眼体检报告里的常驻内存峰值（Maximum residency）和垃圾回收耗时占比；要是内存随输入一路猛涨，再用 -prof -fprof-auto 编译并运行 +RTS -hc -p 拍张内存分布 X 光片，5 分钟就能精准揪出漏内存的罪魁祸首。"
       },
       {
-        "title": "GHC Stream Fusion 与 List Fusion：为何组合管道也能零中间分配",
+        "title": "写了一长串 map . filter . enumFromTo，为什么跑起来居然零中间分配？",
         "tag": "编译器原理",
         "source": "GHC Rewrite Rules & vector",
-        "body": "开启 -O2 后，GHC 利用 build/foldr 重写规则把 map f . filter p . enumFromTo 融合成单个紧致循环，完全不分配中间列表节点；Data.Vector.Unboxed 与 Data.Text 的流融合机制甚至能生成与手写 C 循环同等高效的机器码。",
+        "body": "很多人担心函数式把列表传来传去会造一堆浪费内存的临时列表。其实开启 -O2 后，GHC 会像流水线改造师一样运用 build/foldr 重写规则，把好几步列表处理直接焊成一个紧致循环，中间列表压根不会在内存里出生！Data.Vector.Unboxed 和 Data.Text 的流融合（Stream Fusion）甚至能编出和手写 C 循环平分秋色的机器码。",
         "code": "-- 经 Stream Fusion 融合后零中间数组分配：\nVU.sum $ VU.map (* 2) $ VU.filter even $ VU.enumFromN (1 :: Int) 1000000"
       }
     ],
@@ -790,7 +790,7 @@
         "pragma": "{-# LANGUAGE NumericUnderscores #-}",
         "since": "GHC 8.6.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "允许在微秒级超时（threadDelay 3_000_000）与大常量中使用下划线分隔，彻底消灭少写或多写一个 0 导致的超时 Bug。",
+        "summary": "并发代码里最怕数错零——threadDelay 的单位是微秒，少敲一个 0 就把 5 秒写成了 0.5 秒！用下划线写成 threadDelay 5_000_000，一眼看出是整整 5 秒，彻底消灭手抖超时的低级 Bug。",
         "example": "threadDelay 5_000_000  -- 清晰表示 5 秒（5,000,000 微秒）"
       },
       {
@@ -798,22 +798,22 @@
         "pragma": "{-# LANGUAGE TypeApplications #-}",
         "since": "GHC 8.0.1",
         "status": "GHC2021 / GHC2024 默认启用",
-        "summary": "在并发异常捕获（catch / handle / try）与泛型回调中，用 @SomeException、@IOException 显式指定异常类型参数，消除歧义类型报错。",
+        "summary": "在多线程程序里捕获异常（try / catch / handle）时，如果不指明想抓哪种异常，编译器会直接报错拒编。顺手加上 @IOException 或 @SomeException，意图一眼看穿、零歧义。",
         "example": "import Control.Exception (IOException, try)\ntry @IOException (readFile path)"
       }
     ],
     "deepInsights": [
       {
-        "title": "异步异常（Asynchronous Exceptions）与 mask/bracket 哲学",
+        "title": "为什么 Haskell 能写出通用的超时取消？认识异步异常与 bracket 安全网",
         "tag": "核心机制",
         "source": "Simon Marlow · Parallel and Concurrent Programming in Haskell",
-        "body": "Haskell 之所以能写出通用的 timeout 与 async cancel，是因为 GHC 支持从外部向任意线程投递异步异常。代价是你必须用 bracket 保护所有资源获取-释放对，并切记不要盲目 catch SomeException 吞掉 AsyncCancelled（应使用 unliftio / safe-exceptions 的 catchAny）。"
+        "body": "在很多语言里“强行取消另一个正在跑的线程”非常棘手，而 GHC 允许从外部安全地向任意线程发送“异步异常”，这才有了万能的 timeout 和 async cancel。代价也很明确：只要涉及打开文件、拿连接、加锁，就必须用 bracket 把“申请—使用—清理”牢牢捆在一起；千万别粗暴 catch SomeException 把系统的取消信号 AsyncCancelled 给吞了（请改用 safe-exceptions / unliftio 的 catchAny）。"
       },
       {
-        "title": "STM 事务保持短小精悍，切忌在事务中塞入长计算",
+        "title": "STM 事务要“快进快出”，别把耗时的重计算塞进事务块里",
         "tag": "常见误区",
         "source": "HaskellWiki · Software Transactional Memory",
-        "body": "乐观事务在高竞争下的重跑概率与事务持续时间成正比：只把读写 TVar 与状态校验留在 atomically 块内，所有纯计算与格式化都应在进入事务前或退出事务后完成。",
+        "body": "STM 靠的是“大家先乐观跑、撞车就重来”。如果你的事务块里塞了一大段耗时格式化或复杂计算，待在事务里的时间越长，被别人撞车打断重跑的概率就越大。最佳习惯是：在进入 atomically 之前先算好（必要时加个 ! 强制算实），事务块里只做干脆利落的读写 TVar 和校验。",
         "code": "let !prepared = heavyFormat raw\natomically $ modifyTVar' store (Map.insert k prepared)"
       }
     ],
@@ -835,7 +835,7 @@
         "pragma": "{-# LANGUAGE GADTs #-}",
         "since": "GHC 6.8.1",
         "status": "按需启用",
-        "summary": "广义代数数据类型：允许每个数据构造子为类型参数赋予不同的精确类型，在模式匹配时自动向编译器提供类型等价证明，常用于类型安全 AST、协议状态机与依赖风格不变量。",
+        "summary": "普通数据类型没法让不同分支带着不同类型标签；开启 GADTs 后，每个构造子都能亮出自己的精准类型身份证（比如 LitInt 是 Expr Int，Add 只能收两个 Expr Int）。一旦模式匹配拆开它，编译器就自动相信对应的类型等式，常用来打造绝不会写错类型的语法树和状态机。",
         "example": "data Expr a where\n  LitInt :: Int -> Expr Int\n  Add    :: Expr Int -> Expr Int -> Expr Int"
       },
       {
@@ -843,7 +843,7 @@
         "pragma": "{-# LANGUAGE DerivingStrategies, DerivingVia #-}",
         "since": "GHC 8.6.1",
         "status": "现代工程标配",
-        "summary": "显式指定派生策略（stock/newtype/anyclass/via），并通过已有表示等价类型零成本借用 Semigroup、Monoid、ToJSON 等复杂实例，大幅削减样板代码。",
+        "summary": "当你同时开了很多派生扩展时，编译器有时不知道该走默认规则还是复用底层 newtype。用 DerivingStrategies 写清 deriving stock / newtype / via，再配上 via (Sum Int) 零成本借用已有代数实现，既消除了歧义，又砍掉大段重复样板。",
         "example": "newtype Score = Score Int\n  deriving stock (Eq, Ord, Show)\n  deriving (Semigroup, Monoid) via (Sum Int)"
       },
       {
@@ -851,22 +851,22 @@
         "pragma": "{-# LANGUAGE TypeFamilies, DataKinds #-}",
         "since": "GHC 7.4.1",
         "status": "类型级编程核心",
-        "summary": "TypeFamilies 实现类型级函数映射，DataKinds 把值构造子提升为类型级标签（如 Servant 的 '[JSON] 或状态机标签 'Open / 'Closed），把状态转换规则静态锁定在编译期。",
+        "summary": "想把业务规则直接写进类型检查器里？DataKinds 能把“门开/关”这样的值提升成类型级标签（'Open / 'Closed），TypeFamilies 则负责在编译期做“类型查表运算”。两者联手，就能像 Servant 路由或编译期状态机一样，把非法操作直接挡在代码运行之前。",
         "example": "type family Elem c where\n  Elem [a] = a\n  Elem Text = Char"
       }
     ],
     "deepInsights": [
       {
-        "title": "Parse, Don't Validate：把防御代码全部推向系统边界",
+        "title": "核心设计心法“解析而非校验（Parse, Don't Validate）”：把脏数据拦在大门口",
         "tag": "设计哲学",
         "source": "Alexis King · Parse, Don't Validate",
-        "body": "优秀 Haskell 代码库都有清晰的“硬壳软核”结构：最外层（HTTP/JSON/CLI/DB 边界）集中进行严格解析并构造带不变量的精确类型（NonEmpty、Email、PositiveInt）；一旦进入内核业务逻辑，几乎全是无需判空、无需抛异常的纯净全函数。"
+        "body": "优秀的 Haskell 代码像一颗“硬壳软核”的坚果：所有防御代码都集中在系统大门口（HTTP、JSON、命令行、数据库边界），在这里一次性严格解析并转成带着合法承诺的精确类型（如 NonEmpty、Email、PositiveInt）。一旦跨进内核业务逻辑，再也不用提心吊胆地到处判空或抛异常。"
       },
       {
-        "title": "渐进式类型级建模：不为炫技而牺牲团队可读性",
+        "title": "类型黑魔法要克制：90% 的安全感来自最朴素的建模",
         "tag": "工程实践",
         "source": "Production Haskell Best Practices",
-        "body": "在真实团队里，90% 的类型安全收益来自最朴素的 ADT、newtype、Smart Constructor 与穷尽模式匹配（-Wincomplete-patterns）；只在真正能消灭高危状态错误或提供极佳 DSL 体验时（如 Servant 路由、编译期状态机）才引入 GADTs 与 TypeFamilies。"
+        "body": "别觉得不用上炫酷的类型级编程就不够“正宗”。在真实团队项目里，九成的类型安全红利都来自最朴素的招数：清晰的数据类型（ADT）、包一层防串台的 newtype、守门口的智能构造子，再加上编译器漏分支警告（-Wincomplete-patterns）。只有真能消灭高危状态错误或极大提升使用体验时，再请出 GADTs 和 TypeFamilies。"
       }
     ],
     "relatedReductionIds": [
@@ -889,7 +889,7 @@
         "pragma": "{-# LANGUAGE RankNTypes #-}",
         "since": "GHC 6.8.1",
         "status": "效应与高阶抽象核心",
-        "summary": "允许全称量词 forall 出现在函数参数内部，是编写 Free Monad 自然变换解释器 `foldFree :: (forall x. f x -> m x) -> Free f a -> m a` 与 Bluefin/ST 作用域隔离句柄的基石。",
+        "summary": "把业务逻辑写成一棵指令树（Free Monad）后，需要写一个通用“翻译官”把任意返回类型的指令都转成具体效应（foldFree :: (forall x. f x -> m x) -> ...）。开启它就能在参数里写下 forall x，这也是 Bluefin 和 ST 作用域句柄锁住资源不外泄的核心开关。",
         "example": "foldFree :: Monad m => (forall x. f x -> m x) -> Free f a -> m a"
       },
       {
@@ -897,7 +897,7 @@
         "pragma": "{-# LANGUAGE DataKinds, TypeOperators #-}",
         "since": "GHC 7.4.1",
         "status": "现代效应系统标配",
-        "summary": "将效应集合提升为类型级列表（如 `Eff '[State Int, Reader Cfg, IOE] a`），配合中缀成员约束 `(:>)` 实现无顺序耦合、无 O(n²) 样板的现代效应组合。",
+        "summary": "写大型服务时不想再记多层 Transformer 的嵌套顺序？开启这两项扩展，就能把当前函数需要的能力直接写成一张清晰的类型清单（比如 Eff '[State Int, Reader Cfg, IOE] a），并用中缀符号 (:>) 声明“只要清单里有这项能力就行”，彻底告别牵一发动全身的顺序耦合。",
         "example": "runJob :: (Reader Cfg :> es, Error AppErr :> es) => Eff es Result"
       },
       {
@@ -905,22 +905,22 @@
         "pragma": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}",
         "since": "GHC 6.8.1",
         "status": "Tagless Final 标配",
-        "summary": "借助底层 Coercible 机制，为自定义业务单子 `newtype AppM a = AppM (ReaderT Env IO a)` 零样板、零开销地派生 Functor、Applicative、Monad、MonadReader 与 MonadIO。",
+        "summary": "采用 Tagless Final 架构时，业务代码只依赖能力接口，最终落地往往是一个薄薄的 newtype AppM a = AppM (ReaderT Env IO a)。开启后一行 deriving 就能免费继承所有底层能力实例，既不写废话又零性能损失。",
         "example": "newtype AppM a = AppM (ReaderT Env IO a)\n  deriving (Functor, Applicative, Monad, MonadReader Env, MonadIO)"
       }
     ],
     "deepInsights": [
       {
-        "title": "Initial vs Final 对偶：AST 审查力与零开销性能的根本权衡",
+        "title": "选 Free Monad 还是 Tagless Final？看你要“提前审查计划”还是“跑得飞快”",
         "tag": "架构原理",
         "source": "Oleg Kiselyov · Typed Tagless Final Interpreters",
-        "body": "Free Monad（Initial Encoding）把操作先物化为一阶树结构再解释，赋予你静态分析、批处理与序列化程序的超能力；Tagless Final（Final Encoding）则通过多态字典直接驱动解释器，零中间树分配且可被 GHC 彻底特化。理解这一对偶，就不会再在团队讨论中陷入盲目站队。"
+        "body": "把业务和具体实现拆开有两条经典路线：Free Monad（Initial 编码）会先把所有步骤建成一棵看得见的指令树，好处是执行前能先检查、数步数、合并批量请求甚至存盘序列化，代价是每步都要分配树节点；Tagless Final（Final 编码）则直接通过能力接口调用解释器，不造中间树、编译器还能把抽象彻底优化掉，但没法在执行前偷看整份指令清单。按需挑选，不必盲目站队。"
       },
       {
-        "title": "为什么 effectful / Bluefin 能在吞吐上大幅领先早期 Free 效应库？",
+        "title": "为什么现代效应库 effectful / Bluefin 比早期 Free 效应库快一大截？",
         "tag": "工程实践",
         "source": "effectful & Bluefin Architecture",
-        "body": "早期基于自由单子的效应库每步都要构造和拆解指令帧；effectful 则回归 GHC 最擅长的单一 `ReaderT (Env es) IO` 运行时，把各层动态处理器存放在紧凑可变数组中实现 O(1) 派发，并天然兼容 `MonadUnliftIO` 异常安全，兼得可读性、可测性与生产级性能。"
+        "body": "早期基于 Free Monad 的效应库每走一步都要新建和拆解指令对象，高并发下开销明显；而 effectful 回归了 GHC 最拿手的单层 ReaderT (Env es) IO 架构，把各路效应处理器装在紧凑数组里做到 O(1) 闪电查表，还天生支持 MonadUnliftIO 异常安全——让你同时拥有清晰的能力列表、轻松的单元测试和生产级高吞吐。"
       }
     ],
     "relatedReductionIds": [
@@ -945,7 +945,7 @@
         "pragma": "{-# LANGUAGE MagicHash, UnboxedTuples #-}",
         "since": "GHC 6.8.1",
         "status": "底层性能洞察",
-        "summary": "允许直接命名未装箱机器原语类型与运算（如 `Int#`、`Double#`、`+#`）以及零堆分配的多返回值未装箱元组 `(# a, b #)`，正是 GHC Core Worker/Wrapper 自动优化的目标表示。",
+        "summary": "普通 Int 在堆内存里其实包着一层“纸盒”方便支持惰性求值，但在极致热循环里频繁拆盒装箱很耗时间。开启后可以直接触碰不带纸盒的裸机器数字（Int#、Double#、+#）和零堆分配的多返回值元组 (# a, b #)——这正是 GHC 编译器底层 Worker/Wrapper 优化自动帮你生成的极限形态。",
         "example": "addUnboxed :: Int# -> Int# -> Int#\naddUnboxed x# y# = x# +# y#"
       },
       {
@@ -953,7 +953,7 @@
         "pragma": "{-# LANGUAGE StrictData, BangPatterns #-}",
         "since": "GHC 8.0.1",
         "status": "高性能工程标配",
-        "summary": "将模块内数据字段默认设为严格（配合 `{-# UNPACK #-}` 消除指针追逐），并用 `!acc` 强制递归累加器至 WHNF，从根源消灭 Thunk 堆叠与空间泄漏。",
+        "summary": "想让数据在 CPU 缓存里排得像 C 语言结构体一样紧凑，不再满内存追着指针跑？用 StrictData（再配合 {-# UNPACK #-} 拆箱）把字段紧紧塞在一起，用 !acc 迫使递归累加器步步压实，从根上清光多余的待算纸条。",
         "example": "data Stat = Stat { count :: {-# UNPACK #-} !Int, total :: {-# UNPACK #-} !Double }"
       },
       {
@@ -961,22 +961,22 @@
         "pragma": "{-# INLINE fn #-} / {-# RULES ... #-}",
         "since": "GHC 6.8.1",
         "status": "编译器协同优化",
-        "summary": "向 GHC Core 优化器传递跨模块内联、字典特化与代数重写提示；`base` 的 `foldr/build` 列表融合与 `vector` 的 Stream Fusion 全部建立在 RULES 机制之上。",
+        "summary": "有时候你自己最清楚某个高频小函数值得展开，或者两次连续 map 可以合并成一次。这组编译器提示（Pragma）就像给 GHC 优化器递小纸条：告诉它何时跨模块内联、何时针对具体类型生成专版机器码，标准库的列表融合和 vector 流融合全靠 RULES 规则驱动。",
         "example": "{-# RULES \"map/map\" forall f g xs. map f (map g xs) = map (f . g) xs #-}"
       }
     ],
     "deepInsights": [
       {
-        "title": "为什么现代 GHC 中的 foldl' 也能参与 foldr/build 列表融合？",
+        "title": "明明是左折叠，为什么现代 GHC 里的 foldl' 也能享受 foldr/build 列表融合？",
         "tag": "Core 魔法",
         "source": "GHC.List Implementation",
-        "body": "表面看 `foldl'` 是左折叠，似乎与右折叠 `foldr` 无缘；但 GHC 巧妙地用差函数把 `foldl' f z0 xs` 写成 `foldr (\\x k !z -> k (f z x)) id xs z0`！这样 `foldl'` 也成为 Good Consumer，可以和 `[1..n]`、`map`、`filter` 无缝融合，再配合 GHC 的 Call Arity 分析把闭包彻底优化成紧凑尾递归循环。"
+        "body": "初看有点反直觉：列表融合规则认的是右折叠 foldr，按理说从左往右算的 foldl' 应该搭不上便车。但 GHC 标准库玩了一手妙招：用传递函数的技巧，把 foldl' 改写成了 foldr (\\x k !z -> k (f z x)) id xs z0！这么一来，foldl' 瞬间变身“合格消费者”，可以和 [1..n]、map、filter 无缝融成一趟循环，再经 Call Arity 优化彻底消掉闭包，跑得飞快。"
       },
       {
-        "title": "STG 的两句黄金口诀：let 分配堆，case 触发求值",
+        "title": "读懂 GHC 底层 STG 抽象机，其实只需背下八个字：let 分配堆，case 触发求值",
         "tag": "运行时直觉",
         "source": "Simon Peyton Jones · Implementing Functional Languages",
-        "body": "读懂 STG 无需死记汇编：只要记住 `let` 绑定在堆上构造闭包（FUN/THUNK/CON），而 `case` 表达式负责把目标求值到 WHNF 并按构造子分发。看到 Core/STG 循环体内不再出现 `let` 堆分配，就证明这段热循环已经达到 C/Rust 级零分配水准。"
+        "body": "看到编译器吐出的底层中间代码（Core / STG）千万别发怵，抓大放小只需记住一句黄金口诀：代码里出现一个 let，就意味着在堆内存上新分配了一个对象（函数、构造子或待算纸条）；出现一个 case，就意味着强制把目标算到最外层可见形态（WHNF）并决定走哪条分支。只要热循环体内干干净净不再冒出 let 堆分配，这段代码就已经达到了 C/Rust 级的零分配水准！"
       }
     ],
     "relatedReductionIds": [

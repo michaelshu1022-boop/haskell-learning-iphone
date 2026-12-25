@@ -108,6 +108,7 @@ struct TypedHolesWorkbenchView: View {
     @State private var showCompactDiagramByHole: [String: Bool] = [:]
     @State private var pendingCandidateIdByHole: [String: String] = [:]
     @State private var showCelebrationOverlay: Bool = false
+    @State private var celebrationTitle: String = ""
     @State private var celebrationSubtitle: String = ""
     @State private var dismissedNextStepHoleIds: Set<String> = []
 
@@ -158,17 +159,22 @@ struct TypedHolesWorkbenchView: View {
     }
 
     private func triggerValidUnificationCelebration(candidate: TypedHoleCandidate, hole: TypedHoleChallenge) {
+        let feedback = CompanionVoice.typedHoleSuccess(
+            key: "\(hole.id)::\(candidate.id)",
+            typeText: hole.inferredHoleType
+        )
         triggerVerificationLottieFlourish()
+        celebrationTitle = feedback.title
         if let evalResult = candidate.evalResult, !evalResult.isEmpty {
-            celebrationSubtitle = "求值结果：\(evalResult)"
+            celebrationSubtitle = "跑出结果：\(evalResult)"
         } else {
-            celebrationSubtitle = "_ :: \(hole.inferredHoleType)"
+            celebrationSubtitle = feedback.subtitle
         }
         showCelebrationOverlay = true
         store.showHud(
             icon: "checkmark.seal.fill",
-            message: "类型推导通过！",
-            badge: hole.conceptTag,
+            message: feedback.toast,
+            badge: feedback.badge,
             tone: .jade
         )
     }
@@ -360,7 +366,7 @@ struct TypedHolesWorkbenchView: View {
                     .studioCelebrationOverlay(
                         isPresented: $showCelebrationOverlay,
                         kind: .verification,
-                        title: "类型统一成功！",
+                        title: celebrationTitle.isEmpty ? "严丝合缝！类型检查秒过" : celebrationTitle,
                         subtitle: celebrationSubtitle.isEmpty ? nil : celebrationSubtitle
                     )
                     .onChange(of: hole.id) { _, _ in
@@ -413,16 +419,16 @@ struct TypedHolesWorkbenchView: View {
                 }
             } else if isHolesActive {
                 // Cold-entry calm Lottie loader while `prewarmTypedHoles` builds off-main-thread (0ms main-thread stall)
-                EditorialLottieLoadingView(title: "正在准备类型空洞推导…")
+                EditorialLottieLoadingView(title: "围巾袋熊正在布置侦探现场…")
             } else {
                 // Never spin an offscreen Lottie animation while pre-mounted behind the graph sub-tab
                 Color.clear
             }
         } else {
             ContentUnavailableView(
-                "暂无 Typed Holes 挑战",
+                "还没挑破案题目呢",
                 systemImage: "questionmark.square.dashed",
-                description: Text("请从左侧目录选择一道类型推导题。")
+                description: Text("从目录里随便挑一道类型空洞谜题开始破案吧！")
             )
         }
     }
@@ -591,6 +597,15 @@ struct TypedHolesWorkbenchView: View {
                 .foregroundStyle(palette.ink)
                 .lineSpacing(3 * fontScale.scaleMultiplier)
                 .fixedSize(horizontal: false, vertical: true)
+
+            EditorialInlineText(
+                "什么是类型空洞（Typed Hole）？代码里的 `_` 就像拼图缺了一格——顺着上下文线索，把形状严丝合缝的函数填进去就行！",
+                font: EditorialFonts.scaledCaption(fontScale),
+                color: palette.secondaryInk,
+                codePointSize: 12.5,
+                lineSpacing: 3.5
+            )
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -815,7 +830,7 @@ struct TypedHolesWorkbenchView: View {
         let hole = prepared.hole
 
         return VStack(alignment: .leading, spacing: 12) {
-            EditorialSectionHeader(title: "候选表达式")
+            EditorialSectionHeader(title: "挑一块拼图填进 `_`")
 
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(prepared.candidates) { item in
@@ -978,7 +993,7 @@ struct TypedHolesWorkbenchView: View {
                     .foregroundStyle(graphAccent)
                     .accessibilityHidden(true)
 
-                Text(isExpanded ? "收起类型结构图示" : "查看类型结构图示")
+                Text(isExpanded ? "收起类型拼图结构" : "偷看类型拼图结构")
                     .font(
                         EditorialFonts.scaled(
                             13.5,
@@ -1055,7 +1070,7 @@ struct TypedHolesWorkbenchView: View {
                         }
                     } label: {
                         HStack(spacing: 7) {
-                            Text(allHoles.count > 1 ? "下一道 Typed Hole" : "再练一次")
+                            Text(allHoles.count > 1 ? "换一题继续破案" : "再来破一次")
                                 .font(
                                     EditorialFonts.scaled(
                                         15,
@@ -1090,7 +1105,7 @@ struct TypedHolesWorkbenchView: View {
                             onResetHole(hole)
                             scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
                         } label: {
-                            Label("重置本题", systemImage: "arrow.counterclockwise")
+                            Label("清空重来", systemImage: "arrow.counterclockwise")
                         }
 
                         Button {
@@ -1100,7 +1115,7 @@ struct TypedHolesWorkbenchView: View {
                             }
                         } label: {
                             Label(
-                                isDiagramExpanded ? "收起类型图示" : "切换图示",
+                                isDiagramExpanded ? "收起类型图示" : "偷看类型图示",
                                 systemImage: "point.3.connected.trianglepath.dotted"
                             )
                         }
@@ -1139,7 +1154,7 @@ struct TypedHolesWorkbenchView: View {
                                 .font(.system(size: 14, weight: .bold))
                                 .accessibilityHidden(true)
 
-                            Text(canVerifyStaged ? "验证空洞" : (hasWrongAttempt ? "换一个候选并验证" : "选择候选并验证"))
+                            Text(canVerifyStaged ? "填入拼图" : (hasWrongAttempt ? "换块拼图再试试" : "先挑一块拼图"))
                                 .font(
                                     EditorialFonts.scaled(
                                         15,
@@ -1171,7 +1186,7 @@ struct TypedHolesWorkbenchView: View {
                                     onResetHole(hole)
                                     scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
                                 } label: {
-                                    Label("重置本题", systemImage: "arrow.counterclockwise")
+                                    Label("清空重来", systemImage: "arrow.counterclockwise")
                                 }
                             }
 
@@ -1182,7 +1197,7 @@ struct TypedHolesWorkbenchView: View {
                                 }
                             } label: {
                                 Label(
-                                    isDiagramExpanded ? "收起类型图示" : "切换图示",
+                                    isDiagramExpanded ? "收起类型图示" : "偷看类型图示",
                                     systemImage: "point.3.connected.trianglepath.dotted"
                                 )
                             }
@@ -1247,15 +1262,18 @@ struct TypedHolesWorkbenchView: View {
     ) -> some View {
         let candidate = preparedCandidate.candidate
         let accent = candidate.isValid ? palette.jade : palette.vermilion
+        let feedbackKey = "\(hole.id)::\(candidate.id)"
+        let successFeedback = CompanionVoice.typedHoleSuccess(key: feedbackKey, typeText: hole.inferredHoleType)
+        let missNudge = CompanionVoice.typedHoleMiss(key: feedbackKey)
 
         return VStack(alignment: .leading, spacing: 14) {
             if isCompactPhone && !candidate.isValid {
                 // Evaluation §2.4: Conversational error callout with progressive "为什么？" disclosure
                 CompactInlineFeedbackCallout(
                     tone: .error,
-                    shortMessage: compactShortErrorMessage(for: candidate, hole: hole),
-                    whyTitle: "为什么？",
-                    detailedExplanation: compactDetailedErrorExplanation(for: candidate, hole: hole),
+                    shortMessage: missNudge.headline,
+                    whyTitle: "为啥塞不进去？",
+                    detailedExplanation: "\(missNudge.hint)\n\n\(compactDetailedErrorExplanation(for: candidate, hole: hole))",
                     initiallyExpanded: false
                 )
                 .id("compact-error-\(hole.id)-\(candidate.id)")
@@ -1270,11 +1288,15 @@ struct TypedHolesWorkbenchView: View {
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 12) {
-                        verificationStatusHeader(isValid: candidate.isValid, accent: accent)
+                        verificationStatusHeader(
+                            title: candidate.isValid ? successFeedback.title : missNudge.headline,
+                            isValid: candidate.isValid,
+                            accent: accent
+                        )
 
                         if candidate.isValid, let evalResult = candidate.evalResult, !evalResult.isEmpty {
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text("求值结果")
+                                Text("跑出结果")
                                     .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
                                     .foregroundStyle(palette.jade)
 
@@ -1320,7 +1342,7 @@ struct TypedHolesWorkbenchView: View {
                                     onAdvanceToNextHole()
                                 } label: {
                                     HStack(spacing: 6) {
-                                        Text("下一道空洞")
+                                        Text("换一题继续破案")
                                         Image(systemName: "arrow.right")
                                             .accessibilityHidden(true)
                                     }
@@ -1340,12 +1362,12 @@ struct TypedHolesWorkbenchView: View {
                 if isCompactPhone && candidate.isValid && !dismissedNextStepHoleIds.contains(hole.id) {
                     if let relatedNode = relatedTypeclassNode {
                         CompactNextStepTaskCard(
-                            eyebrow: "下一步建议",
-                            title: "巩固 \(relatedNode.id) 与第 \(relatedNode.chapterId) 章",
-                            subtitle: "你已推导出 `_ :: \(hole.inferredHoleType)`，可回读对应精读章节或继续下一道空洞。",
+                            eyebrow: "破案成功 · 顺手巩固",
+                            title: "趁热看看 \(relatedNode.id) · 第 \(relatedNode.chapterId) 章",
+                            subtitle: "刚刚严丝合缝拼出 `_ :: \(hole.inferredHoleType)`，回章节刷一眼印象更牢！",
                             iconKind: .graph,
-                            primaryTitle: "跳转第 \(relatedNode.chapterId) 章",
-                            skipTitle: allHoles.count > 1 ? "继续下一道空洞" : "先留在这里",
+                            primaryTitle: "去第 \(relatedNode.chapterId) 章",
+                            skipTitle: allHoles.count > 1 ? "换一题继续破案" : "先留在这里",
                             onPrimary: {
                                 store.jumpToChapter(relatedNode.chapterId)
                             },
@@ -1359,11 +1381,11 @@ struct TypedHolesWorkbenchView: View {
                         )
                     } else if allHoles.count > 1 {
                         CompactNextStepTaskCard(
-                            eyebrow: "下一步建议",
-                            title: "乘热打铁：下一道 Typed Hole",
-                            subtitle: "刚刚完成 `\(hole.conceptTag)` 类型统一，继续挑战下一道 Hindley-Milner 推导。",
+                            eyebrow: "破案成功 · 手感正热",
+                            title: "下一道类型侦探题在等你",
+                            subtitle: "刚拿下 `\(hole.conceptTag)`，趁热再破一案！",
                             iconKind: .graph,
-                            primaryTitle: "下一道 Typed Hole",
+                            primaryTitle: "换一题继续破案",
                             skipTitle: "先留在这里",
                             onPrimary: {
                                 onAdvanceToNextHole()
@@ -1378,7 +1400,7 @@ struct TypedHolesWorkbenchView: View {
         }
     }
 
-    private func verificationStatusHeader(isValid: Bool, accent: Color) -> some View {
+    private func verificationStatusHeader(title: String, isValid: Bool, accent: Color) -> some View {
         HStack(spacing: 8) {
             if isValid {
                 ZStack {
@@ -1403,7 +1425,7 @@ struct TypedHolesWorkbenchView: View {
                     .accessibilityHidden(true)
             }
 
-            Text(isValid ? "类型匹配" : "类型冲突")
+            Text(title)
                 .font(EditorialFonts.scaledCardTitle(fontScale))
                 .foregroundStyle(accent)
 
@@ -1435,7 +1457,7 @@ struct TypedHolesWorkbenchView: View {
                     .foregroundStyle(palette.codeAccent)
                     .accessibilityHidden(true)
 
-                Text("GHC 9.10 诊断")
+                Text("GHC 9.10 侦探线索（编译器原话）")
                     .font(
                         EditorialFonts.scaledCode(
                             13.5,
@@ -1490,7 +1512,7 @@ struct TypedHolesWorkbenchView: View {
                 .id("unification-section-top")
 
             EditorialSectionHeader(
-                title: "类型统一推导（\(clampedRevealed)/\(total)）"
+                title: "一步步顺藤摸瓜（\(clampedRevealed)/\(total)）"
             ) {
                 HStack(spacing: 6) {
                     if total > 1 {
@@ -1502,7 +1524,7 @@ struct TypedHolesWorkbenchView: View {
                             }
                         } label: {
                             Label(
-                                isComplete ? "单步演练" : "显示全部",
+                                isComplete ? "从头一步步看" : "线索全摊开",
                                 systemImage: isComplete ? "arrow.counterclockwise" : "list.bullet.indent"
                             )
                         }
@@ -1767,7 +1789,7 @@ struct TypedHolesWorkbenchView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.down.circle.fill")
                             .accessibilityHidden(true)
-                        Text("下一步推导（\(clampedRevealed + 1)/\(total)）")
+                        Text("再掏一条线索（\(clampedRevealed + 1)/\(total)）")
                     }
                 }
                 .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
@@ -1776,7 +1798,7 @@ struct TypedHolesWorkbenchView: View {
             } else {
                 // Final Unified Type Conclusion Card
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("最终统一类型")
+                    Text("破案锁定！空洞真身")
                         .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
                         .foregroundStyle(palette.jade)
 

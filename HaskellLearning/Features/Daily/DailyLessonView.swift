@@ -994,7 +994,7 @@ public struct DailyLessonHomeView: View {
     private var loadingPlaceholder: some View {
         VStack(spacing: 14) {
             DuolingoTactileIconView(kind: .daily, isActive: true, isDark: palette.isDark, size: 48)
-            Text("正在编排今日日课…")
+            Text("围巾袋熊正在给你摆今日日课…")
                 .font(EditorialFonts.scaledCardTitle(fontScale))
                 .foregroundStyle(palette.secondaryInk)
         }
@@ -1180,14 +1180,12 @@ public struct DailyLessonHomeView: View {
     ) -> some View {
         let fraction = CGFloat(min(max(completedCount, 0), 3)) / 3.0
         let streakDays = store.currentStudyStreakDays
-        let statusLine: String = {
-            switch completedCount {
-            case 0: return "读一小节、做一道推导，稳步打磨函数式直觉"
-            case 1: return "已完成起步精读，接着动手练一道短推导"
-            case 2: return "核心任务已达标，再看一张速查卡即可收官"
-            default: return "今日 3 项日课已圆满完成，随时可深入本章"
-            }
-        }()
+        let statusLine = CompanionVoice.dailyGreeting(
+            streakDays: streakDays,
+            completedSteps: completedCount,
+            totalSteps: 3,
+            chapterId: plan.targetChapter.id
+        )
 
         return VStack(alignment: .leading, spacing: compactLandscape ? 8 : 10) {
             HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
@@ -1232,7 +1230,7 @@ public struct DailyLessonHomeView: View {
                             .monospacedDigit()
 
                         if completedCount >= 3 {
-                            Text("已收官")
+                            Text("全通关")
                                 .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
                                 .foregroundStyle(palette.jade)
                                 .padding(.horizontal, 7)
@@ -1292,7 +1290,7 @@ public struct DailyLessonHomeView: View {
 
     private func studyStreakChip(days: Int) -> some View {
         let isActiveStreak = days > 0
-        let label = isActiveStreak ? "连续学习 \(days) 天" : "今天开始第 1 天"
+        let label = isActiveStreak ? "连学 \(days) 天" : "开启第 1 天"
         let iconName = isActiveStreak ? "sparkles" : "calendar"
 
         return HStack(spacing: 4) {
@@ -1378,7 +1376,11 @@ public struct DailyLessonHomeView: View {
                         )
                 }
 
-                Text("到期闪卡 \(dueCount) 张 · 待巩固检查点 \(unmasteredCount) 道")
+                Text(
+                    hasItems
+                        ? "到期闪卡 \(dueCount) 张 · 待巩固检查点 \(unmasteredCount) 道"
+                        : "眼下 0 张到期！随时点进来热身几张"
+                )
                     .font(EditorialFonts.scaled(compactLandscape ? 11.5 : 12.5, scale: fontScale).monospacedDigit())
                     .foregroundStyle(palette.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1391,7 +1393,7 @@ public struct DailyLessonHomeView: View {
                 activeReviewChapterId = plan.targetChapter.id
                 showReviewSheet = true
             } label: {
-                Text("开始复习")
+                Text(hasItems ? "走，去刷卡" : "随便刷几张")
                     .font(EditorialFonts.scaled(12.5, weight: .bold, scale: fontScale))
                     .lineLimit(1)
             }
@@ -1427,7 +1429,7 @@ public struct DailyLessonHomeView: View {
         let step3Done = completedSet.contains(plan.referenceTask.taskId)
 
         return VStack(alignment: .leading, spacing: 8) {
-            EditorialSectionHeader(title: "今日三步路径")
+            EditorialSectionHeader(title: "今日三步小闯关")
 
             VStack(spacing: 8) {
                 dailyPathRowCard(
@@ -1580,13 +1582,10 @@ public struct DailyLessonHomeView: View {
         firstUnfinished: DailyLessonStep,
         compactLandscape: Bool = false
     ) -> some View {
-        let ctaTitle: String = {
-            switch completedCount {
-            case 0: return "开始今日日课"
-            case 1, 2: return "继续未完成任务（\(firstUnfinished.title)）"
-            default: return "查看今日结果"
-            }
-        }()
+        let ctaTitle = CompanionVoice.dailyPrimaryCTA(
+            completedSteps: completedCount,
+            totalSteps: 3
+        )
 
         return Button {
             StudioHaptics.impact()
@@ -1623,7 +1622,7 @@ public struct DailyLessonHomeView: View {
 
     private func studioQuickLinksCard(plan: DailyLessonPlan) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("打开完整工作室")
+            Text("想逛远点？去完整工坊")
                 .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
                 .foregroundStyle(palette.mutedInk)
 
@@ -1874,14 +1873,15 @@ public struct DailyLessonSessionView: View {
                             if areAllChapterSectionsCompleted && !store.isChapterCompleted(plan.targetChapter.id) {
                                 showChapterCompletionPrompt = true
                             }
+                            let sectionToast = CompanionVoice.sectionCheckedToast(key: plan.readingTask.taskId)
                             triggerCelebration(
                                 kind: .verification,
-                                title: "精读切片完成",
+                                title: "精读切片拿下！",
                                 subtitle: "第 \(plan.targetChapter.formattedNumber) 章进度已同步"
                             )
                             store.showHud(
                                 icon: "checkmark.circle.fill",
-                                message: "已完成精读切片",
+                                message: sectionToast,
                                 badge: "1/3",
                                 tone: .jade
                             )
@@ -1922,7 +1922,7 @@ public struct DailyLessonSessionView: View {
                             store.markDailyTaskCompleted(plan.referenceTask.taskId)
                             store.showHud(
                                 icon: "sparkles",
-                                message: "今日 3 项日课全部达成",
+                                message: "今日三步全通关！围巾袋熊为你鼓掌",
                                 badge: "3/3",
                                 tone: .jade
                             )
@@ -2016,7 +2016,7 @@ public struct DailyLessonSessionView: View {
                 .foregroundStyle(palette.jade)
                 .accessibilityHidden(true)
 
-            Text("第 \(plan.targetChapter.formattedNumber) 章全部小节已勾选！标记本章已精读")
+            Text("第 \(plan.targetChapter.formattedNumber) 章小节全勾完啦！要不要盖个通关章？")
                 .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
                 .foregroundStyle(palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -2025,7 +2025,7 @@ public struct DailyLessonSessionView: View {
             Button {
                 markTargetChapterCompleted()
             } label: {
-                Text("标记精读")
+                Text("盖章精读")
                     .font(EditorialFonts.scaled(12, weight: .bold, scale: fontScale))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
@@ -2064,15 +2064,16 @@ public struct DailyLessonSessionView: View {
         store.recordStudyActivity()
         showChapterCompletionPrompt = false
         StudioHaptics.success()
+        let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: plan.targetChapter.formattedNumber)
         triggerCelebration(
             kind: .chapterComplete,
-            title: "第 \(plan.targetChapter.formattedNumber) 章已精读",
+            title: "第 \(plan.targetChapter.formattedNumber) 章通关！",
             subtitle: plan.targetChapter.title
         )
         store.showHud(
             icon: "checkmark.seal.fill",
-            message: "第 \(plan.targetChapter.formattedNumber) 章已标记精读",
-            badge: "完成",
+            message: completeToast,
+            badge: "通关",
             tone: .jade
         )
     }
@@ -2190,7 +2191,7 @@ public struct DailyLessonSessionView: View {
         case .reference:
             raw = plan.referenceTask.primaryTitle
         case .result:
-            raw = "今日日课已达成"
+            raw = "今日三步全拿下！"
         }
         let cleaned = raw
             .replacingOccurrences(of: "\r", with: " ")
@@ -2298,7 +2299,7 @@ public struct DailyLessonResultView: View {
                             StudioVerificationLottieBadge(size: 58, isPlaying: !reduceMotion)
                         }
 
-                        Text(isFullComplete ? "今日日课已达成" : "今日学习小步推进")
+                        Text(CompanionVoice.dailyResultTitle(isFullComplete: isFullComplete, streakDays: streakDays))
                             .font(
                                 EditorialFonts.scaled(
                                     23,
@@ -2310,10 +2311,15 @@ public struct DailyLessonResultView: View {
                             .foregroundStyle(palette.ink)
                             .multilineTextAlignment(.center)
 
-                        Text("已完成 \(completedCount) / 3 项 · 第 \(plan.targetChapter.formattedNumber) 章《\(plan.targetChapter.title)》")
-                            .font(EditorialFonts.scaledFootnote(fontScale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .multilineTextAlignment(.center)
+                        Text(
+                            CompanionVoice.dailyResultSubtitle(
+                                isFullComplete: isFullComplete,
+                                chapterNumber: plan.targetChapter.formattedNumber
+                            )
+                        )
+                        .font(EditorialFonts.scaledFootnote(fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .multilineTextAlignment(.center)
 
                         // Calm updated streak chip (Zero XP / Zero Leagues)
                         HStack(spacing: 5) {
@@ -2321,7 +2327,7 @@ public struct DailyLessonResultView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
                                 .accessibilityHidden(true)
-                            Text(streakDays > 0 ? "连续学习 \(streakDays) 天" : "今天开始第 1 天")
+                            Text(streakDays > 0 ? "连续打卡 \(streakDays) 天 · 手感在线" : "今天开启第 1 天 · 开门红")
                                 .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale).monospacedDigit())
                                 .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
                         }
@@ -2350,7 +2356,7 @@ public struct DailyLessonResultView: View {
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(palette.jade)
-                                Text("第 \(plan.targetChapter.formattedNumber) 章全部小节已勾选！标记本章已精读")
+                                Text("第 \(plan.targetChapter.formattedNumber) 章小节全勾完啦！给本章盖个通关章吧")
                                     .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
                                     .foregroundStyle(palette.ink)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -2370,8 +2376,8 @@ public struct DailyLessonResultView: View {
                                     StudioHaptics.success()
                                     store.showHud(
                                         icon: "checkmark.seal.fill",
-                                        message: "第 \(plan.targetChapter.formattedNumber) 章已标记精读",
-                                        badge: "完成",
+                                        message: CompanionVoice.chapterCompleteToast(chapterNumber: plan.targetChapter.formattedNumber),
+                                        badge: "通关",
                                         tone: .jade
                                     )
                                 }
@@ -2379,7 +2385,7 @@ public struct DailyLessonResultView: View {
                                 HStack(spacing: 6) {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.caption.weight(.bold))
-                                    Text("标记第 \(plan.targetChapter.formattedNumber) 章已精读")
+                                    Text("盖章：第 \(plan.targetChapter.formattedNumber) 章已精读")
                                         .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
                                 }
                                 .frame(maxWidth: .infinity)
@@ -2409,7 +2415,7 @@ public struct DailyLessonResultView: View {
 
                     // Completed Tasks Summary Card
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("今日完成清单")
+                        Text("今日战利品清单")
                             .font(
                                 EditorialFonts.scaled(
                                     13,
@@ -2452,7 +2458,7 @@ public struct DailyLessonResultView: View {
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
                                     .accessibilityHidden(true)
-                                Text("明日切片预告")
+                                Text("明天继续啃啥？")
                                     .font(
                                         EditorialFonts.scaled(
                                             13,
@@ -2481,7 +2487,7 @@ public struct DailyLessonResultView: View {
                                 .foregroundStyle(palette.ink)
                                 .fixedSize(horizontal: false, vertical: true)
 
-                            Text("《\(tomorrow.chapter.title)》· 保持每天一小节的稳定节奏")
+                            Text("《\(tomorrow.chapter.title)》· 明天几分钟，咱们接着把函数式直觉养得更顺手！")
                                 .font(EditorialFonts.scaledFootnote(fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -2505,7 +2511,7 @@ public struct DailyLessonResultView: View {
                                 isDark: palette.isDark,
                                 size: 24
                             )
-                            Text("复习建议")
+                            Text("顺手热身 · 概念复习")
                                 .font(
                                     EditorialFonts.scaled(
                                         13.5,
@@ -2516,7 +2522,11 @@ public struct DailyLessonResultView: View {
                                 .foregroundStyle(palette.ink)
                         }
 
-                        Text("今日有 \(dueCount) 张到期概念卡 / \(unmasteredCount) 个待巩固检查点")
+                        Text(
+                            dueCount == 0 && unmasteredCount == 0
+                                ? "眼下没有到期卡，想再翻几张旧卡热身也随时欢迎！"
+                                : "眼下有 \(dueCount) 张到期概念卡、\(unmasteredCount) 个待巩固检查点，趁热打铁最省力！"
+                        )
                             .font(EditorialFonts.scaled(13.5, scale: fontScale).monospacedDigit())
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
@@ -2533,7 +2543,7 @@ public struct DailyLessonResultView: View {
                                 Image(systemName: "rectangle.stack.fill")
                                     .font(.caption.weight(.bold))
                                     .accessibilityHidden(true)
-                                Text("顺手复习（约 2 分钟）")
+                                Text("顺手刷两分钟卡")
                                     .font(EditorialFonts.scaled(14, weight: .bold, scale: fontScale))
                             }
                             .frame(maxWidth: .infinity)
@@ -2586,7 +2596,7 @@ public struct DailyLessonResultView: View {
                         onEnterChapterReader()
                     } label: {
                         HStack(spacing: 7) {
-                            Text("进入精读深入本章")
+                            Text("意犹未尽？进精读看全文")
                                 .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                             Image(systemName: "arrow.right")
                                 .font(.caption.weight(.bold))
@@ -2608,7 +2618,7 @@ public struct DailyLessonResultView: View {
                         StudioHaptics.selection()
                         onReturnHome()
                     } label: {
-                        Text("返回今日日课")
+                        Text("先歇会儿 · 回今日主页")
                             .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                             .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
@@ -2649,7 +2659,7 @@ public struct DailyLessonResultView: View {
             StudioHaptics.success()
             store.showHud(
                 icon: isFullComplete ? "checkmark.seal.fill" : "checkmark.circle.fill",
-                message: isFullComplete ? "今日日课已收官" : "已保存今日日课进度",
+                message: isFullComplete ? "今日三步全拿下！" : "先记一功！今日进度已存好",
                 badge: "\(completedCount)/3",
                 tone: .jade
             )
@@ -2685,7 +2695,7 @@ public struct DailyLessonResultView: View {
                         .font(.body)
                         .foregroundStyle(palette.jade)
                 } else {
-                    Text("去补做")
+                    Text("去拿下")
                         .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
                         .foregroundStyle(palette.accent)
                 }
@@ -2878,7 +2888,7 @@ private struct DailyReadingStepView: View {
                             HStack(spacing: 5) {
                                 Image(systemName: "book.pages")
                                     .font(.caption.weight(.semibold))
-                                Text("打开完整精读章节")
+                                Text("想看上下文？打开完整精读章节")
                                     .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                                 Image(systemName: "arrow.up.right")
                                     .font(.caption2.weight(.bold))
@@ -2905,7 +2915,7 @@ private struct DailyReadingStepView: View {
                                 onComplete()
                             } label: {
                                 HStack(spacing: 7) {
-                                    Text("检验通过 · 进入下一步")
+                                    Text("解锁！冲下一关")
                                         .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                                     Image(systemName: "arrow.right")
                                         .font(.caption.weight(.bold))
@@ -2934,7 +2944,7 @@ private struct DailyReadingStepView: View {
                                     Image(systemName: "lock.fill")
                                         .font(.caption.weight(.bold))
                                         .accessibilityHidden(true)
-                                    Text("请先通过上方检验（解锁下一步）")
+                                    Text("先答对上面这题再放行")
                                         .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.85)
@@ -3300,15 +3310,19 @@ private struct DailyReadingStepView: View {
                             if isCorrect {
                                 store.markCheckpointSolved(quiz.id)
                                 StudioHaptics.success()
+                                let feedback = CompanionVoice.quizSuccess(
+                                    key: quiz.id,
+                                    context: "第 \(task.chapter.formattedNumber) 章随堂检验已拿下"
+                                )
                                 onCelebration(
                                     .verification,
-                                    "检验通过",
-                                    "第 \(task.chapter.formattedNumber) 章检查点已掌握"
+                                    feedback.title,
+                                    feedback.subtitle
                                 )
                                 store.showHud(
                                     icon: "checkmark.circle.fill",
-                                    message: "随堂检验通过 · 已解锁下一步",
-                                    badge: "已掌握",
+                                    message: feedback.toast,
+                                    badge: feedback.badge,
                                     tone: .jade
                                 )
                             } else {
@@ -3360,18 +3374,27 @@ private struct DailyReadingStepView: View {
 
                 if let chosen = selectedOptionIndex {
                     if chosen == quiz.correctIndex {
+                        let feedback = CompanionVoice.quizSuccess(
+                            key: quiz.id,
+                            context: "核心直觉抓得稳稳的！"
+                        )
                         CompactInlineFeedbackCallout(
                             tone: .verified,
-                            shortMessage: "回答正确，核心直觉已抓住！",
+                            shortMessage: "\(feedback.title)！\(feedback.subtitle)",
                             whyTitle: "为什么？",
                             detailedExplanation: quiz.explanation,
                             initiallyExpanded: false
                         )
                     } else {
+                        let nudge = CompanionVoice.quizMiss(key: "\(quiz.id)-\(chosen)")
+                        let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let missMessage = hintLine.isEmpty
+                            ? "\(nudge.headline) \(nudge.hint)"
+                            : "\(nudge.headline) 提示：\(hintLine)"
                         CompactInlineFeedbackCallout(
                             tone: .error,
-                            shortMessage: "再想想看：\(quiz.hint)",
-                            whyTitle: "查看解析",
+                            shortMessage: missMessage,
+                            whyTitle: "偷看解析",
                             detailedExplanation: quiz.explanation,
                             initiallyExpanded: false
                         )
@@ -3586,15 +3609,19 @@ private struct DailyReadingStepView: View {
                 store.markCheckpointSolved(checkpointId)
                 store.markExerciseCompleted(exercise.id)
                 StudioHaptics.success()
+                let feedback = CompanionVoice.exerciseSuccess(
+                    key: exercise.id,
+                    context: "第 \(task.chapter.formattedNumber) 章微挑战已攻克"
+                )
                 onCelebration(
                     .verification,
-                    "习题验证通过",
-                    "第 \(task.chapter.formattedNumber) 章精练习题已掌握"
+                    feedback.title,
+                    feedback.subtitle
                 )
                 store.showHud(
                     icon: "checkmark.circle.fill",
-                    message: "已独立验证本章精练习题",
-                    badge: "已掌握",
+                    message: feedback.toast,
+                    badge: feedback.badge,
                     tone: .jade
                 )
             } label: {
@@ -3602,7 +3629,7 @@ private struct DailyReadingStepView: View {
                     Image(systemName: verified ? "checkmark.circle.fill" : "checkmark.shield")
                         .font(.caption.weight(.bold))
                         .accessibilityHidden(true)
-                    Text(verified ? "已独立验证此题" : "我已独立验证此题")
+                    Text(verified ? "已拿下这道微挑战" : "我搞定啦！点我打卡")
                         .font(EditorialFonts.scaled(13.5, weight: .bold, scale: fontScale))
                 }
                 .frame(maxWidth: .infinity)
@@ -3884,7 +3911,7 @@ private struct DailyPracticeStepView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.uturn.backward")
                                 .font(.caption.weight(.semibold))
-                            Text("回看上一步")
+                            Text("退回上一步瞄一眼")
                                 .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                         }
                         .foregroundStyle(palette.secondaryInk)
@@ -3894,9 +3921,10 @@ private struct DailyPracticeStepView: View {
                 }
 
                 if isNormalForm {
+                    let nfFeedback = CompanionVoice.reductionNormalForm(key: scenario.id)
                     CompactInlineFeedbackCallout(
                         tone: .verified,
-                        shortMessage: "已归约至范式！每一步都保持等式语义等价。",
+                        shortMessage: "\(nfFeedback.title) \(nfFeedback.subtitle)",
                         whyTitle: "本例核心洞察",
                         detailedExplanation: variant.summary.isEmpty ? scenario.tagline : variant.summary,
                         initiallyExpanded: false
@@ -4023,7 +4051,7 @@ private struct DailyPracticeStepView: View {
 
             // Candidate Cards
             VStack(alignment: .leading, spacing: 8) {
-                Text("选择能与空洞 `_` 类型统一的表达式")
+                Text("挑一块拼图塞进空洞 `_`，让类型严丝合缝")
                     .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
                     .foregroundStyle(palette.secondaryInk)
 
@@ -4096,15 +4124,20 @@ private struct DailyPracticeStepView: View {
             // Conversational inline feedback via CompactInlineFeedbackCallout
             if let checked = verifiedCandidate {
                 if checked.isValid {
-                    let evalSuffix = checked.evalResult.map { "求值结果：\($0)" } ?? "类型约束完全匹配。"
+                    let feedback = CompanionVoice.typedHoleSuccess(
+                        key: hole.id,
+                        typeText: hole.inferredHoleType
+                    )
+                    let evalSuffix = checked.evalResult.map { "求值结果：\($0)" } ?? feedback.subtitle
                     CompactInlineFeedbackCallout(
                         tone: .verified,
-                        shortMessage: "类型统一成功！\(evalSuffix)",
+                        shortMessage: "\(feedback.title) \(evalSuffix)",
                         whyTitle: "为什么成立？",
                         detailedExplanation: checked.explanation,
                         initiallyExpanded: false
                     )
                 } else {
+                    let nudge = CompanionVoice.typedHoleMiss(key: "\(hole.id)-\(checked.id)")
                     let detailText: String = {
                         if let err = checked.ghcError, !err.isEmpty {
                             return "\(checked.explanation)\n\nGHC 诊断：`\(err)`"
@@ -4113,8 +4146,8 @@ private struct DailyPracticeStepView: View {
                     }()
                     CompactInlineFeedbackCallout(
                         tone: .error,
-                        shortMessage: "这个候选和空洞类型不匹配，换一个试试看。",
-                        whyTitle: "为什么不匹配？",
+                        shortMessage: "\(nudge.headline) \(nudge.hint)",
+                        whyTitle: "看看 GHC 怎么说",
                         detailedExplanation: detailText,
                         initiallyExpanded: false
                     )
@@ -4199,10 +4232,13 @@ private struct DailyPracticeStepView: View {
                     if nextIdx >= lastIdx {
                         reductionSolved = true
                         StudioHaptics.success()
-                        onCelebration(.normalForm, "抵达范式 (NF)", "等式归约推导完成")
+                        let nfFeedback = CompanionVoice.reductionNormalForm(
+                            key: task.reductionScenario?.id ?? task.taskId
+                        )
+                        onCelebration(.normalForm, nfFeedback.title, nfFeedback.subtitle)
                         store.showHud(
                             icon: "checkmark.seal.fill",
-                            message: "短归约已达范式",
+                            message: nfFeedback.toast,
                             badge: "2/3",
                             tone: .jade
                         )
@@ -4212,7 +4248,7 @@ private struct DailyPracticeStepView: View {
                 }
             } label: {
                 HStack(spacing: 7) {
-                    Text(isAtNormalForm ? "继续：速查对照卡" : "下一步归约（\(reductionStepIndex + 1)/\(lastIdx)）")
+                    Text(isAtNormalForm ? "走起，看看速查对照" : "拆这一步！（\(reductionStepIndex + 1)/\(lastIdx)）")
                         .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     Image(systemName: isAtNormalForm ? "arrow.right" : "play.fill")
                         .font(.caption.weight(.bold))
@@ -4260,10 +4296,14 @@ private struct DailyPracticeStepView: View {
                     if candidate.isValid {
                         holeSolved = true
                         StudioHaptics.success()
-                        onCelebration(.verification, "类型统一通过", hole.inferredHoleType)
+                        let feedback = CompanionVoice.typedHoleSuccess(
+                            key: hole.id,
+                            typeText: hole.inferredHoleType
+                        )
+                        onCelebration(.verification, feedback.title, feedback.subtitle)
                         store.showHud(
                             icon: "checkmark.circle.fill",
-                            message: "Typed Hole 推导通过",
+                            message: feedback.toast,
                             badge: "2/3",
                             tone: .jade
                         )
@@ -4278,7 +4318,7 @@ private struct DailyPracticeStepView: View {
                 }
             } label: {
                 HStack(spacing: 7) {
-                    Text(holeSolved ? "继续：速查对照卡" : "检验类型统一")
+                    Text(holeSolved ? "走起，看看速查对照" : "塞进空洞试试看")
                         .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     Image(systemName: holeSolved ? "arrow.right" : "checkmark")
                         .font(.caption.weight(.bold))
@@ -4421,7 +4461,7 @@ private struct DailyReferenceStepView: View {
                         onComplete()
                     } label: {
                         HStack(spacing: 7) {
-                            Text("收下这张速查卡 · 完成今日日课")
+                            Text("收进口袋！完成今日日课")
                                 .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                             Image(systemName: "checkmark")
                                 .font(.caption.weight(.bold))
@@ -4443,7 +4483,7 @@ private struct DailyReferenceStepView: View {
                         StudioHaptics.selection()
                         onSkipToResult()
                     } label: {
-                        Text("跳过可选速查，查看今日结果")
+                        Text("先跳过速查，直接看今日战绩")
                             .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                             .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
@@ -4482,8 +4522,8 @@ private struct DailyReferenceStepView: View {
                     StudioBookmarkFeedback.showHud(
                         store: store,
                         isBookmarked: nowBookmarked,
-                        addedMessage: "已收藏 \(signature.name)",
-                        removedMessage: "已取消收藏 \(signature.name)"
+                        addedMessage: "已把 \(signature.name) 装进收藏夹",
+                        removedMessage: "已移出收藏：\(signature.name)"
                     )
                 } label: {
                     Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")

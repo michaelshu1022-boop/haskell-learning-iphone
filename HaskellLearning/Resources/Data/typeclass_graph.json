@@ -62,29 +62,29 @@
       "subclasses": [
         "Ord"
       ],
-      "intuition": "定义值之间的等价关系，让任意支持比较的类型都能安全使用 (==) 与 (/=) 判断相等。",
+      "intuition": "教两个东西怎么比一比是不是一样，就像给数据装上“找不同”的眼睛，从此能放心用 `(==)` 和 `(/=)` 判断相等。",
       "minimalDefinition": "{-# MINIMAL (==) | (/=) #-}",
       "coreSignature": "class Eq a where\n  (==) :: a -> a -> Bool\n  (/=) :: a -> a -> Bool",
       "laws": [
         {
           "name": "自反性 (Reflexivity)",
           "equation": "(x == x) == True",
-          "explanation": "任何值必须与自身相等（IEEE 754 浮点数 NaN 属于著名硬件特例）。"
+          "explanation": "任何东西跟自己比都必须相等（就像照镜子永远认得出自己；IEEE 754 浮点数里的 `NaN` 是硬件历史上著名的怪胎例外）。"
         },
         {
           "name": "对称性 (Symmetry)",
           "equation": "(x == y) == (y == x)",
-          "explanation": "等价判断与左右操作数顺序无关。"
+          "explanation": "比相等不看谁站左边谁站右边：如果甲等于乙，那乙也必须等于甲。"
         },
         {
           "name": "传递性 (Transitivity)",
           "equation": "x == y && y == z  ==>  x == z",
-          "explanation": "相等关系可跨中间值传递，确保等价类划分良定义。"
+          "explanation": "相等能顺着传递：如果甲等于乙、乙又等于丙，那甲和丙也一定相等，这样才能把相同元素稳稳分到同一组。"
         },
         {
           "name": "否定一致 (Negation)",
           "equation": "(x /= y) == not (x == y)",
-          "explanation": "不等号必须严格是等号的布尔取反，二者只需实现其一即可自动互推。"
+          "explanation": "不等号 `(/=)` 必须严格是等号 `(==)` 翻个面，所以你只需手写其中一个，另一个编译器自动帮你补齐。"
         }
       ],
       "instances": [
@@ -128,29 +128,29 @@
         "Eq"
       ],
       "subclasses": [],
-      "intuition": "在等价关系之上建立全序（Total Order），通过 Ordering 三值结果支撑排序、二分查找与有序集合。",
+      "intuition": "在“能比一不一样（`Eq`）”的基础上，再教数据怎么“排大小个儿”：给出小于 `LT`、等于 `EQ`、大于 `GT` 三种结果，让排序、二分查找和有序字典全部跑起来。",
       "minimalDefinition": "{-# MINIMAL compare | (<=) #-}",
       "coreSignature": "class Eq a => Ord a where\n  compare              :: a -> a -> Ordering  -- LT | EQ | GT\n  (<), (<=), (>), (>=) :: a -> a -> Bool\n  max, min             :: a -> a -> a",
       "laws": [
         {
           "name": "反对称性 (Antisymmetry)",
           "equation": "x <= y && y <= x  ==>  x == y",
-          "explanation": "若两值互不大于对方，则它们在 Eq 意义下必然相等。"
+          "explanation": "如果甲不大于乙、乙也不大于甲，那它们俩在 `Eq` 眼里就必须算相等，不能互相扯皮。"
         },
         {
           "name": "传递性 (Transitivity)",
           "equation": "x <= y && y <= z  ==>  x <= z",
-          "explanation": "序关系可沿链传递，保证 sort 与 Data.Map 等结构行为确定。"
+          "explanation": "大小顺序能顺着传递：甲 ≤ 乙 且 乙 ≤ 丙，就一定有 甲 ≤ 丙，排序和有序树 `Data.Map` 才不会乱成一锅粥。"
         },
         {
           "name": "完全性 (Totality)",
           "equation": "(x <= y || y <= x) == True",
-          "explanation": "任意两个值之间都必须能比出大小或相等（全序而非偏序）。"
+          "explanation": "任意挑两个值出来，都必须能分出谁大谁小或者打平，不能出现“咱俩没法比”的僵局。"
         },
         {
           "name": "与 Eq 一致 (Consistency)",
           "equation": "(compare x y == EQ) == (x == y)",
-          "explanation": "compare 返回 EQ 当且仅当超类 Eq 的 (==) 返回 True。"
+          "explanation": "`compare` 判成平局（`EQ`），当且仅当用 `Eq` 的 `(==)` 比也返回 `True`，两套标准绝不能打架。"
         }
       ],
       "instances": [
@@ -195,19 +195,19 @@
       "companions": [
         "Eq"
       ],
-      "intuition": "把 Haskell 内存中的值序列化为合法的 Haskell 表达式字符串，核心用途是调试观察与往返 Read；面向终端用户的展示文本更应使用 Text/Prettyprint。",
+      "intuition": "给内存里的数据装上“调试快照打印机”，把它转成一段合法的 Haskell 代码字符串，方便你排查问题或交给 `read` 还原；要给普通用户看漂亮文案，请改用 `Text` 或格式化库。",
       "minimalDefinition": "{-# MINIMAL showsPrec | show #-}",
       "coreSignature": "class Show a where\n  showsPrec :: Int -> a -> ShowS\n  show      :: a -> String\n  showList  :: [a] -> ShowS",
       "laws": [
         {
           "name": "Read/Show 往返律 (Round-Trip)",
           "equation": "read (show x) == x",
-          "explanation": "对于同时实现 Read 与 Show 的标准代数类型，show 生成的应是可被 read 无损还原的合法 Haskell 表达式。"
+          "explanation": "对同时支持 `Read` 和 `Show` 的标准数据，`show` 打印出来的字符串塞回 `read`，应该能无损变回一模一样的原值。"
         },
         {
           "name": "差异列表线性拼接 (ShowS Composition)",
           "equation": "showsPrec d x r == showsPrec d x \"\" ++ r",
-          "explanation": "ShowS 本质是 String -> String 差异列表，使用 showsPrec 与 (.) 组合可将嵌套结构拼接复杂度从 O(n²) 降至 O(n)。"
+          "explanation": "`ShowS` 其实就是 `String -> String` 差异列表；用 `showsPrec` 配 `(.)` 拼嵌套结构，可以把越拼越慢的 O(n²) 降成清爽的 O(n)。"
         }
       ],
       "instances": [
@@ -243,14 +243,14 @@
       "subclasses": [
         "Monoid"
       ],
-      "intuition": "为类型配备满足结合律的二元合并操作 (<>)，无需强求“空元素”即可进行可拆分、可并行的规约。",
+      "intuition": "教两个同类东西“怎么合二为一”（运算符 `<>`），就像把两段绳子打结接成一根、两张日志拼成一张——哪怕这种类型没有“空值”（像非空列表），照样能愉快合并！",
       "minimalDefinition": "{-# MINIMAL (<>) | sconcat #-}",
       "coreSignature": "class Semigroup a where\n  (<>)    :: a -> a -> a\n  sconcat :: NonEmpty a -> a\n  stimes  :: Integral b => b -> a -> a",
       "laws": [
         {
           "name": "结合律 (Associativity)",
           "equation": "(x <> y) <> z == x <> (y <> z)",
-          "explanation": "括号如何分组不影响最终合并结果，支持树状并行归约与分块流式聚合。"
+          "explanation": "三个东西连续合并，先合左边两个还是先合右边两个，结果必须一模一样——这样大数据才能放心拆成多块并行算、最后一起汇总。"
         }
       ],
       "instances": [
@@ -294,24 +294,24 @@
         "Semigroup"
       ],
       "subclasses": [],
-      "intuition": "在 Semigroup 的结合运算上补齐“单位元 mempty”，使空集合折叠与增量累积拥有天然起点。",
+      "intuition": "在“能合并（`Semigroup`）”的基础上，再补一个“透明空起点 `mempty`”（比如加法的 0、乘法的 1、空字符串 `\"\"`），这样哪怕面对空列表也能稳稳汇总出结果。",
       "minimalDefinition": "{-# MINIMAL mempty | mconcat #-}",
       "coreSignature": "class Semigroup a => Monoid a where\n  mempty  :: a\n  mappend :: a -> a -> a  -- 默认等于 (<>)\n  mconcat :: [a] -> a     -- 默认 foldr (<>) mempty",
       "laws": [
         {
           "name": "左单位元 (Left Identity)",
           "equation": "mempty <> x == x",
-          "explanation": "在左侧与单位元合并必须完全保持 x 不变。"
+          "explanation": "空起点贴在左边合并，原值必须毫发无损。"
         },
         {
           "name": "右单位元 (Right Identity)",
           "equation": "x <> mempty == x",
-          "explanation": "在右侧与单位元合并也必须完全保持 x 不变。"
+          "explanation": "空起点贴在右边合并，原值同样毫发无损。"
         },
         {
           "name": "结合律与 mconcat 一致",
           "equation": "mconcat == foldr (<>) mempty",
-          "explanation": "继承 Semigroup 结合律，且批量合并 mconcat 语义与右折叠一致。"
+          "explanation": "合并遵守结合律，而且批量合并 `mconcat` 必须和拿着起点从右折叠一遍的结果完全相同。"
         }
       ],
       "instances": [
@@ -362,19 +362,19 @@
         "Contravariant",
         "Bifunctor"
       ],
-      "intuition": "“可在不破坏外部结构的前提下，把纯函数 (a -> b) 提升到上下文 f 中逐值变换”的统一接口。",
+      "intuition": "“不拆快递盒直接加工里面的东西”的超能力：只要容器 `f` 实现了 `Functor`，就能用 `fmap` 把普通函数送进盒子里改造内容，盒子外面的形状和结构原封不动。",
       "minimalDefinition": "{-# MINIMAL fmap #-}",
       "coreSignature": "class Functor f where\n  fmap  :: (a -> b) -> f a -> f b\n  (<$)  :: a -> f b -> f a\n(<$>) :: Functor f => (a -> b) -> f a -> f b",
       "laws": [
         {
           "name": "单位律 (Identity)",
           "equation": "fmap id == id",
-          "explanation": "映射恒等函数不得改动容器的形状、元素个数或排列顺序。"
+          "explanation": "把“啥也不干的 `id`”送进盒子里加工一圈，盒子形状、元素数量和顺序必须纹丝不动。"
         },
         {
           "name": "组合律 (Composition)",
           "equation": "fmap (f . g) == fmap f . fmap g",
-          "explanation": "先复合函数再映射一次，等价于连续映射两次，为编译器循环融合提供数学保证。"
+          "explanation": "先把两个函数合体再加工一次，和先加工一遍再加工第二遍结果完全一样——编译器靠这条定律放心帮你把两趟循环融成一趟。"
         }
       ],
       "instances": [
@@ -423,29 +423,29 @@
         "Alternative",
         "Monad"
       ],
-      "intuition": "把任意多元纯函数提升到多个相互独立的上下文中组合计算，计算结构在运行前即可静态确定。",
+      "intuition": "“多盒齐发、独立组装”的超能力：不仅能把普通值装进盒子（`pure`），还能把装在盒子里的函数直接套在装在盒子里的参数上（`<*>`）。因为各个盒子的步骤彼此独立，运行前就能看清整张计算图！",
       "minimalDefinition": "{-# MINIMAL pure, ((<*>) | liftA2) #-}",
       "coreSignature": "class Functor f => Applicative f where\n  pure   :: a -> f a\n  (<*>)  :: f (a -> b) -> f a -> f b\n  liftA2 :: (a -> b -> c) -> f a -> f b -> f c\n  (*>)   :: f a -> f b -> f b",
       "laws": [
         {
           "name": "单位律 (Identity)",
           "equation": "pure id <*> v == v",
-          "explanation": "用上下文内的恒等函数作用在 v 上，结果与 v 完全一致。"
+          "explanation": "把“啥也不干的 `id`”装进盒子再套到 `v` 上，必须让 `v` 原样不变。"
         },
         {
           "name": "组合律 (Composition)",
           "equation": "pure (.) <*> u <*> v <*> w == u <*> (v <*> w)",
-          "explanation": "嵌套的上下文函数应用满足结合律，保证计算组合顺序一致。"
+          "explanation": "一连串 `<*>` 怎么打括号组合都等价，保证多层组装不会算乱。"
         },
         {
           "name": "同态律 (Homomorphism)",
           "equation": "pure f <*> pure x == pure (f x)",
-          "explanation": "先注入再应用等价于先应用再注入，说明 pure 本身不带任何额外效应。"
+          "explanation": "把纯函数和纯值先各自装盒再套用，跟先在盒外算完再装盒完全一样——证明 `pure` 老老实实只套壳，不夹带额外副作用。"
         },
         {
           "name": "交换律 (Interchange)",
           "equation": "u <*> pure y == pure ($ y) <*> u",
-          "explanation": "将纯参数 y 喂给上下文函数 u，等价于把“应用到 y”这个纯动作作用在 u 上。"
+          "explanation": "把盒外纯值 `y` 喂给盒内函数 `u`，等价于把“喂入 `y`”这个动作装进盒再套给 `u`，左右顺序不扯皮。"
         }
       ],
       "instances": [
@@ -496,24 +496,24 @@
       "subclasses": [
         "MonadPlus"
       ],
-      "intuition": "“Applicative 维度上的 Monoid”：用 empty 表示失败/零分支，用 (<|>) 表示备选回退或分支并集。",
+      "intuition": "盒子世界里的“备胎选择器”（相当于 `Applicative` 版的 `Monoid`）：`empty` 代表“此路不通/空分支”，`(<|>)` 代表“左边走不通就试右边，或者把两条路的答案并在一起”。",
       "minimalDefinition": "{-# MINIMAL empty, (<|>) #-}",
       "coreSignature": "class Applicative f => Alternative f where\n  empty :: f a\n  (<|>) :: f a -> f a -> f a\n  some  :: f a -> f [a]  -- 1 次或多次\n  many  :: f a -> f [a]  -- 0 次或多次",
       "laws": [
         {
           "name": "左单位律 (Left Identity)",
           "equation": "empty <|> x == x",
-          "explanation": "左侧失败分支与 x 选择合并时，透明回退到 x。"
+          "explanation": "左边直接是“此路不通（`empty`）”时，用 `(<|>)` 选备胎会干脆地直接走右边 `x`。"
         },
         {
           "name": "右单位律 (Right Identity)",
           "equation": "x <|> empty == x",
-          "explanation": "右侧失败分支不影响已有的成功计算 x。"
+          "explanation": "右边是“此路不通（`empty`）”时，丝毫不影响左边已经走通的 `x`。"
         },
         {
           "name": "结合律 (Associativity)",
           "equation": "(x <|> y) <|> z == x <|> (y <|> z)",
-          "explanation": "多路备选方案的串联不依赖括号分组方式。"
+          "explanation": "接连挂上三个备选方案，先组合前两个还是后两个效果完全一样。"
         }
       ],
       "instances": [
@@ -571,24 +571,24 @@
         "Arrow",
         "Comonad"
       ],
-      "intuition": "支持“值依赖控制流”的顺序计算抽象：通过 (>>=) 让下一步计算的上下文结构动态取决于前一步解包出的值。",
+      "intuition": "“带兜底或带上下文的接力流水线”：通过接力棒 `(>>=)`，上一步拆出来的具体结果可以现场决定下一步走哪条岔路（比如查到用户再查余额，查不到立刻短路停步）。平时写的 `do` 代码块就是它的语法糖。",
       "minimalDefinition": "{-# MINIMAL (>>=) #-}",
       "coreSignature": "class Applicative m => Monad m where\n  (>>=)  :: m a -> (a -> m b) -> m b\n  (>>)   :: m a -> m b -> m b\n  return :: a -> m a  -- 现代 GHC 中默认等于 pure",
       "laws": [
         {
           "name": "左单位元 (Left Identity)",
           "equation": "return a >>= k == k a",
-          "explanation": "把纯值包装进 Monad 后再喂给 k，等价于直接把值传给 k。"
+          "explanation": "刚把纯值用 `return` 装进盒子就立刻递给下一步 `k`，和直接把纯值交个 `k` 完全等价。"
         },
         {
           "name": "右单位元 (Right Identity)",
           "equation": "m >>= return == m",
-          "explanation": "取出值又原样用 return 包装回去，不得改变原有计算上下文。"
+          "explanation": "从盒子拆出值后啥也不干又用 `return` 原样装回去，结果必须跟原盒子一模一样。"
         },
         {
           "name": "结合律 (Associativity)",
           "equation": "(m >>= k) >>= h == m >>= (\\x -> k x >>= h)",
-          "explanation": "串联的 bind 链可自由重分组，保证 do 块可任意拆分提取为子函数而不改语义。"
+          "explanation": "一长串接力链随便怎么拆分组块，最终语义完全不变——所以你可以放心把大段 `do` 代码重构拆分成小函数。"
         }
       ],
       "instances": [
@@ -634,14 +634,14 @@
         "Monad"
       ],
       "subclasses": [],
-      "intuition": "自 GHC 8.8 起独立出的“可失败模式匹配”协议，明确区分哪些 Monad 能在 do 块模式匹配失败时安全收尾。",
+      "intuition": "专门给 `do` 代码块里的“拆包落空”兜底的安全协议（GHC 8.8 起独立）：当你写 `Just x <- action` 却偏偏撞上 `Nothing` 时，支持它的容器会优雅触发 `fail` 收尾，而不是粗暴炸掉。",
       "minimalDefinition": "{-# MINIMAL fail #-}",
       "coreSignature": "class Monad m => MonadFail m where\n  fail :: String -> m a",
       "laws": [
         {
           "name": "左零元 (Left Zero)",
           "equation": "fail s >>= f == fail s",
-          "explanation": "一旦通过 fail 触发失败，后续经由 (>>=) 衔接的所有步骤都必须被短路忽略。"
+          "explanation": "只要中途触发了 `fail`，后面接再多 `(>>=)` 步骤都会被直接跳过，立刻把失败一路传到底。"
         }
       ],
       "instances": [
@@ -689,19 +689,19 @@
         "Alternative",
         "MonadFail"
       ],
-      "intuition": "同时具备 Monad 顺序依赖与 Alternative 选择/失败分支的抽象，支撑 guard 过滤、列表推导式条件守卫以及回溯搜索中的空分支剪枝。",
+      "intuition": "把“顺序接力（`Monad`）”和“失败备选（`Alternative`）”合二为一的超能力：专门支撑 `guard` 条件过滤、列表推导式守卫，以及回溯搜索里遇到死胡同时的一键剪枝。",
       "minimalDefinition": "{-# MINIMAL #-}  -- 默认复用 Alternative 的 empty 与 (<|>)",
       "coreSignature": "class (Alternative m, Monad m) => MonadPlus m where\n  mzero :: m a\n  mplus :: m a -> m a -> m a\n-- 常用派生组合子：guard :: Alternative f => Bool -> f ()",
       "laws": [
         {
           "name": "左零律 (Left Zero)",
           "equation": "mzero >>= f == mzero",
-          "explanation": "失败/空分支与任意后续计算绑定，必须保持失败且短路后续步骤。"
+          "explanation": "死胡同分支 `mzero` 不管后面再怎么接 `(>>=)`，都必须立刻剪枝保持失败，绝不白算后面步骤。"
         },
         {
           "name": "左分配 / 左捕获 (Left Distribution or Left Catch)",
           "equation": "(a `mplus` b) >>= f == (a >>= f) `mplus` (b >>= f)   -- 如 []\nreturn a `mplus` b == return a                     -- 如 Maybe / STM",
-          "explanation": "非确定性容器（如列表）满足左分配律；优先选择容器（如 Maybe、STM orElse）满足左捕获律。"
+          "explanation": "像列表这种“穷举所有可能”的容器满足左分配（两条路各自往下接再合并）；像 `Maybe`/`STM` 这种“只要第一个成功”的容器满足左捕获（左边成了就直接无视右边备胎）。"
         }
       ],
       "instances": [
@@ -741,29 +741,29 @@
         "Monad",
         "MonadState"
       ],
-      "intuition": "带单子效应的值递归不动点（Value Recursion）：通过 `mfix`（以及 `RecursiveDo` 的 `mdo`/`rec` 语法）在效应上下文中“打结（Tying the Knot）”，安全构造自引用或互相引用的惰性数据结构与循环引用句柄。",
+      "intuition": "带副作用世界里的“首尾相接打结术（Tying the Knot）”：通过 `mfix`（或 `mdo`/`rec` 语法），让你在带上下文的流程里也能造出“自己引用自己”或“彼此引用”的惰性环形结构。",
       "minimalDefinition": "{-# MINIMAL mfix #-}",
       "coreSignature": "class Monad m => MonadFix m where\n  mfix :: (a -> m a) -> m a\n-- 配合 {-# LANGUAGE RecursiveDo #-} 可在 do 块中直接写 rec / mdo",
       "laws": [
         {
           "name": "纯度律 (Purity)",
           "equation": "mfix (return . h) == return (fix h)",
-          "explanation": "当递归体仅为纯函数 `h` 时，`mfix` 必须退化为普通惰性不动点组合子 `Data.Function.fix`。"
+          "explanation": "如果递归体根本没干副作用、只是个纯函数 `h`，那 `mfix` 必须老实退化成普通的纯不动点 `fix h`。"
         },
         {
           "name": "左收缩律 (Left Shrinking / Tightening)",
           "equation": "mfix (\\x -> a >>= \\y -> f x y) == a >>= \\y -> mfix (\\x -> f x y)",
-          "explanation": "不依赖递归结果 `x` 的前置单子动作 `a` 可以提取到 `mfix` 外部且仅执行一次，绝不随递归重复触发副作用。"
+          "explanation": "不依赖递归结果 `x` 的前置动作 `a`，可以直接拎到 `mfix` 外面只执行一次，绝不会跟着递归循环多干几遍副作用。"
         },
         {
           "name": "滑移律 (Sliding)",
           "equation": "mfix (fmap h . f) == fmap h (mfix (f . h))  -- h 严格",
-          "explanation": "严格纯变换 `h` 可在不动点循环的内外边界之间安全滑动。"
+          "explanation": "严格的纯变换 `h` 在不动点循环的里头做还是外头做，结果必须等价，可以安全滑进滑出。"
         },
         {
           "name": "嵌套律 (Nesting)",
           "equation": "mfix (\\x -> mfix (\\y -> f x y)) == mfix (\\x -> f x x)",
-          "explanation": "双层嵌套不动点等价于把两个自引用槽位合并为单一不动点变量。"
+          "explanation": "两层套娃的不动点可以直接压扁成一个自引用变量，避免多余嵌套。"
         }
       ],
       "instances": [
@@ -811,19 +811,19 @@
         "Monad",
         "MonadIO"
       ],
-      "intuition": "Monad 变换器的统一提升接口：给定一层新的效应外壳 t（如 StateT、ReaderT、ExceptT），lift 负责把内层 Monad m 的计算无缝提升到组合栈 t m 中。",
+      "intuition": "给“效应套娃”架起的统一小梯子：当你给内层容器 `m` 套了一层新外壳 `t`（如 `StateT`、`ReaderT`、`ExceptT`），`lift` 负责把内层的动作原汁原味地抬到外层组合栈里用。",
       "minimalDefinition": "{-# MINIMAL lift #-}",
       "coreSignature": "class MonadTrans t where\n  lift :: Monad m => m a -> t m a",
       "laws": [
         {
           "name": "保持纯值提升 (Identity)",
           "equation": "lift . return == return",
-          "explanation": "将内层单子的纯返回动作提升到外层变换器中，必须等价于外层自身的 return，不触发外层额外状态或失败分支。"
+          "explanation": "把内层的纯打包 `return` 抬到外层，必须等价于外层自己的 `return`，不能顺手多改状态或偷偷报错。"
         },
         {
           "name": "保持顺序组合 (Composition)",
           "equation": "lift (m >>= f) == lift m >>= (lift . f)",
-          "explanation": "lift 必须严格保持内层 Monad 的绑定结构，保证在组合栈中重构代码块不改变语义。"
+          "explanation": "先在内层串好两步再一起 `lift`，和分别 `lift` 上去再在外层串起来，结果必须一模一样——保证重构顺序不改行为。"
         }
       ],
       "instances": [
@@ -863,19 +863,19 @@
         "MonadTrans",
         "MonadReader"
       ],
-      "intuition": "允许任意以 IO 为底层的 Monad（或 Transformer 栈）通过 liftIO 直接嵌入真实 IO 动作，而无需手写一连串嵌套的 lift . lift。",
+      "intuition": "不管你的效应套娃叠了多少层，只要最底层是 `IO`，`liftIO` 就像一部直达电梯，一步就能把读写文件、发网络请求这类真实 `IO` 动作送到当前层，再也不用写满屏 `lift . lift`。",
       "minimalDefinition": "{-# MINIMAL liftIO #-}",
       "coreSignature": "class Monad m => MonadIO m where\n  liftIO :: IO a -> m a",
       "laws": [
         {
           "name": "保持单位元 (Identity)",
           "equation": "liftIO . return == return",
-          "explanation": "把纯值先包进 IO 再提升到 m，等价于直接用 m 的 return/pure 包装，不得引入额外副作用。"
+          "explanation": "把纯值先装进 `IO` 再坐电梯 `liftIO` 上来，等价于直接用当前层的 `return`/`pure` 打包，绝不多干额外副作用。"
         },
         {
           "name": "保持绑定组合 (Composition)",
           "equation": "liftIO (m >>= f) == liftIO m >>= (liftIO . f)",
-          "explanation": "liftIO 必须是一个 Monad 同态（Monad Morphism），先在 IO 内部顺序组合再提升，等价于分别提升后再在 m 中组合。"
+          "explanation": "先在 `IO` 里串好两步再一起坐电梯，和各自坐电梯上来再串起来，行为必须完全一致。"
         }
       ],
       "instances": [
@@ -915,19 +915,19 @@
         "MonadIO",
         "MonadTrans"
       ],
-      "intuition": "以类型类约束而非具体栈类型声明“只读环境依赖”：函数只需写 MonadReader Env m => m a，既能注入数据库连接池与配置，又能用 local 在子树中无副作用地覆写局部环境。",
+      "intuition": "全队共享的“只读配置袋”能力标签：函数只要在签名里写上 `MonadReader Env m`，随时用 `ask` 就能拿到配置或数据库连接池；想在某段子任务里临时改个超时时间，用 `local` 局部覆盖，出了子任务外头丝毫不受污染。",
       "minimalDefinition": "{-# MINIMAL (ask | reader), local #-}",
       "coreSignature": "class Monad m => MonadReader r m | m -> r where\n  ask    :: m r\n  local  :: (r -> r) -> m a -> m a\n  reader :: (r -> a) -> m a\nasks :: MonadReader r m => (r -> a) -> m a",
       "laws": [
         {
           "name": "局部作用域隔离 (Local Isolation)",
           "equation": "local f ask == fmap f ask",
-          "explanation": "local 只对传入的子计算生效，离开作用域后外层环境保持原样，绝不产生全局可变状态。"
+          "explanation": "`local` 的临时修改只包住它里面那段子任务，就像临时借了副滤镜戴一会儿，摘下来外层环境原封不动。"
         },
         {
           "name": "局部组合律 (Local Composition)",
           "equation": "local f (local g m) == local (g . f) m",
-          "explanation": "多层嵌套环境变换按从外到内依次复合；对无关子计算满足 local f (pure x) == pure x。"
+          "explanation": "多层 `local` 套在一起会按顺序优雅复合；而且如果里面的计算压根没读环境（比如 `pure x`），套再多 `local` 也丝毫不影响结果。"
         }
       ],
       "instances": [
@@ -967,19 +967,19 @@
         "MonadReader",
         "MonadTrans"
       ],
-      "intuition": "把纯函数式的“显式状态传递 s -> (a, s)”封装成可组合的读写接口 get/put/modify'；生产环境务必优先使用严格版 StateT 与 modify'，杜绝状态 Thunk 堆积。",
+      "intuition": "不用真改内存全局变量，也能像写游戏存档一样传递状态的能力标签：通过 `get` 读档、`put` 存档、`modify'` 更新档，在纯函数式代码里优雅管理计数器或算法状态（生产记住认准严格版 `modify'`！）。",
       "minimalDefinition": "{-# MINIMAL (get, put) | state #-}",
       "coreSignature": "class Monad m => MonadState s m | m -> s where\n  get   :: m s\n  put   :: s -> m ()\n  state :: (s -> (a, s)) -> m a\nmodify' :: MonadState s m => (s -> s) -> m ()",
       "laws": [
         {
           "name": "读写一致 (Put-Get)",
           "equation": "put s >> get == put s >> pure s",
-          "explanation": "写入新状态 s 后立刻读取，必然得到同一个 s。"
+          "explanation": "刚把新状态 `s` 存进去（`put s`），紧接着读出来（`get`），拿到的必须是同一个 `s`。"
         },
         {
           "name": "幂等覆盖 (Put-Put)",
           "equation": "put s1 >> put s2 == put s2",
-          "explanation": "连续两次写入时，前一次写入被后一次完全覆盖；且 get >>= put == pure ()。"
+          "explanation": "连续存两次档时，后存的 `s2` 会彻底覆盖前一次的 `s1`；而且把当前状态读出来又原样存回去等于啥也没干。"
         }
       ],
       "instances": [
@@ -1019,19 +1019,19 @@
         "Monoid",
         "MonadTrans"
       ],
-      "intuition": "沿着计算流只追加（append-only）累积一个 Monoid 值（如审计日志、指标计数、诊断列表）。关键陷阱：传统 WriterT 即使 Strict 版在长循环中仍可能泄漏累加器，高吞吐日志宜用 CPS WriterT 或 ReaderT Logger IO。",
+      "intuition": "一边干正事、一边往“只增不减的小账本”里追加日志或统计指标的能力标签。只要账本类型能合并（`Monoid`），随时 `tell` 一句就会自动拼好（高吞吐场景记得用 `Writer.CPS` 或日志回调，别踩传统 `WriterT` 的内存泄漏坑）。",
       "minimalDefinition": "{-# MINIMAL (writer | tell), listen, pass #-}",
       "coreSignature": "class (Monoid w, Monad m) => MonadWriter w m | m -> w where\n  writer :: (a, w) -> m a\n  tell   :: w -> m ()\n  listen :: m a -> m (a, w)\n  pass   :: m (a, w -> w) -> m a",
       "laws": [
         {
           "name": "幺半群同态 (Monoid Homomorphism)",
           "equation": "tell mempty == pure ()\ntell w1 >> tell w2 == tell (w1 <> w2)",
-          "explanation": "追加空日志无副作用；连续两次 tell 等价于按 Monoid 结合律先合并再写入。"
+          "explanation": "往账本里记一条空日志 `mempty` 等于没记；连续记两条日志，效果等同于先把两条日志用 `<>` 拼在一起再记一次。"
         },
         {
           "name": "监听保真 (Listen Preservation)",
           "equation": "listen (tell w) == tell w >> pure ((), w)",
-          "explanation": "listen 捕获子计算产生的日志副本，同时不吞掉原本向外传递的日志。"
+          "explanation": "用 `listen` 偷听一段子任务记了什么日志时，既能拿到副本，又绝不能把原本要往外传的日志偷偷吞掉。"
         }
       ],
       "instances": [
@@ -1071,19 +1071,19 @@
         "Monad",
         "MonadTrans"
       ],
-      "intuition": "把可预期的业务错误（如校验失败、余额不足、HTTP 404）显式编码进类型签名，支持 throwError 短路与 catchError 局部恢复，与不可预期的 IO 运行时异常形成清晰分层。",
+      "intuition": "把“意料之中的业务报错”（像参数填错、余额不足、HTTP 404）堂堂正正写进函数签名：用 `throwError` 立刻报错刹车，用 `catchError` 接住降级恢复，和底层突发系统崩溃划清界限。",
       "minimalDefinition": "{-# MINIMAL throwError, catchError #-}",
       "coreSignature": "class Monad m => MonadError e m | m -> e where\n  throwError :: e -> m a\n  catchError :: m a -> (e -> m a) -> m a",
       "laws": [
         {
           "name": "短路吸收律 (Left Zero)",
           "equation": "throwError e >>= f == throwError e",
-          "explanation": "一旦抛出领域错误 e，后续所有 bind 步骤被立即跳过，错误沿栈向上传播。"
+          "explanation": "一旦用 `throwError` 抛了错，后面接再多 `(>>=)` 步骤都会立刻跳过，直接把错误一路往上报。"
         },
         {
           "name": "精准捕获与透传 (Catch-Throw / Catch-Pure)",
           "equation": "catchError (throwError e) h == h e\ncatchError (pure a) h == pure a",
-          "explanation": "catchError 捕获抛出的错误并交给处理器 h 恢复；若计算正常返回则处理器绝不执行。"
+          "explanation": "`catchError` 遇到报错就会把错误交给恢复函数 `h` 兜底；要是主流程顺顺利利返回了正常值，恢复函数连碰都不会碰一下。"
         }
       ],
       "instances": [
@@ -1121,19 +1121,19 @@
         "Functor",
         "Profunctor"
       ],
-      "intuition": "Functor 产出（输出）值，Contravariant 消费（输入）值：当你手头有一个消费 b 的处理器 f b，只需要先用 (a -> b) 预处理输入，就能适配成消费 a 的处理器 f a。",
+      "intuition": "记住这句秒懂口诀：`Functor` 改出口，`Contravariant` 改入口！当你手里有个吃 `b` 的质检员/消费者（如判断条件 `Predicate`、编码器），只需在门口加道 `(a -> b)` 翻译，它就能直接用来消费 `a`。",
       "minimalDefinition": "{-# MINIMAL contramap #-}",
       "coreSignature": "class Contravariant f where\n  contramap :: (a -> b) -> f b -> f a\n  (>$)      :: b -> f b -> f a",
       "laws": [
         {
           "name": "单位律 (Identity)",
           "equation": "contramap id == id",
-          "explanation": "用恒等函数预处理输入不会改变消费者的任何行为。"
+          "explanation": "在入口装一道“啥也不改的 `id`”翻译，消费者的行为必须原样不变。"
         },
         {
           "name": "逆序组合律 (Contravariant Composition)",
           "equation": "contramap (g . f) == contramap f . contramap g",
-          "explanation": "注意箭头反转！先 f 后 g 映射输入，等价于先让消费者通过 g 适配，再通过 f 适配。"
+          "explanation": "入口加工顺序跟出口刚好倒过来：先过 `f` 再过 `g` 预处理输入，等价于先让消费者通过 `g` 适配、再通过 `f` 适配。"
         }
       ],
       "instances": [
@@ -1169,24 +1169,24 @@
       "subclasses": [
         "Traversable"
       ],
-      "intuition": "“可被逐元素压扁为单一汇总值”的数据结构抽象，将列表上的 foldr/foldl'/sum/length 泛化到树、Maybe、Map 等容器。",
+      "intuition": "“能把一整箱元素挨个掏出来压扁成一个总结果”的超能力：把你在列表上用顺手的 `sum`、`length`、`foldr`、`foldl'` 统统推广到二叉树、`Maybe`、`Map` 等各种容器上。",
       "minimalDefinition": "{-# MINIMAL foldMap | foldr #-}",
       "coreSignature": "class Foldable t where\n  foldMap :: Monoid m => (a -> m) -> t a -> m\n  foldr   :: (a -> b -> b) -> b -> t a -> b\n  foldl'  :: (b -> a -> b) -> b -> t a -> b\n  toList  :: t a -> [a]\n  length  :: t a -> Int",
       "laws": [
         {
           "name": "foldMap 与 foldr 互推一致",
           "equation": "foldMap f == foldr (mappend . f) mempty",
-          "explanation": "通过 Monoid 合并与通过右折叠汇总必须产出完全一致的遍历顺序与结果。"
+          "explanation": "把元素转成 `Monoid` 再合并（`foldMap`），和用右折叠 `foldr` 汇总，遍历顺序和最终结果必须完全一致。"
         },
         {
           "name": "列表化等价 (toList)",
           "equation": "foldMap f == foldMap f . toList",
-          "explanation": "任何 Foldable 结构的折叠结果都等价于先按序摊平为列表再折叠。"
+          "explanation": "对任何可折叠容器做汇总，结果都必须等价于先把元素按顺序摊平进列表（`toList`）再折叠。"
         },
         {
           "name": "与 Functor 兼容",
           "equation": "foldMap f . fmap g == foldMap (f . g)",
-          "explanation": "当 t 同时是 Functor 时，先 fmap 再折叠必须等价于把映射融合进 foldMap。"
+          "explanation": "如果容器同时是 `Functor`，先用 `fmap` 改造元素再折叠，等价于把改造动作直接融进 `foldMap` 里一趟搞定。"
         }
       ],
       "instances": [
@@ -1236,24 +1236,24 @@
         "Profunctor",
         "Bifoldable"
       ],
-      "intuition": "双类型参数的“协变函子”：能够同时或分别对二元容器的左、右两个类型槽位执行纯函数映射。",
+      "intuition": "“左右两个货舱都能分别不拆箱加工”的双通道盒子（比如 `Either` 的错/对两边，或二元组 `(a, b)`）：用 `first` 改左边、`second` 改右边、`bimap` 两边一起改。",
       "minimalDefinition": "{-# MINIMAL bimap | first, second #-}",
       "coreSignature": "class Bifunctor p where\n  bimap  :: (a -> b) -> (c -> d) -> p a c -> p b d\n  first  :: (a -> b) -> p a c -> p b c\n  second :: (b -> c) -> p a b -> p a c",
       "laws": [
         {
           "name": "双参数单位律 (Identity)",
           "equation": "bimap id id == id",
-          "explanation": "对左右槽位均映射恒等函数，必须保持原数据结构不变。"
+          "explanation": "左右两个货舱都套上“啥也不干的 `id`”，整个盒子必须原封不动。"
         },
         {
           "name": "拆分一致 (Decomposition)",
           "equation": "bimap f g == first f . second g == second g . first f",
-          "explanation": "同时映射两个参数等价于先后分别映射，且左右互不干扰。"
+          "explanation": "同时改左右两舱，和先改左舱再改右舱（或者先右后左）结果完全一样，两边互不打架。"
         },
         {
           "name": "组合律 (Composition)",
           "equation": "bimap (f . g) (h . i) == bimap f h . bimap g i",
-          "explanation": "两个维度各自满足函子组合律，可安全融合多次遍历。"
+          "explanation": "左右两边各自把两步加工合体成一步，和分两次跑结果完全一致，可放心合并遍历。"
         }
       ],
       "instances": [
@@ -1298,19 +1298,19 @@
         "Bifunctor",
         "Foldable"
       ],
-      "intuition": "双类型参数容器的“统一折叠”抽象：分别提供处理左、右两个类型槽位的映射函数，即可把 `Either`、二元组或带标签树中的两类数据一次压扁为同一个 `Monoid` 结果。",
+      "intuition": "“不管左右货舱装的啥，都能分别翻译后一起压扁汇总”的双通道折叠超能力：给左舱和右舱各配一个转换函数，就能把 `Either`、二元组或带标签树里的两类数据一口气汇成同一个 `Monoid` 结果。",
       "minimalDefinition": "{-# MINIMAL bifoldMap | bifoldr #-}",
       "coreSignature": "class Bifoldable p where\n  bifold    :: Monoid m => p m m -> m\n  bifoldMap :: Monoid m => (a -> m) -> (b -> m) -> p a b -> m\n  bifoldr   :: (a -> c -> c) -> (b -> c -> c) -> c -> p a b -> c\n  bifoldl   :: (c -> a -> c) -> (c -> b -> c) -> c -> p a b -> c",
       "laws": [
         {
           "name": "bifoldMap 与 bifoldr 一致",
           "equation": "bifoldMap f g == bifoldr (mappend . f) (mappend . g) mempty",
-          "explanation": "使用幺半群 `bifoldMap` 归约与使用双分支右折叠 `bifoldr` 必须产出完全一致的汇总顺序与结果。"
+          "explanation": "用 `bifoldMap` 靠 `Monoid` 合并，和用双分支右折叠 `bifoldr` 汇总，顺序和结果必须分毫不差。"
         },
         {
           "name": "与 Bifunctor 融合一致",
           "equation": "bifoldMap f g == bifold . bimap f g",
-          "explanation": "当容器同时实现 `Bifunctor` 时，先双边映射再折叠等价于直接融合进 `bifoldMap`。"
+          "explanation": "如果容器同时是 `Bifunctor`，先双边 `bimap` 变形再折叠，必须等价于直接把变形融进 `bifoldMap` 一趟做完。"
         }
       ],
       "instances": [
@@ -1352,24 +1352,24 @@
         "Foldable"
       ],
       "subclasses": [],
-      "intuition": "在保持容器形状的前提下，带着 Applicative 效应遍历每个元素，并把内外两层上下文翻转 (t (f a) -> f (t a))。",
+      "intuition": "“挨个办带盒子的事，顺便把里外两层盒子翻个面”的魔法：保持原容器形状丝毫不乱，把 `t (f a)` 翻成 `f (t a)`——比如把一串 `[Maybe Int]` 翻成整包的 `Maybe [Int]`。",
       "minimalDefinition": "{-# MINIMAL traverse | sequenceA #-}",
       "coreSignature": "class (Functor t, Foldable t) => Traversable t where\n  traverse  :: Applicative f => (a -> f b) -> t a -> f (t b)\n  sequenceA :: Applicative f => t (f a) -> f (t a)\n  mapM      :: Monad m => (a -> m b) -> t a -> m (t b)\n  sequence  :: Monad m => t (m a) -> m (t a)",
       "laws": [
         {
           "name": "自然性 (Naturality)",
           "equation": "t . traverse f == traverse (t . f)",
-          "explanation": "对任意保持 pure 与 (<*>) 的 Applicative 同态 t，在遍历外转换效应等价于在内部转换。"
+          "explanation": "用不破坏结构的方式把一种盒子换成另一种（比如 `Maybe` 转 `Either`），在遍历外面换和在遍历里面换结果完全一样。"
         },
         {
           "name": "单位律 (Identity)",
           "equation": "traverse Identity == Identity",
-          "explanation": "使用无副作用的 Identity 上下文遍历，必须完整保留原容器结构与全部元素。"
+          "explanation": "套上啥副作用都没有的 `Identity` 壳走一趟，容器的形状和每个元素都必须原样保留。"
         },
         {
           "name": "组合律 (Composition)",
           "equation": "traverse (Compose . fmap g . f) == Compose . fmap (traverse g) . traverse f",
-          "explanation": "两次带效应的遍历可以融合为在复合 Applicative 中的单次遍历。"
+          "explanation": "接连做两次带效应的遍历，可以无损合并成一次单趟遍历，既干净又省性能。"
         }
       ],
       "instances": [
@@ -1419,24 +1419,24 @@
         "Traversable",
         "Applicative"
       ],
-      "intuition": "双类型参数维度的 `Traversable`：在保持二元容器形状的前提下，分别用两个带 `Applicative` 效应的函数同时遍历左右槽位，并把内外层上下文翻转 `t (f a) (f b) -> f (t a b)`。",
+      "intuition": "双通道版的“盒子翻转魔法”：保持二元容器形状不动，同时给左右两个槽位分别做带 `Applicative` 效应的操作，再把里外两层盒子翻成 `f (t a b)`。",
       "minimalDefinition": "{-# MINIMAL bitraverse | bisequenceA #-}",
       "coreSignature": "class (Bifunctor t, Bifoldable t) => Bitraversable t where\n  bitraverse  :: Applicative f => (a -> f c) -> (b -> f d) -> t a b -> f (t c d)\n  bisequenceA :: Applicative f => t (f a) (f b) -> f (t a b)",
       "laws": [
         {
           "name": "自然性 (Naturality)",
           "equation": "h . bitraverse f g == bitraverse (h . f) (h . g)",
-          "explanation": "对任意 Applicative 同态 `h`，在外层转换效应等价于在左右两个遍历函数中分别转换。"
+          "explanation": "把一种效应盒子稳稳换成另一种时，在双边遍历外头换，和在左右两个函数里分别换，最终效果完全等价。"
         },
         {
           "name": "单位律 (Identity)",
           "equation": "bitraverse Identity Identity == Identity",
-          "explanation": "在无副作用的 `Identity` 上下文中双边遍历必须完整保留原容器与左右两个槽位的值。"
+          "explanation": "用无副作用的 `Identity` 双边走一遍，容器形状和左右两舱里的东西都必须纹丝不动。"
         },
         {
           "name": "组合律 (Composition)",
           "equation": "bitraverse (Compose . fmap g1 . f1) (Compose . fmap g2 . f2) == Compose . fmap (bitraverse g1 g2) . bitraverse f1 f2",
-          "explanation": "两次带效应的双参数遍历可无损融合为在复合 `Compose` 下的单趟遍历。"
+          "explanation": "连续两次带效应的双边遍历可以融合成一趟走完，语义不变还少扫一遍。"
         }
       ],
       "instances": [
@@ -1472,24 +1472,24 @@
       "subclasses": [
         "Arrow"
       ],
-      "intuition": "将“恒等态射 id 与可结合的复合 (.)”从普通纯函数 (->) 抽象到任意双参数态射（如 Kleisli、Lens、电路）。",
+      "intuition": "把“直通导线 `id`”和“首尾串联 `(.)`”从普通纯函数推广到万物：不管是带副作用的 Kleisli 管道、深入改数据的 Lens 镜头还是数字电路，只要能首尾相接、还有一根什么都不改的直通线，都是一个范畴！",
       "minimalDefinition": "{-# MINIMAL id, (.) #-}",
       "coreSignature": "class Category cat where\n  id  :: cat a a\n  (.) :: cat b c -> cat a b -> cat a c\n(>>>) :: Category cat => cat a b -> cat b c -> cat a c",
       "laws": [
         {
           "name": "右单位律 (Right Identity)",
           "equation": "f . id == f",
-          "explanation": "在输入端先经过恒等态射再执行 f，等价于直接执行 f。"
+          "explanation": "入口先接一根啥也不干的直通导线 `id` 再进 `f`，跟直接进 `f` 毫无区别。"
         },
         {
           "name": "左单位律 (Left Identity)",
           "equation": "id . f == f",
-          "explanation": "在输出端接上恒等态射，不改变态射 f 的行为。"
+          "explanation": "出口再接一根直通导线 `id`，同样丝毫不改变 `f` 的效果。"
         },
         {
           "name": "结合律 (Associativity)",
           "equation": "f . (g . h) == (f . g) . h",
-          "explanation": "态射串联管道无论先组合前半段还是后半段，语义完全相同。"
+          "explanation": "三段管道首尾相接，先把前两段焊一起还是先把后两段焊一起，最终通电效果完全一致。"
         }
       ],
       "instances": [
@@ -1531,29 +1531,29 @@
         "Profunctor",
         "Monad"
       ],
-      "intuition": "把“输入到输出的计算管道”抽象为可分叉 `(&&&)`、可并行分轨 `(***)` 的静态数据流网络，能力介于 Applicative 与 Monad 之间。",
+      "intuition": "把计算画成一张“静态水流管道网”：不仅能像普通函数一样首尾串联，还能把一股水流一分为二同时喂给两台机器（`&&&`），或者让两条平行轨道各跑各的（`***`），能力正好卡在 `Applicative` 和 `Monad` 之间。",
       "minimalDefinition": "{-# MINIMAL arr, (first | (***)) #-}",
       "coreSignature": "class Category a => Arrow a where\n  arr    :: (b -> c) -> a b c\n  first  :: a b c -> a (b, d) (c, d)\n  second :: a b c -> a (d, b) (d, c)\n  (***)  :: a b c -> a b' c' -> a (b, b') (c, c')\n  (&&&)  :: a b c -> a b c'  -> a b (c, c')",
       "laws": [
         {
           "name": "保持恒等 (Identity)",
           "equation": "arr id == id",
-          "explanation": "将纯恒等函数提升为 Arrow 必须得到范畴的单位态射 id。"
+          "explanation": "把“啥也不干的纯函数 `id`”抬升成管道节点，得到的必须是这条管道网里的直通线 `id`。"
         },
         {
           "name": "保持组合 (Composition)",
           "equation": "arr (f >>> g) == arr f >>> arr g",
-          "explanation": "纯函数先复合再提升，等价于先分别提升为 Arrow 再串联。"
+          "explanation": "两个纯函数先拼好再抬升成管道，和先分别抬升再首尾拼接，行为完全一致。"
         },
         {
           "name": "乘积提升 (Extension)",
           "equation": "first (arr f) == arr (first f)",
-          "explanation": "把纯函数提升后再限定作用于元组首项，等价于在纯函数层先限定再提升。"
+          "explanation": "把纯函数抬升后再限定只处理二元组左边，等价于先在纯函数层限定只处理左边再抬升。"
         },
         {
           "name": "通道交换 (Exchange)",
           "equation": "first f >>> arr (id *** g) == arr (id *** g) >>> first f",
-          "explanation": "作用于元组不同轨道的独立计算可以自由交换顺序，互不干扰。"
+          "explanation": "分别在两条互不相干的平行轨道上加工，先走上轨还是先走下轨结果完全一样，互不干扰。"
         }
       ],
       "instances": [
@@ -1591,19 +1591,19 @@
         "Bifunctor",
         "Arrow"
       ],
-      "intuition": "抽象“带输入端口与输出端口的转换器 p a b”：第一类型参数 a 逆变（lmap 预处理输入），第二类型参数 b 协变（rmap 后处理输出），是函数 (->)、Arrow 与现代 Optics/Lens 的统一数学基石。",
+      "intuition": "“进门能改输入、出门能改输出”的万能双向转换器 `p a b`：左边入口逆变（用 `lmap` 先翻译进来的人），右边出口协变（用 `rmap` 再加工出去的货）——普通函数 `(->)`、`Arrow` 和现代 `Optics/Lens` 全都站在这个统一底座上！",
       "minimalDefinition": "{-# MINIMAL dimap | (lmap, rmap) #-}",
       "coreSignature": "class Profunctor p where\n  dimap :: (a -> b) -> (c -> d) -> p b c -> p a d\n  lmap  :: (a -> b) -> p b c -> p a c\n  rmap  :: (b -> c) -> p a b -> p a c",
       "laws": [
         {
           "name": "双端恒等律 (Identity)",
           "equation": "dimap id id == id",
-          "explanation": "不对输入做预处理、也不对输出做后处理时，原转换器保持完全不变。"
+          "explanation": "进门啥也不改、出门也啥也不改（`dimap id id`），整个转换器必须纹丝不动。"
         },
         {
           "name": "逆协变组合律 (Composition)",
           "equation": "dimap (f . g) (h . i) == dimap g h . dimap f i",
-          "explanation": "注意输入端（逆变）函数复合顺序反转、输出端（协变）函数复合顺序保持，这是逆变函子与协变函子结合的核心特征。"
+          "explanation": "连续做两次双端改造时，入口（逆变）的函数顺序要倒着接，出口（协变）的顺着接——这正是“入口反、出口正”的标志性规律。"
         }
       ],
       "instances": [
@@ -1642,24 +1642,24 @@
         "Monad",
         "Category"
       ],
-      "intuition": "`Monad` 的严格范畴对偶（全部箭头反转）：`Monad` 能把值装入上下文（`pure`）并把计算压平（`join`），而 `Comonad` 总能安全取出当前焦点值（`extract`），并在保留整个邻域上下文的同时向每个位置拓展计算（`extend` / `duplicate`）——正是 Zipper、元胞自动机与图像卷积的数学本质。",
+      "intuition": "把 `Monad` 的所有箭头彻底掉个头得到的“镜像双胞胎”：`Monad` 是把值装进盒子里、很难随便掏出来；`Comonad` 永远能安全取出当前焦点值（`extract`），还能让每个格子偷看自己周围邻居、一次性算出整张新图（`extend`）——这就是 Zipper 光标、生命游戏和图像滤镜卷积的数学真身！",
       "minimalDefinition": "{-# MINIMAL extract, (duplicate | extend) #-}",
       "coreSignature": "class Functor w => Comonad w where\n  extract   :: w a -> a\n  duplicate :: w a -> w (w a)\n  extend    :: (w a -> b) -> w a -> w b\n(=>>) :: Comonad w => w a -> (w a -> b) -> w b",
       "laws": [
         {
           "name": "左单位律 (Left Identity)",
           "equation": "extend extract == id",
-          "explanation": "在每个位置只取出其自身焦点值，等价于什么都不做，保持原上下文不变。"
+          "explanation": "在每个位置都只抄下自己当前的焦点值，等于啥也没改，整张图原封不动。"
         },
         {
           "name": "右单位律 (Right Identity)",
           "equation": "extract . extend f == f",
-          "explanation": "把依赖上下文的计算 `f` 拓展到所有位置后再取当前焦点，结果必须等于直接对当前上下文求 `f`。"
+          "explanation": "把“看邻居算新值”的规则 `f` 推广到所有格子后，再取当前焦点，结果必须跟直接对着当前位置算一次 `f` 完全一样。"
         },
         {
           "name": "结合律 (Associativity)",
           "equation": "extend f . extend g == extend (f . extend g)",
-          "explanation": "连续两次局部邻域卷积（例如两次滤波）可无歧义地融合组合，与 Monad 的 `(>>=)` 结合律严格对偶。"
+          "explanation": "连续叠两层邻域滤镜（比如先模糊再锐化）怎么分组组合都完全一致，跟 `Monad` 的结合律严格镜像对应。"
         }
       ],
       "instances": [
@@ -2013,25 +2013,25 @@
           "step": 1,
           "source": "fmap",
           "constraint": "Functor f => (a -> b) -> f a -> f b",
-          "detail": "先查阅 fmap 的最一般多态类型，空洞位于第一参数位置 (a -> b)。"
+          "detail": "线索 1：先看大管家 `fmap` 的工作要求——它要把一个小函数 `(a -> b)` 送进盒子里加工，空洞 `_` 正好坐在第一个参数 `(a -> b)` 的位置上。"
         },
         {
           "step": 2,
           "source": "Just (3 :: Int)",
           "constraint": "f ~ Maybe,  a ~ Int",
-          "detail": "第二参数是 `Just (3 :: Int)`，将容器构造子 `f` 锁死为 `Maybe`，输入类型 `a` 锁死为 `Int`。"
+          "detail": "线索 2：第二个参数明摆着是 `Just (3 :: Int)`！破案立刻推进：盒子类型 `f` 锁定为 `Maybe`，盒子里的原材料 `a` 锁定为 `Int`。"
         },
         {
           "step": 3,
           "source": ":: Maybe String",
           "constraint": "f b ~ Maybe String  ⇒  b ~ String",
-          "detail": "外层类型标注要求结果为 Maybe String，与 f b 统一后解出输出类型 b ~ String。"
+          "detail": "线索 3：再看最右边的结果标注 `:: Maybe String`，说明加工完装回 `Maybe` 盒子的成品 `b` 必须是 `String`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> String",
-          "detail": "把 a ~ Int 与 b ~ String 代回 (a -> b)，Hindley-Milner 推导出空洞精确类型为 Int -> String。"
+          "detail": "水落石出：把 `a = Int` 和 `b = String` 拼回 `(a -> b)`，GHC 侦探当场锁定：空洞必须是个 `Int -> String` 的小机器！"
         }
       ],
       "candidates": [
@@ -2041,7 +2041,7 @@
           "typeSignature": "Show a => a -> String",
           "isValid": true,
           "evalResult": "Just \"3\"",
-          "explanation": "show 在 a ~ Int 且 Show Int 实例存在时特化为 Int -> String，与空洞类型完全统一。"
+          "explanation": "命中！`show` 专门把支持打印的值转成字符串，遇到 `Int` 立刻化身 `Int -> String`，把 `Just 3` 变成 `Just \"3\"`。"
         },
         {
           "id": "replicate-star",
@@ -2049,7 +2049,7 @@
           "typeSignature": "Int -> String",
           "isValid": true,
           "evalResult": "Just \"***\"",
-          "explanation": "replicate :: Int -> a -> [a] 固定字符 '*' 后类型为 Int -> [Char]（即 Int -> String），与空洞类型完全匹配。"
+          "explanation": "命中！`replicate x '*'` 会把整数 `x` 变成 `x` 个星号组成的字符串（`[Char]` 就是 `String`），严丝合缝匹配 `Int -> String`。"
         },
         {
           "id": "plus-one-wrong",
@@ -2057,7 +2057,7 @@
           "typeSignature": "Num a => a -> a",
           "isValid": false,
           "ghcError": "Couldn't match type ‘Int’ with ‘[Char]’\n  Expected: Int -> String\n    Actual: Int -> Int",
-          "explanation": "(+ 1) 接受 Int 后仍返回 Int，无法满足外层标注期望的 Maybe String 容器结果。"
+          "explanation": "卡住了！`(+ 1)` 吃进整数吐出来的还是整数，装回盒子是 `Maybe Int`，跟外头要的 `Maybe String` 对不上号。"
         }
       ]
     },
@@ -2077,25 +2077,25 @@
           "step": 1,
           "source": "foldr",
           "constraint": "Foldable t => (a -> b -> b) -> b -> t a -> b",
-          "detail": "foldr 期望第一参数为“当前元素 a -> 右侧累加结果 b -> 新结果 b”。"
+          "detail": "线索 1：查一下 `foldr` 的胃口——它的第一参数是个二元合并机器 `(a -> b -> b)`，一手接当前元素 `a`，一手接右边已经算好的汇总值 `b`，吐出新汇总 `b`。"
         },
         {
           "step": 2,
           "source": "0 与 :: Int",
           "constraint": "b ~ Int",
-          "detail": "初始值 0 与整体结果标注 :: Int 将累加器类型 b 统一为 Int。"
+          "detail": "线索 2：初始值 `0` 和最终标注 `:: Int` 双重作证：汇总值 `b` 铁定是 `Int`。"
         },
         {
           "step": 3,
           "source": "[1, 2, 3, 4]",
           "constraint": "t ~ [],  a ~ Int",
-          "detail": "列表字面量将容器 t 统一为 []，在整数列表中元素类型 a 统一为 Int。"
+          "detail": "线索 3：第三个参数是整数列表 `[1, 2, 3, 4]`，所以容器 `t` 是列表 `[]`，每个元素 `a` 也是 `Int`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> Int -> Int",
-          "detail": "代入 (a -> b -> b) 得到 _ :: Int -> Int -> Int。"
+          "detail": "水落石出：把 `a = Int`、`b = Int` 填回模板，空洞必须是个吃两个整数、吐一个整数的函数 `Int -> Int -> Int`！"
         }
       ],
       "candidates": [
@@ -2105,7 +2105,7 @@
           "typeSignature": "Num a => a -> a -> a",
           "isValid": true,
           "evalResult": "10",
-          "explanation": "右结合展开为 1 + (2 + (3 + (4 + 0))) = 10，类型实例化为 Int -> Int -> Int。"
+          "explanation": "命中！把每个冒号换成 `(+)`，右折叠展开成 `1 + (2 + (3 + (4 + 0))) = 10`，完美符合 `Int -> Int -> Int`。"
         },
         {
           "id": "minus",
@@ -2113,7 +2113,7 @@
           "typeSignature": "Num a => a -> a -> a",
           "isValid": true,
           "evalResult": "-2",
-          "explanation": "右折叠按 1 - (2 - (3 - (4 - 0))) = -2 求值，留意它与 foldl (-) 的 -10 截然不同。"
+          "explanation": "命中！右折叠会按 `1 - (2 - (3 - (4 - 0))) = -2` 从右往左打括号算（注意跟左折叠的 `-10` 不一样哦）。"
         },
         {
           "id": "const",
@@ -2121,7 +2121,7 @@
           "typeSignature": "a -> b -> a",
           "isValid": true,
           "evalResult": "1",
-          "explanation": "const 忽略第二个累加参数直接返回首元素 1，借助惰性求值甚至能安全作用于无限列表。"
+          "explanation": "妙招命中！`const` 只收第一个数、直接无视右边的累加结果，瞬间返回首元素 `1`——靠惰性求值甚至能安全喂给无限列表！"
         },
         {
           "id": "even-wrong",
@@ -2129,7 +2129,7 @@
           "typeSignature": "Integral a => a -> Bool",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘Int -> Int’\n            with actual type ‘Bool’\n  Expected: Int -> Int -> Int\n    Actual: Int -> Bool",
-          "explanation": "even 只吃 1 个参数并返回 Bool，既不接受第二个累加参数，返回值也不是 Int。"
+          "explanation": "不对哦！`even` 只吃 1 个整数，吐出来的还是布尔值 `Bool`，既少吃一个参数，返回值也不是 `Int`。"
         }
       ]
     },
@@ -2149,25 +2149,25 @@
           "step": 1,
           "source": "(>>=)",
           "constraint": "Monad m => m a -> (a -> m b) -> m b",
-          "detail": "bind 运算符接收一个带上下文的值 m a 和一个返回新上下文的 Kleisli 函数 (a -> m b)。"
+          "detail": "线索 1：看接力棒 `(>>=)` 的规矩：左边吃一个带盒子的值 `m a`，右边空洞必须是个“拆盒接力函数 `(a -> m b)`”——吃进裸值，吐出带新盒子的结果。"
         },
         {
           "step": 2,
           "source": "Just 6",
           "constraint": "m ~ Maybe,  a ~ Int",
-          "detail": "左操作数确定单子上下文 m 为 Maybe，内部值类型 a 为 Int。"
+          "detail": "线索 2：左边是 `Just 6`，一眼锁定盒子 `m` 是 `Maybe`，里头装的裸值 `a` 是 `Int`。"
         },
         {
           "step": 3,
           "source": ":: Maybe Int",
           "constraint": "m b ~ Maybe Int  ⇒  b ~ Int",
-          "detail": "返回类型标注要求 m b 为 Maybe Int，由此解出 b ~ Int。"
+          "detail": "线索 3：最右边要求最终结果是 `Maybe Int`，所以接力后盒子里的新值 `b` 也是 `Int`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> Maybe Int",
-          "detail": "空洞必须吃进纯整数 Int，并产出包装好的 Maybe Int（不能只返回裸 Int）。"
+          "detail": "水落石出：空洞必须是 `Int -> Maybe Int`——注意！它必须自己把结果重新装回 `Maybe` 盒子里，不能光秃秃只吐个 `Int`。"
         }
       ],
       "candidates": [
@@ -2177,7 +2177,7 @@
           "typeSignature": "Int -> Maybe Int",
           "isValid": true,
           "evalResult": "Just 3",
-          "explanation": "根据解包出的值 x 动态决定返回 Just 还是短路为 Nothing——这正是 Monad 相对 Applicative 的核心能力。"
+          "explanation": "漂亮命中！偶数就包成 `Just (x/2)`，奇数直接短路成 `Nothing`——根据拆出来的值现场决定成败，正是 `Monad` 的拿手绝活。"
         },
         {
           "id": "just-double",
@@ -2185,7 +2185,7 @@
           "typeSignature": "Int -> Maybe Int",
           "isValid": true,
           "evalResult": "Just 12",
-          "explanation": "(* 2) :: Int -> Int 与 Just :: Int -> Maybe Int 复合后，恰好构成 Int -> Maybe Int。"
+          "explanation": "命中！先用 `(* 2)` 把数翻倍，再顺手用 `Just` 装回盒子里，组合起来正好就是 `Int -> Maybe Int`。"
         },
         {
           "id": "pure-double-wrong",
@@ -2193,7 +2193,7 @@
           "typeSignature": "Num a => a -> a",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘Maybe Int’\n            with actual type ‘Int’\n  Expected: Int -> Maybe Int\n    Actual: Int -> Int",
-          "explanation": "初学者高频误区：(* 2) 返回裸 Int 而非 Maybe Int。纯函数提升应使用 fmap / (<$>)，而非 (>>=)。"
+          "explanation": "新手最容易踩的坑！`(* 2)` 只吐出裸整数 `Int`，没装回 `Maybe` 盒子；如果只想把纯函数送进盒子加工，应该用 `fmap` / `<$>` 而不是 `(>>=)`。"
         }
       ]
     },
@@ -2213,25 +2213,25 @@
           "step": 1,
           "source": "左结合剖析",
           "constraint": "((_) <$> Just 3) <*> Just 4",
-          "detail": "(<$>) 与 (<*>) 均为 infixl 4（同优先级左结合），所以先计算左侧 (<$>) 再向右 (<*>)。"
+          "detail": "线索 1：先看运算符怎么站队：`(<$>)` 和 `(<*>)` 优先级一样且都向左结合，所以这串式子其实是 `((_) <$> Just 3) <*> Just 4`。"
         },
         {
           "step": 2,
           "source": "(<$>) 与 Just 3",
           "constraint": "_ :: Int -> r,   (_) <$> Just 3 :: Maybe r",
-          "detail": "将空洞映射到 Just 3 内部，产出包装在 Maybe 中的中间结果 Maybe r。"
+          "detail": "线索 2：先算左半边 `(_) <$> Just 3`——把空洞塞进 `Just 3` 加工，空洞得先吃进一个 `Int`，吐出某种中间结果 `r`，外头包成 `Maybe r`。"
         },
         {
           "step": 3,
           "source": "(<*>) 与 Just 4",
           "constraint": "r ~ (Int -> c),   结果 :: Maybe c",
-          "detail": "(<*>) 要求左侧 Maybe r 内部必须装着一个函数，故柯里化展开 r ~ (Int -> c)。"
+          "detail": "线索 3：右半边 `(<*>) Just 4` 发话了：“我左边 `Maybe r` 盒子里装的必须是个能吃 `Int` 的函数！”于是 `r` 被迫展开成 `Int -> c`。"
         },
         {
           "step": 4,
           "source": ":: Maybe Int",
           "constraint": "c ~ Int  ⇒  _ :: Int -> Int -> Int",
-          "detail": "结合最终返回 Maybe Int 解出 c ~ Int，从而推出空洞为二元整数函数 Int -> Int -> Int。"
+          "detail": "水落石出：最后结果要求是 `Maybe Int`，所以 `c` 是 `Int`；把两步连起来，空洞就是个吃两个 `Int` 吐一个 `Int` 的二元函数 `Int -> Int -> Int`！"
         }
       ],
       "candidates": [
@@ -2241,7 +2241,7 @@
           "typeSignature": "Num a => a -> a -> a",
           "isValid": true,
           "evalResult": "Just 7",
-          "explanation": "先得 Just (+ 3)，再应用到 Just 4 产出 Just 7，这就是经典 Applicative 风格。"
+          "explanation": "经典命中！先做出半成品函数盒子 `Just (+ 3)`，再喂给 `Just 4` 算出 `Just 7`——这就是超顺手的 Applicative 风格！"
         },
         {
           "id": "app-mul",
@@ -2249,7 +2249,7 @@
           "typeSignature": "Num a => a -> a -> a",
           "isValid": true,
           "evalResult": "Just 12",
-          "explanation": "(*) 满足 Int -> Int -> Int，依次喂入两个 Maybe 中的整数得到 Just 12。"
+          "explanation": "命中！`(*)` 刚好是 `Int -> Int -> Int`，依次吃掉两个盒子里的 3 和 4，吐出 `Just 12`。"
         },
         {
           "id": "app-max",
@@ -2257,7 +2257,7 @@
           "typeSignature": "Ord a => a -> a -> a",
           "isValid": true,
           "evalResult": "Just 4",
-          "explanation": "max 在 Ord Int 下特化为 Int -> Int -> Int，取两值较大者返回 Just 4。"
+          "explanation": "命中！`max` 挑两个整数里较大的那个，类型正好是 `Int -> Int -> Int`，算出 `Just 4`。"
         },
         {
           "id": "app-negate-wrong",
@@ -2265,7 +2265,7 @@
           "typeSignature": "Num a => a -> a",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘Int -> Int’\n            with actual type ‘Int’\n  Expected: Int -> Int -> Int\n    Actual: Int -> Int",
-          "explanation": "negate 是一元函数，negate <$> Just 3 已变成 Maybe Int（不再包裹函数），无法继续接 <*> Just 4。"
+          "explanation": "卡住了！`negate`（取相反数）只吃 1 个整数，`negate <$> Just 3` 算完就变成 `Maybe Int` 成品了，盒子里不再装着函数，没法继续接 `<*> Just 4`。"
         }
       ]
     },
@@ -2284,25 +2284,25 @@
           "step": 1,
           "source": "zipWith",
           "constraint": "(a -> b -> c) -> [a] -> [b] -> [c]",
-          "detail": "zipWith 逐位取出两个列表的元素 a 和 b，交由合并函数产出目标元素 c。"
+          "detail": "线索 1：`zipWith` 就像拉拉链——从左右两条列表里同步各抓一个元素 `a` 和 `b`，交给你给的空洞合并机器，拼成新元素 `c`。"
         },
         {
           "step": 2,
           "source": "[1, 2, 3] 与 [\"a\",\"b\",\"c\"]",
           "constraint": "a ~ Int,  b ~ String",
-          "detail": "两个输入列表分别约束第一参数为数值（随结果统一为 Int）、第二参数为 String。"
+          "detail": "线索 2：左边是数字列表 `[1, 2, 3]`，右边是字符串列表 `[\"a\", \"b\", \"c\"]`，锁定第一个参数 `a` 是 `Int`、第二个参数 `b` 是 `String`。"
         },
         {
           "step": 3,
           "source": ":: [(Int, String)]",
           "constraint": "[c] ~ [(Int, String)]  ⇒  c ~ (Int, String)",
-          "detail": "目标列表元素为二元组 (Int, String)，直接锁定输出类型 c。"
+          "detail": "线索 3：末尾标注要返回 `[(Int, String)]`，说明合并机器吐出来的成品 `c` 必须是 `(Int, String)` 二元组。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> String -> (Int, String)",
-          "detail": "空洞需要一个把 Int 和 String 组装为二元组 (Int, String) 的函数。"
+          "detail": "水落石出：空洞必须是 `Int -> String -> (Int, String)`——一手拿整数、一手拿字符串，把它们配成一对！"
         }
       ],
       "candidates": [
@@ -2312,7 +2312,7 @@
           "typeSignature": "a -> b -> (a, b)",
           "isValid": true,
           "evalResult": "[(1,\"a\"),(2,\"b\"),(3,\"c\")]",
-          "explanation": "二元组构造子 (,) 本身就是纯函数，标准库中 zip 的定义其实就是 zip = zipWith (,)。"
+          "explanation": "绝妙命中！二元组构造子 `(,)` 本身就是一个现成的纯函数，标准库里的 `zip` 其实就是 `zipWith (,)`！"
         },
         {
           "id": "custom-pair",
@@ -2320,7 +2320,7 @@
           "typeSignature": "Int -> String -> (Int, String)",
           "isValid": true,
           "evalResult": "[(10,\"a!\"),(20,\"b!\"),(30,\"c!\")]",
-          "explanation": "参数与返回类型与空洞逐位对应，并在配对的同时完成数值缩放与文本修饰。"
+          "explanation": "命中！先拿 `Int`、再拿 `String`，把数字乘 10、字符串加感叹号再打包成 `(Int, String)`，类型和顺序丝毫不差。"
         },
         {
           "id": "flip-tuple-wrong",
@@ -2328,7 +2328,7 @@
           "typeSignature": "a -> b -> (b, a)",
           "isValid": false,
           "ghcError": "Couldn't match type ‘[Char]’ with ‘Int’\n  Expected: Int -> String -> (Int, String)\n    Actual: Int -> String -> (String, Int)",
-          "explanation": "flip (,) 把二元组左右分量颠倒成了 (String, Int)，与期望的 (Int, String) 发生类型错位。"
+          "explanation": "装反啦！`flip (,)` 把两个参数的左右位置调了个个儿，拼出来的是 `(String, Int)`，跟我们要的 `(Int, String)` 对不上。"
         }
       ],
       "relatedTypeclass": "Applicative"
@@ -2348,19 +2348,19 @@
           "step": 1,
           "source": "filter",
           "constraint": "(a -> Bool) -> [a] -> [a]",
-          "detail": "filter 的第一参数是布尔谓词 (a -> Bool)，且输入与输出列表共享同一元素类型 a。"
+          "detail": "线索 1：`filter` 是个过筛子机器，第一个参数必须是“质检裁判函数 `(a -> Bool)`”，只回答留还是不留，且进出列表的元素类型完全不变。"
         },
         {
           "step": 2,
           "source": ":: [Int]",
           "constraint": "[a] ~ [Int]  ⇒  a ~ Int",
-          "detail": "结果类型 [Int] 反向统一了类型变量 a ~ Int，并同时将 [1..10] 特化为 [Int]。"
+          "detail": "线索 2：末尾标注结果是 `[Int]`，反向把原本泛泛的数字列表 `[1..10]` 和元素类型 `a` 统统锁定为 `Int`。"
         },
         {
           "step": 3,
           "source": "合并解",
           "constraint": "_ :: Int -> Bool",
-          "detail": "代入谓词位置得到 _ :: Int -> Bool。"
+          "detail": "水落石出：空洞必须是个吃进 `Int`、返回 `True/False` 的质检函数 `Int -> Bool`！"
         }
       ],
       "candidates": [
@@ -2370,7 +2370,7 @@
           "typeSignature": "Integral a => a -> Bool",
           "isValid": true,
           "evalResult": "[2,4,6,8,10]",
-          "explanation": "even 在 Integral Int 实例下特化为 Int -> Bool，精准保留所有偶数。"
+          "explanation": "命中！`even` 专门判断整数是不是偶数，类型为 `Int -> Bool`，精准筛出 `[2, 4, 6, 8, 10]`。"
         },
         {
           "id": "filter-gt5",
@@ -2378,7 +2378,7 @@
           "typeSignature": "(Ord a, Num a) => a -> Bool",
           "isValid": true,
           "evalResult": "[6,7,8,9,10]",
-          "explanation": "运算符切片 (> 5) 等价于 (\\x -> x > 5)，满足 Int -> Bool 谓词契约。"
+          "explanation": "命中！半截运算符 `(> 5)` 就是 `\\x -> x > 5` 的偷懒写法，问一个整数是否大于 5，完美符合 `Int -> Bool`。"
         },
         {
           "id": "filter-odd",
@@ -2386,7 +2386,7 @@
           "typeSignature": "Integral a => a -> Bool",
           "isValid": true,
           "evalResult": "[1,3,5,7,9]",
-          "explanation": "odd 同样满足 Int -> Bool，筛出区间内全部奇数。"
+          "explanation": "命中！`odd` 判断奇数，同样是 `Int -> Bool`，一口气筛出区间里的所有奇数。"
         },
         {
           "id": "filter-mul2-wrong",
@@ -2394,7 +2394,7 @@
           "typeSignature": "Num a => a -> a",
           "isValid": false,
           "ghcError": "Couldn't match type ‘Int’ with ‘Bool’\n  Expected: Int -> Bool\n    Actual: Int -> Int",
-          "explanation": "filter 只做筛选（要求 Bool），不负责元素变形；若要将每项乘 2 请改用 map。"
+          "explanation": "走错片场啦！`filter` 只管“筛留还是丢”（必须返回 `Bool`），不管改造数值；想把每项乘 2 请去找 `map`！"
         }
       ],
       "relatedTypeclass": "Foldable"
@@ -2415,25 +2415,25 @@
           "step": 1,
           "source": "foldMap",
           "constraint": "(Foldable t, Monoid m) => (a -> m) -> t a -> m",
-          "detail": "foldMap 先把每个元素映射为某个幺半群 m，再用 (<>) 与 mempty 合并整个容器。"
+          "detail": "线索 1：`foldMap` 分两步干活：先用你的空洞函数把每个元素翻译成某种“可合并类型（`Monoid`）”`m`，再用 `<>` 一口气全拼起来。"
         },
         {
           "step": 2,
           "source": ":: String",
           "constraint": "m ~ String  (验证 Monoid [Char] 成立)",
-          "detail": "外部类型标注确定目标幺半群 m 为 String（单位元 \"\"，合并运算 (++)）。"
+          "detail": "线索 2：结果标注是 `:: String`，锁定目标可合并类型 `m` 就是 `String`（空起点 `\"\"`，合并就是字符串拼接）。"
         },
         {
           "step": 3,
           "source": "[1, 2, 3]",
           "constraint": "t ~ [],  a ~ Int",
-          "detail": "验证 Foldable [] 实例成立，并将列表元素类型 a 实例化为 Int。"
+          "detail": "线索 3：输入列表是 `[1, 2, 3]`，容器 `t` 是列表 `[]`，元素 `a` 锁定为 `Int`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> String",
-          "detail": "代入 (a -> m) 即得空洞必须把 Int 编码为 String。"
+          "detail": "水落石出：把 `a = Int`、`m = String` 填回 `(a -> m)`，空洞就是把每个整数变成字符串的 `Int -> String`！"
         }
       ],
       "candidates": [
@@ -2443,7 +2443,7 @@
           "typeSignature": "Show a => a -> String",
           "isValid": true,
           "evalResult": "\"123\"",
-          "explanation": "将 1, 2, 3 分别转为 \"1\", \"2\", \"3\"，再由 String 的 Monoid 实例拼接成 \"123\"。"
+          "explanation": "命中！先把 `1, 2, 3` 变成 `\"1\"`, `\"2\"`, `\"3\"`，再顺手拼成 `\"123\"`，一气呵成。"
         },
         {
           "id": "fm-spaced",
@@ -2451,7 +2451,7 @@
           "typeSignature": "Int -> String",
           "isValid": true,
           "evalResult": "\"1 2 3 \"",
-          "explanation": "每项映射成带空格的字符串片段，经由 foldMap 一次遍历完成映射与拼接。"
+          "explanation": "命中！把每个数字转成带尾巴空格的片段，经 `foldMap` 一趟就既转换又拼好了整串文本。"
         },
         {
           "id": "fm-sum-wrong",
@@ -2459,7 +2459,7 @@
           "typeSignature": "a -> Sum a",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘[Char]’\n            with actual type ‘Sum Int’\n  Expected: Int -> String\n    Actual: Int -> Sum Int",
-          "explanation": "虽然 Sum Int 也是合法 Monoid，但外层标注要求返回 String，两者无法统一。"
+          "explanation": "跑偏了！虽然 `Sum Int` 也是合法的 `Monoid`，但外头结果指名道姓要 `String`，类型对不上。"
         }
       ]
     },
@@ -2479,25 +2479,25 @@
           "step": 1,
           "source": "either",
           "constraint": "(a -> c) -> (b -> c) -> Either a b -> c",
-          "detail": "either 要求分别提供处理 Left a 和 Right b 的两个分支函数，且二者返回相同类型 c。"
+          "detail": "线索 1：`either` 是双分支分发器，要你给两个函数：左边处理 `Left a`，右边处理 `Right b`，而且两边最后必须吐出同一种结果类型 `c`。"
         },
         {
           "step": 2,
           "source": "show 与 Right 42",
           "constraint": "b ~ Int,  c ~ String",
-          "detail": "右支值 Right 42 给出 b ~ Int，配合右支函数 show :: Int -> String 确定最终返回类型 c ~ String。"
+          "detail": "线索 2：输入是 `Right 42`（所以右边类型 `b = Int`），右支函数是 `show`（把 `Int` 变 `String`），瞬间锁定最终统一结果 `c = String`。"
         },
         {
           "step": 3,
           "source": "检查左支变量 a",
           "constraint": "a 保持多态（记作 e）",
-          "detail": "因为输入值 Right 42 从未提及左侧具体类型，类型变量 e 保持自由多态。"
+          "detail": "线索 3：仔细看 `Right 42`——它压根没提过左边 `Left` 里可能装什么！所以左支参数类型 `e` 目前完全自由，爱是啥都行。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: e -> String",
-          "detail": "只要能接受某种类型 e 并返回 String（或顺带反向约束 e），均可合法填入该空洞。"
+          "detail": "水落石出：空洞只要是 `e -> String`（能吃下某种类型 `e` 并吐出 `String`，哪怕顺便把 `e` 钉成具体类型）都能过关！"
         }
       ],
       "candidates": [
@@ -2507,7 +2507,7 @@
           "typeSignature": "e -> String",
           "isValid": true,
           "evalResult": "\"42\"",
-          "explanation": "const \"error\" 对任意左支类型 e 都成立，因实际输入为 Right 42，运行走右支返回 \"42\"。"
+          "explanation": "命中！`const \"error\"` 不管左边送来什么类型 `e` 都淡定回一句 `\"error\"`；而因为实际输入是 `Right 42`，跑起来直接走右边输出 `\"42\"`。"
         },
         {
           "id": "either-id",
@@ -2515,7 +2515,7 @@
           "typeSignature": "a -> a  (统一为 e ~ String)",
           "isValid": true,
           "evalResult": "\"42\"",
-          "explanation": "填入 id 会把原本自由的左支类型变量 e 反向统一为 String（即输入特化为 Either String Int），合法且求值结果为 \"42\"。"
+          "explanation": "神仙解法！填入 `id` 会反过来把自由的 `e` 锁定为 `String`（整包输入变成 `Either String Int`），100% 合法且正常运行输出 `\"42\"`。"
         },
         {
           "id": "either-length-wrong",
@@ -2523,7 +2523,7 @@
           "typeSignature": "Foldable t => t a -> Int",
           "isValid": false,
           "ghcError": "Couldn't match type ‘Int’ with ‘[Char]’\n  Expected: e -> String\n    Actual: [x] -> Int",
-          "explanation": "either 强制左右两支返回同一类型 c；右支 show 返回 String，而 length 返回 Int，无法合并。"
+          "explanation": "两边没对齐！`either` 要求左右两支吐出同一种类型——右边 `show` 吐的是 `String`，左边 `length` 却吐出 `Int`，合不到一块儿。"
         }
       ]
     },
@@ -2543,25 +2543,25 @@
           "step": 1,
           "source": "traverse",
           "constraint": "(Traversable t, Applicative f) => (a -> f b) -> t a -> f (t b)",
-          "detail": "traverse 用带效应的函数 (a -> f b) 遍历容器 t a，并将内外两层容器翻转为 f (t b)。"
+          "detail": "线索 1：`traverse` 负责遍历容器里的每一项、给每项做带盒子效应的加工 `(a -> f b)`，最后把里外两层盒子翻个面变成 `f (t b)`。"
         },
         {
           "step": 2,
           "source": "[Just 1, Just 2]",
           "constraint": "t ~ [],  a ~ Maybe Int",
-          "detail": "输入是元素类型为 Maybe Int 的列表，因此外层可遍历容器 t 统一为 []，元素类型 a 统一为 Maybe Int。"
+          "detail": "线索 2：输入 `[Just 1, Just 2]` 是个装着 `Maybe Int` 的列表！所以外层容器 `t` 是 `[]`，每个元素 `a` 自己就已经是 `Maybe Int` 了。"
         },
         {
           "step": 3,
           "source": ":: Maybe [Int]",
           "constraint": "f (t b) ~ Maybe [Int]  ⇒  f ~ Maybe,  b ~ Int",
-          "detail": "结果标注将效应层 f 统一为 Maybe，将内部元素类型 b 统一为 Int。"
+          "detail": "线索 3：最终结果要求 `Maybe [Int]`，说明翻到最外面的盒子 `f` 是 `Maybe`，里面列表装的最终元素 `b` 是 `Int`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Maybe Int -> Maybe Int",
-          "detail": "把 a ~ Maybe Int、f ~ Maybe、b ~ Int 代回 (a -> f b)，推出空洞类型为 Maybe Int -> Maybe Int！"
+          "detail": "水落石出：把 `a = Maybe Int`、`f = Maybe`、`b = Int` 代回 `(a -> f b)`，空洞竟然是 `Maybe Int -> Maybe Int`！"
         }
       ],
       "candidates": [
@@ -2571,7 +2571,7 @@
           "typeSignature": "a -> a  (特化为 Maybe Int -> Maybe Int)",
           "isValid": true,
           "evalResult": "Just [1,2]",
-          "explanation": "填入 id 正是标准库中 sequenceA = traverse id 的精确定义！它将 [Maybe Int] 翻转为 Maybe [Int]，任一项为 Nothing 则整体短路为 Nothing。"
+          "explanation": "高能命中！填 `id` 就是标准库 `sequenceA = traverse id` 的真身——元素原样不动，直接把 `[Maybe Int]` 翻面变成 `Maybe [Int]`！"
         },
         {
           "id": "traverse-fmap-ten",
@@ -2579,7 +2579,7 @@
           "typeSignature": "Functor f => f Int -> f Int",
           "isValid": true,
           "evalResult": "Just [10,20]",
-          "explanation": "fmap (* 10) 在 f ~ Maybe 时实例化为 Maybe Int -> Maybe Int，边遍历翻转容器边把每个数值乘以 10。"
+          "explanation": "命中！`fmap (* 10)` 把 `Maybe Int` 里的数字乘 10 还是 `Maybe Int`，一边翻盒子、一边顺手把每个数放大十倍。"
         },
         {
           "id": "traverse-mul2-wrong",
@@ -2587,7 +2587,7 @@
           "typeSignature": "Num a => a -> a",
           "isValid": false,
           "ghcError": "No instance for (Num (Maybe Int)) arising from a use of ‘*’\n  Expected: Maybe Int -> Maybe Int\n    Actual: Int -> Int",
-          "explanation": "(* 2) 只能作用于裸数字 Int，不能直接作用于 Maybe Int；必须用 fmap (* 2) 提升进 Maybe 上下文。"
+          "explanation": "拆不开盒！列表里的元素是带盒子的 `Maybe Int`，而 `(* 2)` 只认裸数字 `Int`；得包一层 `fmap (* 2)` 才能钻进盒子改数字。"
         }
       ]
     },
@@ -2607,25 +2607,25 @@
           "step": 1,
           "source": "foldr",
           "constraint": "Foldable t => (a -> b -> b) -> b -> t a -> b",
-          "detail": "foldr 的本质是把列表里的每个 (:) 替换成步进函数 f，把末尾 [] 替换成初始值 z。"
+          "detail": "线索 1：牢记 `foldr` 的真谛——把列表里的每个冒号 `(:)` 替换成空洞函数，把尾巴 `[]` 替换成你给的初始值。"
         },
         {
           "step": 2,
           "source": "[] 与 :: [Int]",
           "constraint": "b ~ [Int]",
-          "detail": "初始累加器为 []，最终结果标注为 [Int]，直接将结果类型变量 b 锁定为 [Int]。"
+          "detail": "线索 2：初始值是 `[]`，结果类型也是 `[Int]`，稳稳锁定累加结果 `b = [Int]`。"
         },
         {
           "step": 3,
           "source": "[1, 2, 3]",
           "constraint": "t ~ [],  a ~ Int",
-          "detail": "输入列表给出容器 t ~ [] 以及当前元素类型 a ~ Int。"
+          "detail": "线索 3：输入是 `[1, 2, 3]`，所以当前元素 `a = Int`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> [Int] -> [Int]",
-          "detail": "代入 (a -> b -> b)，空洞接收当前元素 Int 与右侧已构建好的子列表 [Int]，返回新列表 [Int]。"
+          "detail": "水落石出：空洞要接收当前整数 `Int` 和右边已经拼好的子列表 `[Int]`，吐出一条新列表 `[Int]`，即 `Int -> [Int] -> [Int]`！"
         }
       ],
       "candidates": [
@@ -2635,7 +2635,7 @@
           "typeSignature": "a -> [a] -> [a]",
           "isValid": true,
           "evalResult": "[1,2,3]",
-          "explanation": "把 (:) 换回 (:)、[] 换回 []，得到恒等重构 foldr (:) [] xs == xs —— 这是理解右折叠最深刻的代数恒等式。"
+          "explanation": "灵魂命中！把列表的 `(:)` 换回 `(:)`、把 `[]` 换回 `[]`，原封不动重造出原列表——这就是最经典的 `foldr (:) [] xs == xs`！"
         },
         {
           "id": "foldr-map-double",
@@ -2643,7 +2643,7 @@
           "typeSignature": "Int -> [Int] -> [Int]",
           "isValid": true,
           "evalResult": "[2,4,6]",
-          "explanation": "展示如何用 foldr 实现 map (*2)：把每个元素翻倍后再压入右侧结果列表头部。"
+          "explanation": "命中！把当前元素翻倍再塞到右边结果列表的开头——你看，`map (*2)` 原来也能用 `foldr` 一行写出来！"
         },
         {
           "id": "foldr-filter-odd",
@@ -2651,7 +2651,7 @@
           "typeSignature": "Int -> [Int] -> [Int]",
           "isValid": true,
           "evalResult": "[1,3]",
-          "explanation": "展示如何用 foldr 实现 filter odd：满足条件才保留元素，否则原样返回右侧累加列表 acc。"
+          "explanation": "命中！奇数才留下来塞进结果头部，偶数直接跳过原样交回右边列表——`filter odd` 也轻松拿下！"
         },
         {
           "id": "foldr-plus-wrong",
@@ -2659,7 +2659,7 @@
           "typeSignature": "Num a => a -> a -> a",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘[Int]’ with actual type ‘Int’\n  Expected: Int -> [Int] -> [Int]\n    Actual: Int -> Int -> Int",
-          "explanation": "(+) 要求两个参数和返回值是同一种数值类型，无法把 Int 直接加到列表 [Int] 上。"
+          "explanation": "驴唇不对马嘴！`(+)` 只能把两个数字相加，没法把一个 `Int` 直接加到列表 `[Int]` 上。"
         }
       ]
     },
@@ -2679,25 +2679,25 @@
           "step": 1,
           "source": "liftA2",
           "constraint": "Applicative f => (a -> b -> c) -> f a -> f b -> f c",
-          "detail": "自 GHC 9.6 (base 4.18) 起 liftA2 已进入 Prelude 并成为 Applicative 的核心方法之一，可直接将二元纯函数提升至任意 Applicative。"
+          "detail": "线索 1：`liftA2` 就像一台“双盒直连提升机”（GHC 9.6 起已直接内置），专门把普通的二元函数 `(a -> b -> c)` 一次性套在两个盒子 `f a` 和 `f b` 上。"
         },
         {
           "step": 2,
           "source": "(Just 3) 与 (Just 4)",
           "constraint": "f ~ Maybe,  a ~ Int,  b ~ Int",
-          "detail": "两个上下文参数共享容器构造子 f ~ Maybe，并分别携带数值参数 a ~ Int 与 b ~ Int。"
+          "detail": "线索 2：两个参数分别是 `Just 3` 和 `Just 4`，立刻锁定盒子 `f = Maybe`，两个原料都是 `Int`。"
         },
         {
           "step": 3,
           "source": ":: Maybe Int",
           "constraint": "f c ~ Maybe Int  ⇒  c ~ Int",
-          "detail": "返回值标注 Maybe Int 与 f c 统一，解出最终输出类型 c ~ Int。"
+          "detail": "线索 3：结果要求 `Maybe Int`，说明成品 `c` 也是 `Int`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> Int -> Int",
-          "detail": "代入 (a -> b -> c) 得到 _ :: Int -> Int -> Int。对比 f <$> x <*> y，liftA2 在某些容器上还可避免构造中间函数闭包，性能更佳。"
+          "detail": "水落石出：空洞就是普通的二元整数函数 `Int -> Int -> Int`！相比 `f <$> x <*> y`，`liftA2` 写起来更利索，有些容器上还更省性能。"
         }
       ],
       "candidates": [
@@ -2707,7 +2707,7 @@
           "typeSignature": "Num a => a -> a -> a",
           "isValid": true,
           "evalResult": "Just 7",
-          "explanation": "liftA2 (+) (Just 3) (Just 4) 等价于 (+) <$> Just 3 <*> Just 4，但无需手动串联两个中缀运算符。"
+          "explanation": "命中！`liftA2 (+) (Just 3) (Just 4)` 干脆利落地算出 `Just 7`，比手动串 `<$>` 和 `<*>` 更清爽。"
         },
         {
           "id": "lifta2-combine",
@@ -2715,7 +2715,7 @@
           "typeSignature": "Int -> Int -> Int",
           "isValid": true,
           "evalResult": "Just 34",
-          "explanation": "自定义二元纯函数将十位 3 与个位 4 拼合成 34，自动继承 Maybe 的 Nothing 传播行为。"
+          "explanation": "命中！把十位 3 和个位 4 拼成 `Just 34`，而且只要任意一边是 `Nothing`，自动短路返回 `Nothing`。"
         },
         {
           "id": "lifta2-sub",
@@ -2723,7 +2723,7 @@
           "typeSignature": "Num a => a -> a -> a",
           "isValid": true,
           "evalResult": "Just (-1)",
-          "explanation": "(-) 严格保持参数顺序：第一个参数 3 减去第二个参数 4 得到 Just (-1)。"
+          "explanation": "命中！`(-)` 严格按先后顺序拿 3 减 4，产出 `Just (-1)`。"
         },
         {
           "id": "lifta2-show-wrong",
@@ -2731,7 +2731,7 @@
           "typeSignature": "Show a => a -> String",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘Int -> Int’\n            with actual type ‘[Char]’\n  Expected: Int -> Int -> Int\n    Actual: Int -> String",
-          "explanation": "show 只接收 1 个参数且返回 String，既不满足二元函数元数要求，也不满足结果类型 Int。"
+          "explanation": "参数个数和返回类型都错啦！`show` 只吃 1 个参数还吐出 `String`，没法当吃 2 个整数吐整数的二元函数。"
         }
       ]
     },
@@ -2751,25 +2751,25 @@
           "step": 1,
           "source": "contramap",
           "constraint": "Contravariant f => (a -> b) -> f b -> f a",
-          "detail": "contramap 与 fmap 的箭头方向相反：先把新输入 a 映射到旧输入 b，再交给 f b 消费。"
+          "detail": "线索 1：`contramap` 干的是“门口翻译官”的活——箭头方向跟 `fmap` 相反：先把新类型 `a` 翻译成老质检员认识的 `b`，再交给 `f b` 检查。"
         },
         {
           "step": 2,
           "source": "Predicate (> (3 :: Int))",
           "constraint": "f ~ Predicate,  b ~ Int",
-          "detail": "消费端谓词 (> 3) 接收数值 Int 并返回 Bool，锁死 b ~ Int。"
+          "detail": "线索 2：里面的老质检员 `Predicate (> 3)` 只认整数 `Int`，所以旧输入 `b` 锁定为 `Int`。"
         },
         {
           "step": 3,
           "source": "\"Haskell\"",
           "constraint": "a ~ String ([Char])",
-          "detail": "最终传入的实参是字符串 \"Haskell\"，由此锁死新输入类型 a ~ String。"
+          "detail": "线索 3：最外面真正传进来的待检样品是字符串 `\"Haskell\"`，锁定新输入 `a = String`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: String -> Int",
-          "detail": "代入 (a -> b) 得到空洞必须是把字符串投影到整数的函数 String -> Int。"
+          "detail": "水落石出：空洞必须是把字符串翻译成整数的 `String -> Int`！"
         }
       ],
       "candidates": [
@@ -2779,7 +2779,7 @@
           "typeSignature": "Foldable t => t a -> Int",
           "isValid": true,
           "evalResult": "True",
-          "explanation": "length 在 t ~ [] 时特化为 String -> Int，将 \"Haskell\" 映射为 7 后满足 (> 3)。"
+          "explanation": "完美命中！`length` 把 `\"Haskell\"` 量成长度 `7`，再递给 `(> 3)` 一查，顺利返回 `True`！"
         },
         {
           "id": "show-wrong",
@@ -2787,7 +2787,7 @@
           "typeSignature": "Show a => a -> String",
           "isValid": false,
           "ghcError": "Couldn't match type ‘[Char]’ with ‘Int’\n  Expected: String -> Int\n    Actual: String -> String",
-          "explanation": "show 返回的是 String 而非 Int，无法喂给期望整数输入的 Predicate (> 3)。"
+          "explanation": "翻译错方向啦！`show` 吐出来的是 `String` 不是 `Int`，老质检员 `(> 3)` 根本不认识字符串。"
         }
       ]
     },
@@ -2807,25 +2807,25 @@
           "step": 1,
           "source": "bimap",
           "constraint": "Bifunctor p => (a -> b) -> (c -> d) -> p a c -> p b d",
-          "detail": "bimap 同时映射双参数容器的左通道 (a -> b) 与右通道 (c -> d)。"
+          "detail": "线索 1：`bimap` 是双通道加工机，第一参数改左通道 `(a -> b)`，第二参数改右通道 `(c -> d)`。"
         },
         {
           "step": 2,
           "source": "Left 404 :: Either Int Int",
           "constraint": "p ~ Either,  a ~ Int,  c ~ Int",
-          "detail": "输入值固定为 Either Int Int，锁定 p ~ Either 且左通道输入 a ~ Int。"
+          "detail": "线索 2：输入明明白白写着 `Left 404 :: Either Int Int`，锁定双通道盒子是 `Either`，左通道原料 `a = Int`。"
         },
         {
           "step": 3,
           "source": ":: Either String Int",
           "constraint": "b ~ String,  d ~ Int",
-          "detail": "结果标注为 Either String Int，确定左通道输出 b ~ String。"
+          "detail": "线索 3：目标结果要求 `Either String Int`，说明左通道加工完必须变成 `String`（`b = String`）。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: Int -> String",
-          "detail": "第一参数空洞必须负责把 Int 错误码映射为可读 String 消息。"
+          "detail": "水落石出：空洞坐在左通道加工位上，必须是把整数错误码变成提示字符串的 `Int -> String`！"
         }
       ],
       "candidates": [
@@ -2835,7 +2835,7 @@
           "typeSignature": "Int -> String",
           "isValid": true,
           "evalResult": "Left \"HTTP 404\"",
-          "explanation": "把整型错误码格式化为 \"HTTP 404\"，同时右通道保持 (* 10) 供 Right 分支使用。"
+          "explanation": "漂亮命中！把整数错误码 `404` 格式化成 `\"HTTP 404\"`，同时右通道的 `(* 10)` 留着照看成功分支，两不耽误。"
         },
         {
           "id": "id-wrong",
@@ -2843,7 +2843,7 @@
           "typeSignature": "a -> a",
           "isValid": false,
           "ghcError": "Couldn't match type ‘Int’ with ‘[Char]’\n  Expected: Either String Int\n    Actual: Either Int Int",
-          "explanation": "id 保持左通道仍为 Int，与目标类型 Either String Int 冲突。"
+          "explanation": "没变身呀！`id` 让左通道原封不动留成了 `Int`，结果还是 `Either Int Int`，变不成我们要的 `Either String Int`。"
         }
       ]
     },
@@ -2863,25 +2863,25 @@
           "step": 1,
           "source": "asks",
           "constraint": "MonadReader r m => (r -> a) -> m a",
-          "detail": "asks 接收一个纯投影函数 (r -> a)，从只读环境中提取所需字段。"
+          "detail": "线索 1：`asks` 负责从共享配置袋里“挑出你需要的那一项”，参数就是一个提取小函数 `(r -> a)`。"
         },
         {
           "step": 2,
           "source": "(\"prod\", 8080 :: Int)",
           "constraint": "r ~ (String, Int)",
-          "detail": "runReader 传入的环境值决定了 r ~ (String, Int)。"
+          "detail": "线索 2：看 `runReader` 塞进去的配置袋：`(\"prod\", 8080 :: Int)`，所以整个环境 `r` 就是二元组 `(String, Int)`。"
         },
         {
           "step": 3,
           "source": ":: Int",
           "constraint": "a ~ Int",
-          "detail": "期望最终读出 Int 端口号，锁定输出类型 a ~ Int。"
+          "detail": "线索 3：最右边要求最终读出一个 `Int`（端口号），锁定目标字段 `a = Int`。"
         },
         {
           "step": 4,
           "source": "合并解",
           "constraint": "_ :: (String, Int) -> Int",
-          "detail": "因此空洞是从 (String, Int) 提取 Int 的投影函数。"
+          "detail": "水落石出：空洞就是从 `(String, Int)` 里把整数抓出来的函数 `(String, Int) -> Int`！"
         }
       ],
       "candidates": [
@@ -2891,7 +2891,7 @@
           "typeSignature": "(a, b) -> b",
           "isValid": true,
           "evalResult": "8080",
-          "explanation": "snd 直接投影二元组的第二个字段，精确匹配 (String, Int) -> Int。"
+          "explanation": "秒杀命中！`snd` 直接抽出二元组右边那一项，稳稳拿到端口号 `8080`。"
         },
         {
           "id": "fst-wrong",
@@ -2899,7 +2899,7 @@
           "typeSignature": "(a, b) -> a",
           "isValid": false,
           "ghcError": "Couldn't match type ‘[Char]’ with ‘Int’\n  Expected: (String, Int) -> Int\n    Actual: (String, Int) -> String",
-          "explanation": "fst 取出的是环境名 String 而非端口号 Int。"
+          "explanation": "拿错格啦！`fst` 抽出来的是左边的环境名 `\"prod\"`（`String`），不是我们要的整数端口号。"
         }
       ]
     },
@@ -2919,19 +2919,19 @@
           "step": 1,
           "source": "[1..6] >>= \\x -> ...",
           "constraint": "m ~ [],  x :: Int",
-          "detail": "列表 Monad 绑定将每个元素 x 交给右侧 lambda，外层计算上下文为 []。"
+          "detail": "线索 1：`[1..6] >>= \\x -> ...` 会把 1 到 6 挨个掏出来当 `x`，整个表达式跑在列表上下文 `[]` 里。"
         },
         {
           "step": 2,
           "source": "_ >> pure (x * x)",
           "constraint": "(>>) :: m a -> m b -> m b  ⇒  _ :: [a]",
-          "detail": "空洞位于 (>>) 左侧：若返回 [] 则通过左零律剪掉当前分支，若返回 [()] 则继续产出 x * x。"
+          "detail": "线索 2：空洞站在 `_ >> pure (x * x)` 的左边——如果空洞返回空列表 `[]`，就会瞬间把当前 `x` 剪掉；如果返回单元素列表（比如 `[()]`），就放行继续算出 `x * x`。"
         },
         {
           "step": 3,
           "source": "guard 组合子",
           "constraint": "guard :: Alternative f => Bool -> f ()",
-          "detail": "对列表而言，guard True == [()]，guard False == []，恰好实现列表推导式的条件过滤。"
+          "detail": "线索 3：标准库里的安检门 `guard :: Alternative f => Bool -> f ()` 正好干这个：条件为真吐出 `[()]` 放行，为假吐出 `[]` 拦截！"
         }
       ],
       "candidates": [
@@ -2941,7 +2941,7 @@
           "typeSignature": "Alternative f => f ()",
           "isValid": true,
           "evalResult": "[4,16,36]",
-          "explanation": "偶数时 guard 返回 [()] 放行，奇数时返回 [] 触发 mzero >>= f == mzero 自动剪枝。"
+          "explanation": "命中！遇到偶数时 `guard` 吐出 `[()]` 放行算出平方，遇到奇数吐出 `[]` 立刻剪枝，最后优雅得到 `[4, 16, 36]`。"
         },
         {
           "id": "bool-wrong",
@@ -2949,7 +2949,7 @@
           "typeSignature": "Bool",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘[a0]’ with actual type ‘Bool’",
-          "explanation": "纯布尔值 Bool 不是列表 Monad 动作，必须用 guard 提升为 f () 才能参与 (>>)。"
+          "explanation": "裸布尔值进不了门！`even x` 只是普通的 `Bool`，不是列表动作；得套上 `guard` 变成 `[()]` 或 `[]` 才能接 `(>>)`。"
         }
       ]
     },
@@ -2969,19 +2969,19 @@
           "step": 1,
           "source": "runState :: State s a -> s -> (a, s)",
           "constraint": "s ~ Int,  a ~ (),  _ (+ 1) :: State Int ()",
-          "detail": "外部返回类型标注 `((), Int)` 锁定了状态类型为 `Int`、动作返回值为 `()`，因而 `runState` 的第一个参数必须是 `State Int ()`。"
+          "detail": "线索 1：看 `runState` 的最终返回标注 `((), Int)`：左边返回值是无意义的 `()`，右边存档状态是 `Int`，所以空洞吃掉 `(+ 1)` 后必须产出一个 `State Int ()` 动作。"
         },
         {
           "step": 2,
           "source": "参数 (+ 1) :: Int -> Int",
           "constraint": "_ :: (Int -> Int) -> State Int ()",
-          "detail": "空洞接收一个状态转移函数 `Int -> Int` 并返回不产出值、仅更新状态的动作 `State Int ()`。"
+          "detail": "线索 2：喂给空洞的参数 `(+ 1)` 是个“把旧状态加 1”的函数 `Int -> Int`，因此空洞必须把这种更新函数变成状态动作：`(Int -> Int) -> State Int ()`。"
         },
         {
           "step": 3,
           "source": "MonadState 严格更新原语",
           "constraint": "modify' :: MonadState s m => (s -> s) -> m ()",
-          "detail": "`modify'` 与 `modify` 类型签名相同，但会在写入新状态前强制求值到 WHNF，避免循环计数时堆积 `(+1)` Thunk 导致空间泄漏。"
+          "detail": "线索 3：`MonadState` 的严格更新神器 `modify'` 正好长这样，而且它会在写回存档前立刻算清结果，防止循环里攒满待算草稿纸！"
         }
       ],
       "candidates": [
@@ -2991,7 +2991,7 @@
           "typeSignature": "MonadState s m => (s -> s) -> m ()",
           "isValid": true,
           "evalResult": "((), 1)",
-          "explanation": "完全匹配 `(Int -> Int) -> State Int ()`！且 `modify'` 严格求值新状态，是生产代码更新状态的首选。"
+          "explanation": "满分命中！`modify'` 完美匹配 `(Int -> Int) -> State Int ()`，把状态从 0 严格更新到 1，是正式项目更新状态的首选。"
         },
         {
           "id": "gets-wrong",
@@ -2999,7 +2999,7 @@
           "typeSignature": "MonadState s m => (s -> a) -> m a",
           "isValid": false,
           "ghcError": "Couldn't match type ‘Int’ with ‘()’\nExpected: State Int ()\n  Actual: State Int Int",
-          "explanation": "`gets (+ 1)` 只读取状态并投影出返回值 `Int`（不修改状态），返回类型是 `State Int Int` 而非 `State Int ()`。"
+          "explanation": "只读没改呀！`gets (+ 1)` 只是偷偷把状态加 1 后当返回值递出来（返回 `State Int Int`），并没有真的改写存档状态。"
         },
         {
           "id": "put-wrong",
@@ -3007,7 +3007,7 @@
           "typeSignature": "MonadState s m => s -> m ()",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘Int’ with actual type ‘Int -> Int’",
-          "explanation": "`put` 期望一个全新的状态值 `Int`，而传入的 `(+ 1)` 是函数 `Int -> Int`，二者无法统一。"
+          "explanation": "给错东西了！`put` 要的是一个现成的新数值 `Int` 直接覆盖存档，没法吃进去一个更新函数 `(+ 1)`。"
         }
       ]
     },
@@ -3027,19 +3027,19 @@
           "step": 1,
           "source": "第一实参 Left \"timeout\"",
           "constraint": "arg1 :: Either String Int  (m ~ Either String, e ~ String, a ~ Int)",
-          "detail": "首个参数是一个可能失败的 `Either String Int` 计算，上下文固定为 `MonadError String (Either String)`。"
+          "detail": "线索 1：第一个实参是 `Left \"timeout\"`，类型是 `Either String Int`——这是一个可能报错的动作（错误类型 `String`，正常值 `Int`）。"
         },
         {
           "step": 2,
           "source": "第二实参 \\_ -> Right 200",
           "constraint": "arg2 :: String -> Either String Int",
-          "detail": "第二个参数接收错误值 `e ~ String`，并返回一个同类型的恢复计算 `m a ~ Either String Int`。"
+          "detail": "线索 2：第二个实参 `\\_ -> Right 200` 是个“救场回调函数”：吃进错误信息 `String`，返回一个降级恢复后的 `Either String Int`。"
         },
         {
           "step": 3,
           "source": "MonadError 捕获组合子",
           "constraint": "catchError :: MonadError e m => m a -> (e -> m a) -> m a",
-          "detail": "`catchError` 在主计算产出 `Left e` 时把 `e` 交给恢复处理器；若主计算本身是 `Right v` 则直接透传。"
+          "detail": "线索 3：把“可能失败的主动作”和“出错时的救场回调”合在一起的，正是 `MonadError` 的兜底神器 `catchError`！"
         }
       ],
       "candidates": [
@@ -3049,7 +3049,7 @@
           "typeSignature": "MonadError e m => m a -> (e -> m a) -> m a",
           "isValid": true,
           "evalResult": "Right 200",
-          "explanation": "精准匹配！捕获 `Left \"timeout\"` 后执行降级处理器，将错误恢复为 `Right 200`。"
+          "explanation": "精准破案！`catchError` 接住 `Left \"timeout\"` 后启动救场回调，稳稳降级恢复成 `Right 200`。"
         },
         {
           "id": "throwError-wrong",
@@ -3057,7 +3057,7 @@
           "typeSignature": "MonadError e m => e -> m a",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘String’ with actual type ‘Either String b0’",
-          "explanation": "`throwError` 用于抛出单个错误值 `e`（只需 1 个参数 `String`），无法接收一个 `Either` 动作与恢复回调。"
+          "explanation": "反了反了！`throwError` 是用来“往外抛错”的（只吃一个错误值 `String`），不是用来接住并恢复错误的。"
         },
         {
           "id": "either-wrong",
@@ -3065,7 +3065,7 @@
           "typeSignature": "(a -> c) -> (b -> c) -> Either a b -> c",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘a0 -> Either String Int’ with actual type ‘Either String b0’",
-          "explanation": "`either` 是纯折构函数，要求先传入两个处理函数、最后才传入 `Either` 值，参数顺序与数量均不匹配。"
+          "explanation": "参数顺序和数量都对不上！`either` 要先传两个处理函数、最后才传 `Either` 值，放这里会当场报错。"
         }
       ]
     },
@@ -3085,19 +3085,19 @@
           "step": 1,
           "source": "整体应用于 \"Haskell\" :: String 返回 Int",
           "constraint": "(_ length (* 2) id) :: String -> Int  即  p String Int (p ~ (->))",
-          "detail": "结果是一个函数 `String -> Int`，把函数箭头 `(->)` 视为二元类型构造子 `p a d`：输入端逆变、输出端协变。"
+          "detail": "线索 1：把整个表达式喂给 `\"Haskell\"` 会吐出一个 `Int`，说明 `(_ length (* 2) id)` 整体是一个 `String -> Int` 函数——把函数箭头 `(->)` 看成“有入口也有出口的转换器”。"
         },
         {
           "step": 2,
           "source": "三枚实参：length、(* 2) 与 id",
           "constraint": "length :: String -> Int,  (* 2) :: Int -> Int,  id :: Int -> Int",
-          "detail": "前处理 `length` 把输入 `String` 转为 `Int`，中枢 `id` 处理 `Int -> Int`，后处理 `(* 2)` 把输出 `Int` 翻倍。"
+          "detail": "线索 2：看喂给空洞的三块积木：`length` 把入口的 `String` 变成 `Int`，中间的 `id` 原样传递 `Int -> Int`，`(* 2)` 把出口的 `Int` 翻倍。"
         },
         {
           "step": 3,
           "source": "Profunctor 核心方法 dimap",
           "constraint": "dimap :: Profunctor p => (a -> b) -> (c -> d) -> p b c -> p a d",
-          "detail": "对函数实例 `(->)`，定义 `dimap pre post f = post . f . pre`——同时在入口预处理、出口后处理！"
+          "detail": "线索 3：谁能一口气同时给入口加前置翻译、给出口加后置加工？正是 `Profunctor` 的招牌方法 `dimap`——对函数来说就是 `post . f . pre`！"
         }
       ],
       "candidates": [
@@ -3107,7 +3107,7 @@
           "typeSignature": "Profunctor p => (a -> b) -> (c -> d) -> p b c -> p a d",
           "isValid": true,
           "evalResult": "14",
-          "explanation": "完美匹配！`dimap length (* 2) id \"Haskell\"` 先算 `length \"Haskell\" = 7`，经 `id` 再乘 2 得 `14`。"
+          "explanation": "漂亮命中！`dimap length (* 2) id \"Haskell\"` 进门先量长度得 `7`，走过 `id`，出门再乘 2 得到 `14`！"
         },
         {
           "id": "bimap-wrong",
@@ -3115,7 +3115,7 @@
           "typeSignature": "Bifunctor p => (a -> b) -> (c -> d) -> p a c -> p b d",
           "isValid": false,
           "ghcError": "No instance for (Bifunctor (->)) arising from a use of ‘bimap’",
-          "explanation": "`Bifunctor` 要求两个类型参数都协变（如 `(,)` 或 `Either`）；函数 `(->)` 第一参数是逆变的，因此是 `Profunctor` 而非 `Bifunctor`！"
+          "explanation": "概念区分题！`Bifunctor` 要求两个槽位都是输出（像二元组或 `Either`）；函数 `(->)` 左边是输入、右边是输出，属于 `Profunctor` 而不是 `Bifunctor`！"
         },
         {
           "id": "fmap-wrong",
@@ -3123,7 +3123,7 @@
           "typeSignature": "Functor f => (a -> b) -> f a -> f b",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘(Int -> Int) -> String -> Int’ with actual type ‘Int -> Int’",
-          "explanation": "`fmap` 只能对函数输出端做单向后处理（等价于 `(.)`），无法同时接收输入预处理与输出后处理两个函数。"
+          "explanation": "只顾一头不够用！`fmap` 只能改函数出口（等价于 `(.)`），吃不下“入口预处理 + 出口后处理”两个加工函数。"
         }
       ]
     },
@@ -3143,19 +3143,19 @@
           "step": 1,
           "source": "两侧操作数 sum 与 length",
           "constraint": "sum :: [Int] -> Int,  length :: [Int] -> Int",
-          "detail": "两个箭头接收完全相同的输入类型 `b ~ [Int]`，各自独立产出一个 `Int` 结果。"
+          "detail": "线索 1：看看空洞左右两位选手：`sum` 和 `length` 吃的都是同一种原料 `[Int]`，各自吐出一个 `Int`。"
         },
         {
           "step": 2,
           "source": "整体输入 [10, 20, 30] 与输出 (Int, Int)",
           "constraint": "(sum _ length) :: [Int] -> (Int, Int)",
-          "detail": "单一输入列表必须被复制分叉（Fan-out），同时送给 `sum` 与 `length`，最后把两路结果汇总为二元组 `(Int, Int)`。"
+          "detail": "线索 2：外面只喂进来**一份**列表 `[10, 20, 30]`，最后却要吐出 `(Int, Int)` 一对结果——说明这份列表得一分为二，同时送给 `sum` 和 `length` 再把答案合装成二元组！"
         },
         {
           "step": 3,
           "source": "Arrow 分叉算子 (&&&)",
           "constraint": "(&&&) :: Arrow a => a b c -> a b c' -> a b (c, c')",
-          "detail": "切分清 `(&&&)`（单输入分叉给两路）与 `(***)`（对已有二元组左右分量并行处理）的区别！"
+          "detail": "线索 3：这就是 `Arrow` 的分叉汇聚算子 `(&&&)`！记住别和 `(***)` 搞混：`(&&&)` 是把单份输入分叉给两路，`(***)` 是把现成的二元组拆给两路各自跑。"
         }
       ],
       "candidates": [
@@ -3165,7 +3165,7 @@
           "typeSignature": "Arrow a => a b c -> a b c' -> a b (c, c')",
           "isValid": true,
           "evalResult": "(60, 3)",
-          "explanation": "完美匹配！`(sum &&& length) [10, 20, 30]` 将同一份列表同时送给求和与求长，返回 `(60, 3)`。"
+          "explanation": "精准命中！`(sum &&& length) [10, 20, 30]` 把同一份列表同时送去算总和与算长度，一口气返回 `(60, 3)`！"
         },
         {
           "id": "arrow-split-wrong",
@@ -3173,7 +3173,7 @@
           "typeSignature": "Arrow a => a b c -> a b' c' -> a (b, b') (c, c')",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘([Int], [a0])’ with actual type ‘[Int]’",
-          "explanation": "`(***)` 期望输入本身已经是一个二元组 `([Int], [Int])`，分别处理左右分量；传入单个列表 `[10, 20, 30]` 会报类型不匹配。"
+          "explanation": "输入长相不对！`(***)` 等着你递给它一对现成的二元组 `([Int], [Int])`，你只给它一条单身列表 `[10, 20, 30]` 它接不住。"
         },
         {
           "id": "arrow-seq-wrong",
@@ -3181,7 +3181,7 @@
           "typeSignature": "Category cat => cat a b -> cat b c -> cat a c",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘[a0]’ with actual type ‘Int’",
-          "explanation": "`(>>>)` 是顺序串联算子，会把 `sum` 产出的 `Int` 塞给期望列表的 `length`，且不会构造二元组。"
+          "explanation": "接成串行管道啦！`(>>>)` 会把 `sum` 算完的整数直接塞给想要列表的 `length`，不仅类型撞车，也凑不出二元组。"
         }
       ]
     },
@@ -3201,19 +3201,19 @@
           "step": 1,
           "source": "映射函数 parseInt :: String -> Either String Int",
           "constraint": "a ~ String,  f ~ Either String,  b ~ Int",
-          "detail": "逐个解析字符串可能成功（`Right Int`）也可能失败（`Left String`），效应上下文为 `Either String`。"
+          "detail": "线索 1：每个字符串拿给 `parseInt` 解析，结果是 `Either String Int`——成功变 `Right 数字`，失败变 `Left 报错`。"
         },
         {
           "step": 2,
           "source": "输入 [String] 与最终返回 Either String [Int]",
           "constraint": "t ~ [],  输出容器翻转：t (f b) -> f (t b)",
-          "detail": "如果只是普通映射会得到 `[Either String Int]`；这里要把内层 `Either` 效应翻转到外层，变成 `Either String [Int]`。"
+          "detail": "线索 2：输入是字符串列表 `[String]`，但最终想要的是整包的 `Either String [Int]`！普通 `fmap` 只会给你一串散装 `[Either String Int]`，必须把里层的 `Either` 翻到外层才行。"
         },
         {
           "step": 3,
           "source": "Traversable 效应翻转组合子 traverse",
           "constraint": "traverse :: (Traversable t, Applicative f) => (a -> f b) -> t a -> f (t b)",
-          "detail": "借助 `Either String` 的 `Applicative` 实例，`traverse` 从左到右解析并在遇到首个 `Left \"oops\"` 时立即短路返回。"
+          "detail": "线索 3：既逐项加工、又顺手把里外两层盒子翻个面的，正是 `Traversable` 的核心利器 `traverse`——碰到第一个 `Left \"oops\"` 就立刻短路刹车！"
         }
       ],
       "candidates": [
@@ -3223,7 +3223,7 @@
           "typeSignature": "(Traversable t, Applicative f) => (a -> f b) -> t a -> f (t b)",
           "isValid": true,
           "evalResult": "Left \"oops\"",
-          "explanation": "完全匹配！`traverse` 既映射又把 `[Either String Int]` 翻转为 `Either String [Int]`；若全部合法则返回 `Right [42, 7]`，遇错即短路返回首个 `Left`。"
+          "explanation": "完美收官！`traverse` 边解析边翻转盒子，全合法就给你 `Right [42, 7]`，只要中途撞上 `\"oops\"` 立刻短路返回第一个错误。"
         },
         {
           "id": "fmap-wrong",
@@ -3231,7 +3231,7 @@
           "typeSignature": "Functor f => (a -> b) -> f a -> f b",
           "isValid": false,
           "ghcError": "Couldn't match expected type ‘Either String [Int]’ with actual type ‘[Either String Int]’",
-          "explanation": "`fmap` 只改变列表内部元素类型，产出 `[Either String Int]`，无法把 `Either` 效应提升到列表外层。"
+          "explanation": "盒子没翻过来！`fmap` 只能把列表变成 `[Either String Int]`（盒子里套了一堆小错对盒），没法翻成外层统一的 `Either String [Int]`。"
         },
         {
           "id": "mapM-discard-wrong",
@@ -3239,7 +3239,7 @@
           "typeSignature": "(Foldable t, Monad m) => (a -> m b) -> t a -> m ()",
           "isValid": false,
           "ghcError": "Couldn't match type ‘()’ with ‘[Int]’\nExpected: Either String [Int]\n  Actual: Either String ()",
-          "explanation": "`mapM_` 会丢弃所有解析出来的 `Int` 列表并只返回 `Either String ()`，无法满足返回 `[Int]` 的类型要求。"
+          "explanation": "把结果扔掉啦！带下划线的 `mapM_` 只跑流程不留返回值，最后只吐出 `Either String ()`，我们要的 `[Int]` 列表全没了。"
         }
       ]
     }

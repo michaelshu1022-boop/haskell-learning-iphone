@@ -1,5 +1,6 @@
 import Observation
 import SwiftUI
+import UIKit
 
 // MARK: - Pre-Indexed Pattern Sidebar Models
 
@@ -238,8 +239,8 @@ public struct PatternsSidebarView: View {
                 if groupedSections.isEmpty {
                     Section {
                         PatternsSidebarEmptyStateView(
-                            title: "无匹配模式",
-                            message: "请尝试清空关键词或切换回“全部”分类。"
+                            title: CompanionVoice.emptySearchTitle(domain: "模式速查表"),
+                            message: CompanionVoice.emptySearchSubtitle(hint: "切回“全部”分类马上满血复活～")
                         ) {
                             searchText = ""
                             selectedCategory = "ALL"
@@ -510,7 +511,7 @@ private struct PatternsSidebarEmptyStateView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Button("重置筛选", action: onReset)
+            Button("清空再找", action: onReset)
                 .buttonStyle(EditorialOutlineButtonStyle(compact: true))
                 .padding(.top, 4)
         }
@@ -815,7 +816,7 @@ public struct PatternsDetailView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                         .tint(palette.accent)
-                    Text("载入中…")
+                    Text("围巾袋熊正在翻模式手册…")
                         .font(EditorialFonts.scaledCaption(fontScale))
                         .foregroundStyle(palette.secondaryInk)
                 }
@@ -871,7 +872,7 @@ public struct PatternsDetailView: View {
             } else {
                 VStack(spacing: 12) {
                     StudioEmptyStateLottieView(size: 68)
-                    Text("未选择模式")
+                    Text("从目录里挑一个顺手招式吧～")
                         .font(EditorialFonts.cardTitle)
                         .foregroundStyle(palette.secondaryInk)
                 }
@@ -966,7 +967,7 @@ private struct PatternEditorialArticleView: View {
 
     private func splitPitfallCallout(_ statement: String) -> (shortMessage: String, detail: String?) {
         let trimmed = statement.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return ("注意该反模式的常见工程陷阱。", nil) }
+        guard !trimmed.isEmpty else { return ("小心！这里藏着一个常见小坑。", nil) }
         for delimiter: Character in ["。", "！", "\n"] {
             if let idx = trimmed.firstIndex(of: delimiter) {
                 let endOfFirst = trimmed.index(after: idx)
@@ -977,7 +978,7 @@ private struct PatternEditorialArticleView: View {
                 }
             }
         }
-        return ("工程痛点：\(pattern.title)", trimmed)
+        return ("容易踩的坑：\(pattern.title)", trimmed)
     }
 
     var body: some View {
@@ -1101,7 +1102,7 @@ private struct PatternEditorialArticleView: View {
         if isSideBySideCode {
             HStack(alignment: .top, spacing: 20) {
                 PatternContrastPlate(
-                    title: "反模式",
+                    title: "容易踩的坑",
                     code: pattern.antiPatternCode,
                     prepared: presentation.antiPattern,
                     isAntiPattern: true,
@@ -1113,7 +1114,7 @@ private struct PatternEditorialArticleView: View {
                 .frame(maxWidth: .infinity)
 
                 PatternContrastPlate(
-                    title: "地道写法",
+                    title: "更顺手的写法",
                     code: pattern.idiomaticCode,
                     prepared: presentation.idiomatic,
                     isAntiPattern: false,
@@ -1127,7 +1128,7 @@ private struct PatternEditorialArticleView: View {
         } else {
             VStack(alignment: .leading, spacing: isCompactWidth ? 12 : 16) {
                 PatternContrastPlate(
-                    title: "反模式",
+                    title: "容易踩的坑",
                     code: pattern.antiPatternCode,
                     prepared: presentation.antiPattern,
                     isAntiPattern: true,
@@ -1138,7 +1139,7 @@ private struct PatternEditorialArticleView: View {
                 .equatable()
 
                 PatternContrastPlate(
-                    title: "地道写法",
+                    title: "更顺手的写法",
                     code: pattern.idiomaticCode,
                     prepared: presentation.idiomatic,
                     isAntiPattern: false,
@@ -1158,7 +1159,7 @@ private struct PatternEditorialArticleView: View {
         if isWideCanvas {
             HStack(alignment: .top, spacing: 18) {
                 sculptedAnalysisPane(
-                    title: "工程痛点",
+                    title: "为啥容易踩坑",
                     systemImage: "exclamationmark.triangle.fill",
                     body: pattern.problemStatement,
                     accent: palette.vermilion,
@@ -1168,7 +1169,7 @@ private struct PatternEditorialArticleView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
                 sculptedAnalysisPane(
-                    title: "解法原理",
+                    title: "为什么这样更顺手",
                     systemImage: "sparkles",
                     body: pattern.solutionExplanation,
                     accent: palette.accent,
@@ -1184,13 +1185,13 @@ private struct PatternEditorialArticleView: View {
                 CompactInlineFeedbackCallout(
                     tone: .warning,
                     shortMessage: pitfallSplit.shortMessage,
-                    whyTitle: "为什么？",
+                    whyTitle: "为什么会这样？",
                     detailedExplanation: pitfallSplit.detail,
                     initiallyExpanded: false
                 )
 
                 sculptedAnalysisPane(
-                    title: "解法原理",
+                    title: "为什么这样更顺手",
                     systemImage: "sparkles",
                     body: pattern.solutionExplanation,
                     accent: palette.accent,
@@ -1201,7 +1202,7 @@ private struct PatternEditorialArticleView: View {
         } else {
             VStack(alignment: .leading, spacing: 16) {
                 sculptedAnalysisPane(
-                    title: "工程痛点",
+                    title: "为啥容易踩坑",
                     systemImage: "exclamationmark.triangle.fill",
                     body: pattern.problemStatement,
                     accent: palette.vermilion,
@@ -1210,7 +1211,7 @@ private struct PatternEditorialArticleView: View {
                 )
 
                 sculptedAnalysisPane(
-                    title: "解法原理",
+                    title: "为什么这样更顺手",
                     systemImage: "sparkles",
                     body: pattern.solutionExplanation,
                     accent: palette.accent,
@@ -1287,7 +1288,7 @@ private struct PatternEditorialArticleView: View {
 
     private var takeawaysSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            EditorialSectionHeader(title: "核心要点")
+            EditorialSectionHeader(title: "记住这几条就够了")
 
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(pattern.keyTakeaways.enumerated()), id: \.offset) { index, takeaway in
@@ -1338,7 +1339,7 @@ private struct PatternEditorialArticleView: View {
         let relatedTypeclasses = presentation.relatedTypeclasses
         if !pattern.relatedChapterIds.isEmpty || !relatedTypeclasses.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                EditorialSectionHeader(title: "延伸精读")
+                EditorialSectionHeader(title: "顺路精读")
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -1383,6 +1384,7 @@ private struct PatternContrastPlate: View, Equatable {
     let palette: EditorialPalette
     let fontScale: ReaderFontScale
 
+    @Environment(AppStateStore.self) private var store: AppStateStore?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1549,6 +1551,20 @@ private struct PatternContrastPlate: View, Equatable {
         }
         .padding(.bottom, 2)
         .draggable(code)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = code
+                StudioHaptics.tap()
+                store?.showHud(
+                    icon: "doc.on.doc.fill",
+                    message: "代码已装进口袋！",
+                    badge: title,
+                    tone: .jade
+                )
+            } label: {
+                Label("复制这段代码", systemImage: "doc.on.doc")
+            }
+        }
         .onChange(of: code) { _, _ in
             measuredWrappedHeight = 0
         }
@@ -1663,7 +1679,7 @@ private struct PatternsSidebarSearchBar: View {
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
-            prompt: "搜索模式、反模式或关键词",
+            prompt: "搜招式、踩坑写法或关键词…",
             accessibilityIdentifier: "patterns_sidebar_search",
             isActiveWorkspace: store.activeMode == .patterns,
             onFocusTransitionChange: onFocusTransitionChange

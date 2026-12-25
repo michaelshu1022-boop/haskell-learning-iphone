@@ -5,7 +5,7 @@
     "title": "惰性求值与共享",
     "shortTitle": "惰性求值与共享",
     "enTitle": "Call-by-Need · Thunks & Sharing",
-    "tagline": "外层按需驱动（Normal-Order）+ 堆节点原地覆写共享（Graph Reduction），延迟计算且绝不重复求值同一个绑定。",
+    "tagline": "用到哪一块才算哪一块，算完把答案记在小本本上，后面再遇到同一个变量直接抄答案，绝不做重复苦力！",
     "relatedChapterId": 1,
     "relatedChapterLabel": "第 01 章 · 纯函数、惰性与类型思维",
     "variants": [
@@ -14,62 +14,62 @@
         "label": "共享求值 · let x = 1 + 2 in x * x",
         "shortLabel": "let 共享求值",
         "expression": "let x = 1 + 2 in x * x",
-        "summary": "对比 Call-by-Name 与 Call-by-Need：绑定 x 最初只分配一个 Thunk；首次被 (*) 需求时才强制求值并原地覆写堆节点为 3，第二次引用直接复用。",
+        "summary": "看看 Haskell 的“按需算 + 记答案”是怎么省力的：`x = 1 + 2` 一开始先打包成待算小包，等乘法真要用到左边 `x` 时才拆开算出 `3` 并记下来，右边再遇到 `x` 直接抄现成的 `3`！",
         "relatedChapterId": 1,
         "steps": [
           {
             "before": "",
             "redex": "let x = 1 + 2",
             "after": " in x * x",
-            "rule": "Thunk 延迟构建",
+            "rule": "先打个待算小包",
             "ruleKind": "thunk",
-            "explanation": "GHC 不会立刻计算 1 + 2，而是在堆（Heap）上分配一个悬置计算节点 THUNK(1 + 2)，将 x 绑定为指向该节点的指针，随即进入主体 x * x。",
-            "heapNote": "堆分配：x ↦ THUNK(1 + 2)  ·  加法次数：0"
+            "explanation": "先不急着算 `1 + 2`，而是把它装进一个“待算小包（Thunk）”放一边，让 `x` 指向这个小包，直接跳进主体 `x * x`。",
+            "heapNote": "小本本：x ↦ 待算小包 (1 + 2) · 加法次数：0"
           },
           {
             "before": "",
             "redex": "x",
             "after": " * x",
-            "rule": "WHNF 强制求值",
+            "rule": "乘法催着拆左边",
             "ruleKind": "whnf",
-            "explanation": "原生乘法 (*) 在两个参数上都是严格的（strict），首先要求左操作数 x 归约至弱头范式（WHNF）。GHC 顺着指针进入 x 指向的 Thunk。",
-            "heapNote": "堆状态：x ↦ THUNK(1 + 2) [进入求值 · BLACKHOLE]"
+            "explanation": "乘法 `(*)` 必须拿到实在的数字才能算，它先催着左边这个 `x` 拆开小包、露出真身。",
+            "heapNote": "正在拆开 x 的待算小包 (1 + 2)"
           },
           {
             "before": "(",
             "redex": "1 + 2",
             "after": ") * x",
-            "rule": "β-代换 Substitution",
+            "rule": "拆包算出实数 3",
             "ruleKind": "beta",
-            "explanation": "展开并计算 Thunk 体 1 + 2 ⇒ 3（已是 WHNF）。注意右侧的第二个 x 依然指向同一块堆地址，尚未展开。",
-            "heapNote": "堆计算：1 + 2 ⇒ 3  ·  加法次数：1"
+            "explanation": "把小包拆开算完：`1 + 2` 得到实在的整数 `3`。注意右边的另一个 `x` 还指着同一张便签，还没动呢！",
+            "heapNote": "算出 1 + 2 = 3 · 加法次数：1"
           },
           {
             "before": "3 * ",
             "redex": "x",
             "after": "",
-            "rule": "共享 Sharing",
+            "rule": "记在小本本，直接抄答案",
             "ruleKind": "share",
-            "explanation": "Call-by-Need 的关键在于：GHC 用结果 3 原地覆写堆上的 THUNK(1 + 2)。当 (*) 需求右操作数 x 时，直接读取已求值的 3，不再重复计算。",
-            "heapNote": "堆已覆写：x ↦ 3 (WHNF, 已共享)  ·  命中缓存"
+            "explanation": "省力秘诀来了！算出 `3` 后，Haskell 当场把原来的待算小包涂改成答案 `3`。右边 `x` 上场时直接抄 `3`，根本不用再算一遍 `1 + 2`！",
+            "heapNote": "小本本已更新：x = 3 · 命中缓存，省了 1 次加法！"
           },
           {
             "before": "",
             "redex": "3 * 3",
             "after": "",
-            "rule": "WHNF 强制求值",
+            "rule": "两边凑齐，直接相乘",
             "ruleKind": "whnf",
-            "explanation": "乘法 (*) 的左右两个操作数均已就绪为 WHNF 整数 3，执行原生乘法运算。",
-            "heapNote": "堆状态：x ↦ 3  ·  1 + 2 全程仅执行 1 次"
+            "explanation": "乘号左边是 `3`，右边抄来的也是 `3`，两个实在数字凑齐，干脆利落算 `3 * 3`！",
+            "heapNote": "x = 3 已共享 · 全程只做过 1 次加法"
           },
           {
             "before": "",
             "redex": "9",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "得到最终范式 9。与 Call-by-Name 会把 1 + 2 替换计算两遍不同，Call-by-Need 借助图归约共享保证了时间复杂度不退化。",
-            "heapNote": "最终范式：9  ·  共享避免 1 次重复求值"
+            "explanation": "彻底算清，拿到最终结果 `9`！如果傻傻把 `x` 替换两遍，就会算两次 `1 + 2`；靠“算完记小本本共享”，绝不白干重复活。",
+            "heapNote": "最终答案：9 · 共享省下 1 次重复计算"
           }
         ]
       },
@@ -78,71 +78,71 @@
         "label": "无限流按需展开 · take 3 [1..]",
         "shortLabel": "take 3 [1..]",
         "expression": "take 3 [1..]",
-        "summary": "外部消费者 take 3 驱动生产者 [1..]（即 enumFrom 1）：每次仅剥离一个 (:) 构造子，尾部 [4..] 始终保持休眠 Thunk，无限列表在有限步内安全终结。",
+        "summary": "外面只要前 3 个数（`take 3`），里面的无限序列 `[1..]` 就只老老实实吐 3 个数出来，剩下的 `[4..]` 一直乖乖睡在待算小包里，无限列表照样稳稳停下！",
         "relatedChapterId": 2,
         "steps": [
           {
             "before": "take 3 ",
             "redex": "[1..]",
             "after": "",
-            "rule": "定律展开 Law Expansion",
+            "rule": "拆开区间简写",
             "ruleKind": "law",
-            "explanation": "区间语法糖 [1..] 去糖为 enumFrom 1。take 3 需要对其第二参数做模式匹配，因此只将 enumFrom 1 推进到最外层构造子 (:)。",
-            "heapNote": "外层需求：take 3 等待列表头部 WHNF"
+            "explanation": "`[1..]` 其实是无限数数机 `enumFrom 1` 的简写。`take 3` 想看列表长啥样，就只催它吐出“头一个数 + 剩下的小包”。",
+            "heapNote": "外层需求：take 3 等着看第 1 个数"
           },
           {
             "before": "",
             "redex": "take 3 (1 : enumFrom 2)",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "吐出第 1 个数",
             "ruleKind": "pattern",
-            "explanation": "enumFrom 1 产出 1 : THUNK(enumFrom 2) 即停止。匹配规则 take n (x:xs) = x : take (n-1) xs，立刻产出首元素 1。",
-            "heapNote": "尾部休眠：THUNK(enumFrom 2) 未展开"
+            "explanation": "数数机刚吐出 `1 : 待算小包(从 2 开始)` 就停手！`take 3` 顺手拿走 `1`，剩下的名额变成 `take 2`。",
+            "heapNote": "已拿到：1 · 尾巴待算小包(从 2 开始) 乖乖休眠"
           },
           {
             "before": "1 : take 2 ",
             "redex": "enumFrom 2",
             "after": "",
-            "rule": "Thunk 延迟构建",
+            "rule": "按需再催吐 1 个",
             "ruleKind": "thunk",
-            "explanation": "外部需求下一个元素，于是推动 enumFrom 2 仅展开一步成为 2 : THUNK(enumFrom 3)。",
-            "heapNote": "已产出：1  ·  尾部休眠：THUNK(enumFrom 3)"
+            "explanation": "外层还想要第 2 个数，于是轻轻推一下尾巴小包，让它再吐出 `2 : 待算小包(从 3 开始)`。",
+            "heapNote": "已拿到：1 · 下一个待算小包(从 3 开始) 休眠中"
           },
           {
             "before": "1 : ",
             "redex": "take 2 (2 : enumFrom 3)",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "收下第 2 个数",
             "ruleKind": "pattern",
-            "explanation": "再次命中 take n (x:xs) 分支，释放第 2 个元素 2，并将剩余配额递减为 take 1。",
-            "heapNote": "已产出：1, 2  ·  剩余配额：1"
+            "explanation": "`take 2` 接住第 2 个数 `2`，名额只剩最后一个 `take 1`。",
+            "heapNote": "已拿到：1, 2 · 剩余名额：1"
           },
           {
             "before": "1 : 2 : ",
             "redex": "take 1 (3 : enumFrom 4)",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "收下第 3 个数",
             "ruleKind": "pattern",
-            "explanation": "enumFrom 3 按需吐出 3 : THUNK(enumFrom 4)，take 1 取出第 3 个元素 3，剩余调用变为 take 0 (enumFrom 4)。",
-            "heapNote": "已产出：1, 2, 3  ·  尾部休眠：THUNK(enumFrom 4)"
+            "explanation": "再轻轻推一下吐出 `3`，`take 1` 接走第 3 个数后，剩下的任务变成 `take 0 (从 4 开始)`。",
+            "heapNote": "已拿到：1, 2, 3 · 尾巴(从 4 开始) 休眠中"
           },
           {
             "before": "1 : 2 : 3 : ",
             "redex": "take 0 (enumFrom 4)",
             "after": "",
-            "rule": "短路求值 Short-Circuit",
+            "rule": "名额归零，提前刹车！",
             "ruleKind": "shortcircuit",
-            "explanation": "命中基准情形 take 0 _ = []。通配符 _ 完全不触碰第二参数，因此 enumFrom 4 永远不会被求值，直接交由 GC 回收。",
-            "heapNote": "THUNK(enumFrom 4) 被丢弃（从未求值）"
+            "explanation": "碰到规则 `take 0 _ = []`：名额用光直接交空尾巴 `[]`！下划线 `_` 连看都不看一眼后面的无限序列，`[4..]` 从头到尾压根没算过。",
+            "heapNote": "待算小包(从 4 开始) 直接扔掉，从未计算"
           },
           {
             "before": "",
             "redex": "[1, 2, 3]",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "1 : 2 : 3 : [] 即 [1, 2, 3]。惰性求值把「无穷数据生成」与「有限消费终止」解耦为两个独立模块。",
-            "heapNote": "最终范式：[1, 2, 3]  ·  仅分配 3 个 cons 节点"
+            "explanation": "拼好就是 `[1, 2, 3]`！按需计算让我们把“造无穷数据”和“只要前几个”彻底分开写，既优雅又不会死循环。",
+            "heapNote": "最终答案：[1, 2, 3] · 只造了 3 个节点"
           }
         ]
       }
@@ -154,7 +154,7 @@
     "title": "foldr vs foldl vs foldl' 归约对比",
     "shortTitle": "Fold 归约对比",
     "enTitle": "Right Fold · Lazy Left Fold · Strict Left Fold",
-    "tagline": "同一份列表 [1, 2, 3]，三种折叠的堆空间与终止性截然不同：foldl 堆叠 O(n) Thunk，foldl' 用 seq 保持 O(1)，foldr 支持右结合短路。",
+    "tagline": "同样算 `[1, 2, 3]`，三种折叠的脾气天差地别：`foldl` 偷偷攒一堆草稿纸撑爆内存，`foldl'` 每步算清稳占 O(1)，`foldr` 还能中途提前刹车！",
     "relatedChapterId": 6,
     "relatedChapterLabel": "第 06 章 · 高阶函数",
     "variants": [
@@ -163,71 +163,71 @@
         "label": "惰性左折叠 · foldl (+) 0 [1, 2, 3]",
         "shortLabel": "foldl（Thunk 堆积）",
         "expression": "foldl (+) 0 [1, 2, 3]",
-        "summary": "foldl 虽形似尾递归，但在惰性语义下并不立即算加法，而是在堆上筑起左嵌套 Thunk 链 (((0 + 1) + 2) + 3)，列表走完才被迫压栈坍缩。",
+        "summary": "偷懒版 `foldl` 看着像一路累加，其实每步只把加法写成新纸条叠成高楼 `(((0 + 1) + 2) + 3)`，走到列表尽头才被迫从里往外拆楼！",
         "relatedChapterId": 6,
         "steps": [
           {
             "before": "",
             "redex": "foldl (+) 0 (1 : 2 : 3 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "叠第 1 层待算纸条",
             "ruleKind": "pattern",
-            "explanation": "依据定义 foldl f z (x:xs) = foldl f (f z x) xs，构造新累加器 Thunk (0 + 1)，但不急着求值它。",
-            "heapNote": "Thunk 深度：0 → 1"
+            "explanation": "按 `foldl` 的做法，看到 `1` 并不马上算 `0 + 1`，而是写张待算纸条 `(0 + 1)` 塞进下一轮。",
+            "heapNote": "待算草稿层数：0 → 1"
           },
           {
             "before": "",
             "redex": "foldl (+) (0 + 1) (2 : 3 : [])",
             "after": "",
-            "rule": "Thunk 延迟构建",
+            "rule": "草稿越叠越高",
             "ruleKind": "thunk",
-            "explanation": "继续匹配元素 2。旧 Thunk (0 + 1) 未被求值，而是被包进更外层的 Thunk ((0 + 1) + 2) 中。",
-            "heapNote": "Thunk 深度：2  ·  堆滞留 ((0 + 1) + 2)"
+            "explanation": "看到 `2` 还是不算！直接把旧纸条再套一层变成 `((0 + 1) + 2)` 继续往后传。",
+            "heapNote": "待算草稿层数：2 · 内存里挂着 ((0 + 1) + 2)"
           },
           {
             "before": "",
             "redex": "foldl (+) ((0 + 1) + 2) (3 : [])",
             "after": "",
-            "rule": "Thunk 延迟构建",
+            "rule": "叠到 3 层（内存雷区！）",
             "ruleKind": "thunk",
-            "explanation": "匹配末元素 3，链条膨胀至 (((0 + 1) + 2) + 3)。若列表含百万元素，堆上会堆积百万层未求值闭包导致 Space Leak。",
-            "heapNote": "Thunk 深度：3  ·  典型空间泄漏形态 O(n)"
+            "explanation": "看到 `3` 又套一层成 `(((0 + 1) + 2) + 3)`。要是列表有一百万个数，内存里就会叠出一百万层未算纸条，直接撑爆内存！",
+            "heapNote": "待算草稿层数：3 · 典型的内存泄漏形态 O(n)"
           },
           {
             "before": "",
             "redex": "foldl (+) (((0 + 1) + 2) + 3) []",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "走完列表，一次都没算",
             "ruleKind": "pattern",
-            "explanation": "命中空列表基例 foldl _ z [] = z，直接交出整条巨型 Thunk 链。直到列表遍历完毕，一次加法都尚未执行。",
-            "heapNote": "列表已耗尽  ·  待求值 Thunk 深度：3"
+            "explanation": "撞上空列表 `[]` 结束遍历，交出一整叠还没算的算式高楼——走到终点居然连一次加法都没做！",
+            "heapNote": "列表走完了 · 攒下 3 层待算算式"
           },
           {
             "before": "((",
             "redex": "0 + 1",
             "after": ") + 2) + 3",
-            "rule": "WHNF 强制求值",
+            "rule": "被迫钻到底层开始算",
             "ruleKind": "whnf",
-            "explanation": "打印最终值时最外层 (+) 严格要求左操作数，不得不层层压栈深入最内层的 (0 + 1)，再自内向外逐级坍缩。",
-            "heapNote": "栈深度：3 → 2  ·  0 + 1 ⇒ 1"
+            "explanation": "外面急着要答案，最外层加号只好一层层往里钻，先算出最里头的 `0 + 1 = 1`。",
+            "heapNote": "回算栈深度：3 → 2 · 0 + 1 = 1"
           },
           {
             "before": "(",
             "redex": "1 + 2",
             "after": ") + 3",
-            "rule": "WHNF 强制求值",
+            "rule": "一层层往外坍缩",
             "ruleKind": "whnf",
-            "explanation": "继续规约次内层 1 + 2 ⇒ 3，紧接着求值最外层 3 + 3 ⇒ 6。",
-            "heapNote": "栈深度：2 → 1  ·  1 + 2 ⇒ 3"
+            "explanation": "接着算中间层 `1 + 2 = 3`，再算最外层 `3 + 3 = 6`。",
+            "heapNote": "回算栈深度：2 → 1 · 1 + 2 = 3"
           },
           {
             "before": "",
             "redex": "6",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工（但太费内存）",
             "ruleKind": "share",
-            "explanation": "虽然算出了 6，但额外消耗了 O(n) 堆空间与求值栈。生产代码对严格数值折叠几乎总应改用 foldl'。",
-            "heapNote": "峰值堆空间：O(n)  ·  最终范式：6"
+            "explanation": "虽然最终也得到了 `6`，却白白占了 O(n) 的草稿内存和栈空间。写正式代码算总和，千万换用带撇号的 `foldl'`！",
+            "heapNote": "峰值内存：O(n) · 最终答案：6"
           }
         ]
       },
@@ -236,71 +236,71 @@
         "label": "严格左折叠 · foldl' (+) 0 [1, 2, 3]",
         "shortLabel": "foldl'（O(1) 严格）",
         "expression": "foldl' (+) 0 [1, 2, 3]",
-        "summary": "Data.List.foldl' 在每次递归前经 seq 将新累加器强制求值至 WHNF：0 → 1 → 3 → 6，堆上始终只保留单个整数，实现恒定 O(1) 空间。",
+        "summary": "勤快版 `foldl'` 每步都拿 `seq` 催着把新累加器当场算成实在数字：`0 → 1 → 3 → 6`，内存里永远只留这一个数，稳如泰山 O(1)！",
         "relatedChapterId": 6,
         "steps": [
           {
             "before": "",
             "redex": "foldl' (+) 0 (1 : 2 : 3 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "先催着算清第一步",
             "ruleKind": "pattern",
-            "explanation": "依据定义 foldl' f z (x:xs) = let z' = f z x in z' `seq` foldl' f z' xs，构造 z' = 0 + 1 后先用 seq 拦截强制求值。",
-            "heapNote": "Thunk 深度：0  ·  seq 阻止 Thunk 跨步累积"
+            "explanation": "`foldl'` 看到 `1` 后，先把 `z' = 0 + 1` 拎出来交给 `seq` 盯着：不算成实在数字不准进下一轮！",
+            "heapNote": "待算草稿层数：0 · seq 严防草稿越攒越多"
           },
           {
             "before": "let z' = ",
             "redex": "0 + 1",
             "after": " in z' `seq` foldl' (+) z' [2, 3]",
-            "rule": "WHNF 强制求值 (seq)",
+            "rule": "当场算出 1，扔掉旧账",
             "ruleKind": "whnf",
-            "explanation": "seq 强迫 z' = 0 + 1 立即在当前步坍缩为 WHNF 整数 1，绝不把未求值的 (+) 闭包带入下一轮递归。",
-            "heapNote": "累加器更新：0 → 1 (WHNF)  ·  堆空间：O(1)"
+            "explanation": "`seq` 催着把 `0 + 1` 当场算成实在的整数 `1`，干干净净，不带任何未算纸条进下一步。",
+            "heapNote": "当前累加器：0 → 1 · 内存占用：O(1)"
           },
           {
             "before": "",
             "redex": "foldl' (+) 1 (2 : 3 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "带着实数 1 迎战下一个",
             "ruleKind": "pattern",
-            "explanation": "带着干净的 WHNF 整数 1 消费下一个元素 2，构造 z' = 1 + 2 并立刻送入 seq。",
-            "heapNote": "当前累加器：1  ·  Thunk 深度：0"
+            "explanation": "拿着已经算实的 `1` 遇上 `2`，准备好 `z' = 1 + 2` 照例交给 `seq` 立刻算清。",
+            "heapNote": "当前累加器：1 · 待算草稿：0"
           },
           {
             "before": "let z' = ",
             "redex": "1 + 2",
             "after": " in z' `seq` foldl' (+) z' [3]",
-            "rule": "WHNF 强制求值 (seq)",
+            "rule": "当场算出 3",
             "ruleKind": "whnf",
-            "explanation": "1 + 2 立刻归约至 3。无论列表有多长，堆上永远只维持一个常数大小的累加器寄存器。",
-            "heapNote": "累加器更新：1 → 3 (WHNF)  ·  堆空间：O(1)"
+            "explanation": "`1 + 2` 瞬间算成 `3`。哪怕列表有一亿个元素，内存里始终只存这一个数字！",
+            "heapNote": "当前累加器：1 → 3 · 内存占用：O(1)"
           },
           {
             "before": "let z' = ",
             "redex": "3 + 3",
             "after": " in z' `seq` foldl' (+) z' []",
-            "rule": "WHNF 强制求值 (seq)",
+            "rule": "当场算出 6",
             "ruleKind": "whnf",
-            "explanation": "消费末元素 3，3 + 3 立刻求值至 6，随即以空列表 [] 进入终结分支。",
-            "heapNote": "累加器更新：3 → 6 (WHNF)  ·  堆空间：O(1)"
+            "explanation": "遇上最后一个数 `3`，立刻算出 `3 + 3 = 6`，接着带着空列表 `[]` 准备收工。",
+            "heapNote": "当前累加器：3 → 6 · 内存占用：O(1)"
           },
           {
             "before": "",
             "redex": "foldl' (+) 6 []",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "空表收尾，直接交货",
             "ruleKind": "pattern",
-            "explanation": "命中基例 foldl' _ z [] = z，直接交出早已就绪的整数 6，零额外坍缩栈开销。",
-            "heapNote": "待算 Thunk：0  ·  累加器已就绪"
+            "explanation": "遇到空列表 `[]`，直接把早就热乎算好的 `6` 交出去，完全不用回溯拆高楼！",
+            "heapNote": "待算草稿：0 · 答案早已就绪"
           },
           {
             "before": "",
             "redex": "6",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "恒定 O(1) 堆空间完成归约。严格左折叠 foldl' 是处理大列表求和、计数与状态累积的首选。",
-            "heapNote": "峰值堆空间：O(1)  ·  最终范式：6"
+            "explanation": "全程只花 O(1) 常数内存拿到 `6`！需要把大列表汇总成一个数时，无脑首选 `foldl'`。",
+            "heapNote": "峰值内存：O(1) · 最终答案：6"
           }
         ]
       },
@@ -309,53 +309,53 @@
         "label": "右折叠短路 · foldr (&&) True (True : False : undefined)",
         "shortLabel": "foldr（遇 False 短路）",
         "expression": "foldr (&&) True (True : False : undefined)",
-        "summary": "foldr 将二元函数放在最外层：x `f` (foldr f z xs)。当 (&&) 遇见 False 时直接忽略第二参数，尾部的 undefined 永不被触碰。",
+        "summary": "右折叠 `foldr` 会把运算符 `(&&)` 提到最外头先问话：只要碰到第一个 `False`，后面埋着的报错炸弹 `undefined` 连看都不看，直接安全跳过！",
         "relatedChapterId": 6,
         "steps": [
           {
             "before": "",
             "redex": "foldr (&&) True (True : False : undefined)",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "把 (&&) 提到最外头",
             "ruleKind": "pattern",
-            "explanation": "按定义 foldr f z (x:xs) = f x (foldr f z xs)，立即把 (&&) 提到最外层，把剩余递归折叠包裹为惰性右参数。",
-            "heapNote": "右支休眠：THUNK(foldr (&&) True (False : undefined))"
+            "explanation": "`foldr` 把第一个元素 `True` 和 `(&&)` 放到最外面，剩下的尾巴折叠整个装进右边的待算小包里。",
+            "heapNote": "右边待算小包：还没展开，静静躺着"
           },
           {
             "before": "",
             "redex": "True &&",
             "after": " (foldr (&&) True (False : undefined))",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "True 放行，看下一位",
             "ruleKind": "pattern",
-            "explanation": "逻辑与定义：True && y = y；False && _ = False。首项为 True，因此把求值权交给右侧递归 Thunk。",
-            "heapNote": "True && y ⇒ y  ·  按需推进至下一元素"
+            "explanation": "按逻辑与规则：`True && 右边 = 右边`。第一项过关，于是把接力棒交给右边的待算小包继续查。",
+            "heapNote": "True && y = y · 继续查下一个元素"
           },
           {
             "before": "",
             "redex": "foldr (&&) True (False : undefined)",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "拆出第二项 False",
             "ruleKind": "pattern",
-            "explanation": "仅剥离一层 (:) 构造子拿到 False，再次把 (&&) 置于最外层，而危险的 undefined 仍静卧在右参数 Thunk 内部。",
-            "heapNote": "undefined 尚未触碰（安全休眠）"
+            "explanation": "只剥开一层列表拿到 `False`，再次把 `(&&)` 放最外面；后面那颗报错炸弹 `undefined` 还好好关在右边小包里没碰！",
+            "heapNote": "危险的 undefined 尚未触碰，安全休眠中"
           },
           {
             "before": "",
             "redex": "False && (foldr (&&) True undefined)",
             "after": "",
-            "rule": "短路求值 Short-Circuit",
+            "rule": "撞见 False，瞬间刹车！",
             "ruleKind": "shortcircuit",
-            "explanation": "命中 False && _ = False。(&&) 对右参数非严格，整段 foldr (&&) True undefined 被直接丢弃，undefined 永远不会被求值。",
-            "heapNote": "短路生效：undefined 永不爆炸"
+            "explanation": "命中规则 `False && _ = False`！`&&` 压根不看右边是什么，直接把带着 `undefined` 的小包整坨扔掉，炸弹永远不会引爆！",
+            "heapNote": "提前刹车成功：undefined 从未执行"
           },
           {
             "before": "",
             "redex": "False",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "安全得出 False。这正是为什么 foldr 能处理无限列表（如 and (repeat False)），而 foldl / foldl' 必须遍历到 [] 才能返回。",
-            "heapNote": "最终范式：False  ·  仅扫描 2 个元素"
+            "explanation": "稳稳拿到 `False`！这就是为什么 `foldr` 能优雅处理无限列表和带雷列表，而必须走完尾巴的 `foldl`/`foldl'` 做不到。",
+            "heapNote": "最终答案：False · 只扫了 2 个元素"
           }
         ]
       }
@@ -367,7 +367,7 @@
     "title": "Monad >>= 与 do 语法去糖",
     "shortTitle": "Monad 与 do 去糖",
     "enTitle": "do-Notation Desugaring & Short-Circuit Bind",
-    "tagline": "do 语法块并非命令式语句序列，而是编译器按固定等式机械重写为嵌套 (>>=) 与 lambda 的语法糖；失败态借助实例定义自动短路。",
+    "tagline": "`do` 代码块不是一行行按顺序改变量的命令式代码，它只是编译器帮你把多层接力棒 `(>>=)` 写得好看点的贴心外衣；一步失败，后面自动全跳！",
     "relatedChapterId": 12,
     "relatedChapterLabel": "第 12 章 · 来看看几种 Monad",
     "variants": [
@@ -376,71 +376,71 @@
         "label": "do 去糖与 β-代换 · Maybe 成功链",
         "shortLabel": "do 脱糖成功链",
         "expression": "do { x <- Just 4; y <- safeDiv 12 x; return (y + 1) }",
-        "summary": "先观察 GHC 把三行 do 块逐层脱糖为嵌套 >>= lambda，再追踪 Maybe 实例 Just v >>= f = f v 如何逐步代换求值至 Just 4。",
+        "summary": "先看编译器怎么把三行舒服的 `do` 块剥成两层接力棒 `(>>=)`，再看 `Maybe` 怎么一步步开盒取值、算完稳稳产出 `Just 4`！",
         "relatedChapterId": 12,
         "steps": [
           {
             "before": "do { ",
             "redex": "x <- Just 4;",
             "after": " y <- safeDiv 12 x; return (y + 1) }",
-            "rule": "do 去糖 Desugar",
+            "rule": "剥掉第 1 层 do 外衣",
             "ruleKind": "desugar",
-            "explanation": "套用去糖规则 do { p <- e; stmts } ≡ e >>= \\p -> do { stmts }，首行绑定被重写为 Just 4 >>= (\\x -> ...)。",
-            "heapNote": "去糖步骤 1/2：剥离外层 <- 绑定"
+            "explanation": "编译器把第一行 `x <- Just 4` 翻译成接力写法：`Just 4 >>= (\\x -> 剩下的步骤)`——意思是“拆出值叫 `x`，交给后面继续干”。",
+            "heapNote": "翻译进度 1/2：剥开外层 <- 绑定"
           },
           {
             "before": "Just 4 >>= \\x -> ",
             "redex": "do { y <- safeDiv 12 x; return (y + 1) }",
             "after": "",
-            "rule": "do 去糖 Desugar",
+            "rule": "剥掉第 2 层 do 外衣",
             "ruleKind": "desugar",
-            "explanation": "对剩余 do 块再次应用同一规则，拆解 y <- safeDiv 12 x，形成两层嵌套的 >>= lambda 表达式。",
-            "heapNote": "去糖完成：已完全还原为核心函数调用"
+            "explanation": "同样把里面那句 `y <- safeDiv 12 x` 也翻译成 `(>>=)`。看，整段 `do` 代码其实全都是普通函数调用！",
+            "heapNote": "翻译完成：彻底还原成纯函数接力"
           },
           {
             "before": "",
             "redex": "Just 4 >>= (\\x -> safeDiv 12 x >>= (\\y -> return (y + 1)))",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "打开 Just 4 盒盖",
             "ruleKind": "pattern",
-            "explanation": "展开 Maybe 的 Monad 实例：Just v >>= f = f v。打开盒盖取出 4，作为实参传入外层 lambda。",
-            "heapNote": "Maybe (>>=) 解包成功：x ↦ 4"
+            "explanation": "查 `Maybe` 的接力规矩：`Just 4 >>= f` 就是拆出里面的 `4` 喂给后面的函数 `f`（也就是让 `x = 4`）。",
+            "heapNote": "开盒成功：x 拿到 4"
           },
           {
             "before": "",
             "redex": "safeDiv 12 4",
             "after": " >>= (\\y -> return (y + 1))",
-            "rule": "β-代换 Substitution",
+            "rule": "代入 x = 4 做安全除法",
             "ruleKind": "beta",
-            "explanation": "将 x = 4 代入 safeDiv 12 x。除数非零，12 `div` 4 = 3，安全产出带上下文的结果 Just 3。",
-            "heapNote": "作用域：x = 4  ·  safeDiv 12 4 ⇒ Just 3"
+            "explanation": "把 `x = 4` 代入 `safeDiv 12 4`：除数不是 0，整除得 `3`，安全装回盒子变成 `Just 3`。",
+            "heapNote": "x = 4 · safeDiv 12 4 产出 Just 3"
           },
           {
             "before": "",
             "redex": "Just 3 >>= (\\y -> return (y + 1))",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "打开 Just 3 盒盖",
             "ruleKind": "pattern",
-            "explanation": "再次匹配 Just 3 >>= f = f 3，将 3 绑定给内层 lambda 形参 y。",
-            "heapNote": "Maybe (>>=) 解包成功：y ↦ 3"
+            "explanation": "再次开盒取出 `3`，递给下一棒的参数 `y`。",
+            "heapNote": "开盒成功：y 拿到 3"
           },
           {
             "before": "",
             "redex": "return (3 + 1)",
             "after": "",
-            "rule": "定律展开 Law Expansion",
+            "rule": "算完重新装回盒子",
             "ruleKind": "law",
-            "explanation": "在 Maybe 中 return = pure = Just。计算 3 + 1 ⇒ 4 并重新装箱为 Just 4。",
-            "heapNote": "上下文装箱：return ≡ Just"
+            "explanation": "在 `Maybe` 里 `return` 就是装盒 `Just`。算出 `3 + 1 = 4`，装回盒子成 `Just 4`。",
+            "heapNote": "重新装盒：return 就是 Just"
           },
           {
             "before": "",
             "redex": "Just 4",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "最终范式 Just 4。do 块之所以像命令式代码，是因为每个绑定都把“剩余所有步骤”装进了嵌套 lambda 的词法作用域里。",
-            "heapNote": "最终范式：Just 4"
+            "explanation": "拿到最终结果 `Just 4`！`do` 之所以写起来像顺序语句，是因为每一步都把“后面整段戏”套进了前面变量能照得到的作用域里。",
+            "heapNote": "最终答案：Just 4"
           }
         ]
       },
@@ -449,53 +449,53 @@
         "label": "失败短路传播 · Nothing >>= _",
         "shortLabel": "Nothing 短路传播",
         "expression": "Just 4 >>= safeDiv 12 >>= const Nothing >>= (\\z -> Just (z + 1))",
-        "summary": "一旦链路中任意一环返回 Nothing，借助左结合性与 Nothing >>= _ = Nothing，后续所有 lambda 立即跳过，零额外执行。",
+        "summary": "接力流水线上只要有一棒交出空盒 `Nothing`，后面不管排着多少步骤都会当场免检跳过，一行都白跑不了！",
         "relatedChapterId": 12,
         "steps": [
           {
             "before": "",
             "redex": "Just 4 >>= safeDiv 12",
             "after": " >>= const Nothing >>= (\\z -> Just (z + 1))",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "从最左边第一棒开始",
             "ruleKind": "pattern",
-            "explanation": "(>>=) 为左结合（infixl 1），首先归约最左侧的 Just 4 >>= safeDiv 12，即调用 safeDiv 12 4。",
-            "heapNote": "左结合分组：((Just 4 >>= safeDiv 12) >>= const Nothing) >>= ..."
+            "explanation": "接力棒 `(>>=)` 是从左往右一步步接的，所以先算最左边的 `Just 4 >>= safeDiv 12`。",
+            "heapNote": "分组顺序：先算最左边第一棒"
           },
           {
             "before": "",
             "redex": "safeDiv 12 4",
             "after": " >>= const Nothing >>= (\\z -> Just (z + 1))",
-            "rule": "β-代换 Substitution",
+            "rule": "第一棒顺利过关",
             "ruleKind": "beta",
-            "explanation": "首步除法成功得到 Just 3，将其送入下一环 const Nothing。",
-            "heapNote": "当前上下文：Just 3"
+            "explanation": "拆出 `4` 算 `safeDiv 12 4`，顺利拿到 `Just 3`，交给下一棒 `const Nothing`。",
+            "heapNote": "当前手里拿着：Just 3"
           },
           {
             "before": "",
             "redex": "Just 3 >>= const Nothing",
             "after": " >>= (\\z -> Just (z + 1))",
-            "rule": "β-代换 Substitution",
+            "rule": "中段踩空，变成 Nothing",
             "ruleKind": "beta",
-            "explanation": "解包 Just 3 并求值 const Nothing 3；由 const a _ = a 得 Nothing，模拟流水线中段发生失败。",
-            "heapNote": "上下文转为失败态：Nothing"
+            "explanation": "把 `3` 喂给 `const Nothing`——它故意无视输入直接吐出空盒 `Nothing`，模拟中途出错失败。",
+            "heapNote": "盒子状态转为失败：Nothing"
           },
           {
             "before": "",
             "redex": "Nothing >>= (\\z -> Just (z + 1))",
             "after": "",
-            "rule": "短路求值 Short-Circuit",
+            "rule": "撞见空盒，立刻刹车！",
             "ruleKind": "shortcircuit",
-            "explanation": "命中短路分支 Nothing >>= _ = Nothing。右侧整个延续 lambda (\\z -> Just (z + 1)) 被直接跳过，不会被调用。",
-            "heapNote": "短路生效：(\\z -> Just (z + 1)) 从未执行"
+            "explanation": "命中 `Maybe` 的铁律：`Nothing >>= _ = Nothing`！后面那个 `(\\z -> Just (z + 1))` 连门都没进，直接整段跳过！",
+            "heapNote": "短路生效：后面的加 1 步骤从未运行"
           },
           {
             "before": "",
             "redex": "Nothing",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "纯函数式早退完成。无需异常抛出或层层 if-null 判空，失败态沿 Monad 链路自动穿透至终点。",
-            "heapNote": "最终范式：Nothing"
+            "explanation": "干干净净收到 `Nothing`！不用写满屏 `if (x == null)`，失败会自动沿着接力线一路滑到终点。",
+            "heapNote": "最终答案：Nothing"
           }
         ]
       }
@@ -507,7 +507,7 @@
     "title": "模式匹配、ADT 与 Zipper 结构共享",
     "shortTitle": "ADT 与 Zipper",
     "enTitle": "Algebraic Data Types & Persistent Structural Sharing",
-    "tagline": "不可变数据从不“就地覆写”；无论是列表构造子模式匹配还是 Zipper 焦点上浮，都只重塑路径节点，未动子树零拷贝共享。",
+    "tagline": "不可变数据从不“把旧的涂改掉”：不管是拆列表还是用 Zipper 在树里游走修改，只新建走过那条窄路上的几个节点，没碰过的枝丫 100% 免费共享！",
     "relatedChapterId": 14,
     "relatedChapterLabel": "第 14 章 · Zippers 数据结构",
     "variants": [
@@ -516,62 +516,62 @@
         "label": "列表 ADT 模式匹配 · map (*2) (1 : 2 : [])",
         "shortLabel": "map 列表匹配",
         "expression": "map (*2) (1 : 2 : [])",
-        "summary": "列表是代数数据类型 data [a] = [] | a : [a]。逐步追踪 map 对构造子 (:) 与 [] 的模式解构与惰性逐层产出。",
+        "summary": "列表其实就长两种样子：空表 `[]` 或“头元素 : 尾巴”。一步步看 `map (*2)` 怎么边拆旧列表、边按需拼出新列表。",
         "relatedChapterId": 4,
         "steps": [
           {
             "before": "",
             "redex": "map (*2) (1 : 2 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "拆出第 1 节车厢",
             "ruleKind": "pattern",
-            "explanation": "匹配构造子分支 map f (x:xs) = f x : map f xs，拆出首元素 1 与尾部 2 : []，立刻产生外层 (:) 构造子。",
-            "heapNote": "头元素 (*2) 1 与尾部 map (*2) [2] 暂为 Thunk"
+            "explanation": "命中 `map f (x:xs) = f x : map f xs`：拆出头元素 `1` 和尾巴 `2 : []`，立刻搭出新列表的第一个节点壳。",
+            "heapNote": "第 1 节内容 (*2) 1 和尾巴都先存成待算小包"
           },
           {
             "before": "",
             "redex": "(*2) 1",
             "after": " : map (*2) (2 : [])",
-            "rule": "β-代换 Substitution",
+            "rule": "按需算出第 1 个新数",
             "ruleKind": "beta",
-            "explanation": "需求第一个元素的值时，展开操作符切片 (*2) 1 ⇒ 1 * 2 ⇒ 2；此时列表尾部仍处于未展开状态。",
-            "heapNote": "已产出元素：2  ·  尾部休眠"
+            "explanation": "外面想看第 1 个数，于是拆包算 `1 * 2 = 2`；后面的尾巴还是懒洋洋睡着没动。",
+            "heapNote": "已产出：2 · 尾巴休眠中"
           },
           {
             "before": "2 : ",
             "redex": "map (*2) (2 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "拆出第 2 节车厢",
             "ruleKind": "pattern",
-            "explanation": "按需继续匹配第二个构造子 2 : []，展开为 (*2) 2 : map (*2) []。",
-            "heapNote": "分配第 2 个 cons 节点"
+            "explanation": "外面继续要下一个，再拆开 `2 : []`，拼出第 2 个待算节点 `(*2) 2 : map (*2) []`。",
+            "heapNote": "搭建第 2 个新节点"
           },
           {
             "before": "2 : ",
             "redex": "(*2) 2",
             "after": " : map (*2) []",
-            "rule": "β-代换 Substitution",
+            "rule": "按需算出第 2 个新数",
             "ruleKind": "beta",
-            "explanation": "求值第二元素 (*2) 2 ⇒ 4，随后只剩对空列表构造子 [] 的终结匹配。",
-            "heapNote": "已产出元素：2, 4"
+            "explanation": "算出 `2 * 2 = 4`，现在只剩末尾那个空列表 `[]` 等着收尾了。",
+            "heapNote": "已产出：2, 4"
           },
           {
             "before": "2 : 4 : ",
             "redex": "map (*2) []",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "撞见空尾巴，收口！",
             "ruleKind": "pattern",
-            "explanation": "命中基准情形 map _ [] = []，封闭新列表末端。",
-            "heapNote": "递归终结：[]"
+            "explanation": "命中 `map _ [] = []`，给新列表安上结尾标记 `[]`。",
+            "heapNote": "遍历到头：封上 []"
           },
           {
             "before": "",
             "redex": "[2, 4]",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "2 : 4 : [] 即 [2, 4]。原列表 (1 : 2 : []) 保持完全不可变，新结构由构造子逐层拼装而成。",
-            "heapNote": "最终范式：[2, 4]"
+            "explanation": "`2 : 4 : []` 就是 `[2, 4]`！老列表 `[1, 2]` 丝毫没被篡改，新列表是一节一节现搭出来的。",
+            "heapNote": "最终答案：[2, 4]"
           }
         ]
       },
@@ -580,53 +580,53 @@
         "label": "Zipper 结构共享 · goLeft → modify (+10) → goUp",
         "shortLabel": "Zipper 零拷贝共享",
         "expression": "goUp (modify (+10) (goLeft (Node 8 (Node 3 (Leaf 1) (Leaf 6)) R, [])))",
-        "summary": "在不可变树 Node 8 (Node 3 (Leaf 1) (Leaf 6)) (Node 10 ..) 上左潜、修改并上浮：Breadcrumbs 暂存右子树指针 R，goUp 重建时 R 与双叶零拷贝共享。",
+        "summary": "给不可变二叉树打一束“带面包屑足迹的聚光灯（Zipper）”：向左走、改焦点、再走回树根，沿途没动到的整棵右子树 `R` 和两个叶子一字节都没拷贝！",
         "relatedChapterId": 14,
         "steps": [
           {
             "before": "goUp (modify (+10) (",
             "redex": "goLeft (Node 8 (Node 3 (Leaf 1) (Leaf 6)) R, [])",
             "after": "))",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "往左走，顺手撒面包屑",
             "ruleKind": "pattern",
-            "explanation": "goLeft 拆解根节点 Node 8 l r，焦点落向左子树 Node 3 (Leaf 1) (Leaf 6)，并把「父值 8 与右子树指针 R = Node 10 ..」压入面包屑栈。",
-            "heapNote": "面包屑栈：[LeftCrumb 8 R]  ·  R 仅保存引用指针"
+            "explanation": "`goLeft` 把聚光灯移到左子树 `Node 3 ...`，同时把“路过的父值 8 和右子树 `R` 的门牌号”记在面包屑栈里，完全没复制 `R`。",
+            "heapNote": "面包屑栈：[LeftCrumb 8 R] · 只记了 R 的指针"
           },
           {
             "before": "goUp (",
             "redex": "modify (+10) (Node 3 (Leaf 1) (Leaf 6), [LeftCrumb 8 R])",
             "after": ")",
-            "rule": "β-代换 Substitution",
+            "rule": "原地改焦点，复用双叶",
             "ruleKind": "beta",
-            "explanation": "modify (+10) 仅把当前焦点节点值 3 更新为 3 + 10 = 13，构造新节点 Node 13；它的两个子叶 Leaf 1 与 Leaf 6 直接复用原堆指针。",
-            "heapNote": "新建节点：1 个 (Node 13)  ·  Leaf 1 / Leaf 6 零拷贝共享"
+            "explanation": "`modify (+10)` 把焦点数字从 `3` 改成 `13`，只新建了 `Node 13` 这 1 个节点——它底下那两片叶子直接挂回原来的内存地址！",
+            "heapNote": "新建节点：仅 1 个 (Node 13) · 两片叶子零拷贝共享"
           },
           {
             "before": "",
             "redex": "goUp (Node 13 (Leaf 1) (Leaf 6), [LeftCrumb 8 R])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "捡回面包屑，走回树根",
             "ruleKind": "pattern",
-            "explanation": "goUp 弹出栈顶面包屑 LeftCrumb 8 R，确认当前焦点原属左支，以 O(1) 拼装新父节点 Node 8 focus R。",
-            "heapNote": "弹出 LeftCrumb 8 R  ·  重建路径长度：1"
+            "explanation": "`goUp` 从栈顶拿出刚才记的 `LeftCrumb 8 R`，知道自己刚从左边上来，O(1) 拼出新的根节点 `Node 8 新左支 R`。",
+            "heapNote": "收回面包屑 · 回溯重建长度：1"
           },
           {
             "before": "(",
             "redex": "Node 8 (Node 13 (Leaf 1) (Leaf 6)) R",
             "after": ", [])",
-            "rule": "共享 Sharing (结构共享)",
+            "rule": "右子树 100% 免费共享",
             "ruleKind": "share",
-            "explanation": "持久化数据结构的核心优势：无论右子树 R = Node 10 .. 有多庞大，goUp 绝不拷贝 R，而是让新树直接共享指向原 R 的堆指针。",
-            "heapNote": "整次更新仅分配 2 个节点  ·  右子树 R 100% 共享"
+            "explanation": "奇迹就在这里：不管右子树 `R` 里藏着一万个还是十万个节点，新树直接指着旧的 `R`，一丁点都没复制！",
+            "heapNote": "全程只新建了 2 个节点 · 右子树 R 零拷贝共享"
           },
           {
             "before": "",
             "redex": "(Node 8 (Node 13 (Leaf 1) (Leaf 6)) (Node 10 ..), [])",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "焦点回到根部、面包屑栈归空。旧树与新树同时安全共存，所有未沿路径经过的子树都实现了零拷贝共享。",
-            "heapNote": "最终焦点：新根  ·  原树完整不可变"
+            "explanation": "聚光灯回到新树根，面包屑栈清空！老树完整无缺（还能当撤销快照），新树轻巧落地。",
+            "heapNote": "回到新根 · 旧树完好，未动分支全部共享"
           }
         ]
       }
@@ -638,7 +638,7 @@
     "title": "柯里化、部分应用与函数组合 (.)",
     "shortTitle": "柯里化与组合",
     "enTitle": "Currying · Partial Application & Composition",
-    "tagline": "Haskell 中所有函数在语义上都只接受一个参数；部分应用天然构造专用函数，而 (.) 让多层变换以纯代数等式向右向左衔接。",
+    "tagline": "Haskell 里每个多参数函数本质上都是“一次只吃一个参数，吐出下一台小机器”；而组合符号 `(.)` 能把多台小机器从右往左优雅焊成一条流水线！",
     "relatedChapterId": 6,
     "relatedChapterLabel": "第 06 章 · 高阶函数",
     "variants": [
@@ -647,62 +647,62 @@
         "label": "函数组合与切片 · ((+1) . (*2)) 5",
         "shortLabel": "((+1) . (*2)) 5",
         "expression": "((+1) . (*2)) 5",
-        "summary": "展开组合定律 (f . g) x = f (g x)，观察实参 5 如何从右向左穿过操作符切片 (*2) 与 (+1)，揭示 Point-free 组合的代数求值顺序。",
+        "summary": "展开公式 `(f . g) x = f (g x)`，亲眼看数字 `5` 怎么先钻进右边的 `(*2)` 翻倍，再钻进左边的 `(+1)` 加一，彻底记牢组合的流向！",
         "relatedChapterId": 6,
         "steps": [
           {
             "before": "",
             "redex": "((+1) . (*2)) 5",
             "after": "",
-            "rule": "定律展开 Law Expansion",
+            "rule": "按公式拆开组合 (.)",
             "ruleKind": "law",
-            "explanation": "展开函数组合定义 (f . g) x = f (g x)。令 f = (+1)、g = (*2)、x = 5，数据自右向左流经两个函数。",
-            "heapNote": "组合签名：(.) :: (b -> c) -> (a -> b) -> a -> c"
+            "explanation": "套用 `(f . g) x = f (g x)`：把 `5` 先送进靠近它的右边机器 `(*2)`，吐出的结果再送进左边的 `(+1)`。",
+            "heapNote": "流向记忆：数据从右往左穿过流水线"
           },
           {
             "before": "(+1) (",
             "redex": "(*2) 5",
             "after": ")",
-            "rule": "β-代换 Substitution",
+            "rule": "展开半截运算符 (*2)",
             "ruleKind": "beta",
-            "explanation": "操作符右切片 (*2) 脱糖为 (\\x -> x * 2)。由于外层 (+1) 严格需要其整数输入，先对内层 (*2) 5 做 β-代换。",
-            "heapNote": "切片等价：(*2) ≡ (\\x -> x * 2)"
+            "explanation": "`(*2)` 其实就是“把传进来的数乘 2”的偷懒写法 `(\\x -> x * 2)`。因为外层加 1 急着要数字，先算里面的 `(*2) 5`。",
+            "heapNote": "等价展开：(*2) 就是 (\\x -> x * 2)"
           },
           {
             "before": "(+1) (",
             "redex": "5 * 2",
             "after": ")",
-            "rule": "WHNF 强制求值",
+            "rule": "算出内层乘法 10",
             "ruleKind": "whnf",
-            "explanation": "计算内层原语乘法 5 * 2 ⇒ 10，把中间结果传递给外层切片 (+1)。",
-            "heapNote": "中间结果：10"
+            "explanation": "算出 `5 * 2 = 10`，把刚出炉的 `10` 递给外面的 `(+1)`。",
+            "heapNote": "中间成品：10"
           },
           {
             "before": "",
             "redex": "(+1) 10",
             "after": "",
-            "rule": "β-代换 Substitution",
+            "rule": "展开半截运算符 (+1)",
             "ruleKind": "beta",
-            "explanation": "展开外层切片 (+1) ≡ (\\y -> y + 1)，将 10 代入得到 10 + 1。",
-            "heapNote": "切片等价：(+1) ≡ (\\y -> y + 1)"
+            "explanation": "把 `10` 送进 `(+1)`（也就是 `\\y -> y + 1`），变成 `10 + 1`。",
+            "heapNote": "等价展开：(+1) 就是 (\\y -> y + 1)"
           },
           {
             "before": "",
             "redex": "10 + 1",
             "after": "",
-            "rule": "WHNF 强制求值",
+            "rule": "算出最后一步加法",
             "ruleKind": "whnf",
-            "explanation": "执行整数加法原语 10 + 1 ⇒ 11。",
-            "heapNote": "原语求值：10 + 1 ⇒ 11"
+            "explanation": "算清 `10 + 1 = 11`！",
+            "heapNote": "算术求值：10 + 1 = 11"
           },
           {
             "before": "",
             "redex": "11",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "归约至最终范式 11。记牢数学直觉：(f . g) x = f (g x)，靠近实参的右侧函数总是先被应用。",
-            "heapNote": "最终范式：11"
+            "explanation": "拿到 `11`！记住口诀：`(f . g) x` 就像套娃 `f (g x)`，靠参数近的右边机器总是先干活。",
+            "heapNote": "最终答案：11"
           }
         ]
       },
@@ -711,62 +711,62 @@
         "label": "柯里化部分应用 · map (+1) [1, 2, 3]",
         "shortLabel": "map (+1) 柯里化",
         "expression": "map (+1) [1, 2, 3]",
-        "summary": "函数应用左结合：map (+1) [1, 2, 3] 实为 (map (+1)) [1, 2, 3]。先部分应用产出一个 [Int] -> [Int] 函数，再逐元素映射。",
+        "summary": "多参数调用其实是“一个一个喂”：`map (+1) [1, 2, 3]` 先喂进 `(+1)` 造出一台专属机器“给整张列表全加 1”，再把列表送进去！",
         "relatedChapterId": 6,
         "steps": [
           {
             "before": "",
             "redex": "map (+1)",
             "after": " [1, 2, 3]",
-            "rule": "β-代换 Substitution",
+            "rule": "先喂一半，造出专属机器",
             "ruleKind": "beta",
-            "explanation": "因为 (->) 右结合，map :: (a -> b) -> ([a] -> [b])。先给 map 传入第一个实参 (+1)，部分应用得到新函数 incAll :: [Int] -> [Int]。",
-            "heapNote": "部分应用：incAll = map (+1) :: [Int] -> [Int]"
+            "explanation": "只给 `map` 喂第一个参数 `(+1)`，立刻得到一台新机器 `incAll :: [Int] -> [Int]`——专门把列表里每个数加 1！",
+            "heapNote": "半成品机器就位：incAll = map (+1)"
           },
           {
             "before": "",
             "redex": "incAll (1 : 2 : 3 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "喂进列表，吐出第 1 项",
             "ruleKind": "pattern",
-            "explanation": "把列表传给部分应用后的 incAll，匹配首元素 1 并产出 (+1) 1 ⇒ 2，尾部保持 Thunk incAll [2, 3]。",
-            "heapNote": "已产出：2  ·  尾部休眠：incAll [2, 3]"
+            "explanation": "把 `[1, 2, 3]` 送进 `incAll`，先拆出 `1` 算出 `2`，剩下的 `[2, 3]` 打包成待算尾巴。",
+            "heapNote": "已产出：2 · 尾巴 incAll [2, 3] 休眠中"
           },
           {
             "before": "2 : ",
             "redex": "incAll (2 : 3 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "按需吐出第 2 项",
             "ruleKind": "pattern",
-            "explanation": "按需展开第二个元素 (+1) 2 ⇒ 3，尾部保持 incAll [3]。",
+            "explanation": "接着拆出 `2` 算出 `2 + 1 = 3`，尾巴还剩 `[3]`。",
             "heapNote": "已产出：2, 3"
           },
           {
             "before": "2 : 3 : ",
             "redex": "incAll (3 : [])",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "按需吐出第 3 项",
             "ruleKind": "pattern",
-            "explanation": "按需展开第三个元素 (+1) 3 ⇒ 4，仅剩对空列表 [] 的终结调用。",
+            "explanation": "拆出最后一项 `3` 算出 `3 + 1 = 4`，只剩空尾巴 `[]`。",
             "heapNote": "已产出：2, 3, 4"
           },
           {
             "before": "2 : 3 : 4 : ",
             "redex": "incAll []",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "空尾巴收尾",
             "ruleKind": "pattern",
-            "explanation": "命中基例 map _ [] = []，结束列表构造。",
-            "heapNote": "递归终结：[]"
+            "explanation": "碰到 `[]` 直接收口结束。",
+            "heapNote": "遍历结束：[]"
           },
           {
             "before": "",
             "redex": "[2, 3, 4]",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "最终范式 [2, 3, 4]。柯里化让 map (+1) 可以直接作为一等公民参与函数组合，省去冗余的临时参数包装。",
-            "heapNote": "最终范式：[2, 3, 4]"
+            "explanation": "拿到 `[2, 3, 4]`！正因为参数可以一个个喂，`map (+1)` 不用包额外 lambda 就能直接当积木拿去组合。",
+            "heapNote": "最终答案：[2, 3, 4]"
           }
         ]
       }
@@ -778,7 +778,7 @@
     "title": "无穷流与共递归 fibs",
     "shortTitle": "共递归无穷流",
     "enTitle": "Corecursion · Self-Referential Streams",
-    "tagline": "一行定义 fibs = 0 : 1 : zipWith (+) fibs (tail fibs)，靠堆上两个错位共享指针，以 O(n) 线性时间源源产出斐波那契无穷流。",
+    "tagline": "经典神来之笔 `fibs = 0 : 1 : zipWith (+) fibs (tail fibs)`：靠同一条链表上错开一格的两根指针边算边记，O(n) 丝滑吐出无限斐波那契数列！",
     "relatedChapterId": 5,
     "relatedChapterLabel": "第 05 章 · 递归思维与无穷结构",
     "variants": [
@@ -787,80 +787,80 @@
         "label": "自引用共递归 · take 5 fibs",
         "shortLabel": "take 5 fibs",
         "expression": "let fibs = 0 : 1 : zipWith (+) fibs (tail fibs) in take 5 fibs",
-        "summary": "fibs 与 tail fibs 并非各自重复计算，而是共享堆上同一条渐长链表的两个相邻节点指针；每推进一步只做 1 次加法并原地覆写下一个节点。",
+        "summary": "`fibs` 和 `tail fibs` 不是笨笨地各自重算两遍，而是指着同一条慢慢变长的小纸带上的相邻两格！每往前挪一格，只需做 1 次加法、写下新数字！",
         "relatedChapterId": 5,
         "steps": [
           {
             "before": "let fibs = ",
             "redex": "0 : 1 : zipWith (+) fibs (tail fibs)",
             "after": " in take 5 fibs",
-            "rule": "Thunk 延迟构建",
+            "rule": "先写好开头两格 0 和 1",
             "ruleKind": "thunk",
-            "explanation": "在堆上分配自引用流 fibs：前两项 0 与 1 是已就绪的「守卫构造子」（Guarded Constructors），第 3 项起为引用自身的悬置 Thunk z₀。",
-            "heapNote": "共享堆流：fibs ↦ [0, 1, THUNK(z₀)]"
+            "explanation": "在内存里建起自引用纸带 `fibs`：头两格 `0` 和 `1` 已经是现成数字，第 3 格起先挂个待算小包 `z₀` 等着按需生长。",
+            "heapNote": "共享纸带：fibs = [0, 1, 待算(z₀)]"
           },
           {
             "before": "",
             "redex": "take 5 (0 : 1 : z₀)",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "先拿走现成的前两格",
             "ruleKind": "pattern",
-            "explanation": "take 连续匹配已就绪的前两项 0 与 1，直接产出 0 : 1 : take 3 z₀——此时连一次加法都还未触发。",
-            "heapNote": "已产出：0, 1  ·  现开始需求第 3 项 z₀"
+            "explanation": "`take 5` 直接抄走现成的 `0` 和 `1`，还差 3 个数——到现在连一次加法都还没动过呢！",
+            "heapNote": "已拿到：0, 1 · 准备催算第 3 格 z₀"
           },
           {
             "before": "0 : 1 : take 3 (",
             "redex": "zipWith (+) (0 : 1 : z₀) (1 : z₀)",
             "after": ")",
-            "rule": "共享 Sharing (双指针错位)",
+            "rule": "双指针错位相加，填出第 3 格",
             "ruleKind": "share",
-            "explanation": "核心机制：fibs 指向节点 0，tail fibs 共享同一链表的下一节点 1。zipWith (+) 错位对齐并计算 0 + 1 = 1，原地覆写 z₀ ↦ 1 : z₁。",
-            "heapNote": "堆覆写：z₀ ↦ 1 : z₁  ·  fibs = [0, 1, 1, z₁]"
+            "explanation": "精彩时刻！指针 A 指着第 1 格 `0`，指针 B（`tail fibs`）指着同一条纸带的第 2 格 `1`。`zipWith (+)` 一相加得 `1`，直接写进第 3 格 `z₀`！",
+            "heapNote": "纸带更新：z₀ = 1 : z₁ · 现在是 [0, 1, 1, z₁]"
           },
           {
             "before": "0 : 1 : ",
             "redex": "take 3 (1 : z₁)",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "收走第 3 格，准备挪步",
             "ruleKind": "pattern",
-            "explanation": "take 3 取走刚写入堆流的第 3 项 1，剩余需求变为 take 2 z₁，两根共享指针准备同步右移一格。",
-            "heapNote": "已产出：0, 1, 1  ·  指针同步前进"
+            "explanation": "`take 3` 领走刚写好的 `1`，还差 2 个数，两根指针准备一起向右挪一格。",
+            "heapNote": "已拿到：0, 1, 1 · 两根指针同步前进"
           },
           {
             "before": "0 : 1 : 1 : take 2 (",
             "redex": "zipWith (+) (1 : 1 : z₁) (1 : z₁)",
             "after": ")",
-            "rule": "共享 Sharing (读取刚写出的项)",
+            "rule": "直接读刚写出的项，填出第 4 格",
             "ruleKind": "share",
-            "explanation": "两根指针各右移一格，直接读到刚刚覆写出的 1 与 1。零回溯重算，一次加法得出 1 + 1 = 2 并原地覆写 z₁ ↦ 2 : z₂。",
-            "heapNote": "堆覆写：z₁ ↦ 2 : z₂  ·  fibs = [0, 1, 1, 2, z₂]"
+            "explanation": "两根指针一起右移一格，正好读到纸带上的 `1` 和刚刚写出来的 `1`！毫不回头重算，一次加法算出 `2` 写进 `z₁`。",
+            "heapNote": "纸带更新：z₁ = 2 : z₂ · 现在是 [0, 1, 1, 2, z₂]"
           },
           {
             "before": "0 : 1 : 1 : 2 : take 1 (",
             "redex": "zipWith (+) (1 : 2 : z₂) (2 : z₂)",
             "after": ")",
-            "rule": "共享 Sharing (线性推进)",
+            "rule": "再右移一格，填出第 5 格",
             "ruleKind": "share",
-            "explanation": "指针再右移一格读取 1 与 2，相加得 1 + 2 = 3 并覆写 z₂ ↦ 3 : z₃。每产出 1 项只需 O(1) 次加法，避开了朴素递归的指数级重复计算。",
-            "heapNote": "堆覆写：z₂ ↦ 3 : z₃  ·  累计加法仅 3 次"
+            "explanation": "指针再右移一格读到 `1` 和 `2`，相加得 `3` 写进 `z₂`。每吐一个新数只需 1 次加法，彻底告别朴素递归的指数级卡顿！",
+            "heapNote": "纸带更新：z₂ = 3 : z₃ · 累计只做了 3 次加法"
           },
           {
             "before": "0 : 1 : 1 : 2 : 3 : ",
             "redex": "take 0 z₃",
             "after": "",
-            "rule": "短路求值 Short-Circuit",
+            "rule": "拿满 5 个，及时刹车！",
             "ruleKind": "shortcircuit",
-            "explanation": "配额归零，命中 take 0 _ = []。剩余无穷尾部 z₃ 永远保持休眠，不会继续展开。",
-            "heapNote": "THUNK(z₃) 休眠丢弃  ·  安全终止"
+            "explanation": "名额归零，命中 `take 0 _ = []`！剩下的无限尾巴 `z₃` 乖乖休眠，不再继续往后算。",
+            "heapNote": "待算尾巴 z₃ 丢弃 · 安全停下"
           },
           {
             "before": "",
             "redex": "[0, 1, 1, 2, 3]",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "得到 [0, 1, 1, 2, 3]。递归是向内拆解有限输入直至基例，共递归（Corecursion）则是向外按需生长无限流。",
-            "heapNote": "最终范式：[0, 1, 1, 2, 3]  ·  总时间复杂度 O(n)"
+            "explanation": "拿到 `[0, 1, 1, 2, 3]`！普通递归是从大往小拆，这种向外源源生长无限数据的玩法叫做“共递归（Corecursion）”。",
+            "heapNote": "最终答案：[0, 1, 1, 2, 3] · 线性高效 O(n)"
           }
         ]
       }
@@ -872,7 +872,7 @@
     "title": "State Monad 状态线程展开",
     "shortTitle": "State 状态线程",
     "enTitle": "State Monad Threading & runState",
-    "tagline": "看似可变的局部状态，本质是纯函数 s -> (a, s) 经由 (>>=) 隐式穿针引线；runState 在最外层一次性传入初始状态触发整条转换链。",
+    "tagline": "看起来像在悄悄修改变量，其实背后全是纯函数 `旧状态 -> (结果, 新状态)` 在帮你隐形接力传存档；最后用 `runState` 塞进初始存档，整条链就跑起来了！",
     "relatedChapterId": 13,
     "relatedChapterLabel": "第 13 章 · 再来看看更多 Monad",
     "variants": [
@@ -881,62 +881,62 @@
         "label": "栈状态穿线 · runState (push 3 >> pop) [1, 2]",
         "shortLabel": "栈 push / pop 穿线",
         "expression": "runState (push 3 >> pop) [1, 2]",
-        "summary": "完整展开 State 的 (>>=) 组合子：先将初始栈 [1, 2] 传入 push 3 得到新栈 [3, 1, 2]，再自动将新栈喂给 pop 弹出栈顶 3，全程无任何原地可变写入。",
+        "summary": "亲眼看看 `State` 怎么帮栈操作穿针引线：把初始栈 `[1, 2]` 递给 `push 3` 造出新栈 `[3, 1, 2]`，再自动递给 `pop` 弹出 `3`，全程零变量修改！",
         "relatedChapterId": 13,
         "steps": [
           {
             "before": "runState (",
             "redex": "push 3 >> pop",
             "after": ") [1, 2]",
-            "rule": "语法去糖 Desugar",
+            "rule": "拆开顺序符号 (>>)",
             "ruleKind": "desugar",
-            "explanation": "顺序丢弃运算符 (>>) 定义为 m >> n = m >>= \\_ -> n。因为 push 3 只产生占位结果 ()，后续 pop 忽略该值，只关心被更新后的栈状态。",
-            "heapNote": "定义：push x = state (\\s -> ((), x:s))；pop = state (\\(x:xs) -> (x, xs))"
+            "explanation": "`a >> b` 就是“跑完 `a`、扔掉它的返回值，但把新存档留给 `b`”。因为 `push 3` 只产出空占位 `()`，后面 `pop` 只在乎压栈后的新栈。",
+            "heapNote": "push 压入栈顶；pop 弹出栈顶"
           },
           {
             "before": "",
             "redex": "runState (push 3 >>= \\_ -> pop) [1, 2]",
             "after": "",
-            "rule": "定律展开 State (>>=)",
+            "rule": "展开 State 的接力规则",
             "ruleKind": "law",
-            "explanation": "按 State 的 Monad 实例展开：runState (m >>= f) s0 = let (a, s1) = runState m s0 in runState (f a) s1。初始栈 [1, 2] 被送入第一阶段 push 3。",
-            "heapNote": "状态线 s0 = [1, 2] 进入第一阶段计算"
+            "explanation": "拆开 `State` 的接力公式：先把初始存档 `[1, 2]` 喂给第一步 `push 3`，拿到新存档 `s1` 后再喂给第二步 `pop`！",
+            "heapNote": "初始存档 [1, 2] 进入第 1 步"
           },
           {
             "before": "let (a, s1) = ",
             "redex": "runState (push 3) [1, 2]",
             "after": " in runState ((\\_ -> pop) a) s1",
-            "rule": "β-代换 Substitution",
+            "rule": "执行 push 3，产出新栈",
             "ruleKind": "beta",
-            "explanation": "拆开 push 3 内部包裹的纯函数 \\s -> ((), 3:s) 并应用到 [1, 2]，生成新元组 ((), [3, 1, 2])。旧列表 [1, 2] 通过不可变结构共享作为新列表尾部。",
-            "heapNote": "产出：a = ()，新状态 s1 = 3 : [1, 2] = [3, 1, 2]"
+            "explanation": "运行 `push 3` 里藏着的纯函数，把 `3` 压到 `[1, 2]` 头上，得到 `((), [3, 1, 2])`——注意旧栈 `[1, 2]` 直接共享当尾巴，没拷贝！",
+            "heapNote": "返回值 () · 新存档 s1 = [3, 1, 2]"
           },
           {
             "before": "runState (",
             "redex": "(\\_ -> pop) ()",
             "after": ") [3, 1, 2]",
-            "rule": "β-代换 Substitution",
+            "rule": "把新存档自动递给 pop",
             "ruleKind": "beta",
-            "explanation": "将 let 绑定的结果 a = () 与新状态 s1 = [3, 1, 2] 代入后续分支。匿名函数 (\\_ -> pop) 丢弃 ()，得到待执行的动作 pop。",
-            "heapNote": "状态线 s1 = [3, 1, 2] 隐式传递给 pop"
+            "explanation": "扔掉没用的 `()`，顺手把新鲜出炉的存档 `[3, 1, 2]` 悄悄递给下一步 `pop`。",
+            "heapNote": "新存档 [3, 1, 2] 自动交棒给 pop"
           },
           {
             "before": "",
             "redex": "(\\(x:xs) -> (x, xs)) [3, 1, 2]",
             "after": "",
-            "rule": "模式匹配 Pattern Match",
+            "rule": "执行 pop，拆出栈顶 3",
             "ruleKind": "pattern",
-            "explanation": "runState 拆开 pop 内部函数并对 [3, 1, 2] 执行列表构造子 (x:xs) 模式匹配：绑定栈顶 x = 3，剩余栈 xs = [1, 2]。",
-            "heapNote": "匹配成功：x ↦ 3，xs ↦ [1, 2]（共享原链表尾节点）"
+            "explanation": "`pop` 对 `[3, 1, 2]` 做模式匹配：拎出栈顶 `x = 3` 当返回值，剩下的 `[1, 2]` 当最新存档。",
+            "heapNote": "拆出栈顶 3 · 剩余栈 [1, 2]"
           },
           {
             "before": "",
             "redex": "(3, [1, 2])",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "得到最终二元组 (3, [1, 2])：左分量是弹出值 3，右分量是最终栈状态 [1, 2]。整条链完全由纯函数组合而成，无任何副作用或可变内存。",
-            "heapNote": "最终范式：(返回值 3, 终态 [1, 2])"
+            "explanation": "拿到最终二元组 `(3, [1, 2])`：左边是弹出的值 `3`，右边是最后剩下的栈 `[1, 2]`，全程 100% 纯函数！",
+            "heapNote": "最终答案：(返回值 3, 终态栈 [1, 2])"
           }
         ]
       },
@@ -945,62 +945,62 @@
         "label": "状态修改与投影 · runState (modify (*2) >> gets (+1)) 5",
         "shortLabel": "modify / gets 计数器",
         "expression": "runState (modify (*2) >> gets (+1)) 5",
-        "summary": "演示 mtl 风格最常用的两个基础组合子：modify f 原地变换状态而不产出有意义的值，gets g 读取当前状态并做纯投影而不改变状态。",
+        "summary": "认识最常用的两个状态小助手：`modify` 按规则更新存档但不产出返回值，`gets` 只偷看存档并做个加工返回，绝不改动存档本身！",
         "relatedChapterId": 13,
         "steps": [
           {
             "before": "runState (",
             "redex": "modify (*2) >> gets (+1)",
             "after": ") 5",
-            "rule": "语法去糖 Desugar",
+            "rule": "拆开顺序符号 (>>)",
             "ruleKind": "desugar",
-            "explanation": "先将 (>>) 去糖为 modify (*2) >>= \\_ -> gets (+1)。注意 modify f = state (\\s -> ((), f s))，gets g = state (\\s -> (g s, s))。",
-            "heapNote": "构造纯状态转换描述，初始状态 5 尚未注入"
+            "explanation": "先把 `(>>)` 拆成接力 `(>>=)`。`modify (*2)` 负责把存档翻倍，`gets (+1)` 负责偷看存档后加 1 当结果返回。",
+            "heapNote": "拼好两步流程，等着塞初始存档 5"
           },
           {
             "before": "let (_, s1) = ",
             "redex": "(\\s -> ((), s * 2)) 5",
             "after": " in runState (gets (+1)) s1",
-            "rule": "β-代换 Substitution",
+            "rule": "塞进初始存档 5",
             "ruleKind": "beta",
-            "explanation": "runState 注入初始状态 s0 = 5，触发第一阶段 modify (*2) 的状态函数。此时 s * 2 在惰性状态下形成 Thunk，等待后续消费或强制求值。",
-            "heapNote": "堆绑定：s1 ↦ THUNK(5 * 2)"
+            "explanation": "`runState` 把初始数字 `5` 喂给第一步 `modify (*2)`，先造出一个待算小包 `5 * 2` 当新存档。",
+            "heapNote": "新存档 s1 ↦ 待算小包 (5 * 2)"
           },
           {
             "before": "let (_, s1) = ((), ",
             "redex": "5 * 2",
             "after": ") in runState (gets (+1)) s1",
-            "rule": "WHNF 强制求值",
+            "rule": "算清翻倍后的新存档 10",
             "ruleKind": "whnf",
-            "explanation": "乘法归约 5 * 2 ⇒ 10（WHNF）。第一阶段完成，得到状态对 ((), 10)，新状态 s1 = 10 被穿线传递给第二阶段。",
-            "heapNote": "状态演进：s0 = 5 → s1 = 10"
+            "explanation": "算出 `5 * 2 = 10`！第一步交出 `((), 10)`，把新存档 `10` 交给下一步。",
+            "heapNote": "存档更新：5 → 10"
           },
           {
             "before": "",
             "redex": "runState (gets (+1)) 10",
             "after": "",
-            "rule": "β-代换 Substitution",
+            "rule": "执行 gets (+1)，只读不改",
             "ruleKind": "beta",
-            "explanation": "展开 gets (+1) = state (\\s -> (s + 1, s)) 并传入状态 10。gets 的语义关键是：只对返回值应用 (+1)，而状态槽位原样保留 10。",
-            "heapNote": "形成表达式：(10 + 1, 10)"
+            "explanation": "把 `10` 递给 `gets (+1)`：注意 `gets` 只把返回值写成 `10 + 1`，右边存档位原封不动留着 `10`！",
+            "heapNote": "拼出结果对：(10 + 1, 10)"
           },
           {
             "before": "(",
             "redex": "10 + 1",
             "after": ", 10)",
-            "rule": "WHNF 强制求值",
+            "rule": "算出左边返回值 11",
             "ruleKind": "whnf",
-            "explanation": "对返回值槽位中的算术 redex 10 + 1 强制求值，得到 11；右侧状态槽位保持 10 不变。",
-            "heapNote": "投影计算：10 + 1 ⇒ 11 · 状态保持 10"
+            "explanation": "把左边的 `10 + 1` 算成 `11`，右边存档纹丝不动还是 `10`。",
+            "heapNote": "返回值 11 · 存档保持 10"
           },
           {
             "before": "",
             "redex": "(11, 10)",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "最终结果为 (11, 10)：返回值 11 反映了经过 (+1) 投影的结果，而持久状态停留在 modify (*2) 后的 10。",
-            "heapNote": "最终范式：(返回值 11, 终态 10)"
+            "explanation": "拿到 `(11, 10)`：返回值是偷看加 1 后的 `11`，而真正的存档稳稳停在翻倍后的 `10`！",
+            "heapNote": "最终答案：(返回值 11, 终态 10)"
           }
         ]
       }
@@ -1012,7 +1012,7 @@
     "title": "Applicative 并行校验 vs Monad 短路",
     "shortTitle": "Applicative 并行校验",
     "enTitle": "Applicative Validation vs Monadic Short-Circuit",
-    "tagline": "Monad (>>=) 因后续步骤依赖前值而必然在首个错误处短路；Applicative (<*>) 各分支彼此独立，配合 Semigroup 可一次性收集全部表单校验错误。",
+    "tagline": "表单校验为什么该用 `Applicative` 而不是 `Monad`？因为 `Monad` 撞见第一个错就急着刹车，而 `Applicative` 能把彼此独立的多个字段错误一口气全收齐！",
     "relatedChapterId": 11,
     "relatedChapterLabel": "第 11 章 · Functors、Applicative Functors 与 Monoids",
     "variants": [
@@ -1021,35 +1021,35 @@
         "label": "Monad 短路 · Either 链遇错即停",
         "shortLabel": "Either Monad 短路",
         "expression": "Left [\"邮箱无效\"] >>= (\\e -> Left [\"密码过短\"] >>= (\\p -> Right (e, p)))",
-        "summary": "当用 Either Monad 串联多个字段校验时，第一项返回 Left 后 (>>=) 立刻短路，第二个校验动作根本没有机会运行，用户一次只能看到第一条错误。",
+        "summary": "用 `Either` 的 `Monad` 接力检查邮箱和密码：邮箱一报错变成 `Left`，后面的密码校验直接跳过，用户改完邮箱才发现密码也有错，体验很憋屈！",
         "relatedChapterId": 11,
         "steps": [
           {
             "before": "",
             "redex": "Left [\"邮箱无效\"] >>= (\\e -> Left [\"密码过短\"] >>= (\\p -> Right (e, p)))",
             "after": "",
-            "rule": "模式匹配 Either (>>=)",
+            "rule": "检查第一步结果",
             "ruleKind": "pattern",
-            "explanation": "查阅 Either 的 Monad 实例：Left err >>= _ = Left err；Right x >>= f = f x。此处左操作数外层构造子匹配 Left [\"邮箱无效\"]。",
-            "heapNote": "待匹配构造子：Left [\"邮箱无效\"]"
+            "explanation": "看 `Either` 的接力规矩：`Left 错误 >>= _ = Left 错误`。此刻左边已经是个 `Left [\"邮箱无效\"]` 了。",
+            "heapNote": "左侧已经是失败盒：Left [\"邮箱无效\"]"
           },
           {
             "before": "",
             "redex": "Left [\"邮箱无效\"] >>= _",
             "after": "",
-            "rule": "短路求值 Short-Circuit",
+            "rule": "撞见 Left，立刻短路！",
             "ruleKind": "shortcircuit",
-            "explanation": "因为右支回调 (\\e -> ...) 依赖左支解包出的值 e，在缺乏有效 e 的情况下无法调用后续函数，Either Monad 立即匹配通配分支并放弃右侧整棵子树。",
-            "heapNote": "右侧密码校验 Thunk (Left [\"密码过短\"]) 从未进入求值，直接被丢弃"
+            "explanation": "因为后面的函数 `(\\e -> ...)` 得拿到合法邮箱 `e` 才能往下走，现在根本没 `e`，`Either` 干脆把整段密码校验直接扔掉！",
+            "heapNote": "密码校验压根没跑，直接被丢弃"
           },
           {
             "before": "",
             "redex": "Left [\"邮箱无效\"]",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工（只抓到 1 个错）",
             "ruleKind": "normal",
-            "explanation": "最终只捕获了 [\"邮箱无效\"]，密码错误被静默掩盖。如果业务需要“依赖前一步结果的顺序流程”（如查库后再发邮件），短路是优点；但对表单独立字段校验则是体验缺陷。",
-            "heapNote": "最终范式：Left [\"邮箱无效\"]（仅 1 条错误，短路总步数 O(1)）"
+            "explanation": "结果只报出 `[\"邮箱无效\"]`，密码太短被藏起来了。做有先后依赖的流程时短路很好，但做独立表单校验就太坑用户体验了！",
+            "heapNote": "最终答案：Left [\"邮箱无效\"]（漏报密码错）"
           }
         ]
       },
@@ -1058,62 +1058,62 @@
         "label": "Applicative 聚合 · Validation 错误累积",
         "shortLabel": "Validation 错误聚合",
         "expression": "(,) <$> Failure [\"邮箱无效\"] <*> Failure [\"密码过短\"]",
-        "summary": "借助同构于 Either 但专为 Applicative 设计的 Validation e a，(<*>) 在左右皆为 Failure 时利用 Semigroup (<>) 合并全部错误，展示 Applicative 相比 Monad 的静态并行优势。",
+        "summary": "换成专为 `Applicative` 打造的 `Validation`：左右字段互不依赖，两边都报错时用 `<>` 把错误列表拼在一起，一次把所有问题全告诉用户！",
         "relatedChapterId": 11,
         "steps": [
           {
             "before": "(",
             "redex": "(,) <$> Failure [\"邮箱无效\"]",
             "after": ") <*> Failure [\"密码过短\"]",
-            "rule": "左结合分组",
+            "rule": "先看括号怎么分组",
             "ruleKind": "desugar",
-            "explanation": "(<$>) 与 (<*>) 均为 infixl 4（同优先级左结合），表达式先对左侧执行 Functor 映射 fmap (,) (Failure [\"邮箱无效\"])。",
-            "heapNote": "结构独立：左右两个表单字段校验互不依赖对方的值"
+            "explanation": "`(<$>)` 和 `(<*>)` 同级且向左结合，所以先算左边的 `(,) <$> Failure [\"邮箱无效\"]`，再跟右边的密码校验合体。",
+            "heapNote": "左右两个字段校验彼此独立，谁也不等谁"
           },
           {
             "before": "",
             "redex": "fmap (,) (Failure [\"邮箱无效\"])",
             "after": " <*> Failure [\"密码过短\"]",
-            "rule": "模式匹配 Functor",
+            "rule": "左边先走一遍 fmap",
             "ruleKind": "pattern",
-            "explanation": "按 Validation 的 Functor 实例：fmap _ (Failure e) = Failure e。因为没有成功值可包装，直接原样保留 Failure [\"邮箱无效\"]。",
-            "heapNote": "左侧归约为 Failure [\"邮箱无效\"] :: Validation [String] (b -> (a, b))"
+            "explanation": "按 `Validation` 的规矩，对失败盒做 `fmap` 没法加工成功值，原样保留 `Failure [\"邮箱无效\"]`。",
+            "heapNote": "左侧保持：Failure [\"邮箱无效\"]"
           },
           {
             "before": "",
             "redex": "Failure [\"邮箱无效\"] <*> Failure [\"密码过短\"]",
             "after": "",
-            "rule": "模式匹配 Applicative (<*>)",
+            "rule": "关键分水岭：双失败合并！",
             "ruleKind": "pattern",
-            "explanation": "关键分水岭！与 Either 的 (<*>) 必须与 (>>=) 保持一致从而短路不同，Validation 不提供 Monad 实例，其 (<*>) 专门检查两端是否同为 Failure。",
-            "heapNote": "进入分支：Semigroup e => Failure e1 <*> Failure e2 = Failure (e1 <> e2)"
+            "explanation": "高光时刻！`Validation` 故意不实现 `Monad`，这样它的 `(<*>)` 就能两边都检查——发现左右都是 `Failure`，立刻启动错误合并！",
+            "heapNote": "命中规则：Failure e1 <*> Failure e2 = Failure (e1 <> e2)"
           },
           {
             "before": "Failure (",
             "redex": "[\"邮箱无效\"] <> [\"密码过短\"]",
             "after": ")",
-            "rule": "定律展开 Semigroup (<>)",
+            "rule": "召唤 Semigroup 合并错误",
             "ruleKind": "law",
-            "explanation": "调用错误容器 [String] 的 Semigroup 实例（列表拼接 ++），将两个独立校验失败原因无损合并为一个完整错误列表。",
-            "heapNote": "合并运算：[\"邮箱无效\"] ++ [\"密码过短\"]"
+            "explanation": "错误类型是字符串列表 `[String]`，于是召唤列表的合并运算符 `<>`（也就是列表拼接 `++`）把两边错误拼起来。",
+            "heapNote": "准备拼接：[\"邮箱无效\"] ++ [\"密码过短\"]"
           },
           {
             "before": "Failure (",
             "redex": "[\"邮箱无效\"] ++ [\"密码过短\"]",
             "after": ")",
-            "rule": "列表拼接 (++) 归约",
+            "rule": "拼出完整错误清单",
             "ruleKind": "whnf",
-            "explanation": "展开列表的 Semigroup 定义 (<>) = (++) 并执行拼接，构造出包含全部错误的列表。正因为 Validation 故意不实现 Monad，它才合法地打破了短路限制。",
-            "heapNote": "聚合错误数：2 条 · 零信息丢失"
+            "explanation": "把两条报错无损拼成一条完整清单，谁的提示都没丢！",
+            "heapNote": "收齐错误：2 条 · 零信息丢失"
           },
           {
             "before": "",
             "redex": "Failure [\"邮箱无效\", \"密码过短\"]",
             "after": "",
-            "rule": "归约完成 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "一次校验收集全部字段错误！这是 Haskell 中“最少权力原则（Principle of Least Power）”的经典范例：只需要独立组合时选 Applicative 而非 Monad。",
-            "heapNote": "最终范式：Failure [\"邮箱无效\", \"密码过短\"]"
+            "explanation": "一口气报出 `Failure [\"邮箱无效\", \"密码过短\"]`！这就是“够用就好”原则：几个步骤互相独立时，选 `Applicative` 往往比 `Monad` 更强！",
+            "heapNote": "最终答案：Failure [\"邮箱无效\", \"密码过短\"]"
           }
         ]
       }
@@ -1125,7 +1125,7 @@
     "title": "列表推导式与 Monad 去糖",
     "shortTitle": "列表推导式去糖",
     "enTitle": "List Comprehension · concatMap & guard",
-    "tagline": "列表推导式并非魔法循环，GHC 将其等价去糖为列表 Monad 的 (>>=) / concatMap 与 guard 过滤剪枝。",
+    "tagline": "列表推导式 `[... | ...]` 不是特殊黑魔法，编译器只是悄悄把它翻译成了列表的接力 `(>>=)`（也就是 `concatMap`）加上 `guard` 安检门！",
     "relatedChapterId": 12,
     "relatedChapterLabel": "第 12 章 · 来看看几种 Monad",
     "variants": [
@@ -1134,71 +1134,71 @@
         "label": "守卫剪枝 · [(x, y) | x <- [1,2], y <- [1,2], x < y]",
         "shortLabel": "guard 剪枝去糖",
         "expression": "[(x, y) | x <- [1,2], y <- [1,2], x < y]",
-        "summary": "展示列表推导式如何去糖为 do 块与 (>>=) + guard：满足条件返回 [()] 放行，不满足返回 [] 通过左零律剪枝。",
+        "summary": "看看带条件过滤的列表推导式怎么脱掉糖衣：条件过关时 `guard` 吐出 `[()]` 放行，不过关时吐出空表 `[]` 瞬间把该分支剪掉！",
         "relatedChapterId": 12,
         "steps": [
           {
             "before": "",
             "redex": "[(x, y) | x <- [1,2], y <- [1,2], x < y]",
             "after": "",
-            "rule": "列表推导式去糖",
+            "rule": "剥开列表推导式糖衣",
             "ruleKind": "desugar",
-            "explanation": "每个生成器 x <- xs 去糖为列表 Monad 的 (>>= \\x -> ...)，布尔条件去糖为 guard (x < y) >> ...。",
-            "heapNote": "静态语法去糖，无运行时额外抽象成本"
+            "explanation": "每个 `x <- xs` 都会被翻译成列表接力 `(>>= \\x -> ...)`，而条件 `x < y` 会被翻译成安检门 `guard (x < y) >> ...`。",
+            "heapNote": "编译期自动翻译，零额外性能损耗"
           },
           {
             "before": "",
             "redex": "[1,2] >>= \\x -> [1,2] >>= \\y -> guard (x < y) >> [(x, y)]",
             "after": "",
-            "rule": "列表 Monad 展开",
+            "rule": "展开外层列表接力",
             "ruleKind": "beta",
-            "explanation": "列表的 xs >>= f 定义为 concatMap f xs：分别对 x = 1 与 x = 2 展开内层计算并用 (++) 拼接。",
-            "heapNote": "外层展开 2 个分支：x=1 与 x=2"
+            "explanation": "对列表来说 `xs >>= f` 就是把每个元素塞进 `f` 再拼起来（`concatMap`），于是分成 `x = 1` 和 `x = 2` 两条分支。",
+            "heapNote": "拆出 2 条分支：x = 1 和 x = 2"
           },
           {
             "before": "",
             "redex": "([1,2] >>= \\y -> guard (1 < y) >> [(1, y)])",
             "after": " ++ ([1,2] >>= \\y -> guard (2 < y) >> [(2, y)])",
-            "rule": "外层分支 x = 1",
+            "rule": "按需先算左支 x = 1",
             "ruleKind": "beta",
-            "explanation": "惰性求值先按需展开左侧 x = 1 的分支；右侧 x = 2 仍保持为悬置 Thunk。",
-            "heapNote": "右分支 x=2 暂未求值 (THUNK)"
+            "explanation": "因为用到再算，先只展开左边 `x = 1` 这一支；右边 `x = 2` 先打成待算小包歇着。",
+            "heapNote": "右支 x = 2 休眠在待算小包里"
           },
           {
             "before": "(",
             "redex": "guard (1 < 1) >> [(1, 1)]",
             "after": ") ++ (guard (1 < 2) >> [(1, 2)]) ++ ...",
-            "rule": "guard False ⇒ [] 剪枝",
+            "rule": "安检拦下 (1, 1)！",
             "ruleKind": "shortcircuit",
-            "explanation": "1 < 1 为 False，guard False 求值为 []；根据 MonadPlus 左零律 [] >> m == []，直接丢弃 (1, 1)。",
-            "heapNote": "左零律 [] >>= _ == [] 剪枝"
+            "explanation": "试 `y = 1`：`1 < 1` 是假，`guard False` 吐出空表 `[]`，空表后面接啥都立刻变空，`(1, 1)` 当场被剪枝扔掉！",
+            "heapNote": "空表剪枝：[] >> 任何动作 = []"
           },
           {
             "before": "[] ++ (",
             "redex": "guard (1 < 2) >> [(1, 2)]",
             "after": ") ++ ([1,2] >>= \\y -> guard (2 < y) >> [(2, y)])",
-            "rule": "guard True ⇒ [()] 放行",
+            "rule": "安检放行 (1, 2)！",
             "ruleKind": "pattern",
-            "explanation": "1 < 2 为 True，guard True 求值为 [()]；[()] >> [(1, 2)] 产出第一个合法结果 (1, 2)。",
-            "heapNote": "首个 WHNF 头部 (1,2) : THUNK 已就绪"
+            "explanation": "试 `y = 2`：`1 < 2` 是真，`guard True` 吐出 `[()]` 放行，顺利产出第一个合格结果 `(1, 2)`！",
+            "heapNote": "第 1 个合格品 (1, 2) 出炉！"
           },
           {
             "before": "(1, 2) : (",
             "redex": "(guard (2 < 1) >> [(2, 1)]) ++ (guard (2 < 2) >> [(2, 2)])",
             "after": ")",
-            "rule": "x = 2 全部剪枝",
+            "rule": "右支 x = 2 全军覆没",
             "ruleKind": "shortcircuit",
-            "explanation": "x = 2 时 2 < 1 与 2 < 2 皆为 False，两支均化为 []，空列表拼接后得到尾部 []。",
-            "heapNote": "两个空分支均归约为 []"
+            "explanation": "接着看 `x = 2`：`2 < 1` 和 `2 < 2` 全是假，两条路都被安检剪成空表 `[]`，末尾直接封口。",
+            "heapNote": "x = 2 两条分支全被剪成 []"
           },
           {
             "before": "",
             "redex": "[(1, 2)]",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "整个列表推导式归约完成，等价于按需生成并剪枝的纯函数搜索树。",
-            "heapNote": "归约完成 · 结果 [(1, 2)]"
+            "explanation": "顺利拿到 `[(1, 2)]`！列表推导式本质上就是一棵“边生成边剪枝”的纯函数搜索树。",
+            "heapNote": "最终答案：[(1, 2)]"
           }
         ]
       },
@@ -1207,53 +1207,53 @@
         "label": "笛卡尔积 · [x * 10 + y | x <- [1,2], y <- [3,4]]",
         "shortLabel": "双层 concatMap",
         "expression": "[x * 10 + y | x <- [1,2], y <- [3,4]]",
-        "summary": "无守卫的多生成器列表推导式直接对应嵌套 concatMap，元素按字典序惰性产出。",
+        "summary": "没有过滤条件的多重列表推导式更直白：直接翻译成“外层 `concatMap` 套内层 `map`”，按顺序一个个惰性吐出组合！",
         "relatedChapterId": 12,
         "steps": [
           {
             "before": "",
             "redex": "[x * 10 + y | x <- [1,2], y <- [3,4]]",
             "after": "",
-            "rule": "去糖为 concatMap",
+            "rule": "翻译成 concatMap 套 map",
             "ruleKind": "desugar",
-            "explanation": "双层生成器等价于外层 concatMap 嵌套内层 map。",
-            "heapNote": "静态去糖为 concatMap (\\x -> map ...)"
+            "explanation": "两层生成器直接脱糖成：外层对 `[1, 2]` 做 `concatMap`，里层对 `[3, 4]` 做 `map`。",
+            "heapNote": "等价翻译：concatMap (\\x -> map ...)"
           },
           {
             "before": "",
             "redex": "concatMap (\\x -> map (\\y -> x * 10 + y) [3,4]) [1,2]",
             "after": "",
-            "rule": "外层展开 [1,2]",
+            "rule": "拆成 x = 1 和 x = 2 两段",
             "ruleKind": "beta",
-            "explanation": "将 x = 1 与 x = 2 分别代入内层映射并拼接。",
-            "heapNote": "分配 2 个子列表 Thunk"
+            "explanation": "把 `x = 1` 和 `x = 2` 分别代入内层，排好队准备拼接。",
+            "heapNote": "备好 2 段待算小包"
           },
           {
             "before": "",
             "redex": "map (\\y -> 1 * 10 + y) [3,4]",
             "after": " ++ map (\\y -> 2 * 10 + y) [3,4]",
-            "rule": "展开第一段 x = 1",
+            "rule": "先算第一段 x = 1",
             "ruleKind": "whnf",
-            "explanation": "计算第一组映射得到 [13, 14]，此时若只需 take 2，右侧 x = 2 根本不会被计算。",
-            "heapNote": "前两项 13, 14 就绪，右侧仍悬置"
+            "explanation": "算出 `1*10+3` 和 `1*10+4` 得到 `[13, 14]`。如果外面只要前 2 个数，右边 `x = 2` 根本不用算！",
+            "heapNote": "前半段 [13, 14] 就绪 · 后半段休眠"
           },
           {
             "before": "[13, 14] ++ ",
             "redex": "map (\\y -> 2 * 10 + y) [3,4]",
             "after": "",
-            "rule": "展开第二段 x = 2",
+            "rule": "继续算第二段 x = 2",
             "ruleKind": "whnf",
-            "explanation": "消费完前两项后继续强迫第二段映射得到 [23, 24]。",
-            "heapNote": "计算 2*10+3 与 2*10+4"
+            "explanation": "外面还要剩下的元素，于是把第二段也算出来：`[23, 24]`。",
+            "heapNote": "算出 2*10+3 和 2*10+4"
           },
           {
             "before": "",
             "redex": "[13, 14, 23, 24]",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "所有元素全部拼接完毕，结果 [13, 14, 23, 24]。",
-            "heapNote": "归约完成"
+            "explanation": "两段拼成完整结果 `[13, 14, 23, 24]`！",
+            "heapNote": "最终答案：[13, 14, 23, 24]"
           }
         ]
       }
@@ -1265,7 +1265,7 @@
     "title": "不动点组合子 fix 与打结",
     "shortTitle": "fix 不动点与打结",
     "enTitle": "Data.Function.fix · Tying the Knot",
-    "tagline": "无需递归命名即可构造递归函数与循环堆图：fix f = let x = f x in x 如何利用惰性共享把空间复杂度压至 O(1)。",
+    "tagline": "不用给函数起名字也能写出递归，甚至能造出只占 1 个节点的无限循环列表！看看 `fix f = let x = f x in x` 怎么靠“自己指自己”省出极致空间。",
     "relatedChapterId": 16,
     "relatedChapterLabel": "第 16 章 · 惰性求值、Thunk 与空间泄漏实战",
     "variants": [
@@ -1274,26 +1274,26 @@
         "label": "无名递归 · fix (\\rec n -> if n == 0 then 1 else n * rec (n-1)) 3",
         "shortLabel": "fix 阶乘展开",
         "expression": "fix (\\rec n -> if n == 0 then 1 else n * rec (n - 1)) 3",
-        "summary": "展示不动点方程 fix f = f (fix f) 如何把自身引用 rec 作为普通参数注入，在惰性求值下当 n == 0 时自然终止展开。",
+        "summary": "把“自己调用自己”的权力当成普通参数 `rec` 递进来，看看 `fix` 怎么像魔术一样算出 `3! = 6`，碰到 `n == 0` 稳稳刹住！",
         "relatedChapterId": 16,
         "steps": [
           {
             "before": "",
             "redex": "fix f",
             "after": " 3 -- 其中 f = \\rec n -> if n == 0 then 1 else n * rec (n - 1)",
-            "rule": "不动点展开 fix f = let x = f x in x",
+            "rule": "建一个自指小包 x",
             "ruleKind": "fix",
-            "explanation": "标准库定义 fix f = let x = f x in x 在堆上构造一个自指共享节点 x，避免每层重复分配 fix f。",
-            "heapNote": "共享节点：x ↦ THUNK(f x)"
+            "explanation": "标准库定义 `fix f = let x = f x in x`：只在内存里建一个指向自己的共享小包 `x`，不用每递归一层就重新复制一遍 `fix f`。",
+            "heapNote": "共享节点：x ↦ 待算小包 (f x)"
           },
           {
             "before": "",
             "redex": "f (fix f) 3",
             "after": "",
-            "rule": "β-代换 n = 3",
+            "rule": "代入 n = 3，继续往下拆",
             "ruleKind": "beta",
-            "explanation": "把 rec 替换为共享节点 fix f、n 替换为 3；因为 3 == 0 为 False，进入 else 分支。",
-            "heapNote": "rec 指向堆上同一个 x，无额外闭包复制"
+            "explanation": "把 `rec` 换成共享的 `fix f`，`n` 换成 `3`；`3 == 0` 不成立，走 `else` 分支变成 `3 * fix f 2`。",
+            "heapNote": "rec 复用同一个共享节点 x"
           },
           {
             "before": "3 * (",
@@ -1301,8 +1301,8 @@
             "after": ")",
             "rule": "按需展开 n = 2",
             "ruleKind": "beta",
-            "explanation": "(*) 强制右侧 fix f 2；2 /= 0 继续展开为 2 * fix f 1。",
-            "heapNote": "乘法栈深度：1 (等待 3 * _)"
+            "explanation": "乘法催着算右边的 `fix f 2`：`2` 不是 `0`，继续拆成 `2 * fix f 1`。",
+            "heapNote": "暂存等待乘的数：3 * □"
           },
           {
             "before": "3 * (2 * (",
@@ -1310,35 +1310,35 @@
             "after": "))",
             "rule": "按需展开 n = 1",
             "ruleKind": "beta",
-            "explanation": "1 /= 0 继续展开为 1 * fix f 0。",
-            "heapNote": "乘法栈深度：2"
+            "explanation": "`1` 也不是 `0`，再拆一层成 `1 * fix f 0`。",
+            "heapNote": "暂存等待乘的数：3 * (2 * □)"
           },
           {
             "before": "3 * (2 * (1 * (",
             "redex": "fix f 0",
             "after": ")))",
-            "rule": "基例短路 n = 0",
+            "rule": "撞见 n = 0，果断刹车！",
             "ruleKind": "shortcircuit",
-            "explanation": "0 == 0 为 True，直接返回 1，不再触碰 rec 参数，惰性递归在此截断！",
-            "heapNote": "rec 未被需求，无穷展开终止"
+            "explanation": "`0 == 0` 成立，直接返回 `1`！压根不再去碰 `rec` 参数，递归就在这里干净利落地刹住！",
+            "heapNote": "不再需求 rec，无穷展开到此为止"
           },
           {
             "before": "",
             "redex": "3 * (2 * (1 * 1))",
             "after": "",
-            "rule": "WHNF 逐层回算",
+            "rule": "从里往外一路乘回来",
             "ruleKind": "whnf",
-            "explanation": "由内向外完成三次原生乘法：1 * 1 ⇒ 1，2 * 1 ⇒ 2，3 * 2 ⇒ 6。",
-            "heapNote": "释放栈帧，得到原子整数"
+            "explanation": "把攒下的乘法依次算清：`1 * 1 = 1`、`2 * 1 = 2`、`3 * 2 = 6`！",
+            "heapNote": "逐层算完，得到实数 6"
           },
           {
             "before": "",
             "redex": "6",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "归约结果为 6，证明递归可完全由高阶函数 fix 表达。",
-            "heapNote": "归约完成 · 6"
+            "explanation": "拿到 `6`！这说明哪怕语言里没有显式递归命名，单靠高阶函数 `fix` 也能表达任意递归。",
+            "heapNote": "最终答案：6"
           }
         ]
       },
@@ -1347,62 +1347,62 @@
         "label": "堆图打结 · take 3 (fix (1 :))",
         "shortLabel": "循环链表打结",
         "expression": "take 3 (fix (1 :))",
-        "summary": "fix (1 :) 在堆上仅分配一个 Cons 单元：head = 1，tail 指针指向自身！take 3 只需顺着同一个环走三步。",
+        "summary": "`fix (1 :)` 就像把一条铁链的首尾焊在一起：内存里只造 1 个装着 `1` 的节点，尾巴直接指回自己！`take 3` 顺着这个小圆环走三圈就完事。",
         "relatedChapterId": 16,
         "steps": [
           {
             "before": "take 3 (",
             "redex": "fix (1 :)",
             "after": ")",
-            "rule": "循环打结 let x = 1 : x in x",
+            "rule": "首尾相接，打个死结！",
             "ruleKind": "share",
-            "explanation": "fix (1 :) 展开为 let x = 1 : x in x。堆上仅创建一个 (:) 构造子，其尾指针直接回指自身地址 x！",
-            "heapNote": "单节点自环：x ↦ (1 : ↩x)  · 内存 O(1)"
+            "explanation": "`fix (1 :)` 展开成 `let x = 1 : x in x`：内存里只造了**唯一一个**列表节点，头里装着 `1`，尾巴指针直接指回它自己！",
+            "heapNote": "单节点小圆环：x = (1 : ↩x) · 内存永远 O(1)"
           },
           {
             "before": "",
             "redex": "take 3 (1 : x)",
             "after": "",
-            "rule": "模式匹配第 1 项",
+            "rule": "顺着圆环拿第 1 个 1",
             "ruleKind": "pattern",
-            "explanation": "take 3 匹配到构造子 (1 : x)，产出首个元素 1，并递归取 tail（依然指向 x）的前 2 项。",
-            "heapNote": "复用同一堆节点 x，无新 Cons 分配"
+            "explanation": "`take 3` 拆出头部的 `1`，顺着尾巴指针一看——又指回同一个节点 `x`，继续要 2 个！",
+            "heapNote": "原地复用节点 x，不新建节点"
           },
           {
             "before": "1 : ",
             "redex": "take 2 (1 : x)",
             "after": "",
-            "rule": "模式匹配第 2 项",
+            "rule": "顺着圆环拿第 2 个 1",
             "ruleKind": "pattern",
-            "explanation": "再次沿自环指针读取同一个节点 x = (1 : x)，产出第二个 1。",
-            "heapNote": "复用节点 x"
+            "explanation": "再次从同一个节点 `x` 读出第 2 个 `1`，名额还剩 1 个。",
+            "heapNote": "再次复用节点 x"
           },
           {
             "before": "1 : 1 : ",
             "redex": "take 1 (1 : x)",
             "after": "",
-            "rule": "模式匹配第 3 项",
+            "rule": "顺着圆环拿第 3 个 1",
             "ruleKind": "pattern",
-            "explanation": "产出第三个 1，剩余 take 0 x。",
-            "heapNote": "复用节点 x"
+            "explanation": "第三次读出 `1`，剩下 `take 0 x`。",
+            "heapNote": "第三次复用节点 x"
           },
           {
             "before": "1 : 1 : 1 : ",
             "redex": "take 0 x",
             "after": "",
-            "rule": "take 0 截断",
+            "rule": "名额归零，跳出圆环！",
             "ruleKind": "shortcircuit",
-            "explanation": "take 0 _ 直接返回 []，不再追踪循环指针 x，计算优雅终止。",
-            "heapNote": "断开无穷循环引用"
+            "explanation": "`take 0 _` 直接交出 `[]`，不再顺着圆环绕圈，优雅收工。",
+            "heapNote": "断开循环引用，安全停下"
           },
           {
             "before": "",
             "redex": "[1, 1, 1]",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "对比非共享版 fix' f = f (fix' f) 每次都会分配新节点，let 共享打结将无穷流内存固定为常数 O(1)。",
-            "heapNote": "归约完成 · [1, 1, 1]"
+            "explanation": "得到 `[1, 1, 1]`！如果不靠 `let` 共享打结，每拿一个 1 都得新造节点；打了结之后，无限个 1 全程只占 1 个节点内存！",
+            "heapNote": "最终答案：[1, 1, 1]"
           }
         ]
       }
@@ -1414,7 +1414,7 @@
     "title": "WHNF、seq 与 deepseq 强制深度",
     "shortTitle": "WHNF vs NF 强制",
     "enTitle": "WHNF vs Normal Form · seq & rnf",
-    "tagline": "彻底分清弱头范式（WHNF）与范式（NF）：为什么 seq (a, b) 对元组内部 Thunk 无动于衷，何时必须用 BangPatterns 或 deepseq。",
+    "tagline": "搞清“剥开最外层（WHNF）”和“从头到脚全算清（NF）”的天大差别：为什么 `seq` 拿元组里的待算小包没办法，什么时候必须请出 `deepseq` 或严格字段 `!`！",
     "relatedChapterId": 16,
     "relatedChapterLabel": "第 16 章 · 惰性求值、Thunk 与空间泄漏实战",
     "variants": [
@@ -1423,53 +1423,53 @@
         "label": "浅强制 · let p = (1+2, 3+4) in p `seq` fst p",
         "shortLabel": "seq 停在 WHNF",
         "expression": "let p = (1 + 2, 3 + 4) in p `seq` fst p",
-        "summary": "seq 只把第一参数强迫到最外层数据构造子（WHNF）。对元组 (1+2, 3+4) 而言，外层 (,) 已经是 WHNF，内部两个加法 Thunk 完全不会被触动！",
+        "summary": "`seq` 只催着把最外面的包装盒拆开露出形状（WHNF）。可二元组 `(1+2, 3+4)` 的最外层括号 `(,)` 早就现成了，所以 `seq` 看一眼就放行，里面两个加法纹丝不动！",
         "relatedChapterId": 16,
         "steps": [
           {
             "before": "",
             "redex": "let p = (1 + 2, 3 + 4)",
             "after": " in p `seq` fst p",
-            "rule": "构建元组与内部 Thunk",
+            "rule": "建好元组，里头藏着两个小包",
             "ruleKind": "thunk",
-            "explanation": "外层元组构造子 (,) 直接就位（已是 WHNF），但其两个字段指针分别指向悬置的 THUNK(1+2) 与 THUNK(3+4)。",
-            "heapNote": "p ↦ (THUNK(1+2), THUNK(3+4))  [外层已 WHNF]"
+            "explanation": "元组外壳 `(,)` 已经搭好了，但左右两个格子里装的还是没算的待算小包 `1 + 2` 和 `3 + 4`。",
+            "heapNote": "p = (待算(1+2), 待算(3+4)) · 外壳已就绪"
           },
           {
             "before": "",
             "redex": "p `seq`",
             "after": " fst p",
-            "rule": "seq 检查最外层 WHNF",
+            "rule": "seq 只看最外层就放行！",
             "ruleKind": "whnf",
-            "explanation": "seq 强制 p 到达 WHNF：发现 p 的最外层已经是数据构造子 (,)！于是 seq 立刻放行，根本不进入元组内部。",
-            "heapNote": "⚠️ 陷阱：两个内部加法均未求值，仍为 THUNK！"
+            "explanation": "`seq` 上来检查 `p` 最外层算没算出来——一看“哟，已经是元组 `(,)` 了！”，直接挥手放行，根本不往格子里瞅！",
+            "heapNote": "⚠️ 避坑：里头两个加法完全没算，还是待算小包！"
           },
           {
             "before": "",
             "redex": "fst (THUNK(1+2), THUNK(3+4))",
             "after": "",
-            "rule": "模式匹配取出第一字段",
+            "rule": "fst 取出左格，丢掉右格",
             "ruleKind": "pattern",
-            "explanation": "fst 拆开元组返回第一个字段指针 THUNK(1+2)；第二个字段 THUNK(3+4) 随元组失去引用等待 GC 回收。",
-            "heapNote": "THUNK(3+4) 永远不会被求值"
+            "explanation": "`fst` 拆开元组只拿出左边小包 `1 + 2`；右边那个 `3 + 4` 没人要了，等着垃圾回收直接清掉。",
+            "heapNote": "右格的 3 + 4 从头到尾都不会算"
           },
           {
             "before": "",
             "redex": "1 + 2",
             "after": "",
-            "rule": "消费端需求 WHNF",
+            "rule": "真要打印时才算 1 + 2",
             "ruleKind": "whnf",
-            "explanation": "最终输出需求整数结果，此时才真正求值 1 + 2 ⇒ 3。",
-            "heapNote": "仅求值了 1 + 2"
+            "explanation": "直到最后要交出整数结果，才终于拆开左格小包算出 `1 + 2 = 3`。",
+            "heapNote": "只算了 1 + 2 = 3"
           },
           {
             "before": "",
             "redex": "3",
             "after": "",
-            "rule": "归约完成",
+            "rule": "算完收工（牢记这个坑！）",
             "ruleKind": "share",
-            "explanation": "这就是为什么在 foldl' 中累积元组 (sum, count) 时只对元组本身用 seq 依然会内存泄漏——必须对字段加严格字段标注 (!Int, !Int) 或使用 strict Pair！",
-            "heapNote": "结论：seq 只剥一层构造子"
+            "explanation": "拿到 `3`！这就是为什么在 `foldl'` 里累加普通元组 `(总和, 个数)` 依然会内存泄漏——`seq` 只敲外壳！记得换成带 `!` 字段的严格自定义记录。",
+            "heapNote": "核心结论：seq 只剥最外面那一层"
           }
         ]
       },
@@ -1478,53 +1478,53 @@
         "label": "深强制 · let p = (1+2, 3+4) in p `deepseq` fst p",
         "shortLabel": "deepseq 强制 NF",
         "expression": "let p = (1 + 2, 3 + 4) in p `deepseq` fst p",
-        "summary": "Control.DeepSeq 的 deepseq 通过 NFData 类型的 rnf 递归强制每一个字段，把整个数据结构彻底归约到范式（Normal Form），不留任何 Thunk。",
+        "summary": "`deepseq` 是个彻底的大扫除管家：它会钻进数据结构里的每一个角落，把所有藏着的待算小包全算成实在值（范式 NF），一颗草稿纸都不留！",
         "relatedChapterId": 16,
         "steps": [
           {
             "before": "let p = (1 + 2, 3 + 4) in ",
             "redex": "p `deepseq` fst p",
             "after": "",
-            "rule": "展开 deepseq = rnf p `seq` ...",
+            "rule": "拆开 deepseq 的大扫除规则",
             "ruleKind": "desugar",
-            "explanation": "deepseq a b 定义为 rnf a `seq` b。对二元组，NFData 实例定义 rnf (x, y) = rnf x `seq` rnf y。",
-            "heapNote": "p ↦ (THUNK(1+2), THUNK(3+4))"
+            "explanation": "`p deepseq b` 会先调用 `rnf p` 从里到外检查一遍。对二元组来说，`rnf (x, y)` 规定：先把左格 `x` 算透，再把右格 `y` 也算透！",
+            "heapNote": "p = (待算(1+2), 待算(3+4))"
           },
           {
             "before": "rnf (",
             "redex": "1 + 2",
             "after": ") `seq` rnf (3 + 4) `seq` fst p",
-            "rule": "强制第一字段",
+            "rule": "强行把左格算清成 3",
             "ruleKind": "whnf",
-            "explanation": "rnf 先强制第一字段 1 + 2 ⇒ 3，并覆写堆上第一字段为已求值整数 3。",
-            "heapNote": "p ↦ (3, THUNK(3+4))"
+            "explanation": "`rnf` 钻进左边格子，把 `1 + 2` 当场算成实在整数 `3` 并记回左格。",
+            "heapNote": "p = (3, 待算(3+4))"
           },
           {
             "before": "() `seq` rnf (",
             "redex": "3 + 4",
             "after": ") `seq` fst p",
-            "rule": "强制第二字段",
+            "rule": "强行把右格也算清成 7",
             "ruleKind": "whnf",
-            "explanation": "接着强制第二字段 3 + 4 ⇒ 7，此时元组 p 已完全不含任何未求值 Thunk（达到 NF）。",
-            "heapNote": "p ↦ (3, 7)  [全树 Normal Form，零 Thunk]"
+            "explanation": "接着钻进右边格子，把 `3 + 4` 也当场算成 `7`！现在整个元组彻底清零，连半张待算草稿都没了。",
+            "heapNote": "p = (3, 7) · 全树算透，零待算小包！"
           },
           {
             "before": "",
             "redex": "fst (3, 7)",
             "after": "",
-            "rule": "读取已就绪字段",
+            "rule": "直接读走现成的 3",
             "ruleKind": "pattern",
-            "explanation": "fst 直接取出已经算好的 3，不再触发任何延迟计算。",
-            "heapNote": "直接命中 WHNF 整数 3"
+            "explanation": "`fst` 从干干净净的 `(3, 7)` 里直接拿走早已算好的 `3`，再也不用额外算任何东西。",
+            "heapNote": "直接拿到现成整数 3"
           },
           {
             "before": "",
             "redex": "3",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "deepseq 常用于跨线程传递结果（async/MVar）、关闭文件句柄前物化数据，以及 Benchmark 精确计时；注意避免在热循环内反复 O(n) 调用 deepseq。",
-            "heapNote": "归约完成 · 3"
+            "explanation": "拿到 `3`！跨线程传结果、关闭文件前把数据算实，或者做性能测试精准计时时，`deepseq` 超好用（但别在热循环里每步都调，会变慢！）。",
+            "heapNote": "最终答案：3"
           }
         ]
       }
@@ -1536,7 +1536,7 @@
     "title": "foldr 无穷流提前短路退出",
     "shortTitle": "foldr 无穷流短路",
     "enTitle": "foldr Early Exit · Lazy Operators (||) & (&&)",
-    "tagline": "为什么 foldr 能安全处理无穷列表 [1..] 而 foldl/foldl' 会死循环？关键在于右结合结构把控制权交给二元算子 f。",
+    "tagline": "为什么右折叠 `foldr` 能稳稳搞定无限列表 `[1..]`，而左折叠 `foldl'` 会一去不回头？秘密在于 `foldr` 把“还要不要继续看后面”的遥控器交给了你的合并函数！",
     "relatedChapterId": 6,
     "relatedChapterLabel": "第 06 章 · 高阶函数",
     "variants": [
@@ -1545,62 +1545,62 @@
         "label": "无穷流查找 · any (> 2) [1..]",
         "shortLabel": "any 无穷流提前终止",
         "expression": "any (> 2) [1..]",
-        "summary": "any p = foldr (\\x acc -> p x || acc) False。由于 (||) 在左参数为 True 时完全忽略右参数 acc，foldr 在第 3 个元素立刻终止无穷遍历。",
+        "summary": "`any (> 2)` 底层就是 `foldr` 搭配逻辑或 `(||)`。只要第 3 个数算出 `True`，`True || 后面` 瞬间刹车，无限列表剩下的 `[4..]` 压根不用生！",
         "relatedChapterId": 6,
         "steps": [
           {
             "before": "",
             "redex": "any (> 2) [1..]",
             "after": "",
-            "rule": "展开为 foldr",
+            "rule": "展开 any 的真实身份",
             "ruleKind": "desugar",
-            "explanation": "标准库把 any 定义为 foldr (\\x acc -> x > 2 || acc) False。无穷列表 [1..] 以 1 : THUNK([2..]) 形式按需生成。",
-            "heapNote": "仅展开表头 1，尾部 [2..] 为 THUNK"
+            "explanation": "标准库里的 `any (> 2)` 其实就是用 `foldr` 一路用 `(||)` 串起来。无限列表 `[1..]` 只先吐出表头 `1`，后面 `[2..]` 睡在待算小包里。",
+            "heapNote": "只吐出头元素 1 · 尾巴 [2..] 休眠中"
           },
           {
             "before": "(",
             "redex": "1 > 2",
             "after": ") || foldr f False [2..]",
-            "rule": "第 1 步：x = 1",
+            "rule": "检查第 1 个数：1 > 2 吗？",
             "ruleKind": "whnf",
-            "explanation": "(||) 强制左操作数 1 > 2 ⇒ False；根据 False || b = b，丢弃外层 (||) 继续展开尾部。",
-            "heapNote": "尾递归释放，常数栈空间 O(1)"
+            "explanation": "`1 > 2` 是 `False`。按规则 `False || 后面 = 后面`，外层 `(||)` 直接功成身退，接着查下一位。",
+            "heapNote": "不压栈，只占常数空间 O(1)"
           },
           {
             "before": "(",
             "redex": "2 > 2",
             "after": ") || foldr f False [3..]",
-            "rule": "第 2 步：x = 2",
+            "rule": "检查第 2 个数：2 > 2 吗？",
             "ruleKind": "whnf",
-            "explanation": "2 > 2 ⇒ False，再次化简为右侧 foldr f False [3..]。",
-            "heapNote": "常数栈空间 O(1)"
+            "explanation": "`2 > 2` 还是 `False`，照样轻松跳过，继续推进到 `[3..]`。",
+            "heapNote": "常数空间 O(1)"
           },
           {
             "before": "(",
             "redex": "3 > 2",
             "after": ") || foldr f False [4..]",
-            "rule": "第 3 步：x = 3 命中！",
+            "rule": "第 3 个数命中：3 > 2！",
             "ruleKind": "whnf",
-            "explanation": "3 > 2 ⇒ True！此时表达式变为 True || THUNK(foldr f False [4..])。",
-            "heapNote": "左侧已得 True，右侧无穷流尚未触碰"
+            "explanation": "`3 > 2` 算出 `True`！现在式子变成 `True || 待算小包([4..])`。",
+            "heapNote": "左边已经中奖 True · 右边无限流还没碰"
           },
           {
             "before": "",
             "redex": "True || foldr f False [4..]",
             "after": "",
-            "rule": "True || _ 短路退出",
+            "rule": "True || _ 瞬间刹车！",
             "ruleKind": "shortcircuit",
-            "explanation": "(||) 的第一条方程为 True || _ = True，直接忽略右侧无穷计算，在有限 3 步内返回 True！",
-            "heapNote": "[4..] 从未生成，彻底截断"
+            "explanation": "逻辑或的头号铁律：`True || _ = True`！根本不理右边的无限尾巴，3 步直接收工交差！",
+            "heapNote": "[4..] 从未生成，无限流完美截断"
           },
           {
             "before": "",
             "redex": "True",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "对比 foldl'：左折叠必须一路走到列表末尾才能交出最终结果，因此在无穷列表上必然发散；右结合 + 右参惰性是 foldr 的核心超能力。",
-            "heapNote": "归约完成 · True"
+            "explanation": "稳稳拿到 `True`！反观 `foldl'` 必须傻傻走到列表尽头才肯开口，遇到无限列表必死循环——能提前刹车正是 `foldr` 的独门绝技。",
+            "heapNote": "最终答案：True"
           }
         ]
       },
@@ -1609,44 +1609,44 @@
         "label": "避开底值 · and [True, False, undefined]",
         "shortLabel": "and 跳过 undefined",
         "expression": "and [True, False, undefined]",
-        "summary": "and = foldr (&&) True。遇到第一个 False 后直接短路，连列表中埋伏的异常值 undefined 都永远不会触发。",
+        "summary": "`and` 底层是 `foldr (&&) True`。撞上第一个 `False` 立刻拉手刹，后面列表里埋着的报错炸弹 `undefined` 连碰都不会碰！",
         "relatedChapterId": 6,
         "steps": [
           {
             "before": "",
             "redex": "and [True, False, undefined]",
             "after": "",
-            "rule": "展开为 foldr (&&) True",
+            "rule": "展开 and 为右折叠",
             "ruleKind": "desugar",
-            "explanation": "右折叠构造出 True && (False && (undefined && True)) 的惰性骨架，但并不会预先展开内层。",
-            "heapNote": "undefined 仅是未求值的异常 Thunk"
+            "explanation": "`and` 搭出 `True && (False && ...)` 的按需骨架，但绝不会提前去算埋在深处的炸弹 `undefined`。",
+            "heapNote": "undefined 乖乖封在未拆的待算小包里"
           },
           {
             "before": "",
             "redex": "True && (foldr (&&) True [False, undefined])",
             "after": "",
-            "rule": "模式匹配 True && b = b",
+            "rule": "第一项 True 放行",
             "ruleKind": "pattern",
-            "explanation": "左参数为 True，(&&) 把控制权交给右参数，继续检查下一个元素。",
-            "heapNote": "步进至第二元素"
+            "explanation": "左边是 `True`，按 `True && 后面 = 后面`，把接力棒递给下一个元素。",
+            "heapNote": "往前推进到第 2 项"
           },
           {
             "before": "",
             "redex": "False && (foldr (&&) True [undefined])",
             "after": "",
-            "rule": "False && _ 立即短路",
+            "rule": "撞见 False，当场拆弹跳过！",
             "ruleKind": "shortcircuit",
-            "explanation": "(&&) 匹配第一方程 False && _ = False，完全不求值右侧包含 undefined 的 Thunk，程序不会抛出任何异常！",
-            "heapNote": "undefined Thunk 被安全丢弃"
+            "explanation": "命中 `False && _ = False`！`&&` 直接无视藏着 `undefined` 的右边小包，程序连个报错火星都没冒！",
+            "heapNote": "undefined 小包被安全扔掉"
           },
           {
             "before": "",
             "redex": "False",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "在非严格语义中，函数只要不需求某个参数，该参数是否为 ⊥（undefined/死循环）不会影响整体结果。",
-            "heapNote": "归约完成 · False"
+            "explanation": "安安稳稳得到 `False`！在按需计算的世界里，只要函数压根不需要某个参数，哪怕那个参数是报错或死循环，也伤不到结果一根毫毛。",
+            "heapNote": "最终答案：False"
           }
         ]
       }
@@ -1658,7 +1658,7 @@
     "title": "Applicative 提升 (<$>) 与 (<*>)",
     "shortTitle": "Applicative (<*>)",
     "enTitle": "Applicative Lifting · (<$>) & (<*>)",
-    "tagline": "把普通多元纯函数柯里化后装进容器，再通过 (<*>) 逐参喂入容器里的参数——静态效应组合的标准范式。",
+    "tagline": "想把普通多参数函数套进多个盒子里？先用 `(<$>)` 把函数放进第一个盒子变成半成品，再用 `(<*>)` 把后面的盒子一个个喂进去！",
     "relatedChapterId": 11,
     "relatedChapterLabel": "第 11 章 · Functors、Applicative Functors 与 Monoids",
     "variants": [
@@ -1667,53 +1667,53 @@
         "label": "容器内部分应用 · (+) <$> Just 10 <*> Just 32",
         "shortLabel": "Maybe 链式 (<*>)",
         "expression": "(+) <$> Just 10 <*> Just 32",
-        "summary": "追踪 (+) 如何先经 fmap 变成容器内的部分应用函数 Just (10 +)，再经 (<*>) 应用到第二个 Just 32。",
+        "summary": "亲眼看 `(+)` 怎么先靠 `(<$>)` 钻进 `Just 10` 变成“等着加 10 的函数盒子” `Just (10 +)`，再靠 `(<*>)` 套到 `Just 32` 上算出 `Just 42`！",
         "relatedChapterId": 11,
         "steps": [
           {
             "before": "(",
             "redex": "(+) <$> Just 10",
             "after": ") <*> Just 32",
-            "rule": "左结合解析 (<$>) 与 (<*>)",
+            "rule": "先算左边，再接右边",
             "ruleKind": "desugar",
-            "explanation": "(<$>) 与 (<*>) 均为左结合、优先级 4（infixl 4），先执行左侧 fmap (+) (Just 10)。",
-            "heapNote": "类型变化：Int -> Int -> Int 提升至 Maybe (Int -> Int)"
+            "explanation": "`(<$>)` 和 `(<*>)` 同级且向左结合，所以先处理左边 `(+) <$> Just 10`，再拿结果去对接 `Just 32`。",
+            "heapNote": "把二元函数 (+) 先喂进第一个盒子"
           },
           {
             "before": "",
             "redex": "fmap (+) (Just 10)",
             "after": " <*> Just 32",
-            "rule": "展开 (<$>) 为 fmap",
+            "rule": "把 (+) 放进 Just 10",
             "ruleKind": "beta",
-            "explanation": "(<$>) 即 fmap：将 (+) 映射到 Just 10 内部，产生包裹部分应用函数的 Just (10 +)。",
-            "heapNote": "即将产出容器内闭包：Just (10 +) :: Maybe (Int -> Int)"
+            "explanation": "`(<$>)` 就是 `fmap`！把 `(+)` 塞进 `Just 10`，盒子里就装上了一台半成品小机器 `Just (10 +)`（还差 1 个数就能算）。",
+            "heapNote": "产出函数盒子：Just (10 +)"
           },
           {
             "before": "",
             "redex": "Just (10 +) <*> Just 32",
             "after": "",
-            "rule": "Applicative (<*>) 匹配",
+            "rule": "拆开盒子函数，套到 Just 32",
             "ruleKind": "pattern",
-            "explanation": "Maybe 的 (<*>) 定义为 Just f <*> m = fmap f m。取出函数 (10 +) 映射到 Just 32。",
-            "heapNote": "若左侧为 Nothing 则直接短路为 Nothing"
+            "explanation": "`Maybe` 的 `(<*>)` 规矩是：把左盒里装着的函数 `(10 +)` 拿出来，用 `fmap` 塞进右盒 `Just 32` 里（如果左边是 `Nothing` 就直接停）。",
+            "heapNote": "从左盒取出 (10 +) 准备加工右盒"
           },
           {
             "before": "Just (",
             "redex": "10 + 32",
             "after": ")",
-            "rule": "应用函数到内部值",
+            "rule": "在盒子里算出 10 + 32",
             "ruleKind": "whnf",
-            "explanation": "fmap (10 +) (Just 32) 计算 10 + 32 ⇒ 42 并保留外层 Just。",
-            "heapNote": "构造 Just 42"
+            "explanation": "在 `Just` 盒子里完成加法 `10 + 32 = 42`，外面的 `Just` 盒子完好保留。",
+            "heapNote": "盒内算出 42，保留外层 Just"
           },
           {
             "before": "",
             "redex": "Just 42",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "也等价于 liftA2 (+) (Just 10) (Just 32)：两路输入彼此独立，无需 Monad 的动态依赖能力。",
-            "heapNote": "归约完成 · Just 42"
+            "explanation": "拿到 `Just 42`！这种写法跟 `liftA2 (+) (Just 10) (Just 32)` 完全等价，两路数据互不依赖，清爽又好懂。",
+            "heapNote": "最终答案：Just 42"
           }
         ]
       },
@@ -1722,44 +1722,44 @@
         "label": "非确定性交叉应用 · [(*2), (+10)] <*> [1, 2, 3]",
         "shortLabel": "列表函数交叉应用",
         "expression": "[(*2), (+10)] <*> [1, 2, 3]",
-        "summary": "列表的 Applicative 实例把左侧的每个函数依次应用到右侧的每个值上，自然形成非确定性组合空间。",
+        "summary": "列表的 `(<*>)` 像个全排列配对机：把左边的每个小函数，挨个套到右边列表里的每个数上，一口气拼出全部组合结果！",
         "relatedChapterId": 11,
         "steps": [
           {
             "before": "",
             "redex": "[(*2), (+10)] <*> [1, 2, 3]",
             "after": "",
-            "rule": "列表 (<*>) 定义展开",
+            "rule": "展开列表 (<*>) 的全配对规则",
             "ruleKind": "desugar",
-            "explanation": "列表的 fs <*> xs 定义为 [f x | f <- fs, x <- xs]，即依次将每个函数映射到 xs 并拼接。",
-            "heapNote": "2 个函数 × 3 个参数 ⇒ 6 个结果"
+            "explanation": "列表的 `fs <*> xs` 规则是：把左边的每个函数依次对整条 `xs` 做 `map`，再把结果全拼成一条长列表。",
+            "heapNote": "2 个函数 × 3 个数 = 6 个结果"
           },
           {
             "before": "",
             "redex": "map (*2) [1, 2, 3]",
             "after": " ++ map (+10) [1, 2, 3]",
-            "rule": "应用第一个函数 (*2)",
+            "rule": "先跑第一个函数 (*2)",
             "ruleKind": "beta",
-            "explanation": "先把 (*2) 映射到 [1, 2, 3] 得到 [2, 4, 6]；右侧 map (+10) 暂为 Thunk。",
-            "heapNote": "前半段 [2, 4, 6] 就绪"
+            "explanation": "先把 `(*2)` 套在 `[1, 2, 3]` 上算出 `[2, 4, 6]`；右边的 `map (+10)` 先打包歇着。",
+            "heapNote": "前半段 [2, 4, 6] 出炉"
           },
           {
             "before": "[2, 4, 6] ++ ",
             "redex": "map (+10) [1, 2, 3]",
             "after": "",
-            "rule": "应用第二个函数 (+10)",
+            "rule": "再跑第二个函数 (+10)",
             "ruleKind": "beta",
-            "explanation": "将 (+10) 映射到 [1, 2, 3] 得到 [11, 12, 13]。",
-            "heapNote": "后半段 [11, 12, 13] 就绪"
+            "explanation": "接着把 `(+10)` 套在 `[1, 2, 3]` 上算出 `[11, 12, 13]`。",
+            "heapNote": "后半段 [11, 12, 13] 出炉"
           },
           {
             "before": "",
             "redex": "[2, 4, 6, 11, 12, 13]",
             "after": "",
-            "rule": "范式 Normal Form",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "若需按位置逐项配对（zip 语义）而非笛卡尔积，可使用 Control.Applicative.ZipList 包装器。",
-            "heapNote": "归约完成 · 6 项"
+            "explanation": "两段拼成 `[2, 4, 6, 11, 12, 13]`！如果你只想“第 1 个函数配第 1 个数、第 2 个配第 2 个”，套一层 `ZipList` 就行。",
+            "heapNote": "最终答案：共 6 项结果"
           }
         ]
       }
@@ -1771,7 +1771,7 @@
     "title": "差异列表 DList O(1) 拼接 vs 左结合 (++)",
     "shortTitle": "DList vs (++) 复杂度",
     "enTitle": "Difference Lists · O(1) Append via (.)",
-    "tagline": "为何连续左结合 (++) 会退化为 O(n²)？看看把列表表示为函数 ([a] -> [a]) 后，函数组合 (.) 如何把拼接改写为单趟 O(n) 构造。",
+    "tagline": "为什么反复往列表尾巴 `(++)` 会越拼越卡成 O(n²)？看看把列表伪装成“待拼接函数 `([a] -> [a])`”后，函数组合 `(.)` 怎么一键扭转成丝滑的 O(n)！",
     "relatedChapterId": 16,
     "relatedChapterLabel": "第 16 章 · 惰性求值、Thunk 与空间泄漏实战",
     "variants": [
@@ -1780,44 +1780,44 @@
         "label": "左结合陷阱 · (([1] ++ [2]) ++ [3]) ++ [4]",
         "shortLabel": "左结合 (++) O(n²)",
         "expression": "(([1] ++ [2]) ++ [3]) ++ [4]",
-        "summary": "(++) 的耗时与左操作数长度成正比。左结合嵌套导致元素 1 被重复拆解并重新 cons 构造 3 次，N 次追加总代价 O(N²)！",
+        "summary": "列表拼接 `(++)` 必须把左边那条列表从头走到尾复制一遍。括号往左叠成 `((([1] ++ [2]) ++ [3]) ++ [4])`，结果元素 `1` 被反复折腾重建了 3 遍！",
         "relatedChapterId": 16,
         "steps": [
           {
             "before": "((",
             "redex": "[1] ++ [2]",
             "after": ") ++ [3]) ++ [4]",
-            "rule": "第 1 轮遍历元素 1",
+            "rule": "第 1 轮：重建元素 1",
             "ruleKind": "pattern",
-            "explanation": "最外层 (++) 必须先求值左参数，被迫一路钻到最内层 [1] ++ [2]，首次拆解并重建 1 : [2]。",
-            "heapNote": "Cons 重建计数：1（元素 1 被访问 1 次）"
+            "explanation": "最外层 `(++)` 急着要左边结果，只好一路钻到最里头先拼 `[1] ++ [2]`，把 `1` 拆了重建成 `1 : [2]`。",
+            "heapNote": "节点重建次数：1（元素 1 被搬了 1 次）"
           },
           {
             "before": "(",
             "redex": "(1 : [2]) ++ [3]",
             "after": ") ++ [4]",
-            "rule": "第 2 轮重复遍历 1, 2",
+            "rule": "第 2 轮：又把 1 和 2 全抄一遍！",
             "ruleKind": "pattern",
-            "explanation": "中层 (++) 再次从头遍历刚才建好的 1 : [2]，把 1 和 2 又全部复制一遍得到 1 : 2 : [3]。",
-            "heapNote": "Cons 重建计数：1 + 2 = 3（元素 1 第 2 次被复制！）"
+            "explanation": "中层 `(++)` 拿着刚拼好的 `1 : [2]` 去接 `[3]`，不得不把 `1` 和 `2` 又从头抄了一遍成 `1 : 2 : [3]`！",
+            "heapNote": "节点重建次数：1 + 2 = 3（元素 1 第 2 次被搬！）"
           },
           {
             "before": "",
             "redex": "(1 : 2 : [3]) ++ [4]",
             "after": "",
-            "rule": "第 3 轮重复遍历 1, 2, 3",
+            "rule": "第 3 轮：1, 2, 3 全再抄一遍！",
             "ruleKind": "pattern",
-            "explanation": "外层 (++) 第三次从头遍历 1, 2, 3，重建全部 3 个节点。",
-            "heapNote": "Cons 重建计数：1 + 2 + 3 = 6 ⇒ 推广到 N 次即 O(N²)"
+            "explanation": "最外层 `(++)` 第三次从头遍历，把 `1, 2, 3` 全部重新复制一遍！拼 N 次就会抄出 O(N²) 次！",
+            "heapNote": "节点重建次数：1 + 2 + 3 = 6 · 平方级卡顿 O(N²)"
           },
           {
             "before": "",
             "redex": "[1, 2, 3, 4]",
             "after": "",
-            "rule": "范式（二次代价 O(n²)）",
+            "rule": "算完收工（但太浪费！）",
             "ruleKind": "normal",
-            "explanation": "在 Writer [Log] 或递归日志收集里，这种左结合 (++) 会迅速拖垮吞吐量。下面切换到 DList 变体看如何根治！",
-            "heapNote": "总步数 6 = 3×4/2"
+            "explanation": "在循环写日志或树遍历里这么左拼 `(++)`，数据一上万就会卡成 PPT。快切到右边的 `DList` 变体看神反转！",
+            "heapNote": "总搬运步数：6 步（越长越惨）"
           }
         ]
       },
@@ -1826,53 +1826,53 @@
         "label": "差异列表 · ((([1] ++) . ([2] ++)) . ([3] ++)) [4]",
         "shortLabel": "DList 组合 O(n)",
         "expression": "((([1] ++) . ([2] ++)) . ([3] ++)) [4]",
-        "summary": "DList a = [a] -> [a] 用函数组合 (.) 表示拼接。因为 (.) 满足结合律，即使左结合拼接，应用终态 [4] 时也会自动转为右结合单趟构造！",
+        "summary": "差异列表 `DList` 不急着拼列表，而是先用函数组合 `(.)` 把每段“怎么接尾巴”串起来；最后喂入 `[4]` 一口气展开，括号自动翻成右结合，每个元素只搬 1 次！",
         "relatedChapterId": 16,
         "steps": [
           {
             "before": "",
             "redex": "((([1] ++) . ([2] ++)) . ([3] ++)) [4]",
             "after": "",
-            "rule": "应用外层组合 (f . g) x = f (g x)",
+            "rule": "拆开最外层组合 (.)",
             "ruleKind": "law",
-            "explanation": "把 [4] 传给外层组合函数，立刻展开为 (([1] ++) . ([2] ++)) ([3] ++ [4])。",
-            "heapNote": "未触碰 [1] 或 [2]，常数步展开"
+            "explanation": "把 `[4]` 喂进最外层组合，按 `(f . g) x = f (g x)` 直接变成 `(([1] ++) . ([2] ++)) ([3] ++ [4])`，根本没去翻动 `[1]` 和 `[2]`！",
+            "heapNote": "常数步展开，完全不搬动前面元素"
           },
           {
             "before": "",
             "redex": "(([1] ++) . ([2] ++)) ([3] ++ [4])",
             "after": "",
-            "rule": "再次应用组合律",
+            "rule": "再拆一层，彻底翻成右结合！",
             "ruleKind": "law",
-            "explanation": "继续展开组合得到右结合形式 [1] ++ ([2] ++ ([3] ++ [4]))！这就是 ShowS（String -> String）的秘密。",
-            "heapNote": "成功将左嵌套改写为右嵌套！"
+            "explanation": "再套一次组合公式，整条式子奇迹般翻成了右结合 `[1] ++ ([2] ++ ([3] ++ [4]))`！这就是标准库 `ShowS` 的独门秘籍。",
+            "heapNote": "括号成功翻右！告别重复抄写"
           },
           {
             "before": "",
             "redex": "[1] ++ ([2] ++ ([3] ++ [4]))",
             "after": "",
-            "rule": "单趟 O(1) 产出头节点 1",
+            "rule": "O(1) 轻松吐出第 1 节",
             "ruleKind": "pattern",
-            "explanation": "[1] ++ tail 只需 1 步即产出 1 : tail，完全不复制任何已有前缀！",
-            "heapNote": "Cons 构造计数：1（每个元素仅访问 1 次）"
+            "explanation": "现在最外面是 `[1] ++ 尾巴`，1 步就吐出 `1 : 尾巴`，每个元素只搬这一次！",
+            "heapNote": "节点构造次数：1（元素 1 只访问 1 次）"
           },
           {
             "before": "1 : ",
             "redex": "[2] ++ ([3] ++ [4])",
             "after": "",
-            "rule": "单趟产出节点 2 与 3",
+            "rule": "O(1) 依次吐出 2 和 3",
             "ruleKind": "pattern",
-            "explanation": "依次在 O(1) 步内产出 2 : 3 : [4]，总构造步数严格为 3 步 = O(N)。",
-            "heapNote": "总 Cons 构造计数：3（vs 左结合 6 步）"
+            "explanation": "接着一步吐出 `2`、一步吐出 `3`，接上 `[4]`——全程严格只建 3 个节点，实打实的 O(N)！",
+            "heapNote": "总节点构造：3 次（比普通左拼少一半！）"
           },
           {
             "before": "",
             "redex": "[1, 2, 3, 4]",
             "after": "",
-            "rule": "范式 Normal Form (O(n))",
+            "rule": "算完收工！",
             "ruleKind": "share",
-            "explanation": "这就是标准库 ShowS、dlist 包与 CPS 变换把 O(n²) 降为 O(n) 的经典技巧！",
-            "heapNote": "归约完成 · 线性时间 O(n)"
+            "explanation": "丝滑拿到 `[1, 2, 3, 4]`！`DList`、`ShowS` 和 `ByteString.Builder` 全靠这招把卡顿的 O(n²) 变成飞快的 O(n)。",
+            "heapNote": "最终答案：[1, 2, 3, 4] · 线性 O(n)"
           }
         ]
       }
@@ -1884,7 +1884,7 @@
     "title": "列表融合：两趟 map 分配 vs foldr/build 单趟融合",
     "shortTitle": "foldr/build 融合",
     "enTitle": "List Fusion",
-    "tagline": "对比普通两趟 map 分配中间列表 [2,4,6]，与 GHC 借助 foldr k z (build g) = g k z 将两次遍历坍缩为单趟零中间分配循环。",
+    "tagline": "连写两层 `map (+1) (map (*2) ...)` 会不会白造一条中间临时列表？对比普通跑两趟，看看 GHC 怎么用代数魔法把两趟合体成一趟、中间列表彻底归零！",
     "relatedChapterId": 20,
     "relatedChapterLabel": "第 20 章 · GHC 编译管线实战：Core、STG、列表融合与性能剖析",
     "variants": [
@@ -1893,53 +1893,53 @@
         "label": "两趟求值 · 分配中间列表 [2,4,6]",
         "shortLabel": "两趟中间分配",
         "expression": "map (+1) (map (*2) [1,2,3])",
-        "summary": "不做融合时，内层 map (*2) 先逐个构造中间 Cons 节点 2 : 4 : 6 : []，外层 map (+1) 再消费它们并二次分配 3 : 5 : 7 : []。",
+        "summary": "不做优化时，里层 `map (*2)` 先辛辛苦苦造出临时列表 `[2, 4, 6]`，外层 `map (+1)` 刚拿到就拆了扔掉、再重新造出 `[3, 5, 7]`，白造了一倍垃圾节点！",
         "relatedChapterId": 20,
         "steps": [
           {
             "before": "map (+1) (",
             "redex": "map (*2) [1,2,3]",
             "after": ")",
-            "rule": "展开内层 map (*2) 产生首节点",
+            "rule": "里层先造第 1 个临时节点",
             "ruleKind": "pattern",
-            "explanation": "外层 map (+1) 需要匹配参数列表的头构造子，迫使内层 map (*2) 分配中间节点 (1*2) : map (*2) [2,3]。",
-            "heapNote": "中间列表 Cons 分配：+1（元素 2）"
+            "explanation": "外层 `map (+1)` 想看输入列表头元素，催着里层 `map (*2)` 先在内存里造出一个临时节点 `2 : ...`。",
+            "heapNote": "临时列表节点：+1（装着 2）"
           },
           {
             "before": "",
             "redex": "map (+1) (2 : map (*2) [2,3])",
             "after": "",
-            "rule": "外层消费中间节点 2 并重建输出节点 3",
+            "rule": "外层刚吃掉就扔，再建新节点",
             "ruleKind": "pattern",
-            "explanation": "外层匹配到刚分配的中间节点 2 : _，立刻舍弃该中间节点，再在堆上分配新的结果节点 (2+1) : ...。",
-            "heapNote": "输出列表 Cons 分配：+1；中间节点 2 沦为短命垃圾"
+            "explanation": "外层拿到临时节点 `2`，算完 `2 + 1 = 3` 又新建一个结果节点，刚才那个临时节点 `2` 瞬间沦为短命垃圾！",
+            "heapNote": "结果节点：+1 · 临时节点 2 变垃圾"
           },
           {
             "before": "3 : map (+1) (",
             "redex": "map (*2) [2,3]",
             "after": ")",
-            "rule": "内层再次分配中间节点 4",
+            "rule": "第 2 个元素重复同样折腾",
             "ruleKind": "thunk",
-            "explanation": "继续驱动内层 map (*2) 分配第二个中间节点 4 : map (*2) [3]，随后立即被外层消费为 5。",
-            "heapNote": "累计中间分配：2 节点；累计输出分配：2 节点"
+            "explanation": "继续催里层造出临时节点 `4`，外层立刻吃掉扔了、再建结果节点 `5`。",
+            "heapNote": "累计临时节点：2 · 累计结果节点：2"
           },
           {
             "before": "3 : 5 : map (+1) (",
             "redex": "map (*2) [3]",
             "after": ")",
-            "rule": "内层分配第三个中间节点 6 后由外层转为 7",
+            "rule": "第 3 个元素照旧折腾一遍",
             "ruleKind": "pattern",
-            "explanation": "最后一个元素同样经历“构造中间节点 6 -> 匹配销毁 -> 构造结果节点 7”的往返，总计分配 6 个 Cons 节点。",
-            "heapNote": "总 Cons 分配：3（中间）+ 3（结果）= 6 节点"
+            "explanation": "最后一项也走一遍“造临时 `6` -> 拆了扔 -> 造结果 `7`”，总共白白多造了一倍节点（一共 6 个）。",
+            "heapNote": "总节点分配：3（临时）+ 3（结果）= 6 个"
           },
           {
             "before": "",
             "redex": "[3, 5, 7]",
             "after": "",
-            "rule": "范式（分配了 2n 个 Cons 节点）",
+            "rule": "算完收工（多造了一半垃圾）",
             "ruleKind": "normal",
-            "explanation": "每多叠一层 map/filter 都会多分配一整条中间链表；切换到右侧融合变体看 GHC 如何将中间分配清零！",
-            "heapNote": "中间列表开销 O(k·n)，k 为管道层数"
+            "explanation": "管道每多叠一层 `map`/`filter`，就要多造一整条中间临时列表！切到右侧变体，看看编译器怎么一键把临时列表变没！",
+            "heapNote": "临时节点开销：管道有几层就多造几倍"
           }
         ]
       },
@@ -1948,53 +1948,53 @@
         "label": "GHC 融合 · foldr/build 单趟零中间列表",
         "shortLabel": "foldr/build 融合",
         "expression": "map (+1) (map (*2) [1,2,3])",
-        "summary": "GHC -O2 触发 Rewrite RULES：两层 map 改写为 foldr 与 build，相撞后按 foldr k z (build g) = g k z 彻底抵消中间列表！",
+        "summary": "开启 `-O2` 优化后，编译器用重写规则把两层 `map` 改写成 `foldr` 和 `build`；两者一碰面按定律彻底抵消，两步合成一趟循环，临时列表压根没出生过！",
         "relatedChapterId": 20,
         "steps": [
           {
             "before": "",
             "redex": "map (+1) (map (*2) [1,2,3])",
             "after": "",
-            "rule": "应用 RULES 改写为 build/foldr 形式",
+            "rule": "编译期改写成标准消费/生产形态",
             "ruleKind": "desugar",
-            "explanation": "GHC 将内外两层 map 分别改写为 Good Consumer（foldr）与 Good Producer（build），为融合铺平道路。",
-            "heapNote": "编译期 Core 变换：零运行时开销"
+            "explanation": "GHC 在编译时悄悄把外层 `map` 改写成标准消费者 `foldr`，把内层 `map` 改写成标准生产者 `build`，准备合体！",
+            "heapNote": "编译期改写，运行零额外开销"
           },
           {
             "before": "build (\\c n -> ",
             "redex": "foldr (c . (+1)) n (build (\\c2 n2 -> foldr (c2 . (*2)) n2 [1,2,3]))",
             "after": ")",
-            "rule": "触发代数定律 foldr k z (build g) = g k z",
+            "rule": "神奇抵消！两步合成一步",
             "ruleKind": "law",
-            "explanation": "外层 foldr 与内层 build 正面相遇！直接把构造子 (c . (+1)) 代入 c2，将两步变换合并为一步函数复合！",
-            "heapNote": "中间列表构造子被代数消除（0 中间节点！）"
+            "explanation": "外层 `foldr` 和内层 `build` 正面相撞，触发代数定律 `foldr k z (build g) = g k z`：直接把 `(+1)` 和 `(*2)` 焊在一起，中间临时列表原地蒸发！",
+            "heapNote": "中间临时列表被彻底消除（0 个临时节点！）"
           },
           {
             "before": "",
             "redex": "build (\\c n -> foldr (c . (+1) . (*2)) n [1,2,3])",
             "after": "",
-            "rule": "实例化 build g = g (:) []",
+            "rule": "落地成单趟紧循环",
             "ruleKind": "beta",
-            "explanation": "把最终构造子 (:) 与空表 [] 填入，得到单趟融合循环 foldr (\\x acc -> (x * 2 + 1) : acc) [] [1,2,3]。",
-            "heapNote": "两层管道坍缩为单一循环体"
+            "explanation": "把最终的列表构造子 `(:)` 和 `[]` 填进去，两层管道彻底融成了一条一步到位的单趟循环：`x * 2 + 1`！",
+            "heapNote": "两趟管道合体成一条单趟循环"
           },
           {
             "before": "",
             "redex": "foldr (\\x acc -> (x * 2 + 1) : acc) [] [1,2,3]",
             "after": "",
-            "rule": "单趟直接计算 3 : 5 : 7 : []",
+            "rule": "一趟直接算出 3 : 5 : 7",
             "ruleKind": "pattern",
-            "explanation": "每个输入元素只需遍历一次，直接算出 x * 2 + 1 并写入输出节点，中间列表 [2,4,6] 从未在堆上存在过！",
-            "heapNote": "总 Cons 分配：仅 3 个结果节点（中间分配 = 0！）"
+            "explanation": "每个元素只走这一趟，直接算出 `x * 2 + 1` 写进结果列表——临时列表 `[2, 4, 6]` 从来没在内存里存在过！",
+            "heapNote": "总节点分配：只造了 3 个结果节点（临时分配 = 0！）"
           },
           {
             "before": "",
             "redex": "[3, 5, 7]",
             "after": "",
-            "rule": "范式（单趟零中间分配）",
+            "rule": "算完收工！",
             "ruleKind": "normal",
-            "explanation": "若最外层再接上 sum / foldl'，连最后的 3 个结果节点也会被一并消除，整条管道实现 0 堆分配！",
-            "heapNote": "中间列表分配从 O(k·n) 降至严格 0"
+            "explanation": "拿到 `[3, 5, 7]`！要是外面再套个 `sum` 或 `foldl'`，连最后这 3 个结果节点也会一并融掉，实现真正的零内存分配！",
+            "heapNote": "临时列表内存从 O(k·n) 直接归零！"
           }
         ]
       }
@@ -2006,7 +2006,7 @@
     "title": "Either 铁路绑定：Left 短路熔断 vs Right 顺畅透传",
     "shortTitle": "Either 铁路短路",
     "enTitle": "Either Railway",
-    "tagline": "观察 Either e Monad 如何用 (>>=) 构建铁路导向编程：任一环节产出 Left err 立即熔断跳过后续全部计算，Right v 则沿轨道继续推进。",
+    "tagline": "把业务流程想象成“成功铁轨（`Right`）”和“报错铁轨（`Left`）”两条平行轨道：一路顺风就沿着 `Right` 往前跑，哪站出错立刻切去 `Left` 轨道直通终点！",
     "relatedChapterId": 13,
     "relatedChapterLabel": "第 13 章 · 再来看看更多 Monad",
     "variants": [
@@ -2015,44 +2015,44 @@
         "label": "异常轨道 · Right 12 >>= safeDiv 0 >>= pure . (+1)",
         "shortLabel": "Left 短路熔断",
         "expression": "Right 12 >>= safeDiv 0 >>= pure . (+1)",
-        "summary": "safeDiv 0 检测到除数为零返回 Left \"DivByZero\"；外层 (>>=) 命中 Left 模式后立即短路，完全不调用后续 (+1)。",
+        "summary": "第一站 `safeDiv 0` 发现除数是 0，不崩程序而是切轨变成 `Left \"DivByZero\"`；后面那个 `(+1)` 站在正常轨上，列车直接从报错轨呼啸跳过！",
         "relatedChapterId": 13,
         "steps": [
           {
             "before": "",
             "redex": "Right 12 >>= safeDiv 0",
             "after": " >>= pure . (+1)",
-            "rule": "命中 Right x >>= f = f x",
+            "rule": "第 1 站：正常轨拆盒出发",
             "ruleKind": "pattern",
-            "explanation": "(>>=) 左结合，先归约左侧绑定：提取 Right 内的载荷 12 并传给 safeDiv 0。",
-            "heapNote": "仍在正常轨道（Right Track）"
+            "explanation": "从左往右走，拆开 `Right 12`，把数字 `12` 递给安全除法站 `safeDiv 0`。",
+            "heapNote": "列车目前在正常轨道（Right）"
           },
           {
             "before": "",
             "redex": "safeDiv 0 12",
             "after": " >>= pure . (+1)",
-            "rule": "除数为 0 切换至错误轨道",
+            "rule": "发现除数为 0，立刻切轨！",
             "ruleKind": "beta",
-            "explanation": "安全除法检查分母 == 0，不抛运行时除零异常，而是返回携带精确错误信息的 Left \"DivByZero\"。",
-            "heapNote": "轨道切换：Right -> Left"
+            "explanation": "`safeDiv 0` 检查分母等于 0，没有让程序崩溃，而是温和地把列车切到报错轨道：`Left \"DivByZero\"`！",
+            "heapNote": "轨道切换：Right 正常轨 → Left 报错轨"
           },
           {
             "before": "",
             "redex": "Left \"DivByZero\" >>= pure . (+1)",
             "after": "",
-            "rule": "命中 Left e >>= _ = Left e 短路律",
+            "rule": "报错轨一路直通，跳过后续！",
             "ruleKind": "shortcircuit",
-            "explanation": "Either Monad 的核心法则：左侧已是 Left 时直接丢弃右侧回调 (pure . (+1))，错误原样直通终点！",
+            "explanation": "命中 `Either` 铁律：`Left 错误 >>= _ = Left 错误`！后面站台上的 `(+1)` 连车门都没碰着，直接被甩在身后！",
             "heapNote": "后续函数 (+1) 从未被调用"
           },
           {
             "before": "",
             "redex": "Left \"DivByZero\"",
             "after": "",
-            "rule": "范式（错误值安全抵达终点）",
+            "rule": "安全抵达终点（带着错误原因）",
             "ruleKind": "normal",
-            "explanation": "全程无 try/catch 样板，类型签名 Either String Int 静态迫使调用方显式处理除零分支。",
-            "heapNote": "零异常崩溃，错误上下文完整保留"
+            "explanation": "不用写一堆 `try/catch`，函数类型 `Either String Int` 直接督促调用方把除零情况优雅接住！",
+            "heapNote": "零程序崩溃 · 错误原因完整保留"
           }
         ]
       },
@@ -2061,53 +2061,53 @@
         "label": "正常轨道 · Right 12 >>= safeDiv 3 >>= pure . (+1)",
         "shortLabel": "Right 成功透传",
         "expression": "Right 12 >>= safeDiv 3 >>= pure . (+1)",
-        "summary": "每步校验均通过，载荷沿着 Right 轨道无阻流经 safeDiv 3 与 (+1)，最终打包为 Right 5。",
+        "summary": "这一回每站检查都绿灯放行！数字 `12` 顺顺当当沿着 `Right` 轨道开过 `safeDiv 3` 和 `(+1)`，稳稳拿到 `Right 5`。",
         "relatedChapterId": 13,
         "steps": [
           {
             "before": "",
             "redex": "Right 12 >>= safeDiv 3",
             "after": " >>= pure . (+1)",
-            "rule": "命中 Right x >>= f = f x",
+            "rule": "第 1 站：拆开 Right 12",
             "ruleKind": "pattern",
-            "explanation": "解包 Right 12，将数值 12 交给安全除法函数 safeDiv 3。",
+            "explanation": "拆开盒子拿到 `12`，递给安全除法站 `safeDiv 3`。",
             "heapNote": "正常轨道第 1 站"
           },
           {
             "before": "",
             "redex": "safeDiv 3 12",
             "after": " >>= pure . (+1)",
-            "rule": "合法整除产出 Right 4",
+            "rule": "整除过关，产出 Right 4",
             "ruleKind": "beta",
-            "explanation": "分母 3 /= 0，计算 12 `div` 3 = 4 并重新装箱为 Right 4。",
-            "heapNote": "保持在 Right 轨道"
+            "explanation": "分母 `3` 不是 0！顺利算出 `12 ÷ 3 = 4`，装回正常盒 `Right 4` 继续前行。",
+            "heapNote": "稳稳保持在 Right 轨道"
           },
           {
             "before": "",
             "redex": "Right 4 >>= pure . (+1)",
             "after": "",
-            "rule": "继续解包传给 pure . (+1)",
+            "rule": "第 2 站：把 4 递给下一步",
             "ruleKind": "pattern",
-            "explanation": "再次命中 Right 分支，将 4 传给组合函数 (pure . (+1))。",
+            "explanation": "再次拆开 `Right 4`，把 `4` 交给下一站 `(pure . (+1))`。",
             "heapNote": "正常轨道第 2 站"
           },
           {
             "before": "",
             "redex": "pure (4 + 1)",
             "after": "",
-            "rule": "纯计算并重新包装为 Right",
+            "rule": "加 1 后重新装回 Right 盒",
             "ruleKind": "beta",
-            "explanation": "对 Either 而言 pure = Right，算得 4 + 1 = 5 后返回 Right 5。",
-            "heapNote": "pure :: a -> Either e a 恒为 Right"
+            "explanation": "对 `Either` 来说 `pure` 就是 `Right`。算出 `4 + 1 = 5`，稳稳打包成 `Right 5`。",
+            "heapNote": "Either 的 pure 恒等于 Right"
           },
           {
             "before": "",
             "redex": "Right 5",
             "after": "",
-            "rule": "范式（正常轨道抵达终点）",
+            "rule": "算完收工！",
             "ruleKind": "normal",
-            "explanation": "两条轨道共享同一条 (>>=) 管道：写业务时只关注主线逻辑，失败分支自动沿错误轨道透传。",
-            "heapNote": "铁路导向编程（Railway-Oriented Programming）"
+            "explanation": "顺利抵达 `Right 5`！写主线业务时只管专心连 `(>>=)`，出错切轨的脏活累活 `Either` 自动全包！",
+            "heapNote": "铁路导向编程 · 顺畅抵达终点"
           }
         ]
       }
@@ -2119,7 +2119,7 @@
     "title": "Reader 环境隐式传递与 local 词法作用域",
     "shortTitle": "Reader 环境传递",
     "enTitle": "Reader Scoping",
-    "tagline": "拆解 runReader 如何把同一份不可变配置隐式分发给每个子步骤，并证明 local (+10) 只覆盖局部子计算而绝不污染外层环境。",
+    "tagline": "不用把一份配置参数从头到尾手动传十层！看看 `Reader` 怎么把同一份只读配置袋隐形分发给每一步，而 `local` 只像临时戴副滤镜，摘下后绝不污染外面！",
     "relatedChapterId": 19,
     "relatedChapterLabel": "第 19 章 · Free Monad、Tagless Final 与现代效应架构",
     "variants": [
@@ -2128,62 +2128,62 @@
         "label": "局部覆盖 · 先读原配置再 local (+10)",
         "shortLabel": "local 局部覆盖",
         "expression": "runReader (do a <- asks port; b <- local (+10) (asks port); pure (a, b)) cfg",
-        "summary": "其中 port cfg = 8080。Reader 的 (>>=) 自动把同一个 cfg 副本递给前后两步，local 仅在第二段作用域内临时映射配置。",
+        "summary": "假设原始配置里的端口是 `8080`。`Reader` 把同一份配置袋悄悄递给每一步，而 `local (+10)` 只在第二步里临时把端口看成 `8090`，绝不改动原配置！",
         "relatedChapterId": 19,
         "steps": [
           {
             "before": "runReader (",
             "redex": "do a <- asks port; b <- local (+10) (asks port); pure (a, b)",
             "after": ") cfg",
-            "rule": "do 语法去糖为嵌套 (>>=)",
+            "rule": "剥开 do 代码块外衣",
             "ruleKind": "desugar",
-            "explanation": "do 块被机械去糖为 asks port >>= \\a -> local (+10) (asks port) >>= \\b -> pure (a, b)。",
-            "heapNote": "cfg 尚未传入，整段 Reader 仍是一个纯函数 cfg -> (Int, Int)"
+            "explanation": "把三行 `do` 块翻译成嵌套接力 `(>>=)`。注意此时配置袋 `cfg` 还没塞进来，整段只是一份“等你给配置就开跑”的说明书。",
+            "heapNote": "cfg 还没传入 · 整段是一个纯函数 cfg -> (Int, Int)"
           },
           {
             "before": "",
             "redex": "runReader (asks port >>= \\a -> local (+10) (asks port) >>= \\b -> pure (a, b)) cfg",
             "after": "",
-            "rule": "展开 Reader (>>=) 分发同一份 cfg",
+            "rule": "展开 Reader 接力，共享同一配置",
             "ruleKind": "beta",
-            "explanation": "Reader 的绑定定义为 runReader (m >>= k) r = runReader (k (runReader m r)) r——把 cfg 同时递给左侧与后续续延！",
-            "heapNote": "不可变环境 cfg 被零拷贝共享给第一步与后续全部步骤"
+            "explanation": "看 `Reader` 的接力秘诀：把同一份只读配置 `cfg` 同时发给第一步和后面的每一步，零拷贝共享！",
+            "heapNote": "同一份不可变 cfg 零拷贝分发给所有步骤"
           },
           {
             "before": "let a = ",
             "redex": "runReader (asks port) cfg",
             "after": " in runReader (local (+10) (asks port) >>= \\b -> pure (a, b)) cfg",
-            "rule": "asks port 从 cfg 提取端口 8080",
+            "rule": "第一步读出原始端口 8080",
             "ruleKind": "beta",
-            "explanation": "asks f 在底层即 Reader f，直接计算 port cfg 得 a = 8080。",
-            "heapNote": "a = 8080 绑定完成"
+            "explanation": "`asks port` 从配置袋里抄出端口号，得到 `a = 8080`。",
+            "heapNote": "读到 a = 8080"
           },
           {
             "before": "let b = ",
             "redex": "runReader (local (+10) (asks port)) cfg",
             "after": " in runReader (pure (8080, b)) cfg",
-            "rule": "展开 local f m：仅对子计算变换环境",
+            "rule": "local 临时戴滤镜，读出 8090",
             "ruleKind": "law",
-            "explanation": "runReader (local f m) r = runReader m (f r)！它把 (+10) 作用于端口视图，得到 b = 8090，完全不修改原始 cfg。",
-            "heapNote": "local 作用域内 port = 8090，外层 cfg 纹丝不动"
+            "explanation": "`local (+10)` 就像给子任务临时戴了副“端口 +10”的滤镜：里面的 `asks port` 读到 `b = 8090`，可外头原版 `cfg` 一点没改！",
+            "heapNote": "滤镜内 port = 8090 · 原始 cfg 纹丝不动"
           },
           {
             "before": "",
             "redex": "runReader (pure (8080, 8090)) cfg",
             "after": "",
-            "rule": "pure 忽略环境直接返回二元组",
+            "rule": "打包结果，收起配置袋",
             "ruleKind": "beta",
-            "explanation": "runReader (pure x) _ = x，丢弃已不再需要的 cfg，产出最终结果。",
-            "heapNote": "pure x = Reader (const x)"
+            "explanation": "`pure (8080, 8090)` 不再需要配置袋，直接交出配好的二元组。",
+            "heapNote": "pure 直接忽略环境返回结果"
           },
           {
             "before": "",
             "redex": "(8080, 8090)",
             "after": "",
-            "rule": "范式（只读环境安全收敛）",
+            "rule": "算完收工！",
             "ruleKind": "normal",
-            "explanation": "切换到第二个变体，观察把 local 放在前面后，离开 local 作用域时外层读取是否自动恢复为 8080！",
-            "heapNote": "纯词法作用域，零全局可变状态"
+            "explanation": "拿到 `(8080, 8090)`！切到下一个变体看看：把 `local` 放前面，走出它的地盘后外面读到的端口是不是立刻变回 `8080`！",
+            "heapNote": "最终答案：(8080, 8090) · 零全局污染"
           }
         ]
       },
@@ -2192,44 +2192,44 @@
         "label": "离开作用域 · local 绝不污染后续读取",
         "shortLabel": "离开 local 自动还原",
         "expression": "runReader (do a <- local (+10) (asks port); b <- asks port; pure (a, b)) cfg",
-        "summary": "先在 local (+10) 内读取 a = 8090，退出 local 后再执行 b <- asks port，验证外层环境仍原封不动是 8080！",
+        "summary": "故意把 `local (+10)` 放前面先读出 `8090`，走出 `local` 范围后再读一次端口——眼见为实，外层配置安然无恙，读出来的依然是原始的 `8080`！",
         "relatedChapterId": 19,
         "steps": [
           {
             "before": "runReader (",
             "redex": "do a <- local (+10) (asks port); b <- asks port; pure (a, b)",
             "after": ") cfg",
-            "rule": "去糖并向两步分发同一原始 cfg",
+            "rule": "分发同一份原版配置袋",
             "ruleKind": "desugar",
-            "explanation": "Reader 的 (>>=) 永远把外层原始 cfg 原样交给后续步骤，绝不接收上一步的修改后环境。",
-            "heapNote": "Reader 与 State 的本质分野：无状态回写通道"
+            "explanation": "跟 `State` 会把改过的新存档往后传完全不同，`Reader` 永远只把外层原版 `cfg` 原封不动发给后面的每一步！",
+            "heapNote": "Reader vs State：Reader 只读不回写"
           },
           {
             "before": "let a = ",
             "redex": "runReader (local (+10) (asks port)) cfg",
             "after": " in runReader (asks port >>= \\b -> pure (a, b)) cfg",
-            "rule": "在 local 作用域内求得 a = 8090",
+            "rule": "在 local 滤镜里读出 8090",
             "ruleKind": "law",
-            "explanation": "local (+10) 仅把变换后的环境传入其包裹的 (asks port)，因此 a = 8090。",
-            "heapNote": "临时视图 8090 随 local 结束立刻失效"
+            "explanation": "第一步被 `local (+10)` 包着，所以 `a` 读到了临时加 10 后的 `8090`；一走出括号，这副滤镜立刻失效！",
+            "heapNote": "临时视图 8090 随 local 结束立刻消失"
           },
           {
             "before": "let b = ",
             "redex": "runReader (asks port) cfg",
             "after": " in runReader (pure (8090, b)) cfg",
-            "rule": "后续 asks port 收到原始未改动的 cfg",
+            "rule": "走出 local，又读回原版 8080！",
             "ruleKind": "beta",
-            "explanation": "因为传给右侧续延的仍是外层 cfg，所以 b 读取到的依然是原始端口 8080！",
-            "heapNote": "a = 8090, b = 8080（零副作用泄漏）"
+            "explanation": "第二步 `asks port` 拿到的还是外层原版 `cfg`，所以 `b` 稳稳读回原始端口 `8080`！",
+            "heapNote": "a = 8090, b = 8080 · 丝毫没污染兄弟步骤"
           },
           {
             "before": "",
             "redex": "(8090, 8080)",
             "after": "",
-            "rule": "范式（环境不可变性得证）",
+            "rule": "算完收工！",
             "ruleKind": "normal",
-            "explanation": "正是这种局部覆写绝不污染兄弟分支与并发线程的特性，让 ReaderT Env IO 成为生产级服务架构的基石。",
-            "heapNote": "天然线程安全，适合并发共享只读依赖"
+            "explanation": "拿到 `(8090, 8080)`！正因为局部覆盖绝不会污染别的分支或别的并发线程，`ReaderT Env IO` 才成了 Haskell 后端服务的头号标配。",
+            "heapNote": "最终答案：(8090, 8080) · 天然线程安全"
           }
         ]
       }
@@ -2241,7 +2241,7 @@
     "title": "二叉树求和：直接递归栈帧 vs CPS 尾递归续延",
     "shortTitle": "CPS 续延树求和",
     "enTitle": "CPS Tree Sum",
-    "tagline": "对比朴素递归在调用栈上层层挂起 (1 + ... + ...) 的框架，与 CPS 续延传递风格如何将每次递归调用转化为常数栈尾调用。",
+    "tagline": "给一棵深二叉树求和，普通递归会把一堆“还没加完的半截算式”越压越高撑爆调用栈；看看 CPS 把“接下来干嘛”装进接力函子 `k` 后，如何让调用栈永远稳在 O(1)！",
     "relatedChapterId": 20,
     "relatedChapterLabel": "第 20 章 · GHC 编译管线实战：Core、STG、列表融合与性能剖析",
     "variants": [
@@ -2250,53 +2250,53 @@
         "label": "直接递归 · 挂起多层 (+) 调用栈帧",
         "shortLabel": "直接递归 O(depth) 栈",
         "expression": "sumT (Node 1 (Leaf 2) (Leaf 3))",
-        "summary": "直接递归先算左子树、再算右子树，期间必须在求值栈上持续保存外层 (1 + ... + sumT (Leaf 3)) 挂起帧。",
+        "summary": "普通递归先钻进左子树、再钻进右子树，在子树回来之前，调用栈上不得不一直挂着没算完的 `(1 + □ + sumT 右)` 账单！",
         "relatedChapterId": 20,
         "steps": [
           {
             "before": "",
             "redex": "sumT (Node 1 (Leaf 2) (Leaf 3))",
             "after": "",
-            "rule": "匹配 Node 模式展开双分支加法",
+            "rule": "拆开树节点，外层加法被迫挂起",
             "ruleKind": "pattern",
-            "explanation": "sumT (Node x l r) = x + sumT l + sumT r，外层加法被迫压栈等待两棵子树返回。",
-            "heapNote": "调用栈深度：1（保存 1 + □ + sumT (Leaf 3)）"
+            "explanation": "按 `sumT (Node x l r) = x + sumT l + sumT r`，外层加号还没法算，只好压进调用栈里苦等左右两棵子树报数。",
+            "heapNote": "调用栈深度：1（挂着 1 + □ + 右子树）"
           },
           {
             "before": "1 + ",
             "redex": "sumT (Leaf 2)",
             "after": " + sumT (Leaf 3)",
-            "rule": "求值左叶子 Leaf 2",
+            "rule": "算完左叶子，还得继续等右边",
             "ruleKind": "pattern",
-            "explanation": "匹配 sumT (Leaf n) = n 返回 2，外层加法仍需继续等待右子树求值。",
-            "heapNote": "左子树返回 2，右子树仍处于挂起 Thunk"
+            "explanation": "左叶子 `Leaf 2` 报数 `2`，但外层加号还是没凑齐，继续挂在栈上等右叶子。",
+            "heapNote": "左子树交回 2 · 右子树还没算"
           },
           {
             "before": "1 + 2 + ",
             "redex": "sumT (Leaf 3)",
             "after": "",
-            "rule": "求值右叶子 Leaf 3",
+            "rule": "算完右叶子（深树这里早就爆栈了）",
             "ruleKind": "pattern",
-            "explanation": "匹配 sumT (Leaf 3) 返回 3；若是百万层偏斜树，这之前已积压百万个待恢复栈帧！",
-            "heapNote": "偏斜树下栈空间消耗 O(N)"
+            "explanation": "右叶子 `Leaf 3` 报数 `3`。这棵树只有 2 层还好，要是遇到一百万层一边倒的偏斜树，调用栈早就被压爆了！",
+            "heapNote": "一边倒深树的调用栈会涨到 O(N)"
           },
           {
             "before": "",
             "redex": "1 + 2 + 3",
             "after": "",
-            "rule": "归约原语整数加法",
+            "rule": "凑齐三个数，弹栈算总和",
             "ruleKind": "whnf",
-            "explanation": "依次回溯弹栈完成 1 + 2 = 3，再 3 + 3 = 6。",
-            "heapNote": "栈帧全部弹出清空"
+            "explanation": "终于凑齐 `1 + 2 + 3`，依次弹栈算出 `3 + 3 = 6`。",
+            "heapNote": "所有挂起栈帧清空"
           },
           {
             "before": "",
             "redex": "6",
             "after": "",
-            "rule": "范式（受调用栈深度限制）",
+            "rule": "算完收工（换 CPS 看看不压栈！）",
             "ruleKind": "normal",
-            "explanation": "切换到 CPS 变体，看看把“接下来要算什么”打包成续延函数 k 后，所有递归如何变为尾调用！",
-            "heapNote": "栈深度随树高线性增长"
+            "explanation": "拿到 `6`！点一下右边切到 CPS 变体，看看把“剩下的活”打包成接力函数 `k` 后，调用栈怎么神奇稳在 O(1)！",
+            "heapNote": "最终答案：6 · 栈深随树高增长"
           }
         ]
       },
@@ -2305,53 +2305,53 @@
         "label": "CPS 尾调用 · 显式续延 k 常数调用栈",
         "shortLabel": "CPS 尾调用",
         "expression": "sumCPS (Node 1 (Leaf 2) (Leaf 3)) id",
-        "summary": "每次递归都处于尾位置（Tail Position），剩余工作显式编码进续延函数 k，调用栈深度始终保持 O(1)！",
+        "summary": "CPS（续延传递风格）里，每次递归都是最后一步动作（尾调用）！剩下的活全写进接力函数 `k` 交出去，系统调用栈深度永远停在 O(1)！",
         "relatedChapterId": 20,
         "steps": [
           {
             "before": "",
             "redex": "sumCPS (Node 1 (Leaf 2) (Leaf 3)) id",
             "after": "",
-            "rule": "尾调用左子树并构造剩余续延 k1",
+            "rule": "把剩下的活打包成接力函子 k1",
             "ruleKind": "pattern",
-            "explanation": "sumCPS (Node x l r) k = sumCPS l (\\sl -> sumCPS r (\\sr -> k (x + sl + sr)))。外层不再保留任何待弹出的调用栈帧！",
-            "heapNote": "调用栈深度 O(1)；待办动作转移至堆上续延闭包 k1"
+            "explanation": "遇到 `Node 1 l r` 时，不把加法挂在调用栈上，而是把“等你算出左和 `sl`，再去算右和 `sr`，最后加起来交给 `k`”写成接力函数 `k1`，直接尾调用左子树！",
+            "heapNote": "调用栈深度：O(1) · 待办清单装进堆上的 k1"
           },
           {
             "before": "",
             "redex": "sumCPS (Leaf 2) (\\sl -> sumCPS (Leaf 3) (\\sr -> id (1 + sl + sr)))",
             "after": "",
-            "rule": "左叶子直接把 2 尾调用传给续延 k1",
+            "rule": "左叶子直接把 2 交棒给 k1",
             "ruleKind": "beta",
-            "explanation": "sumCPS (Leaf n) k = k n：直接尾调用续延闭包并传入 sl = 2。",
-            "heapNote": "尾调用复用当前栈帧（Tail Call Optimization）"
+            "explanation": "左叶子 `Leaf 2` 干脆利落把 `2` 尾调用交给 `k1`，原栈帧原地复用，一点不叠加！",
+            "heapNote": "尾调用直接复用当前栈帧，不压新栈"
           },
           {
             "before": "",
             "redex": "sumCPS (Leaf 3) (\\sr -> id (1 + 2 + sr))",
             "after": "",
-            "rule": "右叶子把 3 尾调用传给内层续延",
+            "rule": "右叶子把 3 交棒给内层接力",
             "ruleKind": "beta",
-            "explanation": "右子树 Leaf 3 同样处于尾位置，把 sr = 3 直接交给续延 (\\sr -> id (1 + 2 + sr))。",
-            "heapNote": "所有递归调用均在尾位置，绝不爆调用栈"
+            "explanation": "接着 `k1` 尾调用右子树 `Leaf 3`，右叶子同样把 `3` 直接交棒给内层接力算总和！",
+            "heapNote": "全部递归都在最后一步，永不爆调用栈"
           },
           {
             "before": "",
             "redex": "id (1 + 2 + 3)",
             "after": "",
-            "rule": "顶层续延 id 收到总和 6",
+            "rule": "最后一步算完，交给起点 id",
             "ruleKind": "whnf",
-            "explanation": "算出 1 + 2 + 3 = 6 并交付初始续延 id。",
-            "heapNote": "搭配去函数化可把续延闭包进一步转为显式帧列表"
+            "explanation": "算出 `1 + 2 + 3 = 6`，交给最外层接力 `id` 直接交货。",
+            "heapNote": "再进一步把接力函数换成数据列表，就是去函数化！"
           },
           {
             "before": "",
             "redex": "6",
             "after": "",
-            "rule": "范式（常数调用栈 CPS 完成）",
+            "rule": "算完收工！",
             "ruleKind": "normal",
-            "explanation": "CPS 不仅消除调用栈溢出，还赋予算法提前短路（忽略 k）与去函数化（转化为显式状态机栈）的能力！",
-            "heapNote": "调用栈 O(1)，续延托管于堆上"
+            "explanation": "稳稳拿到 `6`！CPS 不但治好了深递归爆栈，还顺带解锁了“半路扔掉 `k` 一键早退”和“变成显式待办列表”两大神技！",
+            "heapNote": "最终答案：6 · 调用栈恒定 O(1)"
           }
         ]
       }

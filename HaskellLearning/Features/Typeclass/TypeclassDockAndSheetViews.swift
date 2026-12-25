@@ -711,30 +711,30 @@ struct TypeclassFloatingSpecimenCardHost: View {
     /// clips mid-parenthesis (e.g., `通过 (...`); the full intuition prose remains inside the sheet.
     static func conciseSpecimenSummary(for node: TypeclassNode) -> String {
         switch node.id {
-        case "Eq": return "定义值之间的等价关系 · (==) 与 (/=)"
-        case "Ord": return "在等价之上建立全序 · 排序与有序集合"
-        case "Show": return "将值序列化为合法 Haskell 表达式"
-        case "Semigroup": return "满足结合律的二元合并操作 (<>)"
-        case "Monoid": return "带单位元 mempty 的可结合二元合并"
-        case "Functor": return "不破坏结构，在上下文中映射纯函数"
-        case "Applicative": return "将多元纯函数提升到独立上下文组合"
-        case "Alternative": return "Applicative 维度上的 Monoid · (<|>)"
-        case "Monad": return "支持“值依赖控制流”的顺序计算抽象"
-        case "MonadFail": return "do 块可失败模式匹配的安全收尾协议"
-        case "MonadPlus": return "兼具顺序依赖与选择/失败分支的抽象"
-        case "MonadTrans": return "Monad 变换器的统一提升接口 · lift"
-        case "MonadIO": return "将底层 IO 动作直接嵌入 Monad 栈"
-        case "MonadReader": return "以约束声明只读环境依赖与局部覆写"
-        case "MonadState": return "纯函数式可组合的状态读写接口"
-        case "MonadWriter": return "沿计算流只追加累积 Monoid 日志"
-        case "MonadError": return "把可预期业务错误显式编码进类型"
-        case "Contravariant": return "预处理输入以适配消费者的逆变函子"
-        case "Bifunctor": return "双类型参数的协变函子 · bimap"
-        case "Foldable": return "可逐元素压扁为单一汇总值的容器"
-        case "Traversable": return "保持形状并带效应遍历翻转上下文"
-        case "Category": return "推广恒等态射 id 与复合 (.) 的抽象"
-        case "Arrow": return "可分叉、可并行分轨的静态数据流管道"
-        case "Profunctor": return "带逆变输入与协变输出的转换器抽象"
+        case "Eq": return "判断两个值相不相等 · (==) 与 (/=)"
+        case "Ord": return "能比大小、排先后 · 排序与有序集合"
+        case "Show": return "把值变成看得懂的字符串 · show"
+        case "Semigroup": return "两个同类型值按结合律粘一起 · (<>)"
+        case "Monoid": return "自带空盒子 mempty 的可结合拼接"
+        case "Functor": return "不拆盒子，把函数送进去改值 · fmap"
+        case "Applicative": return "盒子里装的函数也能套进盒子里的参数"
+        case "Alternative": return "带失败备选分支的 Applicative · (<|>)"
+        case "Monad": return "上一步拆出的值，能决定下一步咋走"
+        case "MonadFail": return "do 块模式匹配失败时的安全兜底"
+        case "MonadPlus": return "既能顺着走、又能分支回溯的 Monad"
+        case "MonadTrans": return "把里层效应抬到外层的统一电梯 · lift"
+        case "MonadIO": return "在 Monad 栈里随时接入真实 IO"
+        case "MonadReader": return "一路透传只读配置，还能局部覆写"
+        case "MonadState": return "纯函数式地带着状态跑、随时读写"
+        case "MonadWriter": return "一边算结果，一边顺手记流水账日志"
+        case "MonadError": return "把会出错的分支光明正大写进类型里"
+        case "Contravariant": return "在入口先预处理输入再交给消费者"
+        case "Bifunctor": return "左右两边各自映射的双面盒子 · bimap"
+        case "Foldable": return "把一串元素折叠成单一汇总值的容器"
+        case "Traversable": return "保住形状，把里面的效应翻到最外层"
+        case "Category": return "把恒等 id 和串接 (.) 推广到更广管道"
+        case "Arrow": return "可分叉、可并行分轨的静态数据流"
+        case "Profunctor": return "入口逆变、出口协变的双头适配器"
         default:
             let raw = node.intuition.trimmingCharacters(in: .whitespacesAndNewlines)
             for separator in ["：", "；", "。"] {
@@ -847,7 +847,7 @@ struct TypeclassFloatingSpecimenCardHost: View {
                     onOpenDetailSheet()
                 } label: {
                     HStack(spacing: 4) {
-                        Text("定律与定义")
+                        Text("看看详情")
                             .font(
                                 EditorialFonts.scaled(
                                     13,
@@ -1483,7 +1483,7 @@ struct TypeclassCompactMobileSpecimenCard: View {
                     onOpenDetailSheet()
                 } label: {
                     HStack(spacing: 4) {
-                        Text("详情")
+                        Text("看详情")
                             .font(
                                 EditorialFonts.scaled(
                                     13,
@@ -1714,22 +1714,25 @@ struct TypeclassCompactCuratedNodesView: View {
 
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
-                                    Text("今日相关类型类")
+                                    Text("今天要认识的几位类型类好朋友")
                                         .font(
                                             EditorialFonts.scaled(
-                                                isCompactLandscape ? 16 : 18,
+                                                isCompactLandscape ? 15.5 : 17.5,
                                                 weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
                                                 scale: fontScale
                                             )
                                         )
                                         .foregroundStyle(palette.ink)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.82)
 
-                                    Text("\(curated.nodes.count) 节点")
+                                    Text("\(curated.nodes.count) 位")
                                         .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
                                         .foregroundStyle(graphAccent)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 2)
                                         .background(Capsule().fill(graphTint))
+                                        .fixedSize()
                                 }
 
                                 Text(curatedHeaderSubtitle(matchedActiveChapter: curated.matchedActiveChapter))
@@ -1760,7 +1763,7 @@ struct TypeclassCompactCuratedNodesView: View {
                     // Section B — 效应脊柱 & 五大代数簇入口
                     VStack(alignment: .leading, spacing: isCompactLandscape ? 9 : 11) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("效应脊柱与五大代数簇")
+                            Text("效应脊柱与五大家族")
                                 .font(
                                     EditorialFonts.scaled(
                                         isCompactLandscape ? 15 : 16.5,
@@ -1772,7 +1775,7 @@ struct TypeclassCompactCuratedNodesView: View {
 
                             Spacer(minLength: 4)
 
-                            Text("共 \(dataset.nodes.count) 节点")
+                            Text("共 \(dataset.nodes.count) 位")
                                 .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
                                 .foregroundStyle(palette.mutedInk)
                         }
@@ -1820,12 +1823,12 @@ struct TypeclassCompactCuratedNodesView: View {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("切换到 Typed Holes 类型推导")
+                                Text("去玩 Typed Holes 类型侦探")
                                     .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
                                     .foregroundStyle(palette.ink)
                                     .lineLimit(1)
 
-                                Text("共 \(dataset.typedHoles.count) 道 Hindley-Milner 空洞实战")
+                                Text("顺着类型线索填拼图，共 \(dataset.typedHoles.count) 道破案题")
                                     .font(EditorialFonts.scaledCaption(fontScale))
                                     .foregroundStyle(palette.mutedInk)
                                     .lineLimit(1)
@@ -1872,7 +1875,7 @@ struct TypeclassCompactCuratedNodesView: View {
                             .font(.system(size: 14, weight: .bold))
                             .accessibilityHidden(true)
 
-                        Text("打开效应脊柱图谱")
+                        Text("进效应脊柱画布逛逛")
                             .font(
                                 EditorialFonts.scaled(
                                     15,
@@ -1910,12 +1913,12 @@ struct TypeclassCompactCuratedNodesView: View {
 
     private func curatedHeaderSubtitle(matchedActiveChapter: Bool) -> String {
         if matchedActiveChapter, let chapter = activeChapter {
-            return "配合第 \(chapter.formattedNumber) 章《\(chapter.title)》精读 · 点卡片查定律或进簇图"
+            return "配合第 \(chapter.formattedNumber) 章《\(chapter.title)》· 点一张卡片，进画布看它们的亲戚关系"
         }
         if let chapter = activeChapter {
-            return "核心代数脊柱（衔接第 \(chapter.formattedNumber) 章）· 点卡片查定律或进簇图"
+            return "衔接第 \(chapter.formattedNumber) 章 · 点一张卡片，进画布看它们的亲戚关系"
         }
-        return "核心代数脊柱 · 轻点卡片查看最小定义与定律"
+        return "点一张卡片，进画布看它们的亲戚关系"
     }
 
     @ViewBuilder
@@ -2019,7 +2022,7 @@ struct TypeclassCompactCuratedNodesView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .accessibilityHidden(true)
 
-                        Text("在簇中查看")
+                        Text("进画布看关系")
                             .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
                             .lineLimit(1)
                     }
@@ -2090,7 +2093,7 @@ struct TypeclassCompactCuratedNodesView: View {
                             .background(Capsule().fill(palette.accentTint))
                     }
 
-                    Text("主干超类链：Functor · Applicative · Alternative · Monad 等 \(spineNodeIds.count) 节点")
+                    Text("最常打交道的主干亲戚链：Functor → Applicative → Monad 等 \(spineNodeIds.count) 位")
                         .font(EditorialFonts.scaledCaption(fontScale))
                         .foregroundStyle(palette.secondaryInk)
                         .lineLimit(2)
@@ -2324,7 +2327,7 @@ struct TypeclassSpecimenSheetView: View {
 
                             if !node.minimalDefinition.isEmpty {
                                 monographCodePlate(
-                                    title: "最小完整定义",
+                                    title: "最少要写什么（最小完整定义）",
                                     code: node.minimalDefinition,
                                     accentColor: palette.accent
                                 )
@@ -2363,9 +2366,9 @@ struct TypeclassSpecimenSheetView: View {
                 }
             } else {
                 ContentUnavailableView(
-                    "轻点任一类型类节点",
+                    "点画布里任意一位类型类好友",
                     systemImage: "point.3.connected.trianglepath.dotted",
-                    description: Text("查看超类约束链、最小完整定义、代数定律与经典实例。")
+                    description: Text("立刻查看它的亲戚关系、最小定义、代数定律和日常例子～")
                 )
             }
         }
@@ -2453,7 +2456,7 @@ struct TypeclassSpecimenSheetView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .accessibilityHidden(true)
 
-                        Text(isCompactLayout ? "在簇中查看" : "在图谱定位")
+                        Text(isCompactLayout ? "进画布看它" : "在图谱定位")
                             .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
                             .lineLimit(1)
                     }
@@ -2513,7 +2516,7 @@ struct TypeclassSpecimenSheetView: View {
     ) -> some View {
         if !orderedAncestors.isEmpty || !node.subclasses.isEmpty || !(node.companions?.isEmpty ?? true) {
             VStack(alignment: .leading, spacing: 11) {
-                Text("关系谱系")
+                Text("它的亲戚关系")
                     .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
                     .foregroundStyle(palette.ink)
 
@@ -2561,7 +2564,7 @@ struct TypeclassSpecimenSheetView: View {
         if !crossEdges.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("跨簇关联")
+                    Text("隔壁家族的好友")
                         .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
                         .foregroundStyle(palette.ink)
 
@@ -2571,7 +2574,7 @@ struct TypeclassSpecimenSheetView: View {
 
                     Spacer(minLength: 4)
 
-                    Text(isCompactLayout ? "轻点切到目标簇" : "轻点定位节点")
+                    Text(isCompactLayout ? "点一下飞去隔壁簇" : "点一下定位过去")
                         .font(EditorialFonts.scaledCaption(fontScale))
                         .foregroundStyle(palette.mutedInk)
                 }
@@ -2648,7 +2651,7 @@ struct TypeclassSpecimenSheetView: View {
 
     private func specimenAlgebraicLawsSection(laws: [TypeclassLaw]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            sheetSectionHeader("代数定律", count: laws.count)
+            sheetSectionHeader("必须遵守的铁律（代数定律）", count: laws.count)
 
             ForEach(Array(laws.enumerated()), id: \.element.id) { idx, law in
                 VStack(alignment: .leading, spacing: 9) {
@@ -2705,7 +2708,7 @@ struct TypeclassSpecimenSheetView: View {
 
     private func specimenContainerInstancesSection(instances: [TypeclassInstanceExample]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            sheetSectionHeader("常见容器实例", count: instances.count)
+            sheetSectionHeader("常见好搭档（容器实例）", count: instances.count)
 
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(instances.enumerated()), id: \.element.id) { idx, inst in
@@ -2794,7 +2797,7 @@ struct TypeclassSpecimenSheetView: View {
 
     private func specimenDeepLinksSection(node: TypeclassNode) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            sheetSectionHeader("深入探索", count: nil)
+            sheetSectionHeader("顺藤摸瓜继续学", count: nil)
 
             TypeclassChipFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
                 StudioCrossLinkPill(
@@ -2829,7 +2832,7 @@ struct TypeclassSpecimenSheetView: View {
                                 .frame(width: 6, height: 6)
                                 .accessibilityHidden(true)
 
-                            Text("去复习本章闪卡（\(dueFlashcardCount) 张到期）")
+                            Text("抢救本章闪卡（\(dueFlashcardCount) 张到期）")
                                 .font(
                                     EditorialFonts.scaled(
                                         12.5,
