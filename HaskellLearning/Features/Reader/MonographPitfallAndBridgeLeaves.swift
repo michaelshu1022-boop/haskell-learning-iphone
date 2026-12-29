@@ -30,13 +30,13 @@ struct MonographPitfallCodeStripLeaf: View {
         let tone = isWrong ? palette.vermilion : palette.jade
         let isCompactWidth = horizontalSizeClass == .compact
 
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
             HStack(spacing: 5) {
                 Image(systemName: isWrong ? "xmark.circle.fill" : "checkmark.circle.fill")
                     .font(.caption)
                     .accessibilityHidden(true)
                 Text(label)
-                    .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale))
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
 
                 Spacer(minLength: 4)
 
@@ -61,10 +61,6 @@ struct MonographPitfallCodeStripLeaf: View {
             RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                 .fill(palette.codeWell)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                .strokeBorder(palette.hairline, lineWidth: 0.5)
-        )
     }
 }
 
@@ -75,67 +71,55 @@ struct MonographPitfallLeaf: View, Equatable {
     let palette: EditorialPalette
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            Capsule(style: .continuous)
-                .fill(palette.vermilion)
-                .frame(width: 3)
-                .padding(.leading, 6)
-                .padding(.vertical, 12)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.caption2)
-                            .accessibilityHidden(true)
-                        Text("易错点")
-                            .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                    }
-                    .foregroundStyle(palette.vermilion)
-
-                    Text(pitfall.title)
-                        .font(EditorialFonts.scaledCardTitle(fontScale))
-                        .foregroundStyle(palette.ink)
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                        .accessibilityHidden(true)
+                    Text("易错点")
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                 }
+                .foregroundStyle(palette.vermilion)
 
-                MonographProseSurfaceRepresentable(surface: pitfall.bodySurface)
-                    .equatable()
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(pitfall.title)
+                    .font(MicroLessonTypography.subheading(scale: fontScale))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-                if pitfall.wrongSurface != nil || pitfall.rightSurface != nil {
-                    if isWideDetail, let wrong = pitfall.wrongSurface, let right = pitfall.rightSurface {
-                        HStack(alignment: .top, spacing: 12) {
+            MonographProseSurfaceRepresentable(surface: pitfall.bodySurface)
+                .equatable()
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if pitfall.wrongSurface != nil || pitfall.rightSurface != nil {
+                if isWideDetail, let wrong = pitfall.wrongSurface, let right = pitfall.rightSurface {
+                    HStack(alignment: .top, spacing: 12) {
+                        MonographPitfallCodeStripLeaf(label: "常见误写", surface: wrong, isWrong: true, fontScale: fontScale, palette: palette)
+                        MonographPitfallCodeStripLeaf(label: "地道写法", surface: right, isWrong: false, fontScale: fontScale, palette: palette)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let wrong = pitfall.wrongSurface {
                             MonographPitfallCodeStripLeaf(label: "常见误写", surface: wrong, isWrong: true, fontScale: fontScale, palette: palette)
-                            MonographPitfallCodeStripLeaf(label: "地道写法", surface: right, isWrong: false, fontScale: fontScale, palette: palette)
                         }
-                    } else {
-                        VStack(alignment: .leading, spacing: 10) {
-                            if let wrong = pitfall.wrongSurface {
-                                MonographPitfallCodeStripLeaf(label: "常见误写", surface: wrong, isWrong: true, fontScale: fontScale, palette: palette)
-                            }
-                            if let right = pitfall.rightSurface {
-                                MonographPitfallCodeStripLeaf(label: "地道写法", surface: right, isWrong: false, fontScale: fontScale, palette: palette)
-                            }
+                        if let right = pitfall.rightSurface {
+                            MonographPitfallCodeStripLeaf(label: "地道写法", surface: right, isWrong: false, fontScale: fontScale, palette: palette)
                         }
                     }
                 }
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 20)
-            .padding(.vertical, 18)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(
-            // Adaptive opaque paper-vermilion wash eliminates offscreen alpha compositing & dark-mode body diff on A10X
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .fill(palette.pitfallBackground)
+        .padding(.leading, 20)
+        .padding(.trailing, MicroLessonRhythm.surfacePadding)
+        .padding(.vertical, MicroLessonRhythm.surfacePadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .microLessonAccentRailCallout(
+            palette: palette,
+            accent: palette.vermilion,
+            background: palette.pitfallBackground,
+            cornerRadius: StudioRadius.md
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .strokeBorder(palette.vermilion.opacity(palette.isHighContrast ? 0.50 : 0.22), lineWidth: palette.isHighContrast ? 1.25 : 0.5)
-        )
-        .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
     }
 }
 
@@ -155,15 +139,15 @@ struct MonographCrossLinksView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             if horizontalSizeClass == .compact && !isNextStepSkipped {
                 compactFeaturedNextStepCard
             }
 
             if !links.reductions.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                     Text("归约步进")
-                        .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                         .foregroundStyle(palette.mutedInk)
                     EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) {
                         ForEach(links.reductions) { item in
@@ -184,9 +168,9 @@ struct MonographCrossLinksView: View {
             }
 
             if !links.playgrounds.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                     Text("交互工坊")
-                        .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                         .foregroundStyle(palette.mutedInk)
                     EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) {
                         ForEach(links.playgrounds) { item in
@@ -207,9 +191,9 @@ struct MonographCrossLinksView: View {
             }
 
             if !links.typeclasses.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                     Text("类型类图谱")
-                        .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                         .foregroundStyle(palette.mutedInk)
                     EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) {
                         ForEach(links.typeclasses) { item in
@@ -230,9 +214,9 @@ struct MonographCrossLinksView: View {
             }
 
             if !links.hackageRefs.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                     Text("Hackage 签名")
-                        .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                         .foregroundStyle(palette.mutedInk)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {

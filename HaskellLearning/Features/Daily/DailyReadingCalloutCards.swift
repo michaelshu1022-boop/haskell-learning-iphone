@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-// MARK: - Calm Craft Collapsible Blocks (Pitfall / Derivation / Imperative Contrast)
+// MARK: - Craft Flat Collapsible Blocks (Pitfall / Derivation / Imperative Contrast)
 
 struct DailyReadingPitfallCard: View {
     @Environment(\.editorialPalette) private var palette
@@ -10,6 +10,7 @@ struct DailyReadingPitfallCard: View {
 
     let pitfall: PitfallCallout
 
+    @State private var showExplanation: Bool = false
     @State private var showPitfallCodeContrast: Bool = false
 
     init(pitfall: PitfallCallout) {
@@ -17,75 +18,141 @@ struct DailyReadingPitfallCard: View {
     }
 
     var body: some View {
+        let explanation = pitfall.body.trimmingCharacters(in: .whitespacesAndNewlines)
         let wrongCode = pitfall.wrongCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let rightCode = pitfall.rightCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let hasCodeContrast = !wrongCode.isEmpty || !rightCode.isEmpty
 
-        VStack(alignment: .leading, spacing: 10) {
-            CompactInlineFeedbackCallout(
-                tone: .warning,
-                shortMessage: pitfall.title,
-                whyTitle: "为什么？展开避坑说明",
-                detailedExplanation: pitfall.body,
-                initiallyExpanded: false
-            )
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.vermilion)
+                    .accessibilityHidden(true)
+
+                Text("避坑提醒")
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    .foregroundStyle(palette.vermilion)
+            }
+
+            Text(pitfall.title)
+                .font(MicroLessonTypography.subheading(scale: fontScale))
+                .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !explanation.isEmpty {
+                Button {
+                    StudioHaptics.selection()
+                    EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                        showExplanation.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(showExplanation ? "收起避坑说明" : "为什么？展开避坑说明")
+                            .font(MicroLessonTypography.meta(scale: fontScale))
+                            .foregroundStyle(palette.vermilion)
+                        EditorialDisclosureChevron(isExpanded: showExplanation, tint: palette.vermilion)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if showExplanation {
+                    EditorialInlineText(
+                        explanation,
+                        font: MicroLessonTypography.compactBody(scale: fontScale),
+                        color: palette.ink,
+                        codePointSize: fontScale.scaledCodePoints(13.5),
+                        lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                        scalesWithEnvironment: false
+                    )
+                }
+            }
 
             if hasCodeContrast {
-                VStack(alignment: .leading, spacing: 10) {
-                    Button {
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
-                            showPitfallCodeContrast.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chevron.left.forwardslash.chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(palette.warn)
-                            Text(showPitfallCodeContrast ? "收起反例与正解对照" : "展开反例 vs 正解代码对照")
-                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                                .foregroundStyle(palette.ink)
-                            Spacer(minLength: 4)
-                            EditorialDisclosureChevron(isExpanded: showPitfallCodeContrast, tint: palette.warn)
-                        }
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                HairlineDivider()
+                    .padding(.vertical, 2)
 
-                    if showPitfallCodeContrast {
-                        VStack(alignment: .leading, spacing: 10) {
-                            if !wrongCode.isEmpty {
-                                CodePlateView(
-                                    title: "常见误写（反例）",
-                                    code: wrongCode,
-                                    showLineNumbers: false,
-                                    railColor: palette.vermilion
-                                )
-                            }
-                            if !rightCode.isEmpty {
-                                CodePlateView(
-                                    title: "推荐写法（正解）",
-                                    code: rightCode,
-                                    showLineNumbers: false,
-                                    railColor: palette.jade
-                                )
-                            }
+                Button {
+                    StudioHaptics.selection()
+                    EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
+                        showPitfallCodeContrast.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.left.forwardslash.chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.vermilion)
+                            .accessibilityHidden(true)
+                        Text(showPitfallCodeContrast ? "收起反例与正解对照" : "展开反例 vs 正解代码对照")
+                            .font(MicroLessonTypography.meta(scale: fontScale))
+                            .foregroundStyle(palette.ink)
+                        Spacer(minLength: 4)
+                        EditorialDisclosureChevron(isExpanded: showPitfallCodeContrast, tint: palette.vermilion)
+                    }
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if showPitfallCodeContrast {
+                    VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                        if !wrongCode.isEmpty {
+                            flatContrastSnippet(
+                                label: "常见误写（反例）",
+                                code: wrongCode,
+                                accent: palette.vermilion,
+                                fill: palette.faultTint
+                            )
+                        }
+                        if !rightCode.isEmpty {
+                            flatContrastSnippet(
+                                label: "推荐写法（正解）",
+                                code: rightCode,
+                                accent: palette.jade,
+                                fill: palette.verifiedTint
+                            )
                         }
                     }
                 }
-                .padding(.horizontal, 13)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                        .fill(palette.folio)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                .strokeBorder(palette.hairline, lineWidth: 0.75)
-                        )
-                )
             }
         }
+        .padding(.leading, 20)
+        .padding(.trailing, MicroLessonRhythm.surfacePadding)
+        .padding(.vertical, 14)
+        .microLessonAccentRailCallout(
+            palette: palette,
+            accent: palette.vermilion,
+            background: palette.pitfallBackground
+        )
+    }
+
+    @ViewBuilder
+    private func flatContrastSnippet(
+        label: String,
+        code: String,
+        accent: Color,
+        fill: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(MicroLessonTypography.meta(scale: fontScale))
+                .foregroundStyle(accent)
+
+            Text(HaskellSyntaxHighlighter.highlight(code))
+                .font(MicroLessonTypography.code(scale: fontScale))
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                .fill(fill)
+        )
     }
 }
 
@@ -103,7 +170,11 @@ struct DailyReadingDerivationCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let subtitle = derivation.title.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+            HairlineDivider()
+
             Button {
                 StudioHaptics.selection()
                 EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
@@ -117,13 +188,19 @@ struct DailyReadingDerivationCard: View {
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(showDerivation ? "收起等式推导（\(derivation.steps.count) 步）" : "展开等式推导（\(derivation.steps.count) 步）")
-                            .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(palette.ink)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(showDerivation ? "收起等式推导" : "展开等式推导")
+                                .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                                .foregroundStyle(palette.ink)
 
-                        if !derivation.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(derivation.title)
-                                .font(EditorialFonts.scaled(12, scale: fontScale))
+                            Text("\(derivation.steps.count) 步")
+                                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
+                        }
+
+                        if !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(MicroLessonTypography.meta(scale: fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .lineLimit(2)
                         }
@@ -138,60 +215,47 @@ struct DailyReadingDerivationCard: View {
             .buttonStyle(.plain)
 
             if showDerivation {
-                HairlineDivider()
-
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
                     ForEach(Array(derivation.steps.enumerated()), id: \.offset) { idx, step in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(idx == 0 ? "起" : "=")
-                                    .font(EditorialFonts.scaledCode(11.5, weight: .bold, scale: fontScale))
-                                    .foregroundStyle(idx == 0 ? palette.secondaryInk : palette.accent)
+                                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                                    .foregroundStyle(idx == 0 ? palette.mutedInk : palette.accent)
                                     .frame(width: 18, alignment: .center)
 
                                 Text(HaskellSyntaxHighlighter.highlight(step.expression))
-                                    .font(EditorialFonts.scaledCode(13.5, weight: .medium, scale: fontScale))
+                                    .font(MicroLessonTypography.code(scale: fontScale))
                                     .lineSpacing(4)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                                    .fill(palette.codeWell)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                                            .strokeBorder(palette.hairline, lineWidth: 0.6)
-                                    )
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .microLessonTintedSurface(
+                                palette: palette,
+                                tint: palette.codeWell,
+                                cornerRadius: StudioRadius.sm
                             )
 
-                            if !step.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            let note = step.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !note.isEmpty {
                                 EditorialInlineText(
-                                    step.note,
-                                    font: EditorialFonts.scaled(12.5, scale: fontScale),
+                                    note,
+                                    font: MicroLessonTypography.compactBody(scale: fontScale),
                                     color: palette.secondaryInk,
-                                    codePointSize: 12,
-                                    lineSpacing: 2.5
+                                    codePointSize: fontScale.scaledCodePoints(13.5),
+                                    lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                                    scalesWithEnvironment: false
                                 )
                                 .padding(.leading, 4)
                             }
                         }
                     }
                 }
-                .padding(.top, 2)
+                .padding(.bottom, 4)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .fill(palette.folio)
-                .overlay(
-                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                        .strokeBorder(palette.hairline, lineWidth: 0.75)
-                )
-        )
         .accessibilityIdentifier("dailyReadingDerivationCard")
     }
 }
@@ -213,8 +277,11 @@ struct DailyReadingImperativeContrastCard: View {
         let imperativeHeader = contrast.imperativeLabel?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
             ? (contrast.imperativeLabel ?? "命令式写法")
             : "命令式写法"
+        let trimmedInsight = contrast.insight.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+            HairlineDivider()
+
             Button {
                 StudioHaptics.selection()
                 EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
@@ -227,11 +294,19 @@ struct DailyReadingImperativeContrastCard: View {
                         .foregroundStyle(palette.accent)
                         .accessibilityHidden(true)
 
-                    Text(showImperativeContrast ? "收起命令式 vs Haskell 对照：\(contrast.title)" : "展开命令式 vs Haskell 对照：\(contrast.title)")
-                        .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(showImperativeContrast ? "收起命令式 vs Haskell 对照" : "展开命令式 vs Haskell 对照")
+                            .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                            .foregroundStyle(palette.ink)
+
+                        if !contrast.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text(contrast.title)
+                                .font(MicroLessonTypography.meta(scale: fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineLimit(2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                     EditorialDisclosureChevron(isExpanded: showImperativeContrast, tint: palette.accent)
                 }
@@ -241,9 +316,7 @@ struct DailyReadingImperativeContrastCard: View {
             .buttonStyle(.plain)
 
             if showImperativeContrast {
-                HairlineDivider()
-
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
                     CodePlateView(
                         title: imperativeHeader,
                         code: contrast.imperative,
@@ -260,38 +333,27 @@ struct DailyReadingImperativeContrastCard: View {
                         railColor: palette.jade
                     )
 
-                    if !contrast.insight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        HStack(alignment: .top, spacing: 8) {
-                            Rectangle()
+                    if !trimmedInsight.isEmpty {
+                        HStack(alignment: .top, spacing: 10) {
+                            Capsule(style: .continuous)
                                 .fill(palette.accent)
-                                .frame(width: 2.5)
-                                .clipShape(Capsule())
+                                .frame(width: 3)
 
                             EditorialInlineText(
-                                contrast.insight,
-                                font: EditorialFonts.scaled(13.5, scale: fontScale),
-                                color: palette.secondaryInk,
-                                codePointSize: 12.5,
-                                lineSpacing: 3
+                                trimmedInsight,
+                                font: MicroLessonTypography.compactBody(scale: fontScale),
+                                color: palette.ink,
+                                codePointSize: fontScale.scaledCodePoints(13.5),
+                                lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                                scalesWithEnvironment: false
                             )
                         }
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 2)
                     }
                 }
-                .padding(.top, 2)
+                .padding(.bottom, 4)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .fill(palette.folio)
-                .overlay(
-                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                        .strokeBorder(palette.hairline, lineWidth: 0.75)
-                )
-        )
         .accessibilityIdentifier("dailyReadingImperativeContrastCard")
     }
 }

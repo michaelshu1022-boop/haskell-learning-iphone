@@ -1,88 +1,146 @@
 import Foundation
 import SwiftUI
 
-// MARK: - Daily Lesson Home 3-Step Path, Primary CTA & Studio Quick Links
+// MARK: - Daily Lesson Home 3-Step Path (Progressive Disclosure), Primary CTA & Studio Quick Links
 
+/// Collapsible 3-step breakdown below the fold:
+/// collapsed by default on Compact iPhone behind `"今日三步安排 · X/3 已完成"`,
+/// expanded by default on iPad Regular. Reveals a clean flat grouped list (no nested bevels).
 struct DailyHomePathSectionView: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     let plan: DailyLessonPlan
     let completedSet: Set<String>
     let firstUnfinished: DailyLessonStep
+    let isRegularWidth: Bool
     let compactLandscape: Bool
     let onLaunchSession: (DailyLessonStep, Int) -> Void
+
+    @State private var isExpanded: Bool
 
     init(
         plan: DailyLessonPlan,
         completedSet: Set<String>,
         firstUnfinished: DailyLessonStep,
+        isRegularWidth: Bool,
         compactLandscape: Bool = false,
         onLaunchSession: @escaping (DailyLessonStep, Int) -> Void
     ) {
         self.plan = plan
         self.completedSet = completedSet
         self.firstUnfinished = firstUnfinished
+        self.isRegularWidth = isRegularWidth
         self.compactLandscape = compactLandscape
         self.onLaunchSession = onLaunchSession
+        self._isExpanded = State(initialValue: isRegularWidth)
     }
 
     var body: some View {
         let step1Done = completedSet.contains(plan.readingTask.taskId)
         let step2Done = completedSet.contains(plan.practiceTask.taskId)
         let step3Done = completedSet.contains(plan.referenceTask.taskId)
+        let completedCount = (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0)
+        let headerTitle = "今日三步安排 · \(completedCount)/3 已完成"
 
-        VStack(alignment: .leading, spacing: 8) {
-            EditorialSectionHeader(title: "今日三步小闯关")
-
-            VStack(spacing: 8) {
-                dailyPathRowCard(
-                    stepNumber: 1,
-                    eyebrow: "精读切片 · 约 \(plan.readingTask.estimatedMinutes) 分钟",
-                    title: plan.readingTask.section.heading,
-                    subtitle: "第 \(plan.targetChapter.formattedNumber) 章第 \(plan.readingTask.sectionIndex)/\(plan.readingTask.totalSections) 节 · 含随堂要点检查",
-                    iconKind: .reader,
-                    isCompleted: step1Done,
-                    isCurrentFocus: firstUnfinished == .reading,
-                    compactLandscape: compactLandscape,
-                    accessibilityId: "dailyTaskCard_reading"
-                ) {
-                    onLaunchSession(.reading, plan.targetChapter.id)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                StudioHaptics.selection()
+                let anim = EditorialMotion.resolve(.easeInOut(duration: 0.22), reduceMotion: reduceMotion)
+                withAnimation(anim) {
+                    isExpanded.toggle()
                 }
+            } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    Text(headerTitle)
+                        .font(
+                            EditorialFonts.scaled(
+                                13.5,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                scale: fontScale
+                            )
+                            .monospacedDigit()
+                        )
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                dailyPathRowCard(
-                    stepNumber: 2,
-                    eyebrow: "动手微练习 · 约 \(plan.practiceTask.estimatedMinutes) 分钟",
-                    title: plan.practiceTask.primaryTitle,
-                    subtitle: plan.practiceTask.primarySubtitle,
-                    iconKind: plan.practiceTask.activeIconKind,
-                    isCompleted: step2Done,
-                    isCurrentFocus: firstUnfinished == .practice,
-                    compactLandscape: compactLandscape,
-                    accessibilityId: "dailyTaskCard_practice"
-                ) {
-                    onLaunchSession(.practice, plan.targetChapter.id)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(palette.mutedInk)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .accessibilityHidden(true)
                 }
+                .padding(.horizontal, compactLandscape ? 12 : 14)
+                .padding(.vertical, 11)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(headerTitle)
+            .accessibilityHint(isExpanded ? "轻点收起今日三步详情" : "轻点展开今日三步详情")
+            .accessibilityIdentifier("dailyPathDisclosureButton")
 
-                dailyPathRowCard(
-                    stepNumber: 3,
-                    eyebrow: "速查对照卡（可选）· 约 \(plan.referenceTask.estimatedMinutes) 分钟",
-                    title: plan.referenceTask.primaryTitle,
-                    subtitle: plan.referenceTask.primarySubtitle,
-                    iconKind: .reference,
-                    isCompleted: step3Done,
-                    isCurrentFocus: firstUnfinished == .reference,
-                    compactLandscape: compactLandscape,
-                    accessibilityId: "dailyTaskCard_reference"
-                ) {
-                    onLaunchSession(.reference, plan.targetChapter.id)
+            if isExpanded {
+                HairlineDivider()
+                    .padding(.horizontal, compactLandscape ? 12 : 14)
+
+                VStack(spacing: 0) {
+                    dailyPathFlatRow(
+                        stepNumber: 1,
+                        eyebrow: "精读切片 · 约 \(plan.readingTask.estimatedMinutes) 分钟",
+                        title: plan.readingTask.section.heading,
+                        subtitle: "第 \(plan.targetChapter.formattedNumber) 章第 \(plan.readingTask.sectionIndex)/\(plan.readingTask.totalSections) 节 · 含随堂要点检查",
+                        iconKind: .reader,
+                        isCompleted: step1Done,
+                        isCurrentFocus: firstUnfinished == .reading,
+                        accessibilityId: "dailyTaskCard_reading"
+                    ) {
+                        onLaunchSession(.reading, plan.targetChapter.id)
+                    }
+
+                    HairlineDivider()
+                        .padding(.leading, 48)
+                        .padding(.trailing, 14)
+
+                    dailyPathFlatRow(
+                        stepNumber: 2,
+                        eyebrow: "动手微练习 · 约 \(plan.practiceTask.estimatedMinutes) 分钟",
+                        title: plan.practiceTask.primaryTitle,
+                        subtitle: plan.practiceTask.primarySubtitle,
+                        iconKind: plan.practiceTask.activeIconKind,
+                        isCompleted: step2Done,
+                        isCurrentFocus: firstUnfinished == .practice,
+                        accessibilityId: "dailyTaskCard_practice"
+                    ) {
+                        onLaunchSession(.practice, plan.targetChapter.id)
+                    }
+
+                    HairlineDivider()
+                        .padding(.leading, 48)
+                        .padding(.trailing, 14)
+
+                    dailyPathFlatRow(
+                        stepNumber: 3,
+                        eyebrow: "速查对照卡（可选）· 约 \(plan.referenceTask.estimatedMinutes) 分钟",
+                        title: plan.referenceTask.primaryTitle,
+                        subtitle: plan.referenceTask.primarySubtitle,
+                        iconKind: .reference,
+                        isCompleted: step3Done,
+                        isCurrentFocus: firstUnfinished == .reference,
+                        accessibilityId: "dailyTaskCard_reference"
+                    ) {
+                        onLaunchSession(.reference, plan.targetChapter.id)
+                    }
                 }
             }
         }
+        .microLessonTintedSurface(palette: palette, cornerRadius: StudioRadius.md)
     }
 
-    private func dailyPathRowCard(
+    private func dailyPathFlatRow(
         stepNumber: Int,
         eyebrow: String,
         title: String,
@@ -90,97 +148,113 @@ struct DailyHomePathSectionView: View {
         iconKind: DuolingoTactileIconKind,
         isCompleted: Bool,
         isCurrentFocus: Bool,
-        compactLandscape: Bool = false,
         accessibilityId: String,
         action: @escaping () -> Void
     ) -> some View {
-        let bevel: Color? = {
-            if isCompleted {
-                return palette.jade.opacity(palette.isDark ? 0.36 : 0.24)
-            }
-            if isCurrentFocus {
-                return iconKind.lipColor.opacity(palette.isDark ? 0.42 : 0.28)
-            }
-            return nil
-        }()
-
-        return Button {
+        Button {
             StudioHaptics.impact()
             action()
         } label: {
-            HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
-                DuolingoTactileIconView(
-                    kind: iconKind,
-                    isActive: isCompleted || isCurrentFocus,
-                    isDark: palette.isDark,
-                    size: compactLandscape ? 32 : 34
+            HStack(alignment: .center, spacing: 11) {
+                stepLeadingMarker(
+                    stepNumber: stepNumber,
+                    iconKind: iconKind,
+                    isCompleted: isCompleted,
+                    isCurrentFocus: isCurrentFocus
                 )
 
-                VStack(alignment: .leading, spacing: 2.5) {
-                    HStack(spacing: 6) {
-                        Text("步骤 \(stepNumber)")
-                            .font(EditorialFonts.scaledCode(10.5, weight: .bold, scale: fontScale).monospacedDigit())
-                            .foregroundStyle(isCompleted ? palette.jade : iconKind.foregroundAccent(isDark: palette.isDark))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(isCompleted ? palette.jadeTint : iconKind.tintFill(isDark: palette.isDark))
-                            )
-
-                        Text(eyebrow)
-                            .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale))
-                            .foregroundStyle(palette.mutedInk)
-                            .lineLimit(1)
-                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(eyebrow)
+                        .font(MicroLessonTypography.meta(scale: fontScale).monospacedDigit())
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
 
                     EditorialInlineText(
                         title,
                         font: EditorialFonts.scaled(
-                            compactLandscape ? 14 : 14.5,
+                            14,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
                             scale: fontScale
                         ),
                         color: palette.ink,
-                        codePointSize: 13,
+                        codePointSize: fontScale.scaledCodePoints(12.5),
                         lineSpacing: 1.5,
                         lineLimit: 1,
-                        showCodeBackground: false
+                        showCodeBackground: false,
+                        scalesWithEnvironment: false
                     )
 
                     Text(subtitle)
-                        .font(EditorialFonts.scaled(12, scale: fontScale))
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                         .foregroundStyle(palette.secondaryInk)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if isCompleted {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
+                    Text("已完成")
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                         .foregroundStyle(palette.jade)
-                        .accessibilityHidden(true)
+                        .lineLimit(1)
                 } else {
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(isCurrentFocus ? iconKind.foregroundAccent(isDark: palette.isDark) : palette.mutedInk)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(isCurrentFocus ? palette.accent : palette.mutedInk)
                         .accessibilityHidden(true)
                 }
             }
-            .padding(compactLandscape ? 10 : 12)
+            .padding(.horizontal, compactLandscape ? 12 : 14)
+            .padding(.vertical, compactLandscape ? 9 : 11)
             .frame(minHeight: EditorialMetrics.minTapTarget)
             .contentShape(Rectangle())
-            .craftTactileCard(
-                palette: palette,
-                cornerRadius: StudioRadius.md,
-                bevelColor: bevel
-            )
         }
-        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.94))
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.99, pressedOpacity: 0.90))
         .accessibilityLabel("步骤 \(stepNumber)，\(title)，\(isCompleted ? "已完成" : "待开始")")
         .accessibilityIdentifier(accessibilityId)
     }
+
+    @ViewBuilder
+    private func stepLeadingMarker(
+        stepNumber: Int,
+        iconKind: DuolingoTactileIconKind,
+        isCompleted: Bool,
+        isCurrentFocus: Bool
+    ) -> some View {
+        if isCompleted {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(palette.jade)
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+        } else {
+            let accent = isCurrentFocus
+                ? iconKind.foregroundAccent(isDark: palette.isDark)
+                : palette.secondaryInk
+            let fill = isCurrentFocus
+                ? iconKind.tintFill(isDark: palette.isDark)
+                : palette.folio
+
+            Text("\(stepNumber)")
+                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                .foregroundStyle(accent)
+                .frame(width: 24, height: 24)
+                .background(
+                    Circle()
+                        .fill(fill)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    isCurrentFocus ? accent.opacity(0.40) : palette.hairline,
+                                    lineWidth: 1
+                                )
+                        )
+                )
+                .accessibilityHidden(true)
+        }
+    }
 }
+
+// MARK: - Primary Hero Tactile CTA Button
 
 struct DailyHomePrimaryCTAButton: View {
     @Environment(\.studioFontScale) private var fontScale
@@ -249,6 +323,8 @@ struct DailyHomePrimaryCTAButton: View {
     }
 }
 
+// MARK: - Quiet Below-the-Fold Studio Shortcuts
+
 struct DailyHomeQuickLinksCardView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
@@ -269,10 +345,11 @@ struct DailyHomeQuickLinksCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("想逛远点？去完整工坊")
-                .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+            Text("直达完整工坊")
+                .font(MicroLessonTypography.meta(scale: fontScale))
                 .foregroundStyle(palette.mutedInk)
+                .padding(.horizontal, 2)
 
             HStack(spacing: 8) {
                 studioQuickLinkChip(
@@ -316,16 +393,16 @@ struct DailyHomeQuickLinksCardView: View {
             StudioHaptics.selection()
             action()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5.5) {
                 DuolingoTactileIconView(
                     kind: iconKind,
                     isActive: true,
                     isDark: palette.isDark,
-                    size: 20
+                    size: 18
                 )
                 Text(title)
-                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.ink)
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    .foregroundStyle(palette.secondaryInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -336,7 +413,7 @@ struct DailyHomeQuickLinksCardView: View {
                     .fill(palette.folio)
                     .overlay(
                         RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                            .strokeBorder(palette.hairline, lineWidth: 0.75)
+                            .strokeBorder(palette.hairline.opacity(palette.isDark ? 0.85 : 0.72), lineWidth: 0.75)
                     )
             )
             .contentShape(Rectangle())

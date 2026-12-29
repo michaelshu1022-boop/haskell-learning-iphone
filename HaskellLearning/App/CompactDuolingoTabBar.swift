@@ -47,19 +47,21 @@ struct CompactDuolingoTabBar: View {
         .padding(.top, isLandscape ? 3 : 6)
         .padding(.bottom, isLandscape ? 3 : 4)
         .frame(maxWidth: .infinity)
-        .frame(height: isLandscape ? 40 : nil)
+        .frame(height: isLandscape ? CompactTabBarMetrics.landscapeBarHeight : nil)
         .background {
             palette.elevatedSurface
                 .ignoresSafeArea(edges: .bottom)
         }
         .overlay(alignment: .top) {
-            HairlineDivider(structural: true)
+            Rectangle()
+                .fill(palette.hairline.opacity(palette.isDark ? 0.88 : 0.72))
+                .frame(height: 0.75)
         }
         .shadow(
-            color: Color.black.opacity(palette.isDark ? 0.34 : 0.06),
-            radius: 8,
+            color: Color.black.opacity(palette.isDark ? 0.24 : 0.04),
+            radius: 6,
             x: 0,
-            y: -2
+            y: -1.5
         )
     }
 
@@ -68,6 +70,7 @@ struct CompactDuolingoTabBar: View {
         let kind = tab.iconKind
         let referenceCue = (tab == .reference) ? activeReferenceIndicatorText : nil
         let activeLabelColor = kind.foregroundAccent(isDark: palette.isDark)
+        let inactiveLabelColor = palette.mutedInk
         let pillCornerRadius: CGFloat = isLandscape ? 10 : 13
 
         return Button {
@@ -87,7 +90,7 @@ struct CompactDuolingoTabBar: View {
                         HStack(spacing: 2.5) {
                             Text(tab.title)
                                 .font(.system(size: 11.5, weight: isSelected ? .bold : .medium))
-                                .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
+                                .foregroundStyle(isSelected ? activeLabelColor : inactiveLabelColor)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
 
@@ -108,14 +111,14 @@ struct CompactDuolingoTabBar: View {
                             kind: kind,
                             isActive: isSelected,
                             isDark: palette.isDark,
-                            size: 23
+                            size: 22
                         )
-                        .offset(y: (!reduceMotion && isSelected) ? -1.5 : 0)
+                        .offset(y: (!reduceMotion && isSelected) ? -1 : 0)
 
                         HStack(spacing: 2.5) {
                             Text(tab.title)
                                 .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
-                                .foregroundStyle(isSelected ? activeLabelColor : palette.secondaryInk)
+                                .foregroundStyle(isSelected ? activeLabelColor : inactiveLabelColor)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
 
@@ -135,20 +138,20 @@ struct CompactDuolingoTabBar: View {
             .background {
                 ZStack {
                     RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
-                        .fill(kind.lipColor.opacity(palette.isDark ? 0.45 : 0.28))
-                        .offset(y: 2)
+                        .fill(kind.lipColor.opacity(palette.isDark ? 0.30 : 0.16))
+                        .offset(y: 1.5)
 
                     RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
-                        .fill(kind.tintFill(isDark: palette.isDark))
+                        .fill(kind.tintFill(isDark: palette.isDark).opacity(palette.isDark ? 0.88 : 0.84))
                         .overlay(
                             RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
                                 .strokeBorder(
-                                    kind.faceColor.opacity(palette.isDark ? 0.36 : 0.24),
-                                    lineWidth: palette.isHighContrast ? 1.2 : 0.85
+                                    kind.faceColor.opacity(palette.isDark ? 0.28 : 0.18),
+                                    lineWidth: palette.isHighContrast ? 1.15 : 0.75
                                 )
                         )
                 }
-                .padding(.bottom, 2)
+                .padding(.bottom, 1.5)
                 .opacity(isSelected ? 1.0 : 0.0)
                 .animation(
                     reduceMotion ? nil : .easeOut(duration: 0.16),

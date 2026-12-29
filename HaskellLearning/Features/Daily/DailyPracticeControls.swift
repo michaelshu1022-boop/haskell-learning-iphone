@@ -32,134 +32,140 @@ struct DailyInlineReductionCardView: View {
         let steps = variant.steps
         let safeIndex = min(max(reductionStepIndex, 0), max(steps.count - 1, 0))
         let isNormalForm = safeIndex >= max(steps.count - 1, 0)
+        let trimmedTagline = scenario.tagline.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
+            // Stage 1: Prompt directly on palette.canvas (no outer card wrapper)
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                 Text(scenario.title)
-                    .font(EditorialFonts.scaled(20, weight: .bold, design: .serif, scale: fontScale))
+                    .font(MicroLessonTypography.title(scale: fontScale, serif: true))
+                    .lineSpacing(MicroLessonTypography.titleLineSpacing(for: fontScale))
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text("\(variant.label) · 共 \(max(steps.count - 1, 1)) 步归约 · 约 \(estimatedMinutes) 分钟")
-                    .font(EditorialFonts.scaledFootnote(fontScale).monospacedDigit())
-                    .foregroundStyle(palette.secondaryInk)
-            }
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
 
-            // Step progress chips
-            HStack(spacing: 6) {
-                ForEach(0..<steps.count, id: \.self) { idx in
-                    Capsule(style: .continuous)
-                        .fill(
-                            idx < safeIndex
-                                ? palette.jade
-                                : (idx == safeIndex ? DuolingoTactileIconKind.reduction.faceColor : palette.hairline)
-                        )
-                        .frame(height: 6)
-                        .frame(maxWidth: .infinity)
+                if !trimmedTagline.isEmpty {
+                    EditorialInlineText(
+                        trimmedTagline,
+                        font: MicroLessonTypography.compactBody(scale: fontScale),
+                        color: palette.secondaryInk,
+                        codePointSize: fontScale.scaledCodePoints(13.5),
+                        lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                        scalesWithEnvironment: false
+                    )
+                    .padding(.top, 2)
                 }
             }
 
             if steps.indices.contains(safeIndex) {
                 let step = steps[safeIndex]
 
-                // Sculpted Expression Stage Card
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        HStack(spacing: 6) {
-                            if isNormalForm || reductionSolved {
-                                StudioNormalFormSealLottie(size: 20, isPlaying: !reduceMotion)
-                            }
-                            Text(isNormalForm ? "范式 (Normal Form)" : "第 \(safeIndex + 1) / \(steps.count) 态")
-                                .font(EditorialFonts.scaledCode(11.5, weight: .bold, scale: fontScale).monospacedDigit())
-                                .foregroundStyle(isNormalForm ? palette.jade : DuolingoTactileIconKind.reduction.foregroundAccent(isDark: palette.isDark))
+                // Stage 2: Interactive Reduction Stage (single-layer flat plate + on-canvas explanation)
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                    // Sleek step progress strip
+                    HStack(spacing: 6) {
+                        ForEach(0..<steps.count, id: \.self) { idx in
+                            Capsule(style: .continuous)
+                                .fill(
+                                    idx < safeIndex
+                                        ? palette.jade
+                                        : (idx == safeIndex ? DuolingoTactileIconKind.reduction.faceColor : palette.hairline)
+                                )
+                                .frame(height: 5)
+                                .frame(maxWidth: .infinity)
                         }
-
-                        Spacer(minLength: 8)
-
-                        Text(step.rule)
-                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(palette.codeHeader)
-                            )
-                            .lineLimit(1)
                     }
 
-                    // Active expression with highlighted redex
-                    VStack(alignment: .leading, spacing: 8) {
+                    // Single-layer tinted expression plate (zero nested inner card borders)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .center, spacing: 8) {
+                            HStack(spacing: 6) {
+                                if isNormalForm || reductionSolved {
+                                    StudioNormalFormSealLottie(size: 20, isPlaying: !reduceMotion)
+                                }
+                                Text(isNormalForm ? "范式 (Normal Form)" : "第 \(safeIndex + 1) / \(steps.count) 态")
+                                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                                    .foregroundStyle(isNormalForm ? palette.jade : DuolingoTactileIconKind.reduction.foregroundAccent(isDark: palette.isDark))
+                            }
+                            Spacer(minLength: 8)
+                            Text(step.rule)
+                                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
+                                .lineLimit(1)
+                        }
+
+                        HairlineDivider()
+
                         reductionExpressionText(step: step, isNormalForm: isNormalForm)
                             .font(EditorialFonts.scaledCode(15, weight: .medium, scale: fontScale))
-                            .lineSpacing(5)
+                            .lineSpacing(6)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                            .background(
-                                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                    .fill(palette.codeWell)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                            .strokeBorder(
-                                                isNormalForm ? palette.jade.opacity(0.45) : palette.hairline,
-                                                lineWidth: isNormalForm ? 1.2 : 0.75
-                                            )
-                                    )
-                            )
-
-                        EditorialInlineText(
-                            step.explanation,
-                            font: EditorialFonts.scaled(14, scale: fontScale),
-                            color: palette.secondaryInk,
-                            codePointSize: 13,
-                            lineSpacing: 3.5
-                        )
                     }
+                    .padding(MicroLessonRhythm.surfacePadding)
+                    .microLessonTintedSurface(palette: palette, tint: palette.codeWell, border: isNormalForm ? palette.jade.opacity(palette.isDark ? 0.55 : 0.45) : nil, cornerRadius: StudioRadius.md)
+
+                    // Explanatory prose sits directly on palette.canvas
+                    EditorialInlineText(
+                        step.explanation,
+                        font: MicroLessonTypography.compactBody(scale: fontScale),
+                        color: palette.ink,
+                        codePointSize: fontScale.scaledCodePoints(13.5),
+                        lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                        scalesWithEnvironment: false
+                    )
 
                     if let heap = step.heapNote, !heap.isEmpty {
-                        CompactInlineFeedbackCallout(
-                            tone: .info,
-                            shortMessage: "堆与 Thunk 状态：\(heap)",
-                            initiallyExpanded: false
-                        )
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("堆与 Thunk 状态")
+                                .font(MicroLessonTypography.meta(scale: fontScale))
+                                .foregroundStyle(palette.accent)
+                            EditorialInlineText(heap, font: MicroLessonTypography.compactBody(scale: fontScale), color: palette.ink, codePointSize: fontScale.scaledCodePoints(13), lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale), scalesWithEnvironment: false)
+                        }
+                        .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .microLessonAccentRailCallout(palette: palette, accent: palette.accent)
                     }
                 }
-                .padding(16)
-                .craftTactileCard(
-                    palette: palette,
-                    cornerRadius: StudioRadius.md,
-                    bevelColor: (isNormalForm ? palette.jade : DuolingoTactileIconKind.reduction.lipColor).opacity(palette.isDark ? 0.38 : 0.24)
-                )
 
-                if safeIndex > 0 {
-                    Button {
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                            reductionStepIndex = max(0, safeIndex - 1)
+                // Stage 3: Step-back Control & Normal Form Feedback
+                if safeIndex > 0 || isNormalForm {
+                    VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                        if safeIndex > 0 {
+                            Button {
+                                StudioHaptics.selection()
+                                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                                    reductionStepIndex = max(0, safeIndex - 1)
+                                }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "arrow.uturn.backward")
+                                        .font(.caption.weight(.semibold))
+                                        .accessibilityHidden(true)
+                                    Text("退回上一步瞄一眼")
+                                        .font(MicroLessonTypography.meta(scale: fontScale))
+                                }
+                                .foregroundStyle(palette.secondaryInk)
+                                .frame(minHeight: EditorialMetrics.minTapTarget)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "arrow.uturn.backward")
-                                .font(.caption.weight(.semibold))
-                            Text("退回上一步瞄一眼")
-                                .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+
+                        if isNormalForm {
+                            let nfFeedback = CompanionVoice.reductionNormalForm(key: scenario.id)
+                            CompactInlineFeedbackCallout(
+                                tone: .verified,
+                                shortMessage: "\(nfFeedback.title) \(nfFeedback.subtitle)",
+                                whyTitle: "本例核心洞察",
+                                detailedExplanation: variant.summary.isEmpty ? scenario.tagline : variant.summary,
+                                initiallyExpanded: false
+                            )
                         }
-                        .foregroundStyle(palette.secondaryInk)
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
                     }
-                    .buttonStyle(.plain)
-                }
-
-                if isNormalForm {
-                    let nfFeedback = CompanionVoice.reductionNormalForm(key: scenario.id)
-                    CompactInlineFeedbackCallout(
-                        tone: .verified,
-                        shortMessage: "\(nfFeedback.title) \(nfFeedback.subtitle)",
-                        whyTitle: "本例核心洞察",
-                        detailedExplanation: variant.summary.isEmpty ? scenario.tagline : variant.summary,
-                        initiallyExpanded: false
-                    )
                 }
             }
         }
@@ -218,66 +224,79 @@ struct DailyInlineTypedHoleCardView: View {
             hole.candidates.first(where: { $0.id == id })
         }
 
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
+            // Stage 1: Prompt directly on palette.canvas
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                 EditorialInlineText(
                     hole.title,
-                    font: EditorialFonts.scaled(20, weight: .bold, design: .serif, scale: fontScale),
+                    font: MicroLessonTypography.title(scale: fontScale, serif: true),
                     color: palette.ink,
-                    codePointSize: 18,
-                    lineSpacing: 3,
-                    showCodeBackground: false
+                    codePointSize: fontScale.scaledCodePoints(19),
+                    lineSpacing: MicroLessonTypography.titleLineSpacing(for: fontScale),
+                    showCodeBackground: false,
+                    scalesWithEnvironment: false
                 )
 
-                Text("\(hole.conceptTag) · 约 \(estimatedMinutes) 分钟")
-                    .font(EditorialFonts.scaledFootnote(fontScale).monospacedDigit())
+                Text(
+                    hole.relatedTypeclass.map { "\(hole.conceptTag) · \($0) · 约 \(estimatedMinutes) 分钟" }
+                        ?? "\(hole.conceptTag) · 约 \(estimatedMinutes) 分钟"
+                )
+                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                .foregroundStyle(palette.mutedInk)
+
+                Text("观察 GHC 推断出的目标类型，挑出最契合空洞 `_` 的表达式。")
+                    .font(MicroLessonTypography.compactBody(scale: fontScale))
+                    .lineSpacing(MicroLessonTypography.compactBodyLineSpacing(for: fontScale))
                     .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
             }
 
-            // Hole Expression Plate
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
-                    Text("GHC 推断空洞类型")
-                        .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
-                        .foregroundStyle(DuolingoTactileIconKind.graph.foregroundAccent(isDark: palette.isDark))
-                    Spacer(minLength: 6)
-                    if let tc = hole.relatedTypeclass {
-                        Text(tc)
-                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(palette.secondaryInk)
+            // Stage 2: Single-Layer Hole Expression Plate + Quiet Constraint Disclosure
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 6) {
+                        Text("GHC 推断空洞类型")
+                            .font(MicroLessonTypography.meta(scale: fontScale))
+                            .foregroundStyle(DuolingoTactileIconKind.graph.foregroundAccent(isDark: palette.isDark))
+                        Spacer(minLength: 6)
+                        if let tc = hole.relatedTypeclass {
+                            Text(tc)
+                                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
+                        }
+                    }
+
+                    HairlineDivider()
+
+                    typedHoleExpressionText(hole: hole)
+                        .font(EditorialFonts.scaledCode(14.5, weight: .medium, scale: fontScale))
+                        .lineSpacing(6)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HairlineDivider()
+
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("_ ::")
+                            .font(MicroLessonTypography.metaCode(scale: fontScale))
+                            .foregroundStyle(DuolingoTactileIconKind.graph.foregroundAccent(isDark: palette.isDark))
+                        Text(HaskellSyntaxHighlighter.highlight(hole.inferredHoleType))
+                            .font(MicroLessonTypography.code(scale: fontScale))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-
-                typedHoleExpressionText(hole: hole)
-                    .font(EditorialFonts.scaledCode(14.5, weight: .medium, scale: fontScale))
-                    .lineSpacing(5)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(13)
-                    .background(
-                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                            .fill(palette.codeWell)
-                    )
-
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("_ ::")
-                        .font(EditorialFonts.scaledCode(13, weight: .bold, scale: fontScale))
-                        .foregroundStyle(DuolingoTactileIconKind.graph.foregroundAccent(isDark: palette.isDark))
-                    Text(HaskellSyntaxHighlighter.highlight(hole.inferredHoleType))
-                        .font(EditorialFonts.scaledCode(13, weight: .medium, scale: fontScale))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .padding(MicroLessonRhythm.surfacePadding)
+                .microLessonTintedSurface(palette: palette, tint: palette.codeWell, border: holeSolved ? palette.verified.opacity(palette.isDark ? 0.55 : 0.45) : nil, cornerRadius: StudioRadius.md)
 
                 if !hole.unificationSteps.isEmpty {
                     Button {
                         StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
-                            showConstraints.toggle()
-                        }
+                        EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) { showConstraints.toggle() }
                     } label: {
                         HStack(spacing: 6) {
                             Text(showConstraints ? "收起约束推导" : "查看类型约束推导（\(hole.unificationSteps.count) 步）")
-                                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                                .font(MicroLessonTypography.meta(scale: fontScale))
                                 .foregroundStyle(palette.accent)
                             EditorialDisclosureChevron(isExpanded: showConstraints, tint: palette.accent)
                             Spacer(minLength: 0)
@@ -288,133 +307,99 @@ struct DailyInlineTypedHoleCardView: View {
                     .buttonStyle(.plain)
 
                     if showConstraints {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 10) {
                             ForEach(hole.unificationSteps) { uStep in
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text("\(uStep.step). \(uStep.source) · \(uStep.constraint)")
-                                        .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale))
+                                        .font(MicroLessonTypography.metaCode(scale: fontScale))
                                         .foregroundStyle(palette.ink)
-                                    EditorialInlineText(
-                                        uStep.detail,
-                                        font: EditorialFonts.scaled(12.5, scale: fontScale),
-                                        color: palette.secondaryInk,
-                                        codePointSize: 12,
-                                        lineSpacing: 2.5
-                                    )
+                                    EditorialInlineText(uStep.detail, font: MicroLessonTypography.compactBody(scale: fontScale), color: palette.secondaryInk, codePointSize: fontScale.scaledCodePoints(12.5), lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale), scalesWithEnvironment: false)
                                 }
                             }
                         }
-                        .padding(.top, 2)
+                        .padding(.leading, 12)
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(palette.hairline).frame(width: 2).accessibilityHidden(true)
+                        }
                     }
                 }
             }
-            .padding(15)
-            .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
 
-            // Candidate Cards
-            VStack(alignment: .leading, spacing: 8) {
-                Text("挑一块拼图塞进空洞 `_`，让类型严丝合缝")
-                    .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.secondaryInk)
+            // Stage 3: Candidate Selection & Inline Feedback
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                Text("候选表达式")
+                    .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                    .foregroundStyle(palette.ink)
 
-                VStack(spacing: 9) {
+                VStack(spacing: 10) {
                     ForEach(hole.candidates) { candidate in
-                        let isSelected = selectedCandidateId == candidate.id
-                        let isVerified = verifiedCandidateId == candidate.id
-                        let borderColor: Color = {
-                            if isVerified {
-                                return candidate.isValid ? palette.verified : palette.vermilion
-                            }
-                            return isSelected
-                                ? DuolingoTactileIconKind.graph.faceColor
-                                : palette.hairline
-                        }()
-                        let bgColor: Color = {
-                            if isVerified {
-                                return candidate.isValid ? palette.verifiedTint : palette.vermilionTint
-                            }
-                            return isSelected
-                                ? DuolingoTactileIconKind.graph.tintFill(isDark: palette.isDark)
-                                : palette.folio
-                        }()
-
-                        Button {
-                            StudioHaptics.selection()
-                            selectedCandidateId = candidate.id
-                            if verifiedCandidateId != nil && !holeSolved {
-                                verifiedCandidateId = nil
-                            }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(HaskellSyntaxHighlighter.highlight(candidate.code))
-                                        .font(EditorialFonts.scaledCode(14.5, weight: .semibold, scale: fontScale))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 8)
-                                    if isVerified {
-                                        Image(systemName: candidate.isValid ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                            .foregroundStyle(candidate.isValid ? palette.verified : palette.vermilion)
-                                    } else if isSelected {
-                                        Image(systemName: "record.circle.fill")
-                                            .foregroundStyle(DuolingoTactileIconKind.graph.foregroundAccent(isDark: palette.isDark))
-                                    }
-                                }
-
-                                Text(candidate.typeSignature)
-                                    .font(EditorialFonts.scaledCode(12, weight: .regular, scale: fontScale))
-                                    .foregroundStyle(palette.secondaryInk)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .padding(13)
-                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                    .fill(bgColor)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                            .strokeBorder(borderColor, lineWidth: (isSelected || isVerified) ? 1.4 : 0.75)
-                                    )
-                            )
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                        candidateButton(for: candidate)
                     }
                 }
                 .modifier(EditorialShakeEffect(animatableData: wrongHoleShake))
-            }
 
-            // Conversational inline feedback via CompactInlineFeedbackCallout
-            if let checked = verifiedCandidate {
-                if checked.isValid {
-                    let feedback = CompanionVoice.typedHoleSuccess(
-                        key: hole.id,
-                        typeText: hole.inferredHoleType
-                    )
-                    let evalSuffix = checked.evalResult.map { "求值结果：\($0)" } ?? feedback.subtitle
-                    CompactInlineFeedbackCallout(
-                        tone: .verified,
-                        shortMessage: "\(feedback.title) \(evalSuffix)",
-                        whyTitle: "为什么成立？",
-                        detailedExplanation: checked.explanation,
-                        initiallyExpanded: false
-                    )
-                } else {
-                    let nudge = CompanionVoice.typedHoleMiss(key: "\(hole.id)-\(checked.id)")
-                    let detailText: String = {
-                        if let err = checked.ghcError, !err.isEmpty {
-                            return "\(checked.explanation)\n\nGHC 诊断：`\(err)`"
-                        }
-                        return checked.explanation
-                    }()
-                    CompactInlineFeedbackCallout(
-                        tone: .error,
-                        shortMessage: "\(nudge.headline) \(nudge.hint)",
-                        whyTitle: "看看 GHC 怎么说",
-                        detailedExplanation: detailText,
-                        initiallyExpanded: false
-                    )
+                if let checked = verifiedCandidate {
+                    typedHoleFeedbackCallout(checked: checked)
                 }
             }
+        }
+    }
+
+    private func candidateButton(for candidate: TypedHoleCandidate) -> some View {
+        let isSelected = selectedCandidateId == candidate.id
+        let isVerified = verifiedCandidateId == candidate.id
+        let borderColor: Color = isVerified
+            ? (candidate.isValid ? palette.verified : palette.vermilion)
+            : (isSelected ? DuolingoTactileIconKind.graph.faceColor : palette.hairline.opacity(palette.isDark ? 0.92 : 0.78))
+        let bgColor: Color = isVerified
+            ? (candidate.isValid ? palette.verifiedTint : palette.vermilionTint)
+            : (isSelected ? DuolingoTactileIconKind.graph.tintFill(isDark: palette.isDark) : (palette.isDark ? palette.folio : palette.elevatedSurface))
+
+        return Button {
+            StudioHaptics.selection()
+            selectedCandidateId = candidate.id
+            if verifiedCandidateId != nil && !holeSolved { verifiedCandidateId = nil }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(HaskellSyntaxHighlighter.highlight(candidate.code))
+                        .font(EditorialFonts.scaledCode(14.5, weight: .semibold, scale: fontScale))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if isVerified {
+                        Image(systemName: candidate.isValid ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(candidate.isValid ? palette.verified : palette.vermilion)
+                    } else if isSelected {
+                        Image(systemName: "record.circle.fill")
+                            .foregroundStyle(DuolingoTactileIconKind.graph.foregroundAccent(isDark: palette.isDark))
+                    }
+                }
+
+                Text(candidate.typeSignature)
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+            .microLessonTintedSurface(palette: palette, tint: bgColor, border: borderColor, cornerRadius: StudioRadius.sm)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func typedHoleFeedbackCallout(checked: TypedHoleCandidate) -> some View {
+        if checked.isValid {
+            let feedback = CompanionVoice.typedHoleSuccess(key: hole.id, typeText: hole.inferredHoleType)
+            let evalSuffix = checked.evalResult.map { "求值结果：\($0)" } ?? feedback.subtitle
+            CompactInlineFeedbackCallout(tone: .verified, shortMessage: "\(feedback.title) \(evalSuffix)", whyTitle: "为什么成立？", detailedExplanation: checked.explanation, initiallyExpanded: false)
+        } else {
+            let nudge = CompanionVoice.typedHoleMiss(key: "\(hole.id)-\(checked.id)")
+            let detailText = (checked.ghcError?.isEmpty == false)
+                ? "\(checked.explanation)\n\nGHC 诊断：`\(checked.ghcError ?? "")`"
+                : checked.explanation
+            CompactInlineFeedbackCallout(tone: .error, shortMessage: "\(nudge.headline) \(nudge.hint)", whyTitle: "看看 GHC 怎么说", detailedExplanation: detailText, initiallyExpanded: false)
         }
     }
 

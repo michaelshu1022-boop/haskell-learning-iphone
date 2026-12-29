@@ -61,38 +61,40 @@ struct DailyPracticeStepView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    practiceHeader
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
+                    VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                        practiceHeader
 
-                    switch activeKind {
-                    case .reduction:
-                        if let scenario = task.reductionScenario, let variant = task.reductionVariant {
-                            DailyInlineReductionCardView(
-                                scenario: scenario,
-                                variant: variant,
-                                estimatedMinutes: task.estimatedMinutes,
-                                reductionStepIndex: $reductionStepIndex,
-                                reductionSolved: reductionSolved
-                            )
-                        } else {
-                            fallbackEmptyPractice
-                        }
-                    case .typedHole:
-                        if let hole = task.typedHole {
-                            DailyInlineTypedHoleCardView(
-                                hole: hole,
-                                estimatedMinutes: task.estimatedMinutes,
-                                selectedCandidateId: $selectedCandidateId,
-                                verifiedCandidateId: $verifiedCandidateId,
-                                holeSolved: holeSolved,
-                                wrongHoleShake: wrongHoleShake
-                            )
-                        } else {
-                            fallbackEmptyPractice
+                        switch activeKind {
+                        case .reduction:
+                            if let scenario = task.reductionScenario, let variant = task.reductionVariant {
+                                DailyInlineReductionCardView(
+                                    scenario: scenario,
+                                    variant: variant,
+                                    estimatedMinutes: task.estimatedMinutes,
+                                    reductionStepIndex: $reductionStepIndex,
+                                    reductionSolved: reductionSolved
+                                )
+                            } else {
+                                fallbackEmptyPractice
+                            }
+                        case .typedHole:
+                            if let hole = task.typedHole {
+                                DailyInlineTypedHoleCardView(
+                                    hole: hole,
+                                    estimatedMinutes: task.estimatedMinutes,
+                                    selectedCandidateId: $selectedCandidateId,
+                                    verifiedCandidateId: $verifiedCandidateId,
+                                    holeSolved: holeSolved,
+                                    wrongHoleShake: wrongHoleShake
+                                )
+                            } else {
+                                fallbackEmptyPractice
+                            }
                         }
                     }
 
-                    // Optional non-intrusive link to full studio workspace
+                    // Quiet secondary link to full studio workspace
                     Button {
                         StudioHaptics.selection()
                         onOpenFullStudio(activeKind == .reduction ? .reduction : .typeclass)
@@ -100,10 +102,12 @@ struct DailyPracticeStepView: View {
                         HStack(spacing: 5) {
                             Image(systemName: activeKind == .reduction ? "arrow.triangle.branch" : "point.3.connected.trianglepath.dotted")
                                 .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
                             Text(activeKind == .reduction ? "打开完整归约实验室" : "打开完整 Typed Holes 工坊")
-                                .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+                                .font(MicroLessonTypography.meta(scale: fontScale))
                             Image(systemName: "arrow.up.right")
                                 .font(.caption2.weight(.bold))
+                                .accessibilityHidden(true)
                         }
                         .foregroundStyle(palette.secondaryInk)
                         .frame(minHeight: EditorialMetrics.minTapTarget)
@@ -122,62 +126,61 @@ struct DailyPracticeStepView: View {
     }
 
     private var practiceHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text("步骤 2 · 动手微练习")
-                    .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
-                    .foregroundStyle(activeKind.iconKind.foregroundAccent(isDark: palette.isDark))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(activeKind.iconKind.tintFill(isDark: palette.isDark))
-                    )
+        HStack(alignment: .center, spacing: MicroLessonRhythm.compactSpacing) {
+            Text("步骤 2 / 3 · \(activeKind == .reduction ? "等式归约" : "Typed Hole") · 约 \(task.estimatedMinutes) 分钟")
+                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                .foregroundStyle(palette.mutedInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
 
-                Spacer(minLength: 4)
+            Spacer(minLength: 8)
 
-                if task.canSwitchModality {
-                    HStack(spacing: 4) {
-                        ForEach(DailyPracticeKind.allCases) { kind in
-                            let isSelected = activeKind == kind
-                            Button {
-                                StudioHaptics.selection()
-                                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                                    selectedKind = kind
-                                }
-                            } label: {
-                                Text(kind.title)
-                                    .font(EditorialFonts.scaled(11.5, weight: isSelected ? .bold : .medium, scale: fontScale))
-                                    .foregroundStyle(isSelected ? kind.iconKind.foregroundAccent(isDark: palette.isDark) : palette.secondaryInk)
-                                    .padding(.horizontal, 10)
-                                    .frame(minHeight: 34)
-                                    .background(
-                                        Capsule(style: .continuous)
-                                            .fill(isSelected ? kind.iconKind.tintFill(isDark: palette.isDark) : palette.folio)
-                                    )
+            if task.canSwitchModality {
+                Menu {
+                    ForEach(DailyPracticeKind.allCases) { kind in
+                        Button {
+                            StudioHaptics.selection()
+                            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                                selectedKind = kind
                             }
-                            .buttonStyle(.plain)
-                            .frame(minHeight: EditorialMetrics.minTapTarget)
-                            .contentShape(Rectangle())
+                        } label: {
+                            if activeKind == kind {
+                                Label(kind.title, systemImage: "checkmark")
+                            } else {
+                                Text(kind.title)
+                            }
                         }
                     }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("切换题型")
+                            .font(MicroLessonTypography.meta(scale: fontScale))
+                        Image(systemName: "ellipsis.circle")
+                            .font(.caption.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(palette.secondaryInk)
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .contentShape(Rectangle())
                 }
+                .accessibilityLabel("切换练习题型，当前为\(activeKind.title)")
             }
         }
     }
 
     private var fallbackEmptyPractice: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
             Text("正在载入本章微练习…")
-                .font(EditorialFonts.scaledCardTitle(fontScale))
+                .font(MicroLessonTypography.subheading(scale: fontScale))
                 .foregroundStyle(palette.ink)
             Text("你也可以直接继续下一步速查对照卡。")
-                .font(EditorialFonts.scaledFootnote(fontScale))
+                .font(MicroLessonTypography.compactBody(scale: fontScale))
+                .lineSpacing(MicroLessonTypography.compactBodyLineSpacing(for: fontScale))
                 .foregroundStyle(palette.secondaryInk)
         }
-        .padding(16)
+        .padding(MicroLessonRhythm.surfacePadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
+        .microLessonTintedSurface(palette: palette)
     }
 
     // MARK: Single Pinned Primary Tactile CTA

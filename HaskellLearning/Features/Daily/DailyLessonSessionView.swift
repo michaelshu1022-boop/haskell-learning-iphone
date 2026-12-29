@@ -95,50 +95,7 @@ public struct DailyLessonSessionView: View {
                             triggerCelebration(kind: kind, title: title, subtitle: subtitle)
                         },
                         onComplete: {
-                            store.markSectionCompleted(
-                                chapterId: plan.targetChapter.id,
-                                sectionId: plan.readingTask.section.id
-                            )
-                            store.markDailyTaskCompleted(plan.readingTask.taskId)
-                            let autoCompletedChapter = store.syncChapterCompletionIfAllSectionsCompleted(
-                                chapterId: plan.targetChapter.id,
-                                chapterTitle: plan.targetChapter.title,
-                                sectionIds: plan.targetChapter.sections.map(\.id)
-                            )
-                            if autoCompletedChapter {
-                                showChapterCompletionPrompt = false
-                                let completeToast = CompanionVoice.chapterCompleteToast(
-                                    chapterNumber: plan.targetChapter.formattedNumber
-                                )
-                                triggerCelebration(
-                                    kind: .chapterComplete,
-                                    title: "第 \(plan.targetChapter.formattedNumber) 章通关！",
-                                    subtitle: plan.targetChapter.title
-                                )
-                                store.showHud(
-                                    icon: "checkmark.seal.fill",
-                                    message: completeToast,
-                                    badge: "通关",
-                                    tone: .jade
-                                )
-                            } else {
-                                if areAllChapterSectionsCompleted && !store.isChapterCompleted(plan.targetChapter.id) {
-                                    showChapterCompletionPrompt = true
-                                }
-                                let sectionToast = CompanionVoice.sectionCheckedToast(key: plan.readingTask.taskId)
-                                triggerCelebration(
-                                    kind: .verification,
-                                    title: "精读切片拿下！",
-                                    subtitle: "第 \(plan.targetChapter.formattedNumber) 章进度已同步"
-                                )
-                                store.showHud(
-                                    icon: "checkmark.circle.fill",
-                                    message: sectionToast,
-                                    badge: "1/3",
-                                    tone: .jade
-                                )
-                            }
-                            advanceStep(to: .practice)
+                            handleReadingStepCompleted()
                         }
                     )
                 case .practice:
@@ -242,6 +199,53 @@ public struct DailyLessonSessionView: View {
         }
     }
 
+    private func handleReadingStepCompleted() {
+        store.markSectionCompleted(
+            chapterId: plan.targetChapter.id,
+            sectionId: plan.readingTask.section.id
+        )
+        store.markDailyTaskCompleted(plan.readingTask.taskId)
+        let autoCompletedChapter = store.syncChapterCompletionIfAllSectionsCompleted(
+            chapterId: plan.targetChapter.id,
+            chapterTitle: plan.targetChapter.title,
+            sectionIds: plan.targetChapter.sections.map(\.id)
+        )
+        if autoCompletedChapter {
+            showChapterCompletionPrompt = false
+            let completeToast = CompanionVoice.chapterCompleteToast(
+                chapterNumber: plan.targetChapter.formattedNumber
+            )
+            triggerCelebration(
+                kind: .chapterComplete,
+                title: "第 \(plan.targetChapter.formattedNumber) 章通关！",
+                subtitle: plan.targetChapter.title
+            )
+            store.showHud(
+                icon: "checkmark.seal.fill",
+                message: completeToast,
+                badge: "通关",
+                tone: .jade
+            )
+        } else {
+            if areAllChapterSectionsCompleted && !store.isChapterCompleted(plan.targetChapter.id) {
+                showChapterCompletionPrompt = true
+            }
+            let sectionToast = CompanionVoice.sectionCheckedToast(key: plan.readingTask.taskId)
+            triggerCelebration(
+                kind: .verification,
+                title: "精读切片拿下！",
+                subtitle: "第 \(plan.targetChapter.formattedNumber) 章进度已同步"
+            )
+            store.showHud(
+                icon: "checkmark.circle.fill",
+                message: sectionToast,
+                badge: "1/3",
+                tone: .jade
+            )
+        }
+        advanceStep(to: .practice)
+    }
+
     private var sessionReviewPresentationContent: some View {
         DailyReviewView(
             preferredChapterId: plan.targetChapter.id,
@@ -263,14 +267,14 @@ public struct DailyLessonSessionView: View {
     }
 
     private var chapterCompletionPromptBanner: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: MicroLessonRhythm.compactSpacing) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.jade)
                 .accessibilityHidden(true)
 
             Text("第 \(plan.targetChapter.formattedNumber) 章小节全勾完啦！要不要盖个通关章？")
-                .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
+                .font(MicroLessonTypography.meta(scale: fontScale))
                 .foregroundStyle(palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -279,7 +283,7 @@ public struct DailyLessonSessionView: View {
                 markTargetChapterCompleted()
             } label: {
                 Text("盖章精读")
-                    .font(EditorialFonts.scaled(12, weight: .bold, scale: fontScale))
+                    .font(MicroLessonTypography.meta(scale: fontScale))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -305,8 +309,8 @@ public struct DailyLessonSessionView: View {
             .accessibilityLabel("稍后再标记")
         }
         .dailyAdaptiveColumn(isRegular: isRegularWidth)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
+        .padding(.horizontal, MicroLessonRhythm.surfacePadding)
+        .padding(.vertical, 10)
         .background(palette.jadeTint)
     }
 
@@ -332,21 +336,26 @@ public struct DailyLessonSessionView: View {
     }
 
     private var sessionTopBar: some View {
-        let completedSet = store.todayCompletedTaskIds()
         let completedCount = store.todayCompletedCount(among: plan.allTaskIds)
-        let taskSteps: [DailyLessonStep] = [.reading, .practice, .reference]
-        let progressSpring = EditorialMotion.resolve(
-            .spring(response: 0.42, dampingFraction: 0.78),
+        let isAllDone = completedCount >= 3 || currentStep == .result
+        let progressValue: CGFloat = {
+            if isAllDone { return 1.0 }
+            let stepBasis = max(CGFloat(completedCount), CGFloat(currentStep.stepNumber) - 0.35)
+            return min(max(stepBasis / 3.0, 0.12), 1.0)
+        }()
+        let stepIndicator = currentStep == .result ? "已完成" : "步骤 \(currentStep.stepNumber) / 3"
+        let indicatorAnimation = EditorialMotion.resolve(
+            .spring(response: 0.38, dampingFraction: 0.82),
             reduceMotion: reduceMotion
         )
 
-        return HStack(spacing: 12) {
+        return HStack(spacing: MicroLessonRhythm.blockSpacing) {
             Button {
                 StudioHaptics.selection()
                 onClose()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
+                    .font(.body.weight(.medium))
                     .foregroundStyle(palette.secondaryInk)
                     .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
                     .contentShape(Rectangle())
@@ -355,57 +364,25 @@ public struct DailyLessonSessionView: View {
             .accessibilityLabel("退出今日日课")
             .accessibilityIdentifier("dailySessionCloseButton")
 
-            HStack(spacing: 6) {
-                ForEach(taskSteps) { step in
-                    let isDone = plan.taskId(for: step).map { completedSet.contains($0) } ?? false
-                    let isCurrent = (currentStep == step)
-                    let fillScale: CGFloat = isDone ? 1.0 : (isCurrent ? 0.62 : 0.001)
-                    let isFilled = isDone || isCurrent
-                    let barHeight: CGFloat = isCurrent ? 10 : 8
-                    Button {
-                        StudioHaptics.selection()
-                        advanceStep(to: step)
-                    } label: {
-                        ZStack(alignment: .leading) {
-                            Capsule(style: .continuous)
-                                .fill(palette.isDark ? Color.white.opacity(0.12) : palette.hairline.opacity(1.25))
+            DailyProgressPillBar(progress: progressValue, isComplete: isAllDone)
+                .frame(maxWidth: .infinity)
 
-                            Capsule(style: .continuous)
-                                .fill(isDone ? palette.jade : step.iconKind.faceColor)
-                                .overlay(alignment: .top) {
-                                    Capsule(style: .continuous)
-                                        .fill(Color.white.opacity(palette.isDark ? 0.28 : 0.38))
-                                        .frame(height: 2.5)
-                                        .padding(.horizontal, 5)
-                                        .padding(.top, 1.5)
-                                }
-                                .scaleEffect(x: fillScale, y: 1.0, anchor: .leading)
-                                .opacity(isFilled ? 1.0 : 0.0)
-                                .animation(progressSpring, value: fillScale)
-                        }
-                        .clipShape(Capsule(style: .continuous))
-                        .frame(height: barHeight)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("步骤 \(step.stepNumber)：\(step.title)，\(isDone ? "已完成" : (isCurrent ? "进行中" : "未完成"))")
-                }
-            }
-            .frame(maxWidth: .infinity)
-
-            Text("\(completedCount)/3")
-                .font(EditorialFonts.scaledCode(12.5, weight: .bold, scale: fontScale).monospacedDigit())
-                .foregroundStyle(completedCount >= 3 ? palette.jade : palette.secondaryInk)
+            Text(stepIndicator)
+                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                .foregroundStyle(isAllDone ? palette.jade : palette.mutedInk)
                 .contentTransition(.numericText())
-                .animation(progressSpring, value: completedCount)
-                .frame(minWidth: 36, alignment: .trailing)
+                .animation(indicatorAnimation, value: stepIndicator)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityLabel(
+                    currentStep == .result
+                        ? "今日日课已完成"
+                        : "当前步骤 \(currentStep.stepNumber) / 3，已完成 \(completedCount) 步"
+                )
         }
         .dailyAdaptiveColumn(isRegular: isRegularWidth)
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        .background(palette.elevatedSurface)
+        .background(palette.canvas)
     }
 
     private func advanceStep(to target: DailyLessonStep) {

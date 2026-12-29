@@ -38,45 +38,19 @@ struct DailyReferenceStepView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Header + optional toggle between Hackage signature & FP Pattern
-                    HStack(spacing: 8) {
-                        Text("步骤 3 · 速查对照卡（可选）")
-                            .font(EditorialFonts.scaled(11.5, weight: .bold, scale: fontScale))
-                            .foregroundStyle(DuolingoTactileIconKind.reference.foregroundAccent(isDark: palette.isDark))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(DuolingoTactileIconKind.reference.tintFill(isDark: palette.isDark))
-                            )
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
+                    VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                        referenceHeader
 
-                        Spacer(minLength: 4)
-
-                        if task.canSwitchModality {
-                            Button {
-                                StudioHaptics.selection()
-                                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                                    selectedKind = (activeKind == .hackage) ? .pattern : .hackage
-                                }
-                            } label: {
-                                Text(activeKind == .hackage ? "切换模式卡" : "切换签名卡")
-                                    .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
-                                    .foregroundStyle(palette.accent)
-                                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                        switch activeKind {
+                        case .hackage:
+                            if let sig = task.hackageSignature {
+                                inlineHackageContent(signature: sig)
                             }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    switch activeKind {
-                    case .hackage:
-                        if let sig = task.hackageSignature {
-                            inlineHackageCard(signature: sig)
-                        }
-                    case .pattern:
-                        if let pattern = task.fpPattern {
-                            inlinePatternContrastCard(pattern: pattern)
+                        case .pattern:
+                            if let pattern = task.fpPattern {
+                                inlinePatternContrastContent(pattern: pattern)
+                            }
                         }
                     }
 
@@ -87,13 +61,16 @@ struct DailyReferenceStepView: View {
                         HStack(spacing: 5) {
                             Image(systemName: activeKind == .hackage ? "books.vertical" : "square.stack.3d.up")
                                 .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
                             Text(activeKind == .hackage ? "在 Hackage 速查中展开更多" : "在实战模式中阅读全文")
-                                .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
+                                .font(MicroLessonTypography.meta(scale: fontScale))
                             Image(systemName: "arrow.up.right")
                                 .font(.caption2.weight(.bold))
+                                .accessibilityHidden(true)
                         }
                         .foregroundStyle(palette.secondaryInk)
                         .frame(minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -102,195 +79,300 @@ struct DailyReferenceStepView: View {
                 .padding(.vertical, 16)
             }
 
-            // Pinned bottom bar with primary tactile CTA + optional skip
-            VStack(spacing: 6) {
-                HairlineDivider(structural: true)
-
-                VStack(spacing: 4) {
-                    Button {
-                        StudioHaptics.success()
-                        onComplete()
-                    } label: {
-                        HStack(spacing: 7) {
-                            Text("收进口袋！完成今日日课")
-                                .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
-                            Image(systemName: "checkmark")
-                                .font(.caption.weight(.bold))
-                                .accessibilityHidden(true)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(
-                        DuolingoTactileButtonStyle(
-                            kind: .reference,
-                            foregroundColor: .white,
-                            cornerRadius: 14,
-                            lipHeight: 3.5
-                        )
-                    )
-                    .accessibilityIdentifier("dailyReferenceCompleteButton")
-
-                    Button {
-                        StudioHaptics.selection()
-                        onSkipToResult()
-                    } label: {
-                        Text("先跳过速查，直接看今日战绩")
-                            .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
-            }
-            .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+            pinnedReferenceBottomBar
         }
     }
 
-    private func inlineHackageCard(signature: HackageSignature) -> some View {
-        let isBookmarked = store.isHackageBookmarked(signature.id)
+    private var referenceHeader: some View {
+        HStack(alignment: .center, spacing: MicroLessonRhythm.compactSpacing) {
+            Text("步骤 3 / 3 · 随堂速查 · 可选")
+                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                .foregroundStyle(palette.mutedInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(signature.name)
-                        .font(EditorialFonts.scaledCode(20, weight: .bold, scale: fontScale))
-                        .foregroundStyle(palette.ink)
-                    Text("\(signature.module) · \(signature.category)")
-                        .font(EditorialFonts.scaledFootnote(fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 8)
 
+            if task.canSwitchModality {
                 Button {
-                    StudioHaptics.tap()
-                    store.toggleHackageBookmark(signature.id)
-                    let nowBookmarked = store.isHackageBookmarked(signature.id)
-                    StudioBookmarkFeedback.showHud(
-                        store: store,
-                        isBookmarked: nowBookmarked,
-                        addedMessage: "已把 \(signature.name) 装进收藏夹",
-                        removedMessage: "已移出收藏：\(signature.name)"
-                    )
+                    StudioHaptics.selection()
+                    EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                        selectedKind = (activeKind == .hackage) ? .pattern : .hackage
+                    }
                 } label: {
-                    Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(isBookmarked ? palette.vermilion : palette.secondaryInk)
-                        .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                    Text(activeKind == .hackage ? "切换模式卡" : "切换签名卡")
+                        .font(MicroLessonTypography.meta(scale: fontScale))
+                        .foregroundStyle(palette.accent)
+                        .frame(minHeight: EditorialMetrics.minTapTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isBookmarked ? "取消收藏 \(signature.name)" : "收藏 \(signature.name)")
             }
+        }
+    }
 
-            CodePlateView(
-                title: "类型签名",
-                code: signature.signature,
-                showLineNumbers: false
-            )
+    private var pinnedReferenceBottomBar: some View {
+        VStack(spacing: 6) {
+            HairlineDivider(structural: true)
 
-            EditorialInlineText(
-                signature.summary,
-                font: EditorialFonts.readerBody(scale: fontScale),
-                color: palette.ink,
-                codePointSize: fontScale.codePointSize,
-                lineSpacing: fontScale.lineSpacing
-            )
+            VStack(spacing: 4) {
+                Button {
+                    StudioHaptics.success()
+                    onComplete()
+                } label: {
+                    HStack(spacing: 7) {
+                        Text("收进口袋！完成今日日课")
+                            .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
+                        Image(systemName: "checkmark")
+                            .font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(
+                    DuolingoTactileButtonStyle(
+                        kind: .reference,
+                        foregroundColor: .white,
+                        cornerRadius: 14,
+                        lipHeight: 3.5
+                    )
+                )
+                .accessibilityIdentifier("dailyReferenceCompleteButton")
 
-            if let example = signature.example, !example.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                CodePlateView(
-                    title: "简明示例",
-                    code: example,
-                    showLineNumbers: false
+                Button {
+                    StudioHaptics.selection()
+                    onSkipToResult()
+                } label: {
+                    Text("先跳过速查，直接看今日战绩")
+                        .font(MicroLessonTypography.meta(scale: fontScale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+        }
+        .background(palette.elevatedSurface.ignoresSafeArea(edges: .bottom))
+    }
+
+    @ViewBuilder
+    private func inlineHackageContent(signature: HackageSignature) -> some View {
+        let isBookmarked = store.isHackageBookmarked(signature.id)
+
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
+            // Stage 1: Title & Explanatory Summary directly on palette.canvas
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(signature.name)
+                            .font(EditorialFonts.scaledCode(22.5, weight: .bold, scale: fontScale))
+                            .foregroundStyle(palette.ink)
+                        Text("\(signature.module) · \(signature.category)")
+                            .font(MicroLessonTypography.metaCode(scale: fontScale))
+                            .foregroundStyle(palette.mutedInk)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Button {
+                        StudioHaptics.tap()
+                        store.toggleHackageBookmark(signature.id)
+                        let nowBookmarked = store.isHackageBookmarked(signature.id)
+                        StudioBookmarkFeedback.showHud(
+                            store: store,
+                            isBookmarked: nowBookmarked,
+                            addedMessage: "已把 \(signature.name) 装进收藏夹",
+                            removedMessage: "已移出收藏：\(signature.name)"
+                        )
+                    } label: {
+                        Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(isBookmarked ? palette.vermilion : palette.secondaryInk)
+                            .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isBookmarked ? "取消收藏 \(signature.name)" : "收藏 \(signature.name)")
+                }
+
+                EditorialInlineText(
+                    signature.summary,
+                    font: MicroLessonTypography.body(scale: fontScale),
+                    color: palette.ink,
+                    codePointSize: fontScale.codePointSize,
+                    lineSpacing: MicroLessonTypography.bodyLineSpacing(for: fontScale),
+                    scalesWithEnvironment: false
                 )
             }
 
-            if let pitfall = signature.pitfall, !pitfall.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                CompactInlineFeedbackCallout(
-                    tone: .warning,
-                    shortMessage: "实战注意点",
-                    whyTitle: "展开说明",
-                    detailedExplanation: pitfall,
-                    initiallyExpanded: true
+            // Stage 2: Single-Layer Signature & Example Plates
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                referenceCodePlate(
+                    label: "类型签名",
+                    code: signature.signature,
+                    accent: palette.accent
+                )
+
+                if let example = signature.example,
+                   !example.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    referenceCodePlate(
+                        label: "简明示例",
+                        code: example,
+                        accent: palette.jade
+                    )
+                }
+            }
+
+            // Stage 3: Single-Layer Pitfall Callout
+            if let pitfall = signature.pitfall,
+               !pitfall.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.vermilion)
+                            .accessibilityHidden(true)
+                        Text("实战注意点")
+                            .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                            .foregroundStyle(palette.ink)
+                    }
+
+                    EditorialInlineText(
+                        pitfall,
+                        font: MicroLessonTypography.compactBody(scale: fontScale),
+                        color: palette.ink,
+                        codePointSize: fontScale.scaledCodePoints(13),
+                        lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                        scalesWithEnvironment: false
+                    )
+                }
+                .padding(.leading, 20)
+                .padding(.trailing, MicroLessonRhythm.surfacePadding)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .microLessonAccentRailCallout(
+                    palette: palette,
+                    accent: palette.vermilion,
+                    background: palette.pitfallBackground
                 )
             }
         }
-        .padding(16)
-        .craftTactileCard(
-            palette: palette,
-            cornerRadius: StudioRadius.lg,
-            bevelColor: DuolingoTactileIconKind.reference.lipColor.opacity(palette.isDark ? 0.34 : 0.22)
-        )
     }
 
-    private func inlinePatternContrastCard(pattern: FPPatternItem) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("模式 \(pattern.num) · \(pattern.category)")
-                    .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(DuolingoTactileIconKind.reference.foregroundAccent(isDark: palette.isDark))
-
-                Text(pattern.title)
-                    .font(EditorialFonts.scaled(20, weight: .bold, design: .serif, scale: fontScale))
-                    .foregroundStyle(palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            EditorialInlineText(
-                pattern.summary,
-                font: EditorialFonts.scaled(14.5, scale: fontScale),
-                color: palette.secondaryInk,
-                codePointSize: 13,
-                lineSpacing: 3.5
-            )
-
-            if !pattern.antiPatternCode.isEmpty {
-                CodePlateView(
-                    title: "反模式（慎用）",
-                    code: pattern.antiPatternCode,
-                    showLineNumbers: false,
-                    railColor: palette.vermilion
-                )
-            }
-
-            if !pattern.idiomaticCode.isEmpty {
-                CodePlateView(
-                    title: "地道纯函数式写法",
-                    code: pattern.idiomaticCode,
-                    showLineNumbers: false,
-                    railColor: palette.jade
-                )
-            }
-
-            if !pattern.keyTakeaways.isEmpty {
+    @ViewBuilder
+    private func inlinePatternContrastContent(pattern: FPPatternItem) -> some View {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
+            // Stage 1: Title & Summary directly on palette.canvas
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(pattern.keyTakeaways.prefix(2)), id: \.self) { point in
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(palette.jade)
-                                .padding(.top, 4)
-                            EditorialInlineText(
-                                point,
-                                font: EditorialFonts.scaled(13.5, scale: fontScale),
-                                color: palette.ink,
-                                codePointSize: 12.5,
-                                lineSpacing: 3
-                            )
+                    Text(pattern.title)
+                        .font(MicroLessonTypography.title(scale: fontScale, serif: true))
+                        .lineSpacing(MicroLessonTypography.titleLineSpacing(for: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text("模式 \(pattern.num) · \(pattern.category)")
+                        .font(MicroLessonTypography.metaCode(scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                }
+
+                EditorialInlineText(
+                    pattern.summary,
+                    font: MicroLessonTypography.body(scale: fontScale),
+                    color: palette.ink,
+                    codePointSize: fontScale.codePointSize,
+                    lineSpacing: MicroLessonTypography.bodyLineSpacing(for: fontScale),
+                    scalesWithEnvironment: false
+                )
+            }
+
+            // Stage 2: Single-Layer Contrast Code Plates
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                if !pattern.antiPatternCode.isEmpty {
+                    referenceCodePlate(
+                        label: "反模式（慎用）",
+                        code: pattern.antiPatternCode,
+                        accent: palette.vermilion
+                    )
+                }
+
+                if !pattern.idiomaticCode.isEmpty {
+                    referenceCodePlate(
+                        label: "地道纯函数式写法",
+                        code: pattern.idiomaticCode,
+                        accent: palette.jade
+                    )
+                }
+            }
+
+            // Stage 3: Key Takeaway Accent-Rail Callout
+            if !pattern.keyTakeaways.isEmpty {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                    Text("核心要点")
+                        .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                        .foregroundStyle(palette.ink)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(pattern.keyTakeaways.prefix(2)), id: \.self) { point in
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(palette.jade)
+                                    .padding(.top, 4)
+                                    .accessibilityHidden(true)
+                                EditorialInlineText(
+                                    point,
+                                    font: MicroLessonTypography.compactBody(scale: fontScale),
+                                    color: palette.ink,
+                                    codePointSize: fontScale.scaledCodePoints(13),
+                                    lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                                    scalesWithEnvironment: false
+                                )
+                            }
                         }
                     }
                 }
+                .padding(.leading, 20)
+                .padding(.trailing, MicroLessonRhythm.surfacePadding)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .microLessonAccentRailCallout(palette: palette, accent: palette.jade)
             }
         }
-        .padding(16)
-        .craftTactileCard(
+    }
+
+    private func referenceCodePlate(label: String, code: String, accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(accent)
+                    .frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
+                Text(label)
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(accent)
+                Spacer(minLength: 4)
+            }
+
+            HairlineDivider()
+
+            Text(HaskellSyntaxHighlighter.highlight(code))
+                .font(MicroLessonTypography.code(scale: fontScale))
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(MicroLessonRhythm.surfacePadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .microLessonTintedSurface(
             palette: palette,
-            cornerRadius: StudioRadius.lg,
-            bevelColor: DuolingoTactileIconKind.reference.lipColor.opacity(palette.isDark ? 0.34 : 0.22)
+            tint: palette.codeWell,
+            border: accent.opacity(palette.isDark ? 0.34 : 0.22),
+            cornerRadius: StudioRadius.md
         )
     }
 }

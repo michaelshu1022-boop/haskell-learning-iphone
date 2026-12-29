@@ -76,8 +76,9 @@ extension CompactRootWorkspaceView {
                     }
                 )
                 .background(palette.canvas.ignoresSafeArea())
-                .navigationTitle("今日日课")
+                .navigationTitle("今日")
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(palette.canvas, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         StudioAppearanceButton()

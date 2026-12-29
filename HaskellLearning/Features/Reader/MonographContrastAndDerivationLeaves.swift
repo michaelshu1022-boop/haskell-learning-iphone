@@ -33,42 +33,29 @@ struct MonographContrastPaneLeaf: View {
         let isCompactWidth = horizontalSizeClass == .compact
 
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: isCompactWidth ? 3 : 7) {
-                Capsule(style: .continuous)
-                    .fill(accent)
-                    .frame(height: 2.5)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 3)
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(accent)
                     .accessibilityHidden(true)
 
-                HStack(spacing: 6) {
-                    Image(systemName: icon)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(accent)
-                        .accessibilityHidden(true)
+                Text(label)
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(accent)
 
-                    Text(label)
-                        .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                        .foregroundStyle(accent)
+                Spacer(minLength: 4)
 
-                    Spacer(minLength: 4)
-
-                    if isCompactWidth {
-                        MonographCompactWrapTogglePill(
-                            forceSingleLine: $forceSingleLine,
-                            fontScale: fontScale
-                        )
-                    }
+                if isCompactWidth {
+                    MonographCompactWrapTogglePill(
+                        forceSingleLine: $forceSingleLine,
+                        fontScale: fontScale
+                    )
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, isCompactWidth ? 3 : 9)
             }
-            .background(palette.codeHeader)
+            .padding(.horizontal, 14)
+            .padding(.vertical, isCompactWidth ? 4 : 10)
 
-            Rectangle()
-                .fill(palette.hairline)
-                .frame(height: 0.5)
-                .accessibilityHidden(true)
+            HairlineDivider()
 
             MonographAdaptiveCodeSurface(
                 surface: surface,
@@ -77,13 +64,12 @@ struct MonographContrastPaneLeaf: View {
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.codeWell)
-        .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.25 : 0.5)
+        .microLessonTintedSurface(
+            palette: palette,
+            tint: palette.codeWell,
+            border: accent.opacity(palette.isDark ? 0.36 : 0.24),
+            cornerRadius: StudioRadius.md
         )
-        .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
     }
 }
 
@@ -94,27 +80,21 @@ struct MonographContrastLeaf: View, Equatable {
     let palette: EditorialPalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             Rectangle()
                 .fill(palette.structuralRule)
                 .frame(height: palette.isHighContrast ? 1.0 : 0.5)
                 .accessibilityHidden(true)
 
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("范式对照")
-                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                    .foregroundStyle(palette.secondaryInk)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(palette.linen, in: Capsule())
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(palette.hairline, lineWidth: 0.5)
-                    )
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
 
                 Text(contrast.title)
-                    .font(EditorialFonts.scaledCardTitle(fontScale))
+                    .font(MicroLessonTypography.subheading(scale: fontScale))
                     .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if isWideDetail {
@@ -157,6 +137,7 @@ struct MonographContrastLeaf: View, Equatable {
                 }
             }
 
+            // Insight prose stays cleanly on palette.canvas (no outer card wrapper)
             MonographProseSurfaceRepresentable(surface: contrast.insightSurface)
                 .equatable()
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -184,27 +165,21 @@ struct MonographDerivationHeaderLeaf: View, Equatable {
     let palette: EditorialPalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             Rectangle()
                 .fill(palette.structuralRule)
                 .frame(height: palette.isHighContrast ? 1.0 : 0.5)
                 .accessibilityHidden(true)
 
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("等式推导")
-                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                    .foregroundStyle(palette.secondaryInk)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(palette.linen, in: Capsule())
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(palette.hairline, lineWidth: 0.5)
-                    )
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
 
                 Text(header.title)
-                    .font(EditorialFonts.scaledCardTitle(fontScale))
+                    .font(MicroLessonTypography.subheading(scale: fontScale))
                     .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.top, 4)
@@ -248,7 +223,7 @@ struct MonographDerivationStepLeaf: View, Equatable {
                 // Sculptural proof timeline rail
                 VStack(spacing: 4) {
                     Text(step.indexLabel)
-                        .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale).monospacedDigit())
+                        .font(MicroLessonTypography.metaCode(scale: fontScale))
                         .foregroundStyle(step.isLast ? palette.jade : palette.secondaryInk)
                         .frame(minWidth: 24, alignment: .center)
                         .padding(.top, 10)
@@ -263,12 +238,12 @@ struct MonographDerivationStepLeaf: View, Equatable {
                 }
                 .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                     VStack(alignment: .leading, spacing: 0) {
                         if showCompactWrapToggle {
                             HStack(spacing: 6) {
                                 Text("推演式")
-                                    .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale))
+                                    .font(MicroLessonTypography.metaCode(scale: fontScale))
                                     .foregroundStyle(palette.codeMuted)
                                 Spacer(minLength: 4)
                                 MonographCompactWrapTogglePill(
@@ -276,37 +251,28 @@ struct MonographDerivationStepLeaf: View, Equatable {
                                     fontScale: fontScale
                                 )
                             }
-                            .padding(.horizontal, 10)
-                            .background(palette.codeHeader.opacity(0.75))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 2)
 
-                            Rectangle()
-                                .fill(palette.hairline)
-                                .frame(height: 0.5)
-                                .accessibilityHidden(true)
+                            HairlineDivider()
                         }
 
-                        HStack(alignment: .top, spacing: 0) {
-                            Capsule(style: .continuous)
-                                .fill(step.isLast ? palette.jade : palette.structuralRule)
-                                .frame(width: 2.5)
-                                .padding(.leading, 6)
-                                .padding(.vertical, 7)
-                                .accessibilityHidden(true)
-
-                            MonographAdaptiveCodeSurface(
-                                surface: step.expressionSurface,
-                                palette: palette,
-                                forceSingleLine: forceSingleLine
-                            )
-                        }
+                        MonographAdaptiveCodeSurface(
+                            surface: step.expressionSurface,
+                            palette: palette,
+                            forceSingleLine: forceSingleLine
+                        )
                     }
-                    .background(palette.codeWell)
-                    .clipShape(RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                            .strokeBorder(palette.hairline, lineWidth: palette.isHighContrast ? 1.0 : 0.5)
+                    .microLessonTintedSurface(
+                        palette: palette,
+                        tint: palette.codeWell,
+                        border: step.isLast
+                            ? palette.jade.opacity(palette.isDark ? 0.50 : 0.38)
+                            : nil,
+                        cornerRadius: StudioRadius.sm
                     )
 
+                    // Step note sits cleanly on palette.canvas
                     MonographProseSurfaceRepresentable(surface: step.noteSurface)
                         .equatable()
                         .frame(maxWidth: .infinity, alignment: .leading)

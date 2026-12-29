@@ -1,9 +1,12 @@
 import Foundation
 import SwiftUI
 
-// MARK: - Daily Lesson Home Header, Progress & Review Entry Cards
+// MARK: - Quiet Compact Top Status Strip
 
-struct DailyHomeHeaderView: View {
+/// Single calm, borderless horizontal strip at the top of Home:
+/// streak (`连学 N 天`), today's goal (`今日 X/3`), subtle 7-day dots, and quiet `"换章"` picker.
+/// Strictly zero XP, zero leagues, and zero duplicate header chrome.
+struct DailyHomeStatusStripView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
@@ -11,58 +14,128 @@ struct DailyHomeHeaderView: View {
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     let plan: DailyLessonPlan
-    let compactLandscape: Bool
+    let completedCount: Int
+    let isRegularWidth: Bool
     @Binding var selectedChapterOverride: Int?
 
     init(
         plan: DailyLessonPlan,
-        compactLandscape: Bool,
+        completedCount: Int,
+        isRegularWidth: Bool,
         selectedChapterOverride: Binding<Int?>
     ) {
         self.plan = plan
-        self.compactLandscape = compactLandscape
+        self.completedCount = completedCount
+        self.isRegularWidth = isRegularWidth
         self._selectedChapterOverride = selectedChapterOverride
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
-            DuolingoTactileIconView(
-                kind: .daily,
-                isActive: true,
-                isDark: palette.isDark,
-                size: compactLandscape ? 34 : 40
-            )
+        let streakDays = store.currentStudyStreakDays
+        let clampedCompleted = min(max(completedCount, 0), 3)
+        let rhythmDays = store.recentSevenDayRhythm()
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("今日微课 · 约 \(plan.estimatedTotalMinutes) 分钟")
+        HStack(alignment: .center, spacing: 8) {
+            // Streak + today goal pair (calm inline typography, no loud pills)
+            HStack(spacing: 6) {
+                streakInlineLabel(days: streakDays)
+
+                Text("·")
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    .foregroundStyle(palette.mutedInk.opacity(0.65))
+                    .accessibilityHidden(true)
+
+                Text("今日 \(clampedCompleted)/3")
                     .font(
                         EditorialFonts.scaled(
-                            compactLandscape ? 10.5 : 11.5,
+                            12.5,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
                             scale: fontScale
                         )
+                        .monospacedDigit()
                     )
-                    .monospacedDigit()
-                    .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
+                    .foregroundStyle(clampedCompleted >= 3 ? palette.jade : palette.secondaryInk)
                     .lineLimit(1)
-
-                Text("第 \(plan.targetChapter.formattedNumber) 章 · \(plan.targetChapter.title)")
-                    .font(
-                        EditorialFonts.scaled(
-                            compactLandscape ? 16 : 18.5,
-                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                            design: .serif,
-                            scale: fontScale
-                        )
-                    )
-                    .foregroundStyle(palette.ink)
-                    .lineLimit(compactLandscape ? 1 : 2)
-                    .fixedSize(horizontal: false, vertical: !compactLandscape)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
 
+            Spacer(minLength: 4)
+
+            // Subtle 7-day rhythm indicator (compact dots on iPhone, full strip on iPad Regular)
+            if isRegularWidth {
+                StudySevenDayRhythmStrip(days: rhythmDays, compact: true)
+            } else {
+                compactSevenDayDots(days: rhythmDays)
+            }
+
+            // Quiet chapter switcher
             chapterPickerMenu(currentChapter: plan.targetChapter)
         }
+        .padding(.horizontal, 2)
+    }
+
+    private func streakInlineLabel(days: Int) -> some View {
+        let isActiveStreak = days > 0
+        let label = isActiveStreak ? "连学 \(days) 天" : "开启第 1 天"
+        let iconName = isActiveStreak ? "sparkles" : "calendar"
+        let tint: Color = isActiveStreak
+            ? DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
+            : palette.secondaryInk
+
+        return HStack(spacing: 4) {
+            Image(systemName: iconName)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+
+            Text(label)
+                .font(
+                    EditorialFonts.scaled(
+                        12.5,
+                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                        scale: fontScale
+                    )
+                    .monospacedDigit()
+                )
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.88)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("dailyStudyStreakChip")
+    }
+
+    private func compactSevenDayDots(days: [StudyRhythmDay]) -> some View {
+        let activeCount = days.filter(\.isActive).count
+
+        return HStack(spacing: 3.5) {
+            ForEach(days) { day in
+                let fillColor: Color = {
+                    if day.isActive {
+                        return day.isToday ? palette.jade : palette.jade.opacity(palette.isDark ? 0.78 : 0.85)
+                    }
+                    if day.isToday {
+                        return DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark)
+                    }
+                    return palette.isDark ? Color.white.opacity(0.14) : palette.hairline
+                }()
+                let ringColor: Color = day.isToday
+                    ? (day.isActive ? palette.jade.opacity(0.55) : DuolingoTactileIconKind.daily.faceColor)
+                    : Color.clear
+
+                Circle()
+                    .fill(fillColor)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(ringColor, lineWidth: day.isToday ? 1.1 : 0)
+                    )
+                    .frame(width: 7.5, height: 7.5)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("近 7 天学习节奏，已打卡 \(activeCount) 天")
+        .accessibilityIdentifier("dailySevenDayRhythmStrip")
     }
 
     private func chapterPickerMenu(currentChapter: Chapter) -> some View {
@@ -84,23 +157,15 @@ struct DailyHomeHeaderView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 3.5) {
                 Text("换章")
-                    .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                    .font(MicroLessonTypography.meta(scale: fontScale))
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
+                    .font(.system(size: 9.5, weight: .semibold))
             }
             .foregroundStyle(palette.secondaryInk)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
             .frame(minHeight: EditorialMetrics.minTapTarget)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(palette.folio)
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(palette.hairline, lineWidth: 0.75)
-                    )
-            )
             .contentShape(Rectangle())
         }
         .accessibilityLabel("切换今日日课章节，当前第 \(currentChapter.formattedNumber) 章")
@@ -108,201 +173,10 @@ struct DailyHomeHeaderView: View {
     }
 }
 
-struct DailyHomeProgressCardView: View {
-    @Environment(AppStateStore.self) private var store
-    @Environment(CurriculumRepository.self) private var repository
-    @Environment(\.editorialPalette) private var palette
-    @Environment(\.studioFontScale) private var fontScale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.legibilityWeight) private var legibilityWeight
+// MARK: - Calm Secondary In-App Review Row (Below the Fold)
 
-    let plan: DailyLessonPlan
-    let completedCount: Int
-    let compactLandscape: Bool
-    let onSelectChapter: (Int) -> Void
-
-    init(
-        plan: DailyLessonPlan,
-        completedCount: Int,
-        compactLandscape: Bool = false,
-        onSelectChapter: @escaping (Int) -> Void
-    ) {
-        self.plan = plan
-        self.completedCount = completedCount
-        self.compactLandscape = compactLandscape
-        self.onSelectChapter = onSelectChapter
-    }
-
-    var body: some View {
-        let fraction = CGFloat(min(max(completedCount, 0), 3)) / 3.0
-        let streakDays = store.currentStudyStreakDays
-        let rhythmDays = store.recentSevenDayRhythm()
-        let progressSpring = EditorialMotion.resolve(
-            .spring(response: 0.42, dampingFraction: 0.78),
-            reduceMotion: reduceMotion
-        )
-        let statusLine = CompanionVoice.dailyGreeting(
-            streakDays: streakDays,
-            completedSteps: completedCount,
-            totalSteps: 3,
-            chapterId: plan.targetChapter.id
-        )
-
-        VStack(alignment: .leading, spacing: compactLandscape ? 7 : 9) {
-            HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
-                // Circular tactile progress ring
-                ZStack {
-                    Circle()
-                        .stroke(
-                            palette.isDark ? Color.white.opacity(0.10) : palette.hairline.opacity(0.9),
-                            lineWidth: compactLandscape ? 5.5 : 6.0
-                        )
-
-                    Circle()
-                        .trim(from: 0, to: max(fraction, 0.03))
-                        .stroke(
-                            completedCount >= 3
-                                ? palette.jade
-                                : DuolingoTactileIconKind.daily.faceColor,
-                            style: StrokeStyle(lineWidth: compactLandscape ? 5.5 : 6.0, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .animation(progressSpring, value: fraction)
-
-                    VStack(spacing: 0) {
-                        Text("\(completedCount)/3")
-                            .font(EditorialFonts.scaledCode(compactLandscape ? 12 : 13, weight: .bold, scale: fontScale).monospacedDigit())
-                            .foregroundStyle(palette.ink)
-                            .contentTransition(.numericText())
-                            .animation(progressSpring, value: completedCount)
-                    }
-                }
-                .frame(width: compactLandscape ? 42 : 48, height: compactLandscape ? 42 : 48)
-                .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text("今日 \(completedCount) / 3 项")
-                            .font(
-                                EditorialFonts.scaled(
-                                    compactLandscape ? 14.5 : 15.5,
-                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                    scale: fontScale
-                                )
-                            )
-                            .foregroundStyle(palette.ink)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .animation(progressSpring, value: completedCount)
-
-                        if completedCount >= 3 {
-                            Text("全通关")
-                                .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
-                                .foregroundStyle(palette.jade)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(palette.jadeTint)
-                                )
-                        }
-
-                        Spacer(minLength: 4)
-                    }
-
-                    Text(statusLine)
-                        .font(EditorialFonts.scaled(compactLandscape ? 11.5 : 12.5, scale: fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                        .lineLimit(compactLandscape ? 1 : 2)
-                        .fixedSize(horizontal: false, vertical: !compactLandscape)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            // Sleek Duolingo tactile progress bar
-            DailyProgressPillBar(
-                progress: fraction,
-                isComplete: completedCount >= 3
-            )
-
-            // Calm streak chip paired directly with the light 7-day rhythm strip (Zero XP / Zero Leagues)
-            HStack(alignment: .center, spacing: 8) {
-                studyStreakChip(days: streakDays)
-                Spacer(minLength: 4)
-                StudySevenDayRhythmStrip(days: rhythmDays, compact: compactLandscape)
-            }
-
-            HairlineDivider()
-
-            // 20-Chapter Mastery Color-Dot Matrix (Zero XP / Zero Leagues)
-            DailyChapterMasteryMatrixView(
-                chapters: repository.chapters,
-                activeChapterId: plan.targetChapter.id,
-                completedChapterIds: store.completedChapterIds,
-                bookmarkedChapterIds: store.bookmarkedChapterIds,
-                completedSectionKeys: store.completedSectionKeys,
-                isCompactLandscape: compactLandscape,
-                onSelectChapter: onSelectChapter
-            )
-        }
-        .padding(compactLandscape ? 10 : 12)
-        .craftTactileCard(
-            palette: palette,
-            cornerRadius: StudioRadius.lg,
-            bevelColor: DuolingoTactileIconKind.daily.lipColor.opacity(palette.isDark ? 0.36 : 0.24)
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("dailyProgressCard")
-    }
-
-    private func studyStreakChip(days: Int) -> some View {
-        let isActiveStreak = days > 0
-        let label = isActiveStreak ? "连学 \(days) 天" : "开启第 1 天"
-        let iconName = isActiveStreak ? "sparkles" : "calendar"
-
-        return HStack(spacing: 4) {
-            Image(systemName: iconName)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(
-                    isActiveStreak
-                        ? DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
-                        : palette.secondaryInk
-                )
-                .accessibilityHidden(true)
-
-            Text(label)
-                .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale).monospacedDigit())
-                .foregroundStyle(
-                    isActiveStreak
-                        ? DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
-                        : palette.secondaryInk
-                )
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3.5)
-        .background(
-            Capsule(style: .continuous)
-                .fill(
-                    isActiveStreak
-                        ? DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark)
-                        : palette.folio
-                )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            isActiveStreak
-                                ? DuolingoTactileIconKind.daily.lipColor.opacity(palette.isDark ? 0.42 : 0.28)
-                                : palette.hairline,
-                            lineWidth: 0.75
-                        )
-                )
-        )
-        .accessibilityLabel(label)
-        .accessibilityIdentifier("dailyStudyStreakChip")
-    }
-}
-
+/// Quiet secondary action row for spaced-repetition review so nothing competes
+/// with the Primary Hero CTA above the fold. Uses exact SSOT due counts.
 struct DailyHomeReviewEntryCardView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
@@ -330,78 +204,190 @@ struct DailyHomeReviewEntryCardView: View {
             flashcards: repository.flashcards,
             preferredChapterId: plan.targetChapter.id
         )
-        let dueCount = reviewSnapshot.flashcardCount
+        let dueReviewCount = reviewSnapshot.flashcardCount
         let unmasteredCount = reviewSnapshot.checkpointCount
         let hasItems = reviewSnapshot.totalCount > 0
+        let reviewSummarySubtitle = hasItems
+            ? "到期闪卡 \(dueReviewCount) 张 · 待巩固检查点 \(unmasteredCount) 道"
+            : "眼下 0 张到期 · 随时进来热身几张"
 
-        HStack(alignment: .center, spacing: compactLandscape ? 10 : 12) {
-            DuolingoTactileIconView(
-                kind: .reduction,
-                isActive: hasItems,
-                isDark: palette.isDark,
-                size: compactLandscape ? 32 : 34
-            )
-
-            VStack(alignment: .leading, spacing: 2.5) {
-                HStack(spacing: 6) {
-                    Text("概念复习")
-                        .font(
-                            EditorialFonts.scaled(
-                                compactLandscape ? 14 : 15,
-                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                scale: fontScale
-                            )
-                        )
-                        .foregroundStyle(palette.ink)
-
-                    Text("间隔记忆")
-                        .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(DuolingoTactileIconKind.reduction.foregroundAccent(isDark: palette.isDark))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(DuolingoTactileIconKind.reduction.tintFill(isDark: palette.isDark))
-                        )
-                }
-
-                Text(
-                    hasItems
-                        ? "到期闪卡 \(dueCount) 张 · 待巩固检查点 \(unmasteredCount) 道"
-                        : "眼下 0 张到期！随时点进来热身几张"
-                )
-                .font(EditorialFonts.scaled(compactLandscape ? 11.5 : 12.5, scale: fontScale).monospacedDigit())
-                .foregroundStyle(palette.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
+        VStack(spacing: 0) {
             Button {
-                StudioHaptics.impact()
+                StudioHaptics.selection()
                 onOpenReview()
             } label: {
-                Text(hasItems ? "走，去刷卡" : "随便刷几张")
-                    .font(EditorialFonts.scaled(12.5, weight: .bold, scale: fontScale))
-                    .lineLimit(1)
+                HStack(alignment: .center, spacing: 12) {
+                    DuolingoTactileIconView(
+                        kind: .reduction,
+                        isActive: hasItems,
+                        isDark: palette.isDark,
+                        size: compactLandscape ? 24 : 26
+                    )
+
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("概念复习")
+                                .font(
+                                    EditorialFonts.scaled(
+                                        14,
+                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                        scale: fontScale
+                                    )
+                                )
+                                .foregroundStyle(palette.ink)
+
+                            Text(hasItems ? "\(reviewSnapshot.totalCount) 项待刷" : "间隔记忆")
+                                .font(MicroLessonTypography.meta(scale: fontScale).monospacedDigit())
+                                .foregroundStyle(
+                                    hasItems
+                                        ? DuolingoTactileIconKind.reduction.foregroundAccent(isDark: palette.isDark)
+                                        : palette.mutedInk
+                                )
+                        }
+
+                        Text(reviewSummarySubtitle)
+                            .font(MicroLessonTypography.meta(scale: fontScale).monospacedDigit())
+                            .foregroundStyle(palette.secondaryInk)
+                            .lineLimit(compactLandscape ? 1 : 2)
+                            .fixedSize(horizontal: false, vertical: !compactLandscape)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack(spacing: 4) {
+                        Text(hasItems ? "去刷卡" : "热身")
+                            .font(MicroLessonTypography.meta(scale: fontScale))
+                            .foregroundStyle(hasItems ? palette.accent : palette.mutedInk)
+                            .lineLimit(1)
+
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(palette.mutedInk)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal, compactLandscape ? 12 : 14)
+                .padding(.vertical, compactLandscape ? 10 : 12)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(
-                DuolingoTactileButtonStyle(
-                    kind: .reduction,
-                    foregroundColor: .white,
-                    cornerRadius: 11,
-                    lipHeight: 2.5,
-                    compact: true
-                )
-            )
+            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.92))
+            .accessibilityLabel("概念复习，\(reviewSummarySubtitle)")
             .accessibilityIdentifier("dailyReviewEntryButton")
         }
-        .padding(compactLandscape ? 11 : 12)
-        .craftTactileCard(
-            palette: palette,
-            cornerRadius: StudioRadius.md,
-            bevelColor: DuolingoTactileIconKind.reduction.lipColor.opacity(palette.isDark ? 0.32 : 0.20)
-        )
+        .microLessonTintedSurface(palette: palette, cornerRadius: StudioRadius.md)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dailyReviewEntryCard")
+    }
+}
+
+// MARK: - Collapsible 20-Chapter Mastery Progress Disclosure (Below the Fold)
+
+/// Moves the 20-chapter mastery dot matrix out of the Hero Card into a calm,
+/// below-the-fold disclosure row (collapsed by default on Compact iPhone, expanded on iPad Regular).
+struct DailyHomeMasteryDisclosureView: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    let plan: DailyLessonPlan
+    let isRegularWidth: Bool
+    let compactLandscape: Bool
+    let onSelectChapter: (Int) -> Void
+
+    @State private var isExpanded: Bool
+
+    init(
+        plan: DailyLessonPlan,
+        isRegularWidth: Bool,
+        compactLandscape: Bool = false,
+        onSelectChapter: @escaping (Int) -> Void
+    ) {
+        self.plan = plan
+        self.isRegularWidth = isRegularWidth
+        self.compactLandscape = compactLandscape
+        self.onSelectChapter = onSelectChapter
+        self._isExpanded = State(initialValue: isRegularWidth)
+    }
+
+    private var totalCompletedSections: Int {
+        guard !repository.chapters.isEmpty else { return store.completedSectionKeys.count }
+        var total = 0
+        for chapter in repository.chapters {
+            for section in chapter.sections {
+                let key = AppStateStore.sectionChecklistKey(chapterId: chapter.id, sectionId: section.id)
+                if store.completedSectionKeys.contains(key) {
+                    total += 1
+                }
+            }
+        }
+        return total
+    }
+
+    var body: some View {
+        let totalChapters = max(repository.chapters.count, 20)
+        let completedChapters = store.completedChapterIds.count
+        let progressedSections = totalCompletedSections
+        let summaryTitle = "学习进度 · 已推进 \(progressedSections) 节 · 已精读 \(completedChapters) / \(totalChapters) 章"
+
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                StudioHaptics.selection()
+                let anim = EditorialMotion.resolve(.easeInOut(duration: 0.22), reduceMotion: reduceMotion)
+                withAnimation(anim) {
+                    isExpanded.toggle()
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    Text(summaryTitle)
+                        .font(
+                            EditorialFonts.scaled(
+                                13,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                scale: fontScale
+                            )
+                            .monospacedDigit()
+                        )
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(palette.mutedInk)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, compactLandscape ? 12 : 14)
+                .padding(.vertical, 11)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(summaryTitle)
+            .accessibilityHint(isExpanded ? "轻点收起 20 章掌握脉络" : "轻点展开 20 章掌握脉络")
+            .accessibilityIdentifier("dailyMasteryDisclosureButton")
+
+            if isExpanded {
+                HairlineDivider()
+                    .padding(.horizontal, compactLandscape ? 12 : 14)
+
+                DailyChapterMasteryMatrixView(
+                    chapters: repository.chapters,
+                    activeChapterId: plan.targetChapter.id,
+                    completedChapterIds: store.completedChapterIds,
+                    bookmarkedChapterIds: store.bookmarkedChapterIds,
+                    completedSectionKeys: store.completedSectionKeys,
+                    isCompactLandscape: compactLandscape,
+                    onSelectChapter: onSelectChapter
+                )
+                .padding(.horizontal, compactLandscape ? 12 : 14)
+                .padding(.vertical, compactLandscape ? 10 : 12)
+            }
+        }
+        .microLessonTintedSurface(palette: palette, cornerRadius: StudioRadius.md)
     }
 }

@@ -19,7 +19,7 @@ private struct DailySessionPresentation: Identifiable, Equatable {
     }
 }
 
-// MARK: - Daily Lesson Home View (Mobile Learning Hub)
+// MARK: - Daily Lesson Home View (Calm, Focused Mobile Learning Hub)
 
 public struct DailyLessonHomeView: View {
     @Environment(AppStateStore.self) private var store
@@ -207,28 +207,28 @@ public struct DailyLessonHomeView: View {
         let completedCount = store.todayCompletedCount(among: plan.allTaskIds)
         let firstUnfinished = plan.firstUnfinishedStep(completedTaskIds: completedSet)
 
-        return VStack(spacing: 0) {
-            ScrollView {
-                Group {
-                    if isCompactLandscape {
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                DailyHomeHeaderView(
-                                    plan: plan,
-                                    compactLandscape: true,
-                                    selectedChapterOverride: $selectedChapterOverride
-                                )
+        return ScrollView {
+            Group {
+                if isCompactLandscape {
+                    VStack(alignment: .leading, spacing: 10) {
+                        DailyHomeStatusStripView(
+                            plan: plan,
+                            completedCount: completedCount,
+                            isRegularWidth: false,
+                            selectedChapterOverride: $selectedChapterOverride
+                        )
 
-                                DailyHomeProgressCardView(
-                                    plan: plan,
-                                    completedCount: completedCount,
-                                    compactLandscape: true,
-                                    onSelectChapter: { chapterId in
-                                        StudioHaptics.selection()
-                                        selectedChapterOverride = chapterId
-                                    }
-                                )
-                            }
+                        HStack(alignment: .top, spacing: 12) {
+                            DailyHomeHeroCardView(
+                                plan: plan,
+                                completedSet: completedSet,
+                                completedCount: completedCount,
+                                firstUnfinished: firstUnfinished,
+                                compactLandscape: true,
+                                onLaunchSession: { step, chapterId in
+                                    launchSession(at: step, chapterId: chapterId)
+                                }
+                            )
                             .frame(maxWidth: .infinity, alignment: .topLeading)
 
                             VStack(alignment: .leading, spacing: 10) {
@@ -246,9 +246,20 @@ public struct DailyLessonHomeView: View {
                                     plan: plan,
                                     completedSet: completedSet,
                                     firstUnfinished: firstUnfinished,
+                                    isRegularWidth: false,
                                     compactLandscape: true,
                                     onLaunchSession: { step, chapterId in
                                         launchSession(at: step, chapterId: chapterId)
+                                    }
+                                )
+
+                                DailyHomeMasteryDisclosureView(
+                                    plan: plan,
+                                    isRegularWidth: false,
+                                    compactLandscape: true,
+                                    onSelectChapter: { chapterId in
+                                        StudioHaptics.selection()
+                                        selectedChapterOverride = chapterId
                                     }
                                 )
 
@@ -260,83 +271,73 @@ public struct DailyLessonHomeView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.top, 8)
-                        .padding(.bottom, 24)
-                    } else {
-                        VStack(alignment: .leading, spacing: 12) {
-                            DailyHomeHeaderView(
-                                plan: plan,
-                                compactLandscape: false,
-                                selectedChapterOverride: $selectedChapterOverride
-                            )
-
-                            DailyHomeProgressCardView(
-                                plan: plan,
-                                completedCount: completedCount,
-                                compactLandscape: false,
-                                onSelectChapter: { chapterId in
-                                    StudioHaptics.selection()
-                                    selectedChapterOverride = chapterId
-                                }
-                            )
-
-                            DailyHomeReviewEntryCardView(
-                                plan: plan,
-                                compactLandscape: false,
-                                onOpenReview: {
-                                    activeReviewCardId = nil
-                                    activeReviewChapterId = plan.targetChapter.id
-                                    showReviewSheet = true
-                                }
-                            )
-
-                            DailyHomePathSectionView(
-                                plan: plan,
-                                completedSet: completedSet,
-                                firstUnfinished: firstUnfinished,
-                                compactLandscape: false,
-                                onLaunchSession: { step, chapterId in
-                                    launchSession(at: step, chapterId: chapterId)
-                                }
-                            )
-
-                            DailyHomeQuickLinksCardView(
-                                plan: plan,
-                                onOpenChapterInReader: onOpenChapterInReader,
-                                onOpenStudioTab: onOpenStudioTab
-                            )
-                        }
-                        .dailyAdaptiveColumn(isRegular: isRegularWidth)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 10)
-                        .padding(.bottom, 28)
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 4)
+                    .padding(.bottom, CompactTabBarMetrics.totalBottomInset)
+                } else {
+                    VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                        DailyHomeStatusStripView(
+                            plan: plan,
+                            completedCount: completedCount,
+                            isRegularWidth: isRegularWidth,
+                            selectedChapterOverride: $selectedChapterOverride
+                        )
+
+                        DailyHomeHeroCardView(
+                            plan: plan,
+                            completedSet: completedSet,
+                            completedCount: completedCount,
+                            firstUnfinished: firstUnfinished,
+                            compactLandscape: false,
+                            onLaunchSession: { step, chapterId in
+                                launchSession(at: step, chapterId: chapterId)
+                            }
+                        )
+
+                        DailyHomeReviewEntryCardView(
+                            plan: plan,
+                            compactLandscape: false,
+                            onOpenReview: {
+                                activeReviewCardId = nil
+                                activeReviewChapterId = plan.targetChapter.id
+                                showReviewSheet = true
+                            }
+                        )
+
+                        DailyHomePathSectionView(
+                            plan: plan,
+                            completedSet: completedSet,
+                            firstUnfinished: firstUnfinished,
+                            isRegularWidth: isRegularWidth,
+                            compactLandscape: false,
+                            onLaunchSession: { step, chapterId in
+                                launchSession(at: step, chapterId: chapterId)
+                            }
+                        )
+
+                        DailyHomeMasteryDisclosureView(
+                            plan: plan,
+                            isRegularWidth: isRegularWidth,
+                            compactLandscape: false,
+                            onSelectChapter: { chapterId in
+                                StudioHaptics.selection()
+                                selectedChapterOverride = chapterId
+                            }
+                        )
+
+                        DailyHomeQuickLinksCardView(
+                            plan: plan,
+                            onOpenChapterInReader: onOpenChapterInReader,
+                            onOpenStudioTab: onOpenStudioTab
+                        )
+                    }
+                    .dailyAdaptiveColumn(isRegular: isRegularWidth)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                    .padding(.bottom, isRegularWidth ? 36 : CompactTabBarMetrics.totalBottomInset)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-
-            // Pinned primary CTA bar strictly below the clipped ScrollView and above CompactDuolingoTabBar
-            VStack(spacing: 0) {
-                HairlineDivider(structural: true)
-
-                DailyHomePrimaryCTAButton(
-                    plan: plan,
-                    completedCount: completedCount,
-                    firstUnfinished: firstUnfinished,
-                    compactLandscape: isCompactLandscape,
-                    onLaunchSession: { step, chapterId in
-                        launchSession(at: step, chapterId: chapterId)
-                    }
-                )
-                .dailyAdaptiveColumn(isRegular: isRegularWidth)
-                .padding(.horizontal, isCompactLandscape ? 14 : 16)
-                .padding(.vertical, isCompactLandscape ? 6 : 8)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .background(palette.elevatedSurface)
-            .zIndex(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

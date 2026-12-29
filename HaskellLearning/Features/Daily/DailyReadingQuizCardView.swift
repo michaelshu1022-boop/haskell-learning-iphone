@@ -8,7 +8,6 @@ struct DailyReadingTakeawayCheckCard: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.legibilityWeight) private var legibilityWeight
 
     let task: DailyReadingTask
     let isQuizPassed: Bool
@@ -46,178 +45,250 @@ struct DailyReadingTakeawayCheckCard: View {
 
     var body: some View {
         if let quiz = task.takeawayQuiz {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) {
-                    Image(systemName: isQuizPassed ? "checkmark.seal.fill" : "checkmark.bubble.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(isQuizPassed ? palette.verified : DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
-                    Text("随堂小检验")
-                        .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
-                        .foregroundStyle(isQuizPassed ? palette.verified : DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+            quizCard(for: quiz)
+        } else if task.exercise == nil && !task.takeawayNotes.isEmpty {
+            takeawayNotesCard
+        }
+    }
 
-                    Spacer(minLength: 4)
+    @ViewBuilder
+    private func quizCard(for quiz: QuizQuestion) -> some View {
+        let cardBorder: Color? = {
+            if gateNudgeActive {
+                return palette.accent.opacity(palette.isDark ? 0.85 : 0.72)
+            }
+            if isQuizPassed {
+                return palette.verified.opacity(palette.isDark ? 0.52 : 0.38)
+            }
+            return nil
+        }()
 
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+            HStack(spacing: 6) {
+                Image(systemName: isQuizPassed ? "checkmark.seal.fill" : "checkmark.bubble.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isQuizPassed ? palette.verified : palette.accent)
+                    .accessibilityHidden(true)
+
+                Text("随堂小检验")
+                    .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                    .foregroundStyle(isQuizPassed ? palette.verified : palette.ink)
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 4) {
+                    Image(systemName: isQuizPassed ? "checkmark" : "lock.fill")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
                     Text(isQuizPassed ? "已解锁下一步" : "必过检查点")
-                        .font(EditorialFonts.scaled(10.5, weight: .bold, scale: fontScale))
-                        .foregroundStyle(isQuizPassed ? palette.verified : DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(isQuizPassed ? palette.verifiedTint : DuolingoTactileIconKind.reader.tintFill(isDark: palette.isDark))
-                        )
+                        .font(MicroLessonTypography.meta(scale: fontScale))
                 }
+                .foregroundStyle(isQuizPassed ? palette.verified : palette.mutedInk)
+            }
+
+            EditorialInlineText(
+                quiz.question,
+                font: MicroLessonTypography.subheading(scale: fontScale),
+                color: palette.ink,
+                codePointSize: fontScale.scaledCodePoints(14.5),
+                lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                scalesWithEnvironment: false
+            )
+
+            VStack(spacing: MicroLessonRhythm.compactSpacing) {
+                ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
+                    quizOptionRow(quiz: quiz, idx: idx, optionText: optionText)
+                }
+            }
+            .modifier(EditorialShakeEffect(animatableData: wrongShakeCount))
+        }
+        .padding(MicroLessonRhythm.surfacePadding)
+        .microLessonTintedSurface(
+            palette: palette,
+            border: cardBorder,
+            cornerRadius: StudioRadius.md
+        )
+        .id(masteryGateAnchorId)
+    }
+
+    @ViewBuilder
+    private func quizOptionRow(quiz: QuizQuestion, idx: Int, optionText: String) -> some View {
+        let isChosen = selectedOptionIndex == idx
+        let isCorrect = idx == quiz.correctIndex
+        let fillColor: Color = {
+            guard isChosen else { return palette.canvas }
+            return isCorrect ? palette.verifiedTint : palette.faultTint
+        }()
+        let borderColor: Color = {
+            guard isChosen else { return palette.hairline.opacity(palette.isDark ? 0.92 : 0.78) }
+            return isCorrect ? palette.verified : palette.vermilion
+        }()
+        let badgeFill: Color = {
+            guard isChosen else { return palette.folio }
+            return isCorrect ? palette.verified : palette.vermilion
+        }()
+        let badgeInk: Color = isChosen ? .white : palette.secondaryInk
+
+        Button {
+            handleOptionSelection(quiz: quiz, idx: idx, isCorrect: isCorrect)
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Text(idx < Self.optionLabels.count ? Self.optionLabels[idx] : "\(idx + 1)")
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(badgeInk)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(badgeFill))
 
                 EditorialInlineText(
-                    quiz.question,
-                    font: EditorialFonts.scaled(
-                        15,
-                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                        scale: fontScale
-                    ),
+                    optionText,
+                    font: MicroLessonTypography.compactBody(scale: fontScale),
                     color: palette.ink,
-                    codePointSize: 13.5,
-                    lineSpacing: 3
+                    codePointSize: fontScale.scaledCodePoints(13.5),
+                    lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                    scalesWithEnvironment: false
                 )
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                VStack(spacing: 8) {
-                    ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
-                        let isChosen = selectedOptionIndex == idx
-                        let isCorrect = idx == quiz.correctIndex
-                        let borderColor: Color = {
-                            guard isChosen else { return palette.hairline }
-                            return isCorrect ? palette.verified : palette.vermilion
-                        }()
-                        let fillColor: Color = {
-                            guard isChosen else { return palette.canvas }
-                            return isCorrect ? palette.verifiedTint : palette.vermilionTint
-                        }()
-
-                        Button {
-                            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                                selectedOptionIndex = idx
-                                showDockExplanation = false
-                            }
-                            store.recordQuizAnswer(idx, for: quiz.id, isCorrect: isCorrect)
-                            if isCorrect {
-                                store.markCheckpointSolved(quiz.id)
-                                StudioHaptics.success()
-                                let feedback = CompanionVoice.quizSuccess(
-                                    key: quiz.id,
-                                    context: "第 \(task.chapter.formattedNumber) 章随堂检验已拿下"
-                                )
-                                onCelebration(
-                                    .verification,
-                                    feedback.title,
-                                    feedback.subtitle
-                                )
-                                store.showHud(
-                                    icon: "checkmark.circle.fill",
-                                    message: feedback.toast,
-                                    badge: feedback.badge,
-                                    tone: .jade
-                                )
-                            } else {
-                                StudioHaptics.softError()
-                                if !reduceMotion {
-                                    withAnimation(EditorialMotion.gentleShake) {
-                                        wrongShakeCount += 1
-                                    }
-                                }
-                            }
-                        } label: {
-                            HStack(alignment: .top, spacing: 10) {
-                                Text(idx < Self.optionLabels.count ? Self.optionLabels[idx] : "\(idx + 1)")
-                                    .font(EditorialFonts.scaledCode(12, weight: .bold, scale: fontScale))
-                                    .foregroundStyle(isChosen ? (isCorrect ? palette.verified : palette.vermilion) : palette.secondaryInk)
-                                    .frame(width: 24, height: 24)
-                                    .background(
-                                        Circle()
-                                            .fill(palette.folio)
-                                            .overlay(Circle().strokeBorder(borderColor, lineWidth: 1))
-                                    )
-
-                                EditorialInlineText(
-                                    optionText,
-                                    font: EditorialFonts.scaled(14, scale: fontScale),
-                                    color: palette.ink,
-                                    codePointSize: 13,
-                                    lineSpacing: 2.5
-                                )
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .frame(minHeight: EditorialMetrics.minTapTarget)
-                            .background(
-                                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                    .fill(fillColor)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                            .strokeBorder(borderColor, lineWidth: isChosen ? 1.3 : 0.75)
-                                    )
-                            )
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                if isChosen {
+                    Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isCorrect ? palette.verified : palette.vermilion)
+                        .padding(.top, 2)
+                        .accessibilityHidden(true)
                 }
-                .modifier(EditorialShakeEffect(animatableData: wrongShakeCount))
             }
-            .padding(15)
-            .craftTactileCard(
-                palette: palette,
-                cornerRadius: StudioRadius.md,
-                bevelColor: gateNudgeActive
-                    ? DuolingoTactileIconKind.reader.faceColor.opacity(0.65)
-                    : (isQuizPassed ? palette.verified.opacity(0.32) : nil)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .frame(minHeight: EditorialMetrics.minTapTarget)
+            .background(
+                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                    .fill(fillColor)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                            .strokeBorder(borderColor, lineWidth: isChosen ? 1.4 : 0.85)
+                    )
             )
-            .id(masteryGateAnchorId)
-        } else if task.exercise == nil && !task.takeawayNotes.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("本节核心要点")
-                    .font(EditorialFonts.scaled(13, weight: .bold, scale: fontScale))
-                    .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
+    private func handleOptionSelection(quiz: QuizQuestion, idx: Int, isCorrect: Bool) {
+        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+            selectedOptionIndex = idx
+            showDockExplanation = false
+        }
+        store.recordQuizAnswer(idx, for: quiz.id, isCorrect: isCorrect)
+        if isCorrect {
+            store.markCheckpointSolved(quiz.id)
+            StudioHaptics.success()
+            let feedback = CompanionVoice.quizSuccess(
+                key: quiz.id,
+                context: "第 \(task.chapter.formattedNumber) 章随堂检验已拿下"
+            )
+            onCelebration(
+                .verification,
+                feedback.title,
+                feedback.subtitle
+            )
+            store.showHud(
+                icon: "checkmark.circle.fill",
+                message: feedback.toast,
+                badge: feedback.badge,
+                tone: .jade
+            )
+        } else {
+            StudioHaptics.softError()
+            if !reduceMotion {
+                withAnimation(EditorialMotion.gentleShake) {
+                    wrongShakeCount += 1
+                }
+            }
+        }
+    }
+
+    private var takeawayNotesCard: some View {
+        let cardBorder: Color? = {
+            if gateNudgeActive {
+                return palette.accent.opacity(palette.isDark ? 0.85 : 0.72)
+            }
+            if takeawayConfirmed {
+                return palette.verified.opacity(palette.isDark ? 0.52 : 0.38)
+            }
+            return nil
+        }()
+
+        return VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+            HStack(spacing: 6) {
+                Text("本节核心要点")
+                    .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                    .foregroundStyle(palette.ink)
+
+                Spacer(minLength: 4)
+
+                Text(takeawayConfirmed ? "已确认" : "确认要点后继续")
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    .foregroundStyle(takeawayConfirmed ? palette.verified : palette.mutedInk)
+            }
+
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                 ForEach(task.takeawayNotes, id: \.self) { note in
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "sparkle")
-                            .font(.caption.weight(.bold))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(palette.accent)
-                            .padding(.top, 4)
+                            .padding(.top, 5)
+                            .accessibilityHidden(true)
+
                         EditorialInlineText(
                             note,
-                            font: EditorialFonts.scaled(14, scale: fontScale),
+                            font: MicroLessonTypography.compactBody(scale: fontScale),
                             color: palette.ink,
-                            codePointSize: 13,
-                            lineSpacing: 3
+                            codePointSize: fontScale.scaledCodePoints(13.5),
+                            lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                            scalesWithEnvironment: false
                         )
                     }
                 }
-
-                Button {
-                    StudioHaptics.success()
-                    takeawayConfirmed = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: takeawayConfirmed ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(takeawayConfirmed ? palette.verified : palette.secondaryInk)
-                        Text(takeawayConfirmed ? "已确认掌握本节要点" : "我已理解上述要点")
-                            .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(takeawayConfirmed ? palette.verified : palette.ink)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
-            .padding(15)
-            .craftTactileCard(
-                palette: palette,
-                cornerRadius: StudioRadius.md,
-                bevelColor: gateNudgeActive ? DuolingoTactileIconKind.reader.faceColor.opacity(0.65) : nil
-            )
-            .id(masteryGateAnchorId)
+
+            Button {
+                StudioHaptics.success()
+                takeawayConfirmed = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: takeawayConfirmed ? "checkmark.circle.fill" : "circle")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(takeawayConfirmed ? palette.verified : palette.secondaryInk)
+                    Text(takeawayConfirmed ? "已确认掌握本节要点" : "我已理解上述要点")
+                        .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                        .foregroundStyle(takeawayConfirmed ? palette.verified : palette.ink)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .background(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .fill(takeawayConfirmed ? palette.verifiedTint : palette.canvas)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                                .strokeBorder(
+                                    takeawayConfirmed ? palette.verified : palette.hairline,
+                                    lineWidth: takeawayConfirmed ? 1.4 : 0.85
+                                )
+                        )
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
+        .padding(MicroLessonRhythm.surfacePadding)
+        .microLessonTintedSurface(
+            palette: palette,
+            border: cardBorder,
+            cornerRadius: StudioRadius.md
+        )
+        .id(masteryGateAnchorId)
     }
 }

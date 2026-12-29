@@ -180,11 +180,13 @@
 		DA3378995605831A7AE47E19 /* HaskellLearningWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724FD09C4A93DECEC13CF3F2 /* HaskellLearningWidgetBundle.swift */; };
 		DA4026A1B705380D2610C2CE /* StudioLiquidFilterChips.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0E9300444B311E9BA7D0331 /* StudioLiquidFilterChips.swift */; };
 		DE89A8BBCF50C7A0DC177109 /* ReductionStepperView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5F481C70D4360530A10C94 /* ReductionStepperView.swift */; };
+		DE93171A73B8A257F8BD999B /* DailyHomeHeroCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96F9362104DCAA6BAA15343 /* DailyHomeHeroCardView.swift */; };
 		DF6A44C2290D33DC47830369 /* MonographExerciseLeaves.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56FD1C1A8637D195181E5AC5 /* MonographExerciseLeaves.swift */; };
 		E10D4908DB7298058B27D415 /* StrudelSongStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C1816D5BA3D285E92CB481 /* StrudelSongStudioView.swift */; };
 		E39C4E1B4D8AFA6A2C5E2FA6 /* CompanionVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C77897FEBD1221C80C82E5 /* CompanionVoice.swift */; };
 		E6314BEDABE289F2C95FE6CE /* HackageExplorerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DADCEF52A04DC946D651AD /* HackageExplorerView.swift */; };
 		E76596846DE54A6DA99A0764 /* DailyLessonResultCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B4CA3F765023B9B6EEAF2A3 /* DailyLessonResultCards.swift */; };
+		E7749313C4BD98AB914EE545 /* MicroLessonTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65C2BE106E457D37015FCE8E /* MicroLessonTypography.swift */; };
 		E983CA021978DE6D3F2183F7 /* PixelWinterDioramaSpritesSkiing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0807AB349A4EA3F8B0D6F37C /* PixelWinterDioramaSpritesSkiing.swift */; };
 		E99D3DFA22B42B141BA0EE64 /* HackageDetailSlotsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D925CFB19AB6140983F4F6BE /* HackageDetailSlotsView.swift */; };
 		E9B881B11C93FCB95727535D /* PixelWinterDioramaSpritesSnowmanBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2FC847F71B6F28A8ABDE66D /* PixelWinterDioramaSpritesSnowmanBuild.swift */; };
@@ -313,6 +315,7 @@
 		61E38177D3EB2FA93E30279E /* DailyReadingQuizCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReadingQuizCardView.swift; sourceTree = "<group>"; };
 		6343D412848194CA38C6E728 /* TypeclassGraphStageHostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassGraphStageHostView.swift; sourceTree = "<group>"; };
 		65824C89E8B42F70172B028B /* ReductionScenarioCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionScenarioCache.swift; sourceTree = "<group>"; };
+		65C2BE106E457D37015FCE8E /* MicroLessonTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicroLessonTypography.swift; sourceTree = "<group>"; };
 		662338BFB12BB98A7AFE3AA0 /* StrudelSongTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSongTemplates.swift; sourceTree = "<group>"; };
 		662EBD6FB8D3CF045B3E729E /* TypeclassCameraGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassCameraGeometry.swift; sourceTree = "<group>"; };
 		683541A30C0F1D67C34E3B07 /* StrudelSongControlsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSongControlsViews.swift; sourceTree = "<group>"; };
@@ -395,6 +398,7 @@
 		D809B14159F273DFFB9B72AE /* StudySessionAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudySessionAttributes.swift; sourceTree = "<group>"; };
 		D925CFB19AB6140983F4F6BE /* HackageDetailSlotsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HackageDetailSlotsView.swift; sourceTree = "<group>"; };
 		D92A39F5C97C5B1D14446485 /* DailyReadingExerciseCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReadingExerciseCardView.swift; sourceTree = "<group>"; };
+		D96F9362104DCAA6BAA15343 /* DailyHomeHeroCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyHomeHeroCardView.swift; sourceTree = "<group>"; };
 		DAEFF1A76DDC0BAFEE9C4836 /* PencilScratchpadLiveCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PencilScratchpadLiveCanvasView.swift; sourceTree = "<group>"; };
 		DBE42798A57C8C27DC895EA1 /* OpticsLensLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpticsLensLabView.swift; sourceTree = "<group>"; };
 		DD27267406E8B436698442DA /* StrudelSequencerStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSequencerStageView.swift; sourceTree = "<group>"; };
@@ -499,6 +503,7 @@
 		148C788F3CE5814D6120D280 /* Daily */ = {
 			isa = PBXGroup;
 			children = (
+				D96F9362104DCAA6BAA15343 /* DailyHomeHeroCardView.swift */,
 				1176D75218D68E8BDC7FADED /* DailyLessonHomeCards.swift */,
 				BC9D2CE226C81A8065555D6B /* DailyLessonHomePathView.swift */,
 				CB9FBE5EC1DB4805300A27C4 /* DailyLessonModels.swift */,
@@ -529,6 +534,7 @@
 				19F8100EE98E317C2F2B5E3D /* EditorialConceptMediaCard.swift */,
 				9D766D33DDB9871688F7CA89 /* EditorialTheme.swift */,
 				1C97F1B38563A79FBF9B1B8D /* HaskellSyntaxHighlighter.swift */,
+				65C2BE106E457D37015FCE8E /* MicroLessonTypography.swift */,
 				807F9EAA64DB30AD386A1B46 /* PixelWinterDiorama.swift */,
 				71D7E3500A8CDC67F8CBB2C5 /* PixelWinterDioramaCore.swift */,
 				29D40A98B45A7A92BB04D751 /* PixelWinterDioramaPalette.swift */,
@@ -915,6 +921,7 @@
 				8D2E33F36A1A8815A7F21A92 /* RootRegularToolbarViews.swift in Sources */,
 				3C837731B25F485F2B7DEE02 /* RootShellView.swift in Sources */,
 				48F0F34612EAF518BEADF51E /* StudioModeSwitcherCapsule.swift in Sources */,
+				DE93171A73B8A257F8BD999B /* DailyHomeHeroCardView.swift in Sources */,
 				6BED805B89F5A7E4BB5745DB /* DailyLessonHomeCards.swift in Sources */,
 				008A4A72759F161AB3A94AC2 /* DailyLessonHomePathView.swift in Sources */,
 				54AD8A6FAB307C48FFC1682D /* DailyLessonModels.swift in Sources */,
@@ -1057,6 +1064,7 @@
 				AEC2BA98775C8EB3BFAAB630 /* EditorialConceptMediaCard.swift in Sources */,
 				AFB922490577C07C6364FECB /* EditorialTheme.swift in Sources */,
 				15E91C1348A940DD94CE7913 /* HaskellSyntaxHighlighter.swift in Sources */,
+				E7749313C4BD98AB914EE545 /* MicroLessonTypography.swift in Sources */,
 				3FA509918F43CD770EC722A1 /* PixelWinterDiorama.swift in Sources */,
 				8F32F0E368C37945081B3762 /* PixelWinterDioramaCore.swift in Sources */,
 				569A230FC5CF978FBEA73DA6 /* PixelWinterDioramaPalette.swift in Sources */,
