@@ -17,21 +17,11 @@ struct MonographEpigraphBlockView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
-        quote: AttributedString,
-        quoteWideSurface: PreparedProseSurface?,
-        quoteNarrowSurface: PreparedProseSurface?,
-        source: String?,
-        highlightKey: String,
-        fontScale: ReaderFontScale,
-        isWideDetail: Bool
+        quote: AttributedString, quoteWideSurface: PreparedProseSurface?, quoteNarrowSurface: PreparedProseSurface?,
+        source: String?, highlightKey: String, fontScale: ReaderFontScale, isWideDetail: Bool
     ) {
-        self.quote = quote
-        self.quoteWideSurface = quoteWideSurface
-        self.quoteNarrowSurface = quoteNarrowSurface
-        self.source = source
-        self.highlightKey = highlightKey
-        self.fontScale = fontScale
-        self.isWideDetail = isWideDetail
+        self.quote = quote; self.quoteWideSurface = quoteWideSurface; self.quoteNarrowSurface = quoteNarrowSurface
+        self.source = source; self.highlightKey = highlightKey; self.fontScale = fontScale; self.isWideDetail = isWideDetail
     }
 
     var body: some View {
@@ -287,11 +277,8 @@ struct MonographKeyPointsHighlightPill: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "highlighter")
-                .font(.system(size: 10, weight: .semibold))
-                .accessibilityHidden(true)
-            Text("已高亮 \(activeHighlights) 条")
-                .font(MicroLessonTypography.metaCode(scale: fontScale))
+            Image(systemName: "highlighter").font(.system(size: 10, weight: .semibold)).accessibilityHidden(true)
+            Text("已高亮 \(activeHighlights) 条").font(MicroLessonTypography.metaCode(scale: fontScale))
         }
         .foregroundStyle(archival.icon)
     }
@@ -304,11 +291,9 @@ struct MonographKeyPointsView: View {
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    init(
-        points: PreparedKeyPoints,
-        fontScale: ReaderFontScale
-    ) {
+    init(points: PreparedKeyPoints, fontScale: ReaderFontScale) {
         self.points = points
         self.fontScale = fontScale
     }
@@ -320,40 +305,39 @@ struct MonographKeyPointsView: View {
     var body: some View {
         let archival = ArchivalHighlightStyle.resolve(for: palette)
         let activeHighlights = highlightedCount
+        let isCompactWidth = horizontalSizeClass == .compact
         let railAccent = activeHighlights > 0
             ? archival.rail
             : palette.accent.opacity(palette.isDark ? 0.72 : 0.58)
-
-        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
-            HStack(spacing: 6) {
-                Image(systemName: "bookmark.fill")
-                    .font(.caption2)
-                    .foregroundStyle(palette.secondaryInk)
-                    .accessibilityHidden(true)
-
-                Text("核心要点")
-                    .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                    .foregroundStyle(palette.ink)
-
-                Spacer(minLength: 8)
-
-                if activeHighlights > 0 {
-                    MonographKeyPointsHighlightPill(
-                        activeHighlights: activeHighlights,
-                        fontScale: fontScale,
-                        archival: archival
-                    )
-                }
+        let rows = VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+            ForEach(points.items) { item in
+                MonographKeyPointRow(item: item, fontScale: fontScale, palette: palette, archival: archival)
             }
+        }
 
-            VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                ForEach(points.items) { item in
-                    MonographKeyPointRow(
-                        item: item,
-                        fontScale: fontScale,
-                        palette: palette,
-                        archival: archival
-                    )
+        Group {
+            if isCompactWidth {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "bookmark.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(railAccent)
+                        .padding(.top, 7)
+                        .accessibilityHidden(true)
+                    rows
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("核心要点")
+            } else {
+                VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bookmark.fill").font(.caption2).foregroundStyle(palette.secondaryInk).accessibilityHidden(true)
+                        Text("核心要点").font(MicroLessonTypography.sectionLabel(scale: fontScale)).foregroundStyle(palette.ink)
+                        Spacer(minLength: 8)
+                        if activeHighlights > 0 {
+                            MonographKeyPointsHighlightPill(activeHighlights: activeHighlights, fontScale: fontScale, archival: archival)
+                        }
+                    }
+                    rows
                 }
             }
         }

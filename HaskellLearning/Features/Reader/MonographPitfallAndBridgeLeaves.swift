@@ -30,37 +30,84 @@ struct MonographPitfallCodeStripLeaf: View {
         let tone = isWrong ? palette.vermilion : palette.jade
         let isCompactWidth = horizontalSizeClass == .compact
 
-        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-            HStack(spacing: 5) {
-                Image(systemName: isWrong ? "xmark.circle.fill" : "checkmark.circle.fill")
-                    .font(.caption)
+        if isCompactWidth {
+            let showWrapToggle = surface.maxVisualColumns >= 34
+            let diffWash = isWrong
+                ? palette.vermilionTint.opacity(palette.isDark ? 0.30 : 0.42)
+                : palette.jadeTint.opacity(palette.isDark ? 0.30 : 0.42)
+
+            HStack(alignment: .top, spacing: 0) {
+                Text(isWrong ? "−" : "+")
+                    .font(EditorialFonts.scaledCode(13, weight: .bold, scale: fontScale))
+                    .foregroundStyle(tone)
+                    .frame(width: 20, alignment: .center)
+                    .padding(.leading, 10)
+                    .padding(.top, max(8, surface.topPadding))
+                    .accessibilityLabel(label)
+
+                MonographAdaptiveCodeSurface(
+                    surface: surface,
+                    palette: palette,
+                    forceSingleLine: forceSingleLine
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                    .fill(palette.codeWell)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                            .fill(diffWash)
+                    )
+            )
+            .overlay(alignment: .leading) {
+                Capsule(style: .continuous)
+                    .fill(tone)
+                    .frame(width: 3)
+                    .padding(.vertical, 7)
+                    .padding(.leading, 4)
                     .accessibilityHidden(true)
-                Text(label)
-                    .font(MicroLessonTypography.metaCode(scale: fontScale))
-
-                Spacer(minLength: 4)
-
-                if isCompactWidth {
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                    .strokeBorder(tone.opacity(palette.isDark ? 0.32 : 0.22), lineWidth: 0.75)
+            )
+            .overlay(alignment: .topTrailing) {
+                if showWrapToggle {
                     MonographCompactWrapTogglePill(
                         forceSingleLine: $forceSingleLine,
                         fontScale: fontScale
                     )
+                    .padding(.trailing, 2)
                 }
             }
-            .foregroundStyle(tone)
+            .accessibilityElement(children: .contain)
+        } else {
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                HStack(spacing: 5) {
+                    Image(systemName: isWrong ? "xmark.circle.fill" : "checkmark.circle.fill")
+                        .font(.caption)
+                        .accessibilityHidden(true)
+                    Text(label)
+                        .font(MicroLessonTypography.metaCode(scale: fontScale))
 
-            MonographAdaptiveCodeSurface(
-                surface: surface,
-                palette: palette,
-                forceSingleLine: forceSingleLine
+                    Spacer(minLength: 4)
+                }
+                .foregroundStyle(tone)
+
+                MonographAdaptiveCodeSurface(
+                    surface: surface,
+                    palette: palette,
+                    forceSingleLine: forceSingleLine
+                )
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                    .fill(palette.codeWell)
             )
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                .fill(palette.codeWell)
-        )
     }
 }
 
@@ -70,22 +117,61 @@ struct MonographPitfallLeaf: View, Equatable {
     let isWideDetail: Bool
     let palette: EditorialPalette
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 4) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.caption2)
-                        .accessibilityHidden(true)
-                    Text("易错点")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                }
-                .foregroundStyle(palette.vermilion)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-                Text(pitfall.title)
-                    .font(MicroLessonTypography.subheading(scale: fontScale))
-                    .foregroundStyle(palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+    init(
+        pitfall: PreparedPitfall,
+        fontScale: ReaderFontScale,
+        isWideDetail: Bool,
+        palette: EditorialPalette
+    ) {
+        self.pitfall = pitfall
+        self.fontScale = fontScale
+        self.isWideDetail = isWideDetail
+        self.palette = palette
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.pitfall == rhs.pitfall
+            && lhs.fontScale == rhs.fontScale
+            && lhs.isWideDetail == rhs.isWideDetail
+            && lhs.palette == rhs.palette
+    }
+
+    var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
+
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+            if isCompactWidth {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.vermilion)
+                        .accessibilityHidden(true)
+
+                    Text(pitfall.title)
+                        .font(MicroLessonTypography.subheading(scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("易错点：\(String(pitfall.title.characters))")
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption2)
+                            .accessibilityHidden(true)
+                        Text("易错点")
+                            .font(MicroLessonTypography.meta(scale: fontScale))
+                    }
+                    .foregroundStyle(palette.vermilion)
+
+                    Text(pitfall.title)
+                        .font(MicroLessonTypography.subheading(scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             MonographProseSurfaceRepresentable(surface: pitfall.bodySurface)
@@ -132,103 +218,119 @@ struct MonographCrossLinksView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var isNextStepSkipped: Bool = false
-
     init(links: PreparedCrossLinks) {
         self.links = links
     }
 
     var body: some View {
+        if horizontalSizeClass == .compact {
+            compactUnifiedCrossLinksFlow
+                .padding(.vertical, 6)
+        } else {
+            regularCategorizedCrossLinks
+                .padding(.vertical, 6)
+        }
+    }
+
+    private var compactUnifiedCrossLinksFlow: some View {
+        let workshopAccent = DuolingoTactileIconKind.workshop.foregroundAccent(isDark: palette.isDark)
+
+        return EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+            ForEach(links.reductions) { item in
+                StudioCrossLinkPill(
+                    destination: .reduction,
+                    title: item.label,
+                    prominence: .subtle,
+                    reduceMotion: reduceMotion,
+                    tint: palette.accent
+                ) {
+                    ReaderInteractiveTapGate.markHandled()
+                    store.jumpToReduction(item.target)
+                }
+                .accessibilityLabel("在归约步进中查看 \(item.label)")
+            }
+
+            ForEach(links.playgrounds) { item in
+                StudioCrossLinkPill(
+                    destination: .playground,
+                    title: item.label,
+                    prominence: .subtle,
+                    reduceMotion: reduceMotion,
+                    tint: workshopAccent
+                ) {
+                    ReaderInteractiveTapGate.markHandled()
+                    store.jumpToPlayground(item.kind)
+                }
+                .accessibilityLabel("在交互工坊中打开 \(item.label)")
+            }
+
+            ForEach(links.typeclasses) { item in
+                StudioCrossLinkPill(
+                    destination: .typeclass,
+                    title: item.label,
+                    prominence: .subtle,
+                    reduceMotion: reduceMotion,
+                    tint: palette.jade
+                ) {
+                    ReaderInteractiveTapGate.markHandled()
+                    store.jumpToTypeclass(item.target)
+                }
+                .accessibilityLabel("在类型类图谱中查看 \(item.label)")
+            }
+
+            ForEach(links.hackageRefs) { item in
+                StudioCrossLinkPill(
+                    destination: .hackage,
+                    title: item.label,
+                    prominence: .subtle,
+                    reduceMotion: reduceMotion
+                ) {
+                    ReaderInteractiveTapGate.markHandled()
+                    store.jumpToHackageCurated(id: item.target)
+                }
+                .accessibilityLabel("在 Hackage 中查看 \(item.label) 签名")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var regularCategorizedCrossLinks: some View {
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
-            if horizontalSizeClass == .compact && !isNextStepSkipped {
-                compactFeaturedNextStepCard
-            }
-
             if !links.reductions.isEmpty {
-                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                    Text("归约步进")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
-                    EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) {
-                        ForEach(links.reductions) { item in
-                            StudioCrossLinkPill(
-                                destination: .reduction,
-                                title: item.label,
-                                prominence: .subtle,
-                                reduceMotion: reduceMotion,
-                                tint: palette.accent
-                            ) {
-                                ReaderInteractiveTapGate.markHandled()
-                                store.jumpToReduction(item.target)
-                            }
+                regularFlowSection(title: "归约步进") {
+                    ForEach(links.reductions) { item in
+                        StudioCrossLinkPill(destination: .reduction, title: item.label, prominence: .subtle, reduceMotion: reduceMotion, tint: palette.accent) {
+                            ReaderInteractiveTapGate.markHandled(); store.jumpToReduction(item.target)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-
             if !links.playgrounds.isEmpty {
-                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                    Text("交互工坊")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
-                    EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) {
-                        ForEach(links.playgrounds) { item in
-                            StudioCrossLinkPill(
-                                destination: .playground,
-                                title: item.label,
-                                prominence: .subtle,
-                                reduceMotion: reduceMotion,
-                                tint: palette.accent
-                            ) {
-                                ReaderInteractiveTapGate.markHandled()
-                                store.jumpToPlayground(item.kind)
-                            }
+                regularFlowSection(title: "交互工坊") {
+                    ForEach(links.playgrounds) { item in
+                        StudioCrossLinkPill(destination: .playground, title: item.label, prominence: .subtle, reduceMotion: reduceMotion, tint: palette.accent) {
+                            ReaderInteractiveTapGate.markHandled(); store.jumpToPlayground(item.kind)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-
             if !links.typeclasses.isEmpty {
-                VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                    Text("类型类图谱")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
-                    EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) {
-                        ForEach(links.typeclasses) { item in
-                            StudioCrossLinkPill(
-                                destination: .typeclass,
-                                title: item.label,
-                                prominence: .subtle,
-                                reduceMotion: reduceMotion,
-                                tint: palette.accent
-                            ) {
-                                ReaderInteractiveTapGate.markHandled()
-                                store.jumpToTypeclass(item.target)
-                            }
+                regularFlowSection(title: "类型类图谱") {
+                    ForEach(links.typeclasses) { item in
+                        StudioCrossLinkPill(destination: .typeclass, title: item.label, prominence: .subtle, reduceMotion: reduceMotion, tint: palette.accent) {
+                            ReaderInteractiveTapGate.markHandled(); store.jumpToTypeclass(item.target)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-
             if !links.hackageRefs.isEmpty {
                 VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                    Text("Hackage 签名")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
+                    Text("Hackage 签名").font(MicroLessonTypography.meta(scale: fontScale)).foregroundStyle(palette.mutedInk)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(links.hackageRefs) { item in
-                                StudioCrossLinkPill(
-                                    destination: .hackage,
-                                    title: item.label,
-                                    prominence: .subtle,
-                                    reduceMotion: reduceMotion
-                                ) {
-                                    ReaderInteractiveTapGate.markHandled()
-                                    store.jumpToHackageCurated(id: item.target)
+                                StudioCrossLinkPill(destination: .hackage, title: item.label, prominence: .subtle, reduceMotion: reduceMotion) {
+                                    ReaderInteractiveTapGate.markHandled(); store.jumpToHackageCurated(id: item.target)
                                 }
                                 .accessibilityLabel("在 Hackage 中查看 \(item.label) 签名")
                             }
@@ -237,68 +339,13 @@ struct MonographCrossLinksView: View {
                 }
             }
         }
-        .padding(.vertical, 6)
     }
 
-    @ViewBuilder
-    private var compactFeaturedNextStepCard: some View {
-        if let firstTypeclass = links.typeclasses.first {
-            CompactNextStepTaskCard(
-                eyebrow: "延伸精读 · 类型类图谱",
-                title: "在图谱中查看 \(firstTypeclass.label)",
-                subtitle: "直观对照抽象层级、最小完备定义与代数定律。",
-                iconKind: .graph,
-                primaryTitle: "进图谱逛逛",
-                skipTitle: "先接着往下读",
-                onPrimary: {
-                    ReaderInteractiveTapGate.markHandled()
-                    store.jumpToTypeclass(firstTypeclass.target)
-                },
-                onSkip: {
-                    ReaderInteractiveTapGate.markHandled()
-                    EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
-                        isNextStepSkipped = true
-                    }
-                }
-            )
-        } else if let firstPlayground = links.playgrounds.first {
-            CompactNextStepTaskCard(
-                eyebrow: "延伸精读 · 交互工坊",
-                title: firstPlayground.label,
-                subtitle: "动手演练本章核心概念，实时观察求值与类型变化。",
-                iconKind: .workshop,
-                primaryTitle: "进工坊玩玩",
-                skipTitle: "先接着往下读",
-                onPrimary: {
-                    ReaderInteractiveTapGate.markHandled()
-                    store.jumpToPlayground(firstPlayground.kind)
-                },
-                onSkip: {
-                    ReaderInteractiveTapGate.markHandled()
-                    EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
-                        isNextStepSkipped = true
-                    }
-                }
-            )
-        } else if let firstReduction = links.reductions.first {
-            CompactNextStepTaskCard(
-                eyebrow: "延伸精读 · 归约推演",
-                title: firstReduction.label,
-                subtitle: "在归约实验台逐步拆解惰性求值与等式替换过程。",
-                iconKind: .reduction,
-                primaryTitle: "去归约台拆一拆",
-                skipTitle: "先接着往下读",
-                onPrimary: {
-                    ReaderInteractiveTapGate.markHandled()
-                    store.jumpToReduction(firstReduction.target)
-                },
-                onSkip: {
-                    ReaderInteractiveTapGate.markHandled()
-                    EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
-                        isNextStepSkipped = true
-                    }
-                }
-            )
+    private func regularFlowSection<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+            Text(title).font(MicroLessonTypography.meta(scale: fontScale)).foregroundStyle(palette.mutedInk)
+            EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

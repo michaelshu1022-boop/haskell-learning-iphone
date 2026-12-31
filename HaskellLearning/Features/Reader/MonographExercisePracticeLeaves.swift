@@ -144,7 +144,8 @@ struct MonographExercisePracticeLeaf: View {
     }
 
     private func candidateTokenTray(practice: PreparedExercisePractice) -> some View {
-        EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+        let filledCount = filledChoiceIds.compactMap { $0 }.count
+        return EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
             ForEach(practice.choices) { choice in
                 let isUsed = usedChoiceIds.contains(choice.id)
                 Button {
@@ -174,6 +175,7 @@ struct MonographExercisePracticeLeaf: View {
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .disabled(isUsed || verificationState == .verified)
                 .accessibilityLabel("候选符号 \(choice.text)\(isUsed ? "，已填入" : "")")
+                .accessibilityHint("按顺序轻点下方代码积木填入空位，当前已填 \(filledCount) / \(practice.expectedTokens.count)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -242,13 +244,20 @@ struct MonographExercisePracticeLeaf: View {
                 .transition(.opacity)
             }
 
-            HStack(spacing: 10) {
-                if verificationState == .verified {
-                    Text("已通过本题填空验证")
-                        .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale))
-                        .foregroundStyle(palette.jade)
-                } else if verificationState == .mismatch {
-                    if horizontalSizeClass != .compact {
+            let hasFilledBlanks = filledChoiceIds.contains(where: { $0 != nil })
+            if horizontalSizeClass == .compact {
+                if hasFilledBlanks {
+                    HStack {
+                        Spacer(minLength: 4)
+                        StudioResetButton(title: "重置", reduceMotion: reduceMotion) {
+                            ReaderInteractiveTapGate.markHandled()
+                            resetPractice()
+                        }
+                    }
+                }
+            } else {
+                HStack(spacing: 10) {
+                    if verificationState == .mismatch {
                         HStack(spacing: 5) {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.caption.weight(.semibold))
@@ -257,51 +266,26 @@ struct MonographExercisePracticeLeaf: View {
                                 .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
                         }
                         .foregroundStyle(palette.vermilion)
+                    } else if isVerified && verificationState != .verified {
+                        HStack(spacing: 5) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                            Text("已掌握")
+                                .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
+                        }
+                        .foregroundStyle(palette.jade)
                     }
-                } else if isVerified {
-                    HStack(spacing: 5) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
-                            .accessibilityHidden(true)
-                        Text("这道题已经拿下了，想练手感随时重填")
-                            .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
-                    }
-                    .foregroundStyle(palette.jade)
-                } else {
-                    Text("按顺序轻点下面代码积木填进去（\(filledChoiceIds.compactMap { $0 }.count) / \(practice.expectedTokens.count)）")
-                        .font(EditorialFonts.scaled(12, weight: .regular, scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
-                }
 
-                Spacer(minLength: 4)
+                    Spacer(minLength: 4)
 
-                if filledChoiceIds.contains(where: { $0 != nil }) {
-                    StudioResetButton(
-                        title: "重置",
-                        reduceMotion: reduceMotion
-                    ) {
-                        ReaderInteractiveTapGate.markHandled()
-                        resetPractice()
+                    if hasFilledBlanks {
+                        StudioResetButton(title: "重置", reduceMotion: reduceMotion) {
+                            ReaderInteractiveTapGate.markHandled()
+                            resetPractice()
+                        }
                     }
                 }
-            }
-
-            if horizontalSizeClass == .compact && verificationState != .verified && !filledChoiceIds.contains(where: { $0 == nil }) {
-                Button {
-                    ReaderInteractiveTapGate.markHandled()
-                    verifyCurrentBlanks()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "checkmark.shield.fill")
-                            .font(.caption.weight(.bold))
-                            .accessibilityHidden(true)
-                        Text("验一下代码")
-                            .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(DuolingoTactileButtonStyle(kind: .reader, compact: true))
-                .accessibilityLabel("核验当前填空答案")
             }
         }
     }
@@ -356,6 +340,16 @@ struct MonographExercisePracticeLeaf: View {
                         lineWidth: (isNextActive || isWrongSlot || isCorrectSlot) ? 1.1 : 0.7
                     )
                 )
+                .overlay(alignment: .topTrailing) {
+                    if isWrongSlot {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(palette.vermilion)
+                            .background(Circle().fill(palette.canvas).padding(1))
+                            .offset(x: 4, y: -4)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .contentShape(slotShape)
         }
         .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))

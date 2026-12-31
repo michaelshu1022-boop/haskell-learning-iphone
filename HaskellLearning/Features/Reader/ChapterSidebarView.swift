@@ -1453,8 +1453,8 @@ private struct ChapterSidebarHeaderPanel: View {
             badgeCount: { kind in
                 switch kind {
                 case .all: return totalChapters
-                case .bookmarked: return bookmarkedCount
-                case .unread: return unreadCount
+                case .bookmarked: return bookmarkedCount > 0 ? bookmarkedCount : nil
+                case .unread: return unreadCount > 0 ? unreadCount : nil
                 }
             },
             accessibilityId: { "chapter_filter_\($0.rawValue)" },
@@ -1635,9 +1635,7 @@ private struct ChapterSidebarChapterRow: View, Equatable {
                     .equatable()
 
                     ChapterSidebarStatusBadges(
-                        chapterId: meta.id,
                         statusState: statusState,
-                        palette: palette,
                         reduceMotion: reduceMotion
                     )
                 }
@@ -1759,43 +1757,25 @@ private struct ChapterSidebarNumberBadge: View {
                                 : palette.linen)
                     )
             )
-            .accessibilityHidden(true)
+            .accessibilityLabel(isCompleted ? "已精读" : "")
+            .accessibilityHidden(!isCompleted)
     }
 }
 
-/// Tiny leaf observing ONLY this chapter's bookmark/completion flags so toggling status never
-/// rebuilds chapter titles or expanded section lists.
+/// Tiny leaf observing ONLY this chapter's bookmark flag (completion is encoded by the emerald numeral pill).
 private struct ChapterSidebarStatusBadges: View {
-    let chapterId: Int
     let statusState: ChapterStatusState
-    let palette: EditorialPalette
     let reduceMotion: Bool
 
     var body: some View {
-        let isBookmarked = statusState.isBookmarked
-        let isCompleted = statusState.isCompleted
-
-        if isBookmarked || isCompleted {
-            HStack(spacing: 5) {
-                if isBookmarked {
-                    StudioBookmarkGlyph(
-                        isBookmarked: isBookmarked,
-                        size: 11,
-                        reduceMotion: reduceMotion
-                    )
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("已收藏")
-                }
-
-                if isCompleted {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(palette.verified)
-                        .symbolEffect(.bounce, value: isCompleted)
-                        .symbolEffectsRemoved(reduceMotion)
-                        .accessibilityLabel("已精读")
-                }
-            }
+        if statusState.isBookmarked {
+            StudioBookmarkGlyph(
+                isBookmarked: true,
+                size: 11,
+                reduceMotion: reduceMotion
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("已收藏")
         }
     }
 }
@@ -1985,7 +1965,7 @@ private struct ChapterSidebarSearchBar: View {
     var body: some View {
         StudioSidebarSearchField(
             text: $text,
-            prompt: "搜章节、关键词（如 Functor）",
+            prompt: "搜章节或关键词",
             accessibilityIdentifier: "chapter-sidebar-search",
             isActiveWorkspace: store.activeMode == .reader,
             onFocusTransitionChange: onFocusTransitionChange

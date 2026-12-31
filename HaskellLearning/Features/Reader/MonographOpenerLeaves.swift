@@ -156,22 +156,50 @@ struct MonographOpenerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var compactMinutesToken: String {
+        let digits = opener.readingMinutesLabel.filter(\.isNumber)
+        return digits.isEmpty ? opener.readingMinutesLabel : "\(digits)m"
+    }
+
     @ViewBuilder
     private var colophonBar: some View {
-        let metaSummary = [opener.difficulty, opener.readingMinutesLabel]
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
-
         if isWideDetail {
+            let metaSummary = [opener.difficulty, opener.readingMinutesLabel]
+                .filter { !$0.isEmpty }
+                .joined(separator: " · ")
+
             HStack(alignment: .center, spacing: 10) {
                 colophonLeading
                 Spacer(minLength: 12)
                 colophonTrailing(metaSummary: metaSummary)
             }
         } else {
-            VStack(alignment: .leading, spacing: 6) {
-                colophonLeading
-                colophonTrailing(metaSummary: metaSummary)
+            let compactMeta = [opener.stageLabel, compactMinutesToken]
+                .filter { !$0.isEmpty }
+                .joined(separator: " · ")
+
+            HStack(alignment: .center, spacing: 8) {
+                if !compactMeta.isEmpty {
+                    Text(compactMeta)
+                        .font(
+                            EditorialFonts.scaled(
+                                12.5,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold),
+                                scale: fontScale
+                            ).monospacedDigit()
+                        )
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+                        .accessibilityLabel(
+                            "\(opener.chapterNumberLabel)，\(opener.stageLabel)，预计阅读 \(opener.readingMinutesLabel)"
+                        )
+                }
+
+                MonographChapterCompletionBadge(
+                    chapterId: opener.chapterId,
+                    fontScale: fontScale,
+                    isCompact: true
+                )
             }
         }
     }
@@ -217,7 +245,11 @@ struct MonographOpenerView: View {
                     .foregroundStyle(palette.mutedInk)
                     .lineLimit(1)
             }
-            MonographChapterCompletionBadge(chapterId: opener.chapterId, fontScale: fontScale)
+            MonographChapterCompletionBadge(
+                chapterId: opener.chapterId,
+                fontScale: fontScale,
+                isCompact: false
+            )
         }
     }
 }
@@ -323,6 +355,7 @@ private struct AppleBooksBookmarkRibbonButton: View {
 private struct MonographChapterCompletionBadge: View {
     let chapterId: Int
     let fontScale: ReaderFontScale
+    var isCompact: Bool = false
 
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
@@ -331,25 +364,34 @@ private struct MonographChapterCompletionBadge: View {
     var body: some View {
         let isCompleted = store.completedChapterIds.contains(chapterId)
         if isCompleted {
-            HStack(spacing: 4) {
-                Text("·")
-                    .font(EditorialFonts.scaledCode(12, scale: fontScale))
-                    .foregroundStyle(palette.mutedInk)
-                    .accessibilityHidden(true)
-
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.caption2)
+            if isCompact {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.verified)
                     .symbolEffect(.bounce, value: isCompleted)
                     .symbolEffectsRemoved(reduceMotion)
-                    .accessibilityHidden(true)
+                    .accessibilityLabel("本章已精读")
+            } else {
+                HStack(spacing: 4) {
+                    Text("·")
+                        .font(EditorialFonts.scaledCode(12, scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                        .accessibilityHidden(true)
 
-                Text("已精读")
-                    .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.verified)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(palette.verified)
+                        .symbolEffect(.bounce, value: isCompleted)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .accessibilityHidden(true)
+
+                    Text("已精读")
+                        .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.verified)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("本章已精读完成")
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("本章已精读完成")
         }
     }
 }

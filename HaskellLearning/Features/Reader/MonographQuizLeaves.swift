@@ -61,17 +61,19 @@ struct MonographQuizzesHeaderView: View {
             HairlineDivider(structural: true)
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("测")
-                    .font(EditorialFonts.scaled(13, weight: .semibold, design: .serif, scale: fontScale))
-                    .foregroundStyle(palette.ink)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(palette.linen, in: RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                            .strokeBorder(palette.hairline, lineWidth: 0.5)
-                    )
-                    .accessibilityHidden(true)
+                if horizontalSizeClass != .compact {
+                    Text("测")
+                        .font(EditorialFonts.scaled(13, weight: .semibold, design: .serif, scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(palette.linen, in: RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                                .strokeBorder(palette.hairline, lineWidth: 0.5)
+                        )
+                        .accessibilityHidden(true)
+                }
 
                 Text(header.hasInlinePreCheckpoint ? "终章精通检验" : "随堂概念检验")
                     .font(EditorialFonts.scaledHeading(fontScale))
@@ -79,9 +81,10 @@ struct MonographQuizzesHeaderView: View {
 
                 Spacer(minLength: 8)
 
-                Text("已掌握 \(solved.count) / \(total)")
+                Text(horizontalSizeClass == .compact ? "\(solved.count) / \(total)" : "已掌握 \(solved.count) / \(total)")
                     .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale).monospacedDigit())
                     .foregroundStyle(solved.count == total ? palette.jade : palette.accent)
+                    .accessibilityLabel("已掌握 \(solved.count) / \(total)")
             }
 
             if horizontalSizeClass == .compact && total > 0 {
@@ -116,33 +119,83 @@ struct MonographQuizHeaderLeaf: View {
     let palette: EditorialPalette
     let legibilityWeight: LegibilityWeight?
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    init(
+        quiz: PreparedQuiz, solved: Bool, showSolveFlourish: Bool, lastAttemptWasWrong: Bool,
+        solvedIndices: Set<Int>, totalCheckpoints: Int, fontScale: ReaderFontScale,
+        palette: EditorialPalette, legibilityWeight: LegibilityWeight?
+    ) {
+        self.quiz = quiz; self.solved = solved; self.showSolveFlourish = showSolveFlourish
+        self.lastAttemptWasWrong = lastAttemptWasWrong; self.solvedIndices = solvedIndices
+        self.totalCheckpoints = totalCheckpoints; self.fontScale = fontScale
+        self.palette = palette; self.legibilityWeight = legibilityWeight
+    }
+
     var body: some View {
+        if horizontalSizeClass == .compact {
+            compactHeader
+        } else {
+            regularHeader
+        }
+    }
+
+    private var compactHeader: some View {
+        let dotSize: CGFloat = totalCheckpoints > 8 ? 5.5 : 7
+        return HStack(alignment: .center, spacing: 8) {
+            if quiz.isInlinePulse {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(solved ? palette.jade : palette.accent)
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: totalCheckpoints > 8 ? 4 : 5.5) {
+                ForEach(0..<totalCheckpoints, id: \.self) { index in
+                    let isDone = solvedIndices.contains(index)
+                    let isCurrent = index == quiz.quizIndex
+                    let tone: Color = isDone ? palette.jade : (isCurrent ? palette.accent : palette.mutedInk.opacity(0.42))
+                    let d = isCurrent ? dotSize + 1.5 : dotSize
+                    Circle()
+                        .fill(isDone ? palette.jade : (isCurrent ? palette.accent : .clear))
+                        .overlay(Circle().strokeBorder(tone, lineWidth: 1.15))
+                        .frame(width: d, height: d)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(quiz.isInlinePulse ? "主动检查点" : "检查点") 第 \(quiz.quizIndex + 1) / \(totalCheckpoints) 题，已掌握 \(solvedIndices.count) 题")
+
+            Spacer(minLength: 8)
+
+            if solved {
+                if showSolveFlourish {
+                    StudioVerificationLottieBadge(size: 24).frame(width: 20, height: 20)
+                } else {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.jade)
+                        .accessibilityLabel("已掌握")
+                }
+            } else if lastAttemptWasWrong {
+                Image(systemName: "lightbulb.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.vermilion)
+                    .accessibilityLabel("可查看提示再试")
+            }
+        }
+    }
+
+    private var regularHeader: some View {
         let leadFg: Color = solved ? palette.jade : (quiz.isInlinePulse ? palette.accent : palette.ink)
         let leadBg: Color = solved ? palette.jadeTint : (quiz.isInlinePulse ? palette.accentTint : palette.linen)
-        let leadBorder: Color = (quiz.isInlinePulse || solved) ? Color.clear : palette.hairline
-
-        let showStatusPill = solved || lastAttemptWasWrong
-        let statusIcon: String = solved ? "checkmark.seal.fill" : "lightbulb.fill"
-        let statusLabel: String = solved ? "稳过" : "再试一发"
-        let statusFg: Color = solved ? palette.jade : palette.vermilion
-        let statusBg: Color = solved ? palette.jadeTint : palette.vermilionTint
-
-        VStack(alignment: .leading, spacing: 10) {
+        let leadBorder: Color = (quiz.isInlinePulse || solved) ? .clear : palette.hairline
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 HStack(spacing: 5) {
                     if quiz.isInlinePulse {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .accessibilityHidden(true)
+                        Image(systemName: "bolt.fill").font(.system(size: 10.5, weight: .semibold)).accessibilityHidden(true)
                     }
                     Text(quiz.isInlinePulse ? "主动检查点" : "检查点")
-                        .font(
-                            EditorialFonts.scaled(
-                                11.5,
-                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                scale: fontScale
-                            )
-                        )
+                        .font(EditorialFonts.scaled(11.5, weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold), scale: fontScale))
                 }
                 .foregroundStyle(leadFg)
                 .padding(.horizontal, quiz.isInlinePulse ? 9 : 8)
@@ -153,39 +206,26 @@ struct MonographQuizHeaderLeaf: View {
                 Text("\(quiz.quizIndex + 1) / \(totalCheckpoints)")
                     .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
                     .foregroundStyle(palette.mutedInk)
-
                 Spacer(minLength: 8)
 
-                if showStatusPill {
+                if solved || lastAttemptWasWrong {
                     HStack(spacing: 4) {
                         if solved && showSolveFlourish {
-                            StudioVerificationLottieBadge(size: 26)
-                                .frame(width: 18, height: 18)
+                            StudioVerificationLottieBadge(size: 26).frame(width: 18, height: 18)
                         } else {
-                            Image(systemName: statusIcon)
-                                .font(.caption2)
-                                .accessibilityHidden(true)
+                            Image(systemName: solved ? "checkmark.seal.fill" : "lightbulb.fill").font(.caption2).accessibilityHidden(true)
                         }
-                        Text(statusLabel)
-                            .font(
-                                lastAttemptWasWrong && !solved
-                                    ? EditorialFonts.scaled(11, weight: .semibold, scale: fontScale)
-                                    : EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale)
-                            )
+                        Text(solved ? "稳过" : "再试一发")
+                            .font(lastAttemptWasWrong && !solved
+                                ? EditorialFonts.scaled(11, weight: .semibold, scale: fontScale)
+                                : EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
                     }
-                    .foregroundStyle(statusFg)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(statusBg))
+                    .foregroundStyle(solved ? palette.jade : palette.vermilion)
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Capsule().fill(solved ? palette.jadeTint : palette.vermilionTint))
                 }
             }
-
-            ReaderSegmentedProgressStrip(
-                total: totalCheckpoints,
-                completedIndices: solvedIndices,
-                activeIndex: quiz.quizIndex,
-                palette: palette
-            )
+            ReaderSegmentedProgressStrip(total: totalCheckpoints, completedIndices: solvedIndices, activeIndex: quiz.quizIndex, palette: palette)
         }
     }
 }
@@ -200,82 +240,68 @@ struct MonographQuizOptionRow: View {
     let palette: EditorialPalette
     let onTap: () -> Void
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    init(
+        option: PreparedQuizOption, solved: Bool, isOptionCorrect: Bool, wasTriedWrong: Bool,
+        shakeTrigger: Int, fontScale: ReaderFontScale, palette: EditorialPalette, onTap: @escaping () -> Void
+    ) {
+        self.option = option; self.solved = solved; self.isOptionCorrect = isOptionCorrect
+        self.wasTriedWrong = wasTriedWrong; self.shakeTrigger = shakeTrigger
+        self.fontScale = fontScale; self.palette = palette; self.onTap = onTap
+    }
+
     var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
         let showAsMasteredCorrect = solved && isOptionCorrect
         let isDimmedAfterSolve = solved && !isOptionCorrect
-        let strokeColor: Color = showAsMasteredCorrect
-            ? palette.jade.opacity(0.75)
-            : (wasTriedWrong ? palette.vermilion.opacity(0.55) : palette.hairline)
-        let fillColor: Color = showAsMasteredCorrect
-            ? palette.jadeTint
-            : (wasTriedWrong ? palette.vermilionTint : palette.canvas)
-        let badgeBg: Color = showAsMasteredCorrect
-            ? palette.jade
-            : (wasTriedWrong ? palette.vermilion : palette.linen)
-        let badgeFg: Color = (showAsMasteredCorrect || wasTriedWrong)
-            ? palette.accentForeground
-            : palette.secondaryInk
-
+        let strokeColor: Color = showAsMasteredCorrect ? palette.jade.opacity(0.75) : (wasTriedWrong ? palette.vermilion.opacity(0.55) : palette.hairline)
+        let fillColor: Color = showAsMasteredCorrect ? palette.jadeTint : (wasTriedWrong ? palette.vermilionTint : palette.canvas)
+        let badgeBg: Color = showAsMasteredCorrect ? palette.jade : (wasTriedWrong ? palette.vermilion : palette.linen)
+        let badgeFg: Color = (showAsMasteredCorrect || wasTriedWrong) ? palette.accentForeground : palette.secondaryInk
         let rowShape = RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
         let badgeShape = RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
 
         Button(action: onTap) {
             HStack(alignment: .center, spacing: 12) {
-                Text(option.letter)
-                    .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(badgeFg)
-                    .frame(width: 26, height: 26)
-                    .background(badgeBg, in: badgeShape)
-                    .accessibilityHidden(true)
+                Group {
+                    if isCompactWidth && wasTriedWrong {
+                        Image(systemName: "xmark").font(.system(size: 11.5, weight: .bold))
+                    } else {
+                        Text(option.letter).font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
+                    }
+                }
+                .foregroundStyle(badgeFg)
+                .frame(width: 26, height: 26)
+                .background(badgeBg, in: badgeShape)
+                .accessibilityHidden(true)
 
                 if !solved && !wasTriedWrong {
-                    MonographProseSurfaceRepresentable(surface: option.surface)
-                        .equatable()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    MonographProseSurfaceRepresentable(surface: option.surface).equatable().frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(option.text)
                         .font(EditorialFonts.scaledCaption(fontScale))
-                        .foregroundStyle(
-                            isDimmedAfterSolve
-                                ? palette.mutedInk
-                                : (wasTriedWrong ? palette.secondaryInk : palette.ink)
-                        )
+                        .foregroundStyle(isDimmedAfterSolve ? palette.mutedInk : (wasTriedWrong ? palette.secondaryInk : palette.ink))
                         .lineSpacing(4.5 * fontScale.scaleMultiplier)
                 }
-
                 Spacer(minLength: 8)
 
                 if showAsMasteredCorrect {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.body)
-                        .foregroundStyle(palette.jade)
-                        .accessibilityHidden(true)
-                } else if wasTriedWrong {
-                    Text("差一点")
-                        .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale))
-                        .foregroundStyle(palette.vermilion)
-                        .lineLimit(1)
+                    Image(systemName: "checkmark.circle.fill").font(.body).foregroundStyle(palette.jade).accessibilityHidden(true)
+                } else if wasTriedWrong && !isCompactWidth {
+                    Text("差一点").font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale)).foregroundStyle(palette.vermilion).lineLimit(1)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 14).padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
             .background(fillColor, in: rowShape)
-            .overlay(
-                rowShape.strokeBorder(
-                    strokeColor,
-                    lineWidth: (showAsMasteredCorrect || wasTriedWrong) ? 1.25 : 0.6
-                )
-            )
+            .overlay(rowShape.strokeBorder(strokeColor, lineWidth: (showAsMasteredCorrect || wasTriedWrong) ? 1.25 : 0.6))
             .contentShape(rowShape)
         }
         .buttonStyle(StudioLiteTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.90))
         .editorialShake(trigger: shakeTrigger, amplitude: 7)
         .disabled(solved)
-        .accessibilityLabel(
-            "选项 \(option.letter)：\(option.rawText)" +
-            (showAsMasteredCorrect ? "，正确答案" : (wasTriedWrong ? "，已尝试，可查看引导再选" : ""))
-        )
+        .accessibilityLabel("选项 \(option.letter)：\(option.rawText)" + (showAsMasteredCorrect ? "，正确答案" : (wasTriedWrong ? "，已尝试，可查看引导再选" : "")))
         .accessibilityAddTraits(showAsMasteredCorrect ? .isSelected : [])
     }
 }
@@ -286,37 +312,42 @@ struct MonographQuizHintLeaf: View {
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 5) {
-                Image(systemName: "lightbulb.fill")
-                    .font(.caption)
-                    .foregroundStyle(palette.accent)
-                    .accessibilityHidden(true)
-                Text("思路提示")
-                    .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.accent)
-            }
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-            Text(hint)
-                .font(EditorialFonts.scaledFootnote(fontScale))
-                .foregroundStyle(palette.ink)
-                .lineSpacing(5.5 * fontScale.scaleMultiplier)
+    init(hint: AttributedString, lastAttemptWasWrong: Bool, fontScale: ReaderFontScale, palette: EditorialPalette) {
+        self.hint = hint; self.lastAttemptWasWrong = lastAttemptWasWrong; self.fontScale = fontScale; self.palette = palette
+    }
+
+    var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
+        let hintText = Text(hint)
+            .font(EditorialFonts.scaledFootnote(fontScale))
+            .foregroundStyle(palette.ink)
+            .lineSpacing(5.5 * fontScale.scaleMultiplier)
+
+        Group {
+            if isCompactWidth {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lightbulb.fill").font(.caption).foregroundStyle(palette.accent).padding(.top, 3).accessibilityHidden(true)
+                    hintText
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("思路提示：\(String(hint.characters))")
+            } else {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "lightbulb.fill").font(.caption).foregroundStyle(palette.accent).accessibilityHidden(true)
+                        Text("思路提示").font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale)).foregroundStyle(palette.accent)
+                    }
+                    hintText
+                }
+            }
         }
         .padding(.leading, 13.5)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(palette.accent)
-                .frame(width: 2.5)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .overlay(alignment: .leading) { Rectangle().fill(palette.accent).frame(width: 2.5).accessibilityHidden(true) }
+        .padding(.horizontal, 14).padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                .fill(palette.accentTint)
-        )
+        .background(RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous).fill(palette.accentTint))
         .padding(.top, 14)
         .transition(.opacity)
     }
@@ -332,30 +363,28 @@ struct MonographQuizDebriefLeaf: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(
-        quiz: PreparedQuiz,
-        showSolveFlourish: Bool = false,
-        fontScale: ReaderFontScale,
-        palette: EditorialPalette,
-        actionRouter: ReaderBlockActionRouter
+        quiz: PreparedQuiz, showSolveFlourish: Bool = false, fontScale: ReaderFontScale,
+        palette: EditorialPalette, actionRouter: ReaderBlockActionRouter
     ) {
-        self.quiz = quiz
-        self.showSolveFlourish = showSolveFlourish
-        self.fontScale = fontScale
-        self.palette = palette
-        self.actionRouter = actionRouter
+        self.quiz = quiz; self.showSolveFlourish = showSolveFlourish; self.fontScale = fontScale
+        self.palette = palette; self.actionRouter = actionRouter
+    }
+
+    private var compactNextLabel: String {
+        guard let raw = quiz.nextScrollLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty, raw != "继续下一节", raw != "接着啃下一节" else { return "下一节" }
+        return raw
     }
 
     var body: some View {
+        let debriefShape = RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     if showSolveFlourish {
-                        StudioVerificationLottieBadge(size: 26)
-                            .frame(width: 22, height: 22)
+                        StudioVerificationLottieBadge(size: 26).frame(width: 22, height: 22)
                     } else {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.caption)
-                            .accessibilityHidden(true)
+                        Image(systemName: "checkmark.seal.fill").font(.caption).accessibilityHidden(true)
                     }
                     Text(CompanionVoice.quizSuccess(key: quiz.quizId, context: "").title)
                         .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
@@ -368,23 +397,11 @@ struct MonographQuizDebriefLeaf: View {
                     .lineSpacing(6 * fontScale.scaleMultiplier)
             }
             .padding(.leading, 14.5)
-            .overlay(alignment: .leading) {
-                Rectangle()
-                    .fill(palette.jade)
-                    .frame(width: 3)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .overlay(alignment: .leading) { Rectangle().fill(palette.jade).frame(width: 3).accessibilityHidden(true) }
+            .padding(.horizontal, 16).padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                    .fill(palette.jadeTint)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                    .strokeBorder(palette.jade.opacity(0.28), lineWidth: 0.75)
-            )
+            .background(debriefShape.fill(palette.jadeTint))
+            .overlay(debriefShape.strokeBorder(palette.jade.opacity(0.28), lineWidth: 0.75))
 
             if let nextAnchor = quiz.nextScrollAnchorId {
                 if horizontalSizeClass == .compact {
@@ -392,12 +409,9 @@ struct MonographQuizDebriefLeaf: View {
                         StudioHaptics.tap()
                         actionRouter.scrollToAnchor(chapterId: quiz.chapterId, anchorId: nextAnchor)
                     } label: {
-                        HStack(spacing: 6) {
-                            Text(quiz.nextScrollLabel ?? "接着啃下一节")
-                                .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
-                            Image(systemName: "arrow.down")
-                                .font(.caption.weight(.bold))
-                                .accessibilityHidden(true)
+                        HStack(spacing: 5) {
+                            Text(compactNextLabel).font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
+                            Image(systemName: "arrow.down").font(.caption.weight(.bold)).accessibilityHidden(true)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -412,9 +426,7 @@ struct MonographQuizDebriefLeaf: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Text(quiz.nextScrollLabel ?? "继续下一节")
-                                Image(systemName: "arrow.down")
-                                    .font(.caption.weight(.semibold))
-                                    .accessibilityHidden(true)
+                                Image(systemName: "arrow.down").font(.caption.weight(.semibold)).accessibilityHidden(true)
                             }
                         }
                         .buttonStyle(EditorialPrimaryButtonStyle(compact: true))

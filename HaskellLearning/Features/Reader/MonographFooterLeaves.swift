@@ -47,6 +47,7 @@ struct MonographFooterSpreadCell: View {
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
     let actionRouter: ReaderBlockActionRouter
+    var previewSurface: PreparedProseSurface? = nil
 
     /// Trait-adaptive archival numeral tone routed through `EditorialRasterColors` (zero hardcoded hex literals).
     private static let footerNumeralInk = Color(uiColor: UIColor { traits in
@@ -63,46 +64,61 @@ struct MonographFooterSpreadCell: View {
                 StudioHaptics.impact()
                 actionRouter.navigateChapter(target.id)
             } label: {
-                HStack(alignment: .center, spacing: 16) {
-                    if !isNext {
-                        Text(target.formattedNumber)
-                            .font(EditorialFonts.scaled(34, weight: .light, design: .serif, scale: fontScale).monospacedDigit())
-                            .foregroundStyle(Self.footerNumeralInk)
-                            .accessibilityHidden(true)
-                    }
-
-                    VStack(alignment: isNext ? .trailing : .leading, spacing: 5) {
-                        HStack(spacing: 5) {
-                            if !isNext {
-                                Image(systemName: "arrow.left")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(palette.accent)
-                                    .accessibilityHidden(true)
-                            }
-                            Text(isNext ? "下一章" : "上一章")
-                                .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                                .foregroundStyle(palette.mutedInk)
-                            if isNext {
-                                Image(systemName: "arrow.right")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(palette.accent)
-                                    .accessibilityHidden(true)
-                            }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center, spacing: 16) {
+                        if !isNext {
+                            Text(target.formattedNumber)
+                                .font(EditorialFonts.scaled(34, weight: .light, design: .serif, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(Self.footerNumeralInk)
+                                .accessibilityHidden(true)
                         }
 
-                        Text(target.title)
-                            .font(EditorialFonts.scaledCardTitle(fontScale))
-                            .foregroundStyle(palette.ink)
-                            .lineLimit(2)
-                            .multilineTextAlignment(isNext ? .trailing : .leading)
-                    }
-                    .frame(maxWidth: .infinity, alignment: isNext ? .trailing : .leading)
+                        VStack(alignment: isNext ? .trailing : .leading, spacing: 5) {
+                            HStack(spacing: 5) {
+                                if !isNext {
+                                    Image(systemName: "arrow.left")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(palette.accent)
+                                        .accessibilityHidden(true)
+                                }
+                                Text(isNext ? "下一章" : "上一章")
+                                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
+                                    .foregroundStyle(palette.mutedInk)
+                                if isNext {
+                                    Image(systemName: "arrow.right")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(palette.accent)
+                                        .accessibilityHidden(true)
+                                }
+                            }
 
-                    if isNext {
-                        Text(target.formattedNumber)
-                            .font(EditorialFonts.scaled(34, weight: .light, design: .serif, scale: fontScale).monospacedDigit())
-                            .foregroundStyle(Self.footerNumeralInk)
-                            .accessibilityHidden(true)
+                            Text(target.title)
+                                .font(EditorialFonts.scaledCardTitle(fontScale))
+                                .foregroundStyle(palette.ink)
+                                .lineLimit(2)
+                                .multilineTextAlignment(isNext ? .trailing : .leading)
+                        }
+                        .frame(maxWidth: .infinity, alignment: isNext ? .trailing : .leading)
+
+                        if isNext {
+                            Text(target.formattedNumber)
+                                .font(EditorialFonts.scaled(34, weight: .light, design: .serif, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(Self.footerNumeralInk)
+                                .accessibilityHidden(true)
+                        }
+                    }
+
+                    if isNext, let previewSurface {
+                        MonographProseSurfaceRepresentable(surface: previewSurface)
+                            .equatable()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 12)
+                            .overlay(alignment: .leading) {
+                                Rectangle()
+                                    .fill(palette.structuralRule)
+                                    .frame(width: 2)
+                                    .accessibilityHidden(true)
+                            }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -150,7 +166,7 @@ struct MonographChapterFooterView: View {
         VStack(alignment: .leading, spacing: 26) {
             HairlineDivider(structural: true)
 
-            if let preview = footer.preview {
+            if let preview = footer.preview, isWideDetail || footer.next == nil {
                 MonographFooterPreviewLeaf(preview: preview, fontScale: fontScale, palette: palette)
             }
 
@@ -177,7 +193,7 @@ struct MonographChapterFooterView: View {
                             .symbolEffect(.bounce, value: isCompleted)
                             .symbolEffectsRemoved(reduceMotion)
                             .accessibilityHidden(true)
-                        Text(isCompleted ? "本章已通关精读" : "读完啦！标记本章已精读")
+                        Text(isCompleted ? "已精读" : "标记已精读")
                             .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     }
                     .frame(maxWidth: .infinity)
@@ -299,7 +315,14 @@ struct MonographChapterFooterView: View {
                         HairlineDivider()
                     }
                     if footer.next != nil {
-                        MonographFooterSpreadCell(target: footer.next, isNext: true, fontScale: fontScale, palette: palette, actionRouter: actionRouter)
+                        MonographFooterSpreadCell(
+                            target: footer.next,
+                            isNext: true,
+                            fontScale: fontScale,
+                            palette: palette,
+                            actionRouter: actionRouter,
+                            previewSurface: footer.preview?.previewSurface
+                        )
                     }
                 }
             }

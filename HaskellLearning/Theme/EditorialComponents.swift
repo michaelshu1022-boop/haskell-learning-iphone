@@ -1019,7 +1019,7 @@ public extension EditorialSectionHeader where Accessory == EmptyView {
 
 // MARK: - Horizontal Overflow Hint (Right-Edge Gradient Fade + Scroll Micro-Pill)
 
-/// Subtle non-interactive trailing gradient fade (`28pt`) paired with an optional `"滑动 →"` micro-pill
+/// Subtle non-interactive trailing gradient fade (`28pt`) paired with an optional minimal `chevron.right` glyph
 /// that visually signals horizontal scrolling on overflowing code wells & wide strips, fading out once
 /// the user reaches the trailing edge.
 public struct StudioHorizontalOverflowHintView: View {
@@ -1046,7 +1046,7 @@ public struct StudioHorizontalOverflowHintView: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .trailing) {
             LinearGradient(
                 stops: [
                     .init(color: fadeColor.opacity(0.0), location: 0.0),
@@ -1060,25 +1060,10 @@ public struct StudioHorizontalOverflowHintView: View {
             .frame(maxHeight: .infinity)
 
             if showPill {
-                HStack(spacing: 2) {
-                    Text("滑动")
-                        .font(.system(size: 9.5, weight: .semibold))
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 8.5, weight: .bold))
-                }
-                .foregroundStyle(tintColor)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(fadeColor.opacity(0.92))
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(tintColor.opacity(0.28), lineWidth: 0.6)
-                        )
-                )
-                .padding(.top, 6)
-                .padding(.trailing, 6)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tintColor.opacity(0.72))
+                    .padding(.trailing, 5)
             }
         }
         .opacity(isVisible ? 1.0 : 0.0)
@@ -1199,6 +1184,13 @@ public struct CodePlateView: View {
         isCompactWidth && !compactForceSingleLine
     }
 
+    private var needsCompactWrapToggle: Bool {
+        guard isCompactWidth else { return false }
+        if compactForceSingleLine { return true }
+        return visibleCode.split(separator: "\n", omittingEmptySubsequences: false)
+            .contains { $0.count > 38 }
+    }
+
     public var body: some View {
         let resolvedFont = codeFont ?? EditorialFonts.scaledCodeBody(fontScale)
         let resolvedLineSpacing = 4.5 * fontScale.codeScaleMultiplier
@@ -1216,11 +1208,12 @@ public struct CodePlateView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
-                // Quiet architectural title bar (shown when a title, typeQuery lookup pill, compact wrap state pill, or non-default language label adds meaning)
                 let hasHeaderTitle = title != nil && !(title?.isEmpty ?? true)
                 let lookupQuery = (onLookupTypeQuery != nil) ? normalizedTypeQuery : nil
                 let isDefaultHaskell = languageLabel.lowercased().contains("haskell")
-                if hasHeaderTitle || lookupQuery != nil || !isDefaultHaskell || isCompactWidth {
+                let showsHeaderBar = hasHeaderTitle || lookupQuery != nil || !isDefaultHaskell
+                let floatsCompactWrapToggle = !showsHeaderBar && needsCompactWrapToggle
+                if showsHeaderBar {
                     codeHeaderBar(
                         hasHeaderTitle: hasHeaderTitle,
                         lookupQuery: lookupQuery,
@@ -1233,7 +1226,8 @@ public struct CodePlateView: View {
                     highlighted: highlighted,
                     resolvedFont: resolvedFont,
                     resolvedLineSpacing: resolvedLineSpacing,
-                    shouldShowGutter: shouldShowGutter
+                    shouldShowGutter: shouldShowGutter,
+                    floatsCompactWrapToggle: floatsCompactWrapToggle
                 )
 
                 // Optional expected output or concise description footer
@@ -1298,7 +1292,7 @@ public struct CodePlateView: View {
                     lineLimit: 1,
                     showCodeBackground: false
                 )
-            } else if !languageLabel.isEmpty {
+            } else if !languageLabel.isEmpty, (!isCompactWidth || !isDefaultHaskell) {
                 Text(languageLabel)
                     .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
                     .foregroundStyle(palette.codeMuted)
@@ -1310,7 +1304,7 @@ public struct CodePlateView: View {
                 typeQueryLookupButton(query: query, action: onLookupTypeQuery)
             }
 
-            if isCompactWidth {
+            if needsCompactWrapToggle {
                 compactWrapToggleButton
             }
 
@@ -1322,7 +1316,7 @@ public struct CodePlateView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, (lookupQuery != nil || isCompactWidth) ? 3 : 9)
+        .padding(.vertical, (lookupQuery != nil || needsCompactWrapToggle) ? 3 : 9)
         .background(palette.codeHeader)
 
         HairlineDivider()
@@ -1335,31 +1329,20 @@ public struct CodePlateView: View {
                 compactForceSingleLine.toggle()
             }
         } label: {
-            HStack(spacing: 3.5) {
-                Image(systemName: compactForceSingleLine ? "arrow.left.and.right" : "text.alignleft")
-                    .font(.system(size: 10, weight: .semibold))
-                    .accessibilityHidden(true)
-                Text(compactForceSingleLine ? "单行" : "已换行")
-                    .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(compactForceSingleLine ? palette.accent : palette.secondaryInk)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(
-                compactForceSingleLine ? palette.accentTint : palette.linen,
-                in: Capsule(style: .continuous)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(
+            Image(systemName: compactForceSingleLine ? "arrow.left.and.right" : "text.alignleft")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(compactForceSingleLine ? palette.accent : palette.secondaryInk)
+                .frame(width: 28, height: 28)
+                .background(compactForceSingleLine ? palette.accentTint : palette.linen, in: Circle())
+                .overlay(
+                    Circle().strokeBorder(
                         (compactForceSingleLine ? palette.accent : palette.hairline)
                             .opacity(palette.isHighContrast ? 0.65 : 0.35),
                         lineWidth: palette.isHighContrast ? 1.0 : 0.5
                     )
-            )
-            .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget, alignment: .trailing)
-            .contentShape(Rectangle())
+                )
+                .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget, alignment: .trailing)
+                .contentShape(Rectangle())
         }
         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
         .hoverEffect(.highlight)
@@ -1406,7 +1389,8 @@ public struct CodePlateView: View {
         highlighted: AttributedString,
         resolvedFont: Font,
         resolvedLineSpacing: CGFloat,
-        shouldShowGutter: Bool
+        shouldShowGutter: Bool,
+        floatsCompactWrapToggle: Bool
     ) -> some View {
         if usesSoftWrapping {
             // Compact phone-width default: soft-wrap code cleanly inside phone width with zero horizontal scrolling.
@@ -1417,8 +1401,15 @@ public struct CodePlateView: View {
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
+                .padding(.leading, 16)
+                .padding(.trailing, floatsCompactWrapToggle ? 46 : 16)
                 .padding(.vertical, 14)
+                .overlay(alignment: .topTrailing) {
+                    if floatsCompactWrapToggle {
+                        compactWrapToggleButton
+                            .padding(.trailing, 4)
+                    }
+                }
         } else {
             let showsOverflowHint =
                 codeViewportWidth > 1 &&
@@ -1439,7 +1430,7 @@ public struct CodePlateView: View {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.leading, shouldShowGutter ? 14 : 18)
-                        .padding(.trailing, 18)
+                        .padding(.trailing, floatsCompactWrapToggle ? 46 : 18)
                         .padding(.vertical, 15)
                         .onGeometryChange(for: CGRect.self) { proxy in
                             proxy.frame(in: .named(codeScrollSpaceId))
@@ -1468,6 +1459,12 @@ public struct CodePlateView: View {
                         showPill: true,
                         fadeWidth: 28
                     )
+                }
+                .overlay(alignment: .topTrailing) {
+                    if floatsCompactWrapToggle {
+                        compactWrapToggleButton
+                            .padding(.trailing, 4)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1502,18 +1499,7 @@ public struct CodePlateView: View {
 
         VStack(alignment: .leading, spacing: 6) {
             if let expectedOutput, !expectedOutput.isEmpty {
-                HStack(alignment: .top, spacing: 8) {
-                    Text("输出")
-                        .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(palette.jade)
-                        .padding(.top, 2)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        Text(expectedOutput)
-                            .font(EditorialFonts.scaledCodeCaption(fontScale))
-                            .foregroundStyle(palette.codeInk.opacity(0.92))
-                            .textSelection(.enabled)
-                    }
-                }
+                InlineCodeOutputStrip(output: expectedOutput, compact: isCompactWidth)
             }
 
             if let description, !description.isEmpty {
@@ -1636,7 +1622,7 @@ public struct PitfallCalloutView: View {
                         .accessibilityHidden(true)
 
                     EditorialInlineText(
-                        "踩坑预警 · \(title)",
+                        title,
                         font: EditorialFonts.scaled(
                             16.5,
                             weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
@@ -1648,6 +1634,8 @@ public struct PitfallCalloutView: View {
                         showCodeBackground: false
                     )
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("易错提醒：\(title)")
 
                 if needsCompactDisclosure {
                     VStack(alignment: .leading, spacing: 6) {
@@ -1757,28 +1745,32 @@ public struct PitfallCalloutView: View {
            let wrongCode, !wrongCode.isEmpty,
            let rightCode, !rightCode.isEmpty {
             HStack(alignment: .top, spacing: 12) {
-                contrastBlock(label: "容易踩的坑", code: wrongCode, isWrong: true)
-                contrastBlock(label: "更顺手的写法", code: rightCode, isWrong: false)
+                contrastBlock(code: wrongCode, isWrong: true)
+                contrastBlock(code: rightCode, isWrong: false)
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 if let wrongCode, !wrongCode.isEmpty {
-                    contrastBlock(label: "容易踩的坑", code: wrongCode, isWrong: true)
+                    contrastBlock(code: wrongCode, isWrong: true)
                 }
                 if let rightCode, !rightCode.isEmpty {
-                    contrastBlock(label: "更顺手的写法", code: rightCode, isWrong: false)
+                    contrastBlock(code: rightCode, isWrong: false)
                 }
             }
         }
     }
 
-    private func contrastBlock(label: String, code: String, isWrong: Bool) -> some View {
+    private func contrastBlock(code: String, isWrong: Bool) -> some View {
         let accent = isWrong ? palette.vermilion : palette.jade
+        let roleLabel = isWrong ? "反例写法" : "推荐写法"
 
-        return VStack(alignment: .leading, spacing: 8) {
-            Label(label, systemImage: isWrong ? "xmark.circle.fill" : "checkmark.circle.fill")
-                .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale))
+        return HStack(alignment: .top, spacing: 10) {
+            Text(isWrong ? "✕" : "✓")
+                .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(accent)
+                .frame(width: 20, height: 20)
+                .background(accent.opacity(palette.isDark ? 0.22 : 0.14), in: Circle())
+                .accessibilityLabel(roleLabel)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(HaskellSyntaxHighlighter.highlight(code))
@@ -1806,7 +1798,7 @@ public struct PitfallCalloutView: View {
                 store?.showHud(
                     icon: "doc.on.doc.fill",
                     message: "代码已装进口袋！",
-                    badge: label,
+                    badge: roleLabel,
                     tone: .jade
                 )
             } label: {

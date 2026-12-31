@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Adaptive Code Surface, Wrap Toggle Pill & Code Plate Leaves
 
-/// Compact-only soft-wrap / single-line toggle pill matching `CodePlateView` & `HeroDeclarationPlate`.
+/// Compact-only icon-only soft-wrap / single-line toggle button for overflowing code blocks.
 struct MonographCompactWrapTogglePill: View {
     @Binding var forceSingleLine: Bool
     let fontScale: ReaderFontScale
@@ -25,31 +25,23 @@ struct MonographCompactWrapTogglePill: View {
                 forceSingleLine.toggle()
             }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: isWrapped ? "text.alignleft" : "arrow.left.and.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .accessibilityHidden(true)
-                Text(isWrapped ? "已换行" : "单行")
-                    .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            .foregroundStyle(isWrapped ? palette.accent : palette.secondaryInk)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(isWrapped ? palette.accentTint : palette.linen)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(
-                        isWrapped ? palette.accent.opacity(0.32) : palette.hairline,
-                        lineWidth: 0.6
-                    )
-            )
-            .frame(minHeight: EditorialMetrics.minTapTarget)
-            .contentShape(Rectangle())
+            Image(systemName: isWrapped ? "text.alignleft" : "arrow.left.and.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(isWrapped ? palette.accent : palette.secondaryInk)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(isWrapped ? palette.accentTint : palette.linen.opacity(0.92))
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(
+                            isWrapped ? palette.accent.opacity(0.32) : palette.hairline,
+                            lineWidth: 0.6
+                        )
+                )
+                .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
         .accessibilityLabel(isWrapped ? "切换代码换行方式，当前已换行" : "切换代码换行方式，当前单行滚动")
@@ -149,20 +141,18 @@ struct MonographCodePlateLeaf: View, Equatable {
     var body: some View {
         let resolvedTypeQuery: String? = (actionRouter != nil) ? plate.typeQuery : nil
         let isCompactWidth = horizontalSizeClass == .compact
+        let showHeaderBar = plate.title != nil || resolvedTypeQuery != nil
+        let showCompactWrapToggle = isCompactWidth && plate.codeSurface.maxVisualColumns >= 34
         let cornerRadius = StudioRadius.md
 
         VStack(alignment: .leading, spacing: 0) {
-            if plate.title != nil || resolvedTypeQuery != nil || isCompactWidth {
+            if showHeaderBar {
                 HStack(spacing: 8) {
                     if let title = plate.title {
                         Text(title)
                             .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                             .lineLimit(1)
-                    } else if isCompactWidth {
-                        Text("Haskell")
-                            .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                            .foregroundStyle(palette.codeMuted)
                     }
 
                     Spacer(minLength: 8)
@@ -172,7 +162,7 @@ struct MonographCodePlateLeaf: View, Equatable {
                             StudioHaptics.selection()
                             actionRouter.lookupTypeQuery(query)
                         } label: {
-                            Text("λ 类型查询")
+                            Text(isCompactWidth ? "λ 类型" : "λ 类型查询")
                                 .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
                                 .foregroundStyle(palette.accent)
                                 .padding(.horizontal, 10)
@@ -190,7 +180,7 @@ struct MonographCodePlateLeaf: View, Equatable {
                         .accessibilityHint("轻点跳转至 Hackage 速查对应签名")
                     }
 
-                    if isCompactWidth {
+                    if showCompactWrapToggle {
                         MonographCompactWrapTogglePill(
                             forceSingleLine: $forceSingleLine,
                             fontScale: fontScale
@@ -198,7 +188,7 @@ struct MonographCodePlateLeaf: View, Equatable {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, (resolvedTypeQuery != nil || isCompactWidth) ? 3 : 10)
+                .padding(.vertical, (resolvedTypeQuery != nil || showCompactWrapToggle) ? 2 : 10)
                 .background(palette.codeHeader)
 
                 Rectangle()
@@ -213,6 +203,15 @@ struct MonographCodePlateLeaf: View, Equatable {
                 palette: palette,
                 forceSingleLine: forceSingleLine
             )
+            .overlay(alignment: .topTrailing) {
+                if !showHeaderBar && showCompactWrapToggle {
+                    MonographCompactWrapTogglePill(
+                        forceSingleLine: $forceSingleLine,
+                        fontScale: fontScale
+                    )
+                    .padding(.trailing, 2)
+                }
+            }
 
             if plate.outputSurface != nil || plate.description != nil {
                 Rectangle()
@@ -222,23 +221,13 @@ struct MonographCodePlateLeaf: View, Equatable {
 
                 VStack(alignment: .leading, spacing: 7) {
                     if let outputSurface = plate.outputSurface {
-                        HStack(alignment: .top, spacing: 10) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "arrow.turn.down.right")
-                                    .font(.caption2.weight(.semibold))
-                                    .accessibilityHidden(true)
-                                Text("输出")
-                                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                            }
-                            .foregroundStyle(palette.jade)
-                            .padding(.top, 2)
-
-                            MonographAdaptiveCodeSurface(
-                                surface: outputSurface,
-                                palette: palette,
-                                forceSingleLine: forceSingleLine
-                            )
-                        }
+                        InlineCodeOutputStrip(
+                            output: outputSurface.rawCode.trimmingCharacters(in: .whitespacesAndNewlines),
+                            tone: .success,
+                            symbol: "⇒",
+                            compact: isCompactWidth,
+                            accessiblePrefix: "求值输出"
+                        )
                     }
 
                     if let descSurface = plate.descriptionSurface {

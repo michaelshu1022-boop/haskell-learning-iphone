@@ -72,6 +72,8 @@ struct MonographExerciseBlockView: View {
 
     var body: some View {
         let isCompleted = store.isExerciseCompleted(exercise.exerciseId)
+        let isCompactWidth = horizontalSizeClass == .compact
+        let showCompactPrimaryPracticeCTA = isCompactWidth && !showPractice && !isCompleted
         let cardShape = RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
 
         VStack(alignment: .leading, spacing: 14) {
@@ -96,20 +98,22 @@ struct MonographExerciseBlockView: View {
             }
 
             EditorialFlowLayout(horizontalSpacing: 8, verticalSpacing: 6) {
-                StudioDisclosureChip(
-                    title: "交互填空验证",
-                    expandedTitle: "收起填空",
-                    systemImage: isCompleted ? "checkmark.circle.fill" : "pencil.and.outline",
-                    isExpanded: $showPractice,
-                    tint: isCompleted ? palette.verified : palette.accent,
-                    reduceMotion: reduceMotion
-                ) { _ in
-                    ReaderInteractiveTapGate.markHandled()
+                if !showCompactPrimaryPracticeCTA {
+                    StudioDisclosureChip(
+                        title: isCompactWidth ? "填空验证" : "交互填空验证",
+                        expandedTitle: isCompactWidth ? "填空验证" : "收起填空",
+                        systemImage: isCompleted ? "checkmark.circle.fill" : "pencil.and.outline",
+                        isExpanded: $showPractice,
+                        tint: isCompleted ? palette.verified : palette.accent,
+                        reduceMotion: reduceMotion
+                    ) { _ in
+                        ReaderInteractiveTapGate.markHandled()
+                    }
                 }
 
                 StudioDisclosureChip(
                     title: "思路提示",
-                    expandedTitle: "隐藏思路",
+                    expandedTitle: isCompactWidth ? "思路提示" : "隐藏思路",
                     systemImage: showHint ? "lightbulb.fill" : "lightbulb",
                     isExpanded: $showHint,
                     reduceMotion: reduceMotion
@@ -119,7 +123,7 @@ struct MonographExerciseBlockView: View {
 
                 StudioDisclosureChip(
                     title: "参考解答",
-                    expandedTitle: "收起解答",
+                    expandedTitle: isCompactWidth ? "参考解答" : "收起解答",
                     systemImage: showSolution ? "doc.text.fill" : "doc.text.magnifyingglass",
                     isExpanded: $showSolution,
                     reduceMotion: reduceMotion
@@ -130,7 +134,7 @@ struct MonographExerciseBlockView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 36)
 
-            if horizontalSizeClass == .compact && !showPractice && !isCompleted {
+            if showCompactPrimaryPracticeCTA {
                 Button {
                     ReaderInteractiveTapGate.markHandled()
                     StudioHaptics.impact()
@@ -142,7 +146,7 @@ struct MonographExerciseBlockView: View {
                         Image(systemName: "pencil.and.outline")
                             .font(.caption.weight(.bold))
                             .accessibilityHidden(true)
-                        Text("动手！开始填空验证")
+                        Text("开始填空验证")
                             .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                     }
                     .frame(maxWidth: .infinity)

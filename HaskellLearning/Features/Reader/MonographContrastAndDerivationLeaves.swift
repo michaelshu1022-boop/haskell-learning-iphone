@@ -31,6 +31,7 @@ struct MonographContrastPaneLeaf: View {
 
     var body: some View {
         let isCompactWidth = horizontalSizeClass == .compact
+        let showWrapToggle = isCompactWidth && surface.maxVisualColumns >= 34
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
@@ -45,7 +46,7 @@ struct MonographContrastPaneLeaf: View {
 
                 Spacer(minLength: 4)
 
-                if isCompactWidth {
+                if showWrapToggle {
                     MonographCompactWrapTogglePill(
                         forceSingleLine: $forceSingleLine,
                         fontScale: fontScale
@@ -53,7 +54,7 @@ struct MonographContrastPaneLeaf: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, isCompactWidth ? 4 : 10)
+            .padding(.vertical, showWrapToggle ? 2 : (isCompactWidth ? 8 : 10))
 
             HairlineDivider()
 
@@ -63,6 +64,7 @@ struct MonographContrastPaneLeaf: View {
                 forceSingleLine: forceSingleLine
             )
         }
+        .padding(.leading, isCompactWidth ? 6 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .microLessonTintedSurface(
             palette: palette,
@@ -70,6 +72,16 @@ struct MonographContrastPaneLeaf: View {
             border: accent.opacity(palette.isDark ? 0.36 : 0.24),
             cornerRadius: StudioRadius.md
         )
+        .overlay(alignment: .leading) {
+            if isCompactWidth {
+                Capsule(style: .continuous)
+                    .fill(accent)
+                    .frame(width: 3)
+                    .padding(.vertical, 8)
+                    .padding(.leading, 4)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -79,7 +91,31 @@ struct MonographContrastLeaf: View, Equatable {
     let isWideDetail: Bool
     let palette: EditorialPalette
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    init(
+        contrast: PreparedContrast,
+        fontScale: ReaderFontScale,
+        isWideDetail: Bool,
+        palette: EditorialPalette
+    ) {
+        self.contrast = contrast
+        self.fontScale = fontScale
+        self.isWideDetail = isWideDetail
+        self.palette = palette
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.contrast == rhs.contrast
+            && lhs.fontScale == rhs.fontScale
+            && lhs.isWideDetail == rhs.isWideDetail
+            && lhs.palette == rhs.palette
+    }
+
     var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
+        let haskellLabel = isCompactWidth ? "Haskell" : "Haskell 纯函数式"
+
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             Rectangle()
                 .fill(palette.structuralRule)
@@ -87,14 +123,17 @@ struct MonographContrastLeaf: View, Equatable {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("范式对照")
-                    .font(MicroLessonTypography.meta(scale: fontScale))
-                    .foregroundStyle(palette.mutedInk)
+                if !isCompactWidth {
+                    Text("范式对照")
+                        .font(MicroLessonTypography.meta(scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                }
 
                 Text(contrast.title)
                     .font(MicroLessonTypography.subheading(scale: fontScale))
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(isCompactWidth ? "范式对照：\(String(contrast.title.characters))" : String(contrast.title.characters))
             }
 
             if isWideDetail {
@@ -108,7 +147,7 @@ struct MonographContrastLeaf: View, Equatable {
                         palette: palette
                     )
                     MonographContrastPaneLeaf(
-                        label: "Haskell 纯函数式",
+                        label: haskellLabel,
                         icon: "checkmark.seal.fill",
                         surface: contrast.haskellSurface,
                         accent: palette.jade,
@@ -127,7 +166,7 @@ struct MonographContrastLeaf: View, Equatable {
                         palette: palette
                     )
                     MonographContrastPaneLeaf(
-                        label: "Haskell 纯函数式",
+                        label: haskellLabel,
                         icon: "checkmark.seal.fill",
                         surface: contrast.haskellSurface,
                         accent: palette.jade,
@@ -164,7 +203,27 @@ struct MonographDerivationHeaderLeaf: View, Equatable {
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    init(
+        header: PreparedDerivationHeader,
+        fontScale: ReaderFontScale,
+        palette: EditorialPalette
+    ) {
+        self.header = header
+        self.fontScale = fontScale
+        self.palette = palette
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.header == rhs.header
+            && lhs.fontScale == rhs.fontScale
+            && lhs.palette == rhs.palette
+    }
+
     var body: some View {
+        let isCompactWidth = horizontalSizeClass == .compact
+
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             Rectangle()
                 .fill(palette.structuralRule)
@@ -172,14 +231,17 @@ struct MonographDerivationHeaderLeaf: View, Equatable {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("等式推导")
-                    .font(MicroLessonTypography.meta(scale: fontScale))
-                    .foregroundStyle(palette.mutedInk)
+                if !isCompactWidth {
+                    Text("等式推导")
+                        .font(MicroLessonTypography.meta(scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                }
 
                 Text(header.title)
                     .font(MicroLessonTypography.subheading(scale: fontScale))
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(isCompactWidth ? "等式推导：\(String(header.title.characters))" : String(header.title.characters))
             }
         }
         .padding(.top, 4)
@@ -220,7 +282,7 @@ struct MonographDerivationStepLeaf: View, Equatable {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 14) {
-                // Sculptural proof timeline rail
+                // Sculptural proof timeline rail with emerald ∎ QED terminal marker
                 VStack(spacing: 4) {
                     Text(step.indexLabel)
                         .font(MicroLessonTypography.metaCode(scale: fontScale))
@@ -234,34 +296,33 @@ struct MonographDerivationStepLeaf: View, Equatable {
                             .frame(width: 1)
                             .frame(maxHeight: .infinity)
                             .padding(.bottom, 4)
+                    } else {
+                        Rectangle()
+                            .fill(palette.jade.opacity(0.45))
+                            .frame(width: 1, height: 12)
+
+                        Text("∎")
+                            .font(EditorialFonts.scaledCode(11, weight: .bold, scale: fontScale))
+                            .foregroundStyle(palette.jade)
+                            .frame(minWidth: 24, alignment: .center)
                     }
                 }
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                    VStack(alignment: .leading, spacing: 0) {
+                    MonographAdaptiveCodeSurface(
+                        surface: step.expressionSurface,
+                        palette: palette,
+                        forceSingleLine: forceSingleLine
+                    )
+                    .overlay(alignment: .topTrailing) {
                         if showCompactWrapToggle {
-                            HStack(spacing: 6) {
-                                Text("推演式")
-                                    .font(MicroLessonTypography.metaCode(scale: fontScale))
-                                    .foregroundStyle(palette.codeMuted)
-                                Spacer(minLength: 4)
-                                MonographCompactWrapTogglePill(
-                                    forceSingleLine: $forceSingleLine,
-                                    fontScale: fontScale
-                                )
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 2)
-
-                            HairlineDivider()
+                            MonographCompactWrapTogglePill(
+                                forceSingleLine: $forceSingleLine,
+                                fontScale: fontScale
+                            )
+                            .padding(.trailing, 2)
                         }
-
-                        MonographAdaptiveCodeSurface(
-                            surface: step.expressionSurface,
-                            palette: palette,
-                            forceSingleLine: forceSingleLine
-                        )
                     }
                     .microLessonTintedSurface(
                         palette: palette,
@@ -281,7 +342,9 @@ struct MonographDerivationStepLeaf: View, Equatable {
                 .padding(.bottom, step.isLast ? 0 : 16)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("第 \(step.indexLabel) 步：\(step.rawExpression)，说明：\(step.rawNote)")
+            .accessibilityLabel(
+                "第 \(step.indexLabel) 步：\(step.rawExpression)，说明：\(step.rawNote)\(step.isLast ? "，推导完成" : "")"
+            )
 
             if step.isLast {
                 Rectangle()

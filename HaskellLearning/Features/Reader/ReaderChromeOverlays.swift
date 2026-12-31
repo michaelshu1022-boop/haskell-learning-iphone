@@ -366,7 +366,7 @@ struct ReaderSymbolInspectorCard: View {
                 if canOpenHackage {
                     StudioCrossLinkPill(
                         destination: .hackage,
-                        title: "在 Hackage 查看",
+                        title: "Hackage",
                         prominence: .subtle,
                         reduceMotion: reduceMotion,
                         tint: palette.accent
@@ -380,18 +380,20 @@ struct ReaderSymbolInspectorCard: View {
                             onOpenHackageQuery(result.symbol)
                         }
                     }
+                    .accessibilityLabel("在 Hackage 查看 \(result.symbol)")
                 }
 
                 if let typeclassId = result.typeclassId {
                     StudioCrossLinkPill(
                         destination: .typeclass,
-                        title: "在图谱中定位",
+                        title: "图谱",
                         prominence: .subtle,
                         reduceMotion: reduceMotion
                     ) {
                         ReaderInteractiveTapGate.markHandled()
                         onOpenTypeclass(typeclassId)
                     }
+                    .accessibilityLabel("在类型类图谱中定位 \(result.symbol)")
                 }
 
                 Spacer(minLength: 0)
@@ -410,195 +412,6 @@ struct ReaderSymbolInspectorCard: View {
         .shadow(color: Self.adaptiveCardShadow, radius: 16, x: 0, y: 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("符号速查：\(result.symbol)，模块 \(result.moduleName)")
-    }
-}
-
-// MARK: - Compact iPhone Non-Overlapping Craft-Style Top Reading Progress Bar
-
-/// Docked via `.safeAreaInset(edge: .top, spacing: 0)` on compact iPhone so prose & section headings
-/// are NEVER occluded by a floating folio pill. Collapses cleanly to a 2pt progress hairline in landscape.
-struct CompactReaderTopProgressBar: View {
-    let prepared: PreparedChapterContent?
-    let scrollState: ReaderScrollState
-    let doodleStore: ReaderDoodleStore
-    let progressBarController: ReaderProgressBarController
-    let fontScale: ReaderFontScale
-    let isDoodleMode: Bool
-    let isCompactLandscape: Bool
-    let onJumpToAnchor: (String, Int?) -> Void
-    let onJumpToChapterAnchor: (Int, String?) -> Void
-    let onToggleSectionCompleted: ((Int, String) -> Bool)?
-
-    @Environment(AppStateStore.self) private var store
-    @Environment(CurriculumRepository.self) private var repository
-    @Environment(\.editorialPalette) private var palette
-    @Environment(\.legibilityWeight) private var legibilityWeight
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-    @State private var isScrubberPresented: Bool = false
-
-    init(
-        prepared: PreparedChapterContent?,
-        scrollState: ReaderScrollState,
-        doodleStore: ReaderDoodleStore,
-        progressBarController: ReaderProgressBarController,
-        fontScale: ReaderFontScale,
-        isDoodleMode: Bool,
-        isCompactLandscape: Bool,
-        onJumpToAnchor: @escaping (String, Int?) -> Void,
-        onJumpToChapterAnchor: @escaping (Int, String?) -> Void,
-        onToggleSectionCompleted: ((Int, String) -> Bool)? = nil
-    ) {
-        self.prepared = prepared
-        self.scrollState = scrollState
-        self.doodleStore = doodleStore
-        self.progressBarController = progressBarController
-        self.fontScale = fontScale
-        self.isDoodleMode = isDoodleMode
-        self.isCompactLandscape = isCompactLandscape
-        self.onJumpToAnchor = onJumpToAnchor
-        self.onJumpToChapterAnchor = onJumpToChapterAnchor
-        self.onToggleSectionCompleted = onToggleSectionCompleted
-    }
-
-    private static let duolingoReaderBlueUI = UIColor(DuolingoTactileIconKind.reader.faceColor)
-
-    var body: some View {
-        let effectiveLandscape = isCompactLandscape || verticalSizeClass == .compact
-
-        VStack(spacing: 0) {
-            if !effectiveLandscape, !isDoodleMode, let prepared, !prepared.sectionsMeta.isEmpty {
-                let totalSections = max(prepared.sectionsMeta.count, 1)
-                let clampedProgress = min(max(scrollState.progress, 0.0), 1.0)
-                let currentSectionNumber = min(max(scrollState.activeSectionIndex + 1, 1), totalSections)
-                let remainingMinutes = max(1, Int(ceil(Double(prepared.readingMinutes) * max(0.05, 1.0 - clampedProgress))))
-                let sectionIds = prepared.sectionsMeta.map(\.id)
-                let completedSections = store.completedSectionCount(for: prepared.chapterId, sectionIds: sectionIds)
-
-                HStack(spacing: 8) {
-                    HStack(spacing: 6) {
-                        Text("第 \(prepared.formattedNumber) 章")
-                            .font(
-                                EditorialFonts.scaledCode(
-                                    11.5,
-                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                    scale: fontScale
-                                ).monospacedDigit()
-                            )
-                            .foregroundStyle(palette.mutedInk)
-                            .lineLimit(1)
-
-                        Text("·")
-                            .font(EditorialFonts.scaledCode(11, scale: fontScale))
-                            .foregroundStyle(palette.hairline)
-                            .accessibilityHidden(true)
-
-                        HStack(spacing: 3) {
-                            if completedSections > 0 {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(palette.jade)
-                                    .accessibilityHidden(true)
-                            }
-                            Text("已完成 \(completedSections)/\(totalSections) 节")
-                                .font(
-                                    EditorialFonts.scaledCode(
-                                        11,
-                                        weight: completedSections > 0 ? .semibold : .medium,
-                                        scale: fontScale
-                                    ).monospacedDigit()
-                                )
-                                .foregroundStyle(completedSections > 0 ? palette.jade : palette.mutedInk)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-                        }
-                    }
-
-                    Spacer(minLength: 6)
-
-                    Button {
-                        StudioHaptics.selection()
-                        isScrubberPresented = true
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text("第 \(currentSectionNumber)/\(totalSections) 节 · \(remainingMinutes) 分钟")
-                                .font(
-                                    EditorialFonts.scaled(
-                                        11.5,
-                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                        scale: fontScale
-                                    ).monospacedDigit()
-                                )
-                                .foregroundStyle(palette.ink)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundStyle(palette.mutedInk)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(palette.linen)
-                        )
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(palette.hairline, lineWidth: 0.5)
-                        )
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(StudioLiteTactileButtonStyle())
-                    .accessibilityLabel("阅读进度：第 \(currentSectionNumber) 节，共 \(totalSections) 节，已完成 \(completedSections) 节，剩余约 \(remainingMinutes) 分钟")
-                    .accessibilityHint("轻点打开章节目录、书摘与笔记")
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 40)
-                .background(palette.canvas)
-                .sheet(isPresented: $isScrubberPresented) {
-                    AppleBooksSectionScrubberPopover(
-                        prepared: prepared,
-                        activeSectionIndex: scrollState.activeSectionIndex,
-                        progress: clampedProgress,
-                        doodleStore: doodleStore,
-                        fontScale: fontScale,
-                        onJumpToAnchor: { anchorId, sectionIdx in
-                            isScrubberPresented = false
-                            onJumpToAnchor(anchorId, sectionIdx)
-                        },
-                        onJumpToChapterAnchor: { targetChapterId, anchorId in
-                            isScrubberPresented = false
-                            onJumpToChapterAnchor(targetChapterId, anchorId)
-                        },
-                        onDismissPopover: {
-                            isScrubberPresented = false
-                        },
-                        onToggleSectionCompleted: onToggleSectionCompleted
-                    )
-                    .environment(store)
-                    .environment(repository)
-                    .environment(\.editorialPalette, palette)
-                    .environment(\.studioFontScale, fontScale)
-                    .preferredColorScheme(store.readerAppearance.preferredColorScheme)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-                }
-            }
-
-            // Crisp 3pt Duolingo sky-blue (#1CB0F6) progress strip in portrait, 2pt hairline ONLY in landscape
-            ReaderProgressHairlineView(
-                controller: progressBarController,
-                trackUIColor: UIColor(palette.hairline),
-                fillUIColor: Self.duolingoReaderBlueUI,
-                barHeight: effectiveLandscape ? 2 : 3
-            )
-            .frame(height: effectiveLandscape ? 2 : 3)
-            .background(palette.canvas)
-        }
-        .background(palette.canvas)
     }
 }
 
@@ -888,7 +701,7 @@ private struct ReaderSavedAnnotationEntry: Identifiable {
     let sortSubOrder: Int
 }
 
-private struct AppleBooksSectionScrubberPopover: View {
+struct AppleBooksSectionScrubberPopover: View {
     let prepared: PreparedChapterContent
     let activeSectionIndex: Int
     let progress: Double
@@ -909,6 +722,28 @@ private struct AppleBooksSectionScrubberPopover: View {
 
     @State private var activeTab: ReaderFolioPopoverTab = .outline
     @State private var annotationScope: ReaderAnnotationScope = .currentChapter
+
+    init(
+        prepared: PreparedChapterContent,
+        activeSectionIndex: Int,
+        progress: Double,
+        doodleStore: ReaderDoodleStore,
+        fontScale: ReaderFontScale,
+        onJumpToAnchor: @escaping (String, Int?) -> Void,
+        onJumpToChapterAnchor: @escaping (Int, String?) -> Void,
+        onDismissPopover: @escaping () -> Void,
+        onToggleSectionCompleted: ((Int, String) -> Bool)? = nil
+    ) {
+        self.prepared = prepared
+        self.activeSectionIndex = activeSectionIndex
+        self.progress = progress
+        self.doodleStore = doodleStore
+        self.fontScale = fontScale
+        self.onJumpToAnchor = onJumpToAnchor
+        self.onJumpToChapterAnchor = onJumpToChapterAnchor
+        self.onDismissPopover = onDismissPopover
+        self.onToggleSectionCompleted = onToggleSectionCompleted
+    }
 
     private var chapterHighlightsCount: Int {
         let prefix = "ch\(prepared.chapterId)::"
@@ -969,19 +804,9 @@ private struct AppleBooksSectionScrubberPopover: View {
         }
     }
 
-    private var completedSectionsCount: Int {
-        store.completedSectionCount(
-            for: prepared.chapterId,
-            sectionIds: prepared.sectionsMeta.map(\.id)
-        )
-    }
-
     private func popoverHeader(percent: Int) -> some View {
-        let totalSections = prepared.sectionsMeta.count
-        let completedSections = completedSectionsCount
-
-        // 1. Quiet 1-Line Folio Header (segmented switch below handles 目录 | 书摘与笔记 directly)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+        // 1. Quiet 1-Line Folio Header (colored segment track & section list communicate completion visually)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("第 \(prepared.formattedNumber) 章")
                 .font(
                     EditorialFonts.scaled(
@@ -995,28 +820,14 @@ private struct AppleBooksSectionScrubberPopover: View {
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 6) {
-                if totalSections > 0 {
-                    Text("已完成 \(completedSections)/\(totalSections) 节")
-                        .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
-                        .foregroundStyle(completedSections > 0 ? palette.jade : palette.mutedInk)
-                        .lineLimit(1)
-
-                    Text("·")
-                        .font(EditorialFonts.scaledCode(11, scale: fontScale))
-                        .foregroundStyle(palette.hairline)
-                        .accessibilityHidden(true)
-                }
-
-                Text("\(percent)%")
-                    .font(EditorialFonts.scaledCode(11.5, scale: fontScale).monospacedDigit())
-                    .foregroundStyle(palette.mutedInk)
-                    .contentTransition(.numericText())
-                    .animation(
-                        EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
-                        value: percent
-                    )
-            }
+            Text("\(percent)%")
+                .font(EditorialFonts.scaledCode(11.5, scale: fontScale).monospacedDigit())
+                .foregroundStyle(palette.mutedInk)
+                .contentTransition(.numericText())
+                .animation(
+                    EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion),
+                    value: percent
+                )
         }
     }
 

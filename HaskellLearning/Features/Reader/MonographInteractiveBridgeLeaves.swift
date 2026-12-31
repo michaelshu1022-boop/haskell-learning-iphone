@@ -12,8 +12,6 @@ struct MonographReductionBridgeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var isNextStepSkipped: Bool = false
-
     init(
         handoff: PreparedReductionHandoff,
         fontScale: ReaderFontScale,
@@ -26,90 +24,94 @@ struct MonographReductionBridgeView: View {
 
     var body: some View {
         if horizontalSizeClass == .compact {
-            if isNextStepSkipped {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.triangle.branch")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(palette.mutedInk)
-                        .accessibilityHidden(true)
-
-                    Text("归约推演：\(handoff.rawTitle)")
-                        .font(EditorialFonts.scaledFootnote(fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 6)
-
-                    Button("展开") {
-                        ReaderInteractiveTapGate.markHandled()
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
-                            isNextStepSkipped = false
-                        }
-                    }
-                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.accent)
-                    .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
-                }
-                .padding(.horizontal, 14)
-                .background(palette.folio, in: RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                        .strokeBorder(palette.hairline, lineWidth: 0.5)
-                )
-            } else {
-                let subtitleText: String = {
-                    if let tagline = handoff.tagline {
-                        let raw = String(tagline.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !raw.isEmpty { return raw }
-                    }
-                    return handoff.totalSteps > 0
-                        ? "共 \(handoff.totalSteps) 步归约展开，可在归约实验台逐步单步推演。"
-                        : "在归约步进实验台单步观察求值过程。"
-                }()
-
-                VStack(alignment: .leading, spacing: 10) {
-                    CompactNextStepTaskCard(
-                        eyebrow: handoff.totalSteps > 0 ? "归约推演 · \(handoff.totalSteps) 步展开" : "归约推演",
-                        title: handoff.rawTitle,
-                        subtitle: subtitleText,
-                        iconKind: .reduction,
-                        primaryTitle: "走，去归约台拆一拆",
-                        skipTitle: "先接着往下读",
-                        onPrimary: {
-                            ReaderInteractiveTapGate.markHandled()
-                            store.jumpToReduction(handoff.scenarioId)
-                        },
-                        onSkip: {
-                            ReaderInteractiveTapGate.markHandled()
-                            EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
-                                isNextStepSkipped = true
-                            }
-                        }
-                    )
-
-                    if let exprSurface = handoff.expressionSurface {
-                        MonographAdaptiveCodeSurface(
-                            surface: exprSurface,
-                            palette: palette,
-                            forceSingleLine: false
-                        )
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                .fill(palette.codeWell)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                                .strokeBorder(palette.hairline, lineWidth: 0.5)
-                        )
-                    }
-                }
-            }
+            compactReductionBridgeCard
         } else {
             regularReductionBridgeCard
         }
+    }
+
+    private var compactReductionBridgeCard: some View {
+        let dotTotal = min(max(handoff.totalSteps, 0), 8)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "arrow.triangle.branch")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                    .accessibilityHidden(true)
+
+                Text(handoff.title)
+                    .font(MicroLessonTypography.subheading(scale: fontScale))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let exprSurface = handoff.expressionSurface {
+                MonographAdaptiveCodeSurface(
+                    surface: exprSurface,
+                    palette: palette,
+                    forceSingleLine: false
+                )
+                .background(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .fill(palette.codeWell)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.5)
+                )
+            }
+
+            HStack(alignment: .center, spacing: 10) {
+                if dotTotal > 0 {
+                    HStack(spacing: 6) {
+                        VisualMasteryDots(
+                            filledCount: 1,
+                            totalCount: dotTotal,
+                            dotSize: 6,
+                            tint: palette.accent,
+                            accessibilityText: "共 \(handoff.totalSteps) 步归约展开"
+                        )
+                        if handoff.totalSteps > 8 {
+                            Text("\(handoff.totalSteps)")
+                                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    ReaderInteractiveTapGate.markHandled()
+                    StudioHaptics.tap()
+                    store.jumpToReduction(handoff.scenarioId)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("进入推演")
+                            .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
+                            .lineLimit(1)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .accessibilityHidden(true)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+                .buttonStyle(DuolingoTactileButtonStyle(kind: .reduction, cornerRadius: 11, lipHeight: 2.5, compact: true))
+                .accessibilityLabel("在归约实验台推演 \(handoff.rawTitle)\(handoff.totalSteps > 0 ? "，共 \(handoff.totalSteps) 步" : "")")
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .microLessonAccentRailCallout(
+            palette: palette,
+            accent: palette.accent,
+            background: palette.folio,
+            cornerRadius: StudioRadius.md
+        )
     }
 
     private var regularReductionBridgeCard: some View {
@@ -213,8 +215,6 @@ struct MonographPlaygroundBridgeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
-    @State private var isNextStepSkipped: Bool = false
-
     init(
         bridge: PreparedPlaygroundBridge,
         fontScale: ReaderFontScale,
@@ -231,68 +231,80 @@ struct MonographPlaygroundBridgeView: View {
 
     var body: some View {
         if horizontalSizeClass == .compact {
-            if isNextStepSkipped {
-                HStack(spacing: 10) {
-                    DuolingoTactileIconView(
-                        kind: .workshop,
-                        isActive: false,
-                        isDark: effectiveIsDark,
-                        size: 22
-                    )
-
-                    Text("交互工坊：\(bridge.title)")
-                        .font(EditorialFonts.scaledFootnote(fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 6)
-
-                    Button("展开") {
-                        ReaderInteractiveTapGate.markHandled()
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
-                            isNextStepSkipped = false
-                        }
-                    }
-                    .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.accent)
-                    .frame(minWidth: EditorialMetrics.minTapTarget, minHeight: EditorialMetrics.minTapTarget)
-                }
-                .padding(.horizontal, 14)
-                .background(palette.folio, in: RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                        .strokeBorder(palette.hairline, lineWidth: 0.5)
-                )
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    CompactNextStepTaskCard(
-                        eyebrow: bridge.badgeText,
-                        title: bridge.title,
-                        subtitle: bridge.description,
-                        iconKind: .workshop,
-                        primaryTitle: bridge.ctaLabel,
-                        skipTitle: "先接着往下读",
-                        onPrimary: {
-                            ReaderInteractiveTapGate.markHandled()
-                            EditorialMotion.perform(EditorialMotion.smooth, reduceMotion: reduceMotion) {
-                                store.jumpToPlayground(bridge.kind)
-                            }
-                        },
-                        onSkip: {
-                            ReaderInteractiveTapGate.markHandled()
-                            EditorialMotion.perform(EditorialMotion.quick, reduceMotion: reduceMotion) {
-                                isNextStepSkipped = true
-                            }
-                        }
-                    )
-
-                    expressionPreviewPlate(allowWrap: true)
-                }
-            }
+            compactPlaygroundBridgeCard
         } else {
             regularPlaygroundBridgeCard
         }
+    }
+
+    private var compactPlaygroundBridgeCard: some View {
+        let workshopAccent = DuolingoTactileIconKind.workshop.foregroundAccent(isDark: effectiveIsDark)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                DuolingoTactileIconView(
+                    kind: .workshop,
+                    isActive: true,
+                    isDark: effectiveIsDark,
+                    size: 22
+                )
+
+                Text(bridge.title)
+                    .font(MicroLessonTypography.subheading(scale: fontScale))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            expressionPreviewPlate(allowWrap: true)
+
+            HStack(alignment: .center, spacing: 10) {
+                VisualMasteryDots(
+                    filledCount: 1,
+                    totalCount: 3,
+                    dotSize: 6,
+                    tint: workshopAccent,
+                    accessibilityText: "交互工坊实验"
+                )
+
+                Spacer(minLength: 8)
+
+                Button {
+                    ReaderInteractiveTapGate.markHandled()
+                    StudioHaptics.tap()
+                    EditorialMotion.perform(EditorialMotion.smooth, reduceMotion: reduceMotion) {
+                        store.jumpToPlayground(bridge.kind)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("打开工坊")
+                            .font(
+                                EditorialFonts.scaled(
+                                    13,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .heavy),
+                                    scale: fontScale
+                                )
+                            )
+                            .lineLimit(1)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .accessibilityHidden(true)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+                .buttonStyle(DuolingoTactileButtonStyle(kind: .workshop, cornerRadius: 11, lipHeight: 2.5, compact: true))
+                .accessibilityLabel("打开交互工坊 \(bridge.title)。\(bridge.description)")
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .microLessonAccentRailCallout(
+            palette: palette,
+            accent: DuolingoTactileIconKind.workshop.faceColor,
+            background: palette.folio,
+            cornerRadius: StudioRadius.md
+        )
     }
 
     private var regularPlaygroundBridgeCard: some View {

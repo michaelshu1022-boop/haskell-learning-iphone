@@ -52,6 +52,7 @@ struct MonographQuizBlockView: View {
         let solved = isSolved
         let solvedIndices = solvedIndicesInChapter
         let totalCheckpoints = max(quiz.chapterQuizIds.count, 1)
+        let isCompactWidth = horizontalSizeClass == .compact
         let cardShape = RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
 
         HStack(alignment: .top, spacing: 0) {
@@ -99,7 +100,7 @@ struct MonographQuizBlockView: View {
                     if !solved {
                         StudioDisclosureChip(
                             title: "思路引导",
-                            expandedTitle: "收起引导",
+                            expandedTitle: isCompactWidth ? "思路引导" : "收起引导",
                             systemImage: showHint ? "lightbulb.fill" : "lightbulb",
                             isExpanded: $showHint,
                             reduceMotion: reduceMotion
@@ -111,7 +112,7 @@ struct MonographQuizBlockView: View {
                     if quiz.codeCheckSurface != nil {
                         StudioDisclosureChip(
                             title: "心算表达式",
-                            expandedTitle: "收起推演式",
+                            expandedTitle: isCompactWidth ? "心算表达式" : "收起推演式",
                             systemImage: "function",
                             isExpanded: $showCodeCheck,
                             tint: palette.accent,
@@ -190,8 +191,8 @@ struct MonographQuizBlockView: View {
                 }
             }
             .padding(.leading, 14)
-            .padding(.trailing, 20)
-            .padding(.vertical, 20)
+            .padding(.trailing, isCompactWidth ? 16 : 20)
+            .padding(.vertical, isCompactWidth ? 16 : 20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(palette.folio, in: cardShape)
