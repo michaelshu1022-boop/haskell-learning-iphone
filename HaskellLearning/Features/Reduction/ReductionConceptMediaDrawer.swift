@@ -141,33 +141,28 @@ struct ReductionConceptHeaderView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    EditorialBadge(
-                        item.isVideo ? "概念精讲短片" : "交互动态图解",
-                        tone: .neutral,
-                        systemImage: item.isVideo ? "film" : "waveform.path.ecg"
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    EditorialInlineText(
+                        item.title,
+                        font: EditorialFonts.scaled(
+                            17,
+                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                            design: .serif,
+                            scale: fontScale
+                        ),
+                        color: palette.ink,
+                        codePointSize: 15,
+                        lineSpacing: 2,
+                        showCodeBackground: false
                     )
 
                     if !item.durationLabel.isEmpty {
                         Text(item.durationLabel)
                             .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale).monospacedDigit())
                             .foregroundStyle(palette.mutedInk)
+                            .fixedSize()
                     }
                 }
-
-                EditorialInlineText(
-                    item.title,
-                    font: EditorialFonts.scaled(
-                        17,
-                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                        design: .serif,
-                        scale: fontScale
-                    ),
-                    color: palette.ink,
-                    codePointSize: 15,
-                    lineSpacing: 2,
-                    showCodeBackground: false
-                )
 
                 if !item.subtitle.isEmpty {
                     EditorialInlineText(
@@ -248,39 +243,30 @@ struct ReductionConceptStoryBeatsView: View {
 
     var body: some View {
         let activeVideoIndex = beats.firstIndex { $0.id == activeVideoBeatId }
+        let activeCounterText: String? = {
+            if isVideo, let activeVideoIndex, hasActiveVideoPlayer {
+                return "\(activeVideoIndex + 1) / \(beats.count)"
+            }
+            if !isVideo && isLottiePlaying {
+                return "\(activeLottieIndex + 1) / \(beats.count)"
+            }
+            return nil
+        }()
 
         VStack(alignment: .leading, spacing: 0) {
             HairlineDivider()
-                .padding(.bottom, 10)
+                .padding(.bottom, 8)
 
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(isVideo ? "分幕讲解" : "分阶段讲解")
-                    .font(
-                        EditorialFonts.scaled(
-                            12,
-                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                            scale: fontScale
-                        )
-                    )
-                    .foregroundStyle(palette.secondaryInk)
-
-                Spacer(minLength: 8)
-
-                if isVideo {
-                    if let activeVideoIndex, hasActiveVideoPlayer {
-                        Text("\(activeVideoIndex + 1) / \(beats.count)")
-                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
-                            .foregroundStyle(palette.accent)
-                            .lineLimit(1)
-                    }
-                } else if isLottiePlaying {
-                    Text("\(activeLottieIndex + 1) / \(beats.count)")
+            if let counter = activeCounterText {
+                HStack {
+                    Spacer(minLength: 0)
+                    Text(counter)
                         .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
                         .foregroundStyle(palette.accent)
                         .lineLimit(1)
                 }
+                .padding(.bottom, 6)
             }
-            .padding(.bottom, 8)
 
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(Array(beats.enumerated()), id: \.element.id) { idx, beat in

@@ -4,14 +4,12 @@ import UIKit
 
 // MARK: - Decomposed Concept Media Card (`ReductionConceptMediaCard`)
 
-/// Shallow, decomposed, iPadOS-17-deadlock-free concept media card for Reduction Lab.
-/// Every visual section is a separate opaque `View` boundary so `Body` static generic depth
-/// stays <= 6 (eliminating iPadOS 17.7.8's 186-frame `AG::Subgraph::update` monolithic-`Body`
-/// mount/unmount hang), with deterministic stage frames and zero `ViewThatFits`.
+/// Decomposed concept media card for Reduction Lab with deterministic stage frames.
 struct ReductionConceptMediaCard: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.legibilityWeight) private var legibilityWeight
@@ -219,12 +217,8 @@ struct ReductionConceptMediaCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if !item.concepts.isEmpty {
-                    ReductionConceptTagsStripView(
-                        concepts: item.concepts,
-                        palette: palette,
-                        fontScale: fontScale
-                    )
+                if horizontalSizeClass != .compact && !item.concepts.isEmpty {
+                    ReductionConceptTagsStripView(concepts: item.concepts, palette: palette, fontScale: fontScale)
                 }
             }
             .padding(18)

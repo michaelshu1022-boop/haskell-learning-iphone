@@ -1677,21 +1677,13 @@ private struct ReductThunkCapsuleNodeView: View {
         let palette = context.palette
         let microTagSize = context.microTagSize
 
-        HStack(alignment: .center, spacing: 7) {
-            HStack(spacing: 4) {
-                Image(systemName: "hourglass")
-                    .font(.system(size: max(9, microTagSize - 1), weight: .semibold))
-                    .accessibilityHidden(true)
-                Text("THUNK")
-                    .font(.system(size: microTagSize, weight: .bold, design: .monospaced))
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .foregroundStyle(palette.vermilion)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2.5)
-            .background(Capsule().fill(palette.vermilionTint))
-            .fixedSize()
+        HStack(alignment: .center, spacing: 6) {
+            Image(systemName: "hourglass")
+                .font(.system(size: max(10, microTagSize), weight: .semibold))
+                .foregroundStyle(palette.vermilion)
+                .padding(4.5)
+                .background(Circle().fill(palette.vermilionTint))
+                .accessibilityLabel("Thunk 挂起")
 
             ReductInlineChildView(node: inner, depth: depth + 1, context: context)
                 .fixedSize()
@@ -1920,68 +1912,69 @@ private struct ReductTappableRedexWrapperView<Content: View>: View {
     let context: ReductVisualRenderContext
     @ViewBuilder let content: () -> Content
 
+    @State private var pulseActive: Bool = false
+
     var body: some View {
         let isHybrid = context.isHybrid
         let palette = context.palette
         let isFinalStep = context.isFinalStep
         let canTapRedex = context.canTapRedex
-        let microTagSize = context.microTagSize
         let accentColor = isFinalStep ? palette.jade : palette.vermilion
         let fillColor = isFinalStep
             ? palette.jadeTint
-            : palette.vermilionTint.opacity(isHybrid ? (palette.isDark ? 0.80 : 0.72) : 1.0)
+            : palette.vermilionTint.opacity(isHybrid ? (palette.isDark ? 0.82 : 0.74) : 1.0)
+        let cornerRadius = isHybrid ? StudioRadius.sm : StudioRadius.md
 
-        let capsuleBody = VStack(alignment: .leading, spacing: isHybrid ? 4 : 6) {
-            HStack(spacing: 6) {
-                HStack(spacing: 4) {
-                    ReductDiamondShape()
+        let capsuleBody = content()
+            .fixedSize()
+            .padding(.horizontal, isHybrid ? 10 : 12)
+            .padding(.vertical, isHybrid ? 6.5 : 8.5)
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(fillColor)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        accentColor.opacity(isHybrid ? 0.75 : 0.88),
+                        lineWidth: palette.isHighContrast ? 1.65 : (isHybrid ? 1.2 : 1.45)
+                    )
+            )
+            .overlay(alignment: .bottom) {
+                if !isFinalStep && canTapRedex {
+                    Capsule(style: .continuous)
                         .fill(accentColor)
-                        .frame(width: 5.5, height: 5.5)
+                        .frame(height: 2.5)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 2)
+                        .opacity(context.reduceMotion ? 0.85 : (pulseActive ? 1.0 : 0.42))
+                        .scaleEffect(x: context.reduceMotion ? 1.0 : (pulseActive ? 1.0 : 0.86), y: 1.0)
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
-
-                    Text(isFinalStep ? "范式 NF" : "REDEX")
-                        .font(.system(size: microTagSize, weight: .bold, design: .monospaced))
-                        .foregroundStyle(accentColor)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                .fixedSize()
-
-                if canTapRedex {
-                    HStack(spacing: 3.5) {
-                        Image(systemName: "hand.tap")
-                            .font(.system(size: max(9, microTagSize - 0.5), weight: .semibold))
-                            .accessibilityHidden(true)
-                        Text("轻点归约")
-                            .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: context.fontScale))
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .foregroundStyle(accentColor)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1.5)
-                    .background(Capsule().fill(accentColor.opacity(palette.isDark ? 0.16 : 0.10)))
-                    .fixedSize()
                 }
             }
-
-            content()
-                .fixedSize()
-        }
-        .fixedSize()
-        .padding(.horizontal, isHybrid ? 11 : 13)
-        .padding(.vertical, isHybrid ? 7.5 : 9.5)
-        .background(
-            RoundedRectangle(cornerRadius: isHybrid ? StudioRadius.sm : StudioRadius.md, style: .continuous)
-                .fill(fillColor)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: isHybrid ? StudioRadius.sm : StudioRadius.md, style: .continuous)
-                .strokeBorder(
-                    accentColor.opacity(isHybrid ? 0.72 : 0.85),
-                    lineWidth: palette.isHighContrast ? 1.65 : (isHybrid ? 1.15 : 1.35)
-                )
-        )
+            .shadow(
+                color: accentColor.opacity(canTapRedex ? (palette.isDark ? 0.28 : 0.18) : 0.0),
+                radius: canTapRedex ? 4 : 0,
+                x: 0,
+                y: canTapRedex ? 2 : 0
+            )
+            .animation(
+                context.reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78),
+                value: isFinalStep
+            )
+            .onAppear {
+                guard canTapRedex && !isFinalStep && !context.reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) {
+                    pulseActive = true
+                }
+            }
+            .onChange(of: isFinalStep) { _, final in
+                if final { pulseActive = false }
+            }
+            .onDisappear {
+                pulseActive = false
+            }
 
         if canTapRedex, let onTapRedex = context.onTapRedex {
             Button(action: onTapRedex) {
@@ -1990,7 +1983,7 @@ private struct ReductTappableRedexWrapperView<Content: View>: View {
             .buttonStyle(
                 RedexTactileButtonStyle(
                     accentColor: accentColor,
-                    cornerRadius: isHybrid ? StudioRadius.sm : StudioRadius.md,
+                    cornerRadius: cornerRadius,
                     pressedScale: 0.96
                 )
             )
@@ -2006,6 +1999,7 @@ private struct ReductTappableRedexWrapperView<Content: View>: View {
         } else {
             capsuleBody
                 .id("activeRedexAnchor")
+                .accessibilityLabel(isFinalStep ? "范式结果：\(context.redexText)" : "当前表达式：\(context.redexText)")
         }
     }
 }

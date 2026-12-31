@@ -219,55 +219,6 @@ struct TypeclassProgressStatusPill: View {
     }
 }
 
-/// Compact progress dot strip rendered on Layer 1 Cluster & Spine cards (1 tiny dot per node, zero clutter).
-struct TypeclassClusterProgressDots: View {
-    @Environment(\.editorialPalette) private var palette
-
-    let nodeIds: [String]
-    let nodeProgressStates: [String: TypeclassNodeProgressState]
-
-    init(nodeIds: [String], nodeProgressStates: [String: TypeclassNodeProgressState]) {
-        self.nodeIds = nodeIds
-        self.nodeProgressStates = nodeProgressStates
-    }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(nodeIds, id: \.self) { id in
-                let state = nodeProgressStates[id] ?? .notStarted
-                dotView(for: state)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder
-    private func dotView(for state: TypeclassNodeProgressState) -> some View {
-        switch state {
-        case .todayRelevant:
-            Circle()
-                .fill(palette.accent)
-                .frame(width: 6.5, height: 6.5)
-        case .holeSolved:
-            Circle()
-                .fill(palette.jade)
-                .frame(width: 6.5, height: 6.5)
-        case .chapterRead:
-            Circle()
-                .fill(palette.jade.opacity(0.68))
-                .frame(width: 6, height: 6)
-        case .dueReview:
-            Circle()
-                .fill(palette.warn)
-                .frame(width: 6, height: 6)
-        case .notStarted:
-            Circle()
-                .fill(palette.structuralRule.opacity(0.45))
-                .frame(width: 5.5, height: 5.5)
-        }
-    }
-}
-
 /// Layer 2 Compact top switcher bar: `"今日地图"` back pill + scrollable `效应脊柱` & 5-cluster chip bar.
 struct TypeclassCompactClusterSwitcherBar: View {
     @Environment(CurriculumRepository.self) private var repository
@@ -671,7 +622,6 @@ struct TypeclassFloatingSpecimenCardHost: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.legibilityWeight) private var legibilityWeight
 
     let compact: Bool
     let isSheetOpen: Bool
@@ -694,17 +644,17 @@ struct TypeclassFloatingSpecimenCardHost: View {
         return repository.typeclassNode(id: "Monad") ?? repository.typeclassGraph.nodes.first
     }
 
-    private func specimenLineageReadout(for node: TypeclassNode) -> String {
+    static func lineageMicroReadout(for node: TypeclassNode, in repository: CurriculumRepository) -> (display: String, accessibility: String) {
         let anc = repository.typeclassAncestors(for: node.id).count
         let desc = repository.typeclassDescendants(for: node.id).count
         if anc > 0 || desc > 0 {
-            return "超类 \(anc) · 子类 \(desc)"
+            return ("↑\(anc) ↓\(desc)", "超类 \(anc) 个，子类 \(desc) 个")
         }
         let comp = repository.typeclassCompanions(for: node.id).count
         if comp > 0 {
-            return "关联 \(comp) · \(node.laws.count) 定律"
+            return ("↔\(comp)", "关联 \(comp) 个，\(node.laws.count) 条定律")
         }
-        return "\(node.laws.count) 条定律"
+        return ("§\(node.laws.count)", "\(node.laws.count) 条定律")
     }
 
     /// Crisp summary tailored for the bottom floating specimen dock so text never
@@ -752,13 +702,15 @@ struct TypeclassFloatingSpecimenCardHost: View {
     var body: some View {
         if let node = selectedNode {
             let shape = RoundedRectangle(cornerRadius: StudioRadius.lg, style: .continuous)
-            let lineageText = specimenLineageReadout(for: node)
+            let lineage = Self.lineageMicroReadout(for: node, in: repository)
             let summaryText = Self.conciseSpecimenSummary(for: node)
             let hasInlineMarkdown = summaryText.contains("`") || summaryText.contains("**")
 
-            let cardBody = HStack(alignment: .center, spacing: compact ? 10 : 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    if compact {
+            let cardBody = Button {
+                onOpenDetailSheet()
+            } label: {
+                HStack(alignment: .center, spacing: compact ? 10 : 12) {
+                    VStack(alignment: .leading, spacing: 5) {
                         HStack(alignment: .center, spacing: 7) {
                             Capsule()
                                 .fill(palette.accent)
@@ -766,7 +718,7 @@ struct TypeclassFloatingSpecimenCardHost: View {
                                 .accessibilityHidden(true)
 
                             Text(node.id)
-                                .font(EditorialFonts.scaledCode(15.5, weight: .bold, scale: fontScale))
+                                .font(EditorialFonts.scaledCode(compact ? 15.5 : 16.5, weight: .bold, scale: fontScale))
                                 .foregroundStyle(palette.ink)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.82)
@@ -774,116 +726,58 @@ struct TypeclassFloatingSpecimenCardHost: View {
 
                             specimenKindCapsule(node.kindShort, shrinkable: true)
                                 .layoutPriority(1)
+
+                            Text(lineage.display)
+                                .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
+                                .foregroundStyle(palette.mutedInk)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
-                    } else {
-                        // Zero-truncation header: renders full `node.id + kindShort + lineageText` whenever all 3
-                        // fit untruncated, cleanly falling back without ever clipping `超类...` at tighter widths.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .center, spacing: 7) {
-                                Capsule()
-                                    .fill(palette.accent)
-                                    .frame(width: 3, height: 14)
-                                    .accessibilityHidden(true)
 
-                                Text(node.id)
-                                    .font(EditorialFonts.scaledCode(16.5, weight: .bold, scale: fontScale))
-                                    .foregroundStyle(palette.ink)
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-
-                                specimenKindCapsule(node.kindShort, shrinkable: false)
-
-                                Text(lineageText)
-                                    .font(EditorialFonts.scaled(12, scale: fontScale).monospacedDigit())
-                                    .foregroundStyle(palette.mutedInk)
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                            }
-
-                            HStack(alignment: .center, spacing: 7) {
-                                Capsule()
-                                    .fill(palette.accent)
-                                    .frame(width: 3, height: 14)
-                                    .accessibilityHidden(true)
-
-                                Text(node.id)
-                                    .font(EditorialFonts.scaledCode(16.0, weight: .bold, scale: fontScale))
-                                    .foregroundStyle(palette.ink)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.82)
-                                    .layoutPriority(2)
-
-                                specimenKindCapsule(node.kindShort, shrinkable: true)
-                                    .layoutPriority(1)
-                            }
-                        }
-                    }
-
-                    if hasInlineMarkdown {
-                        EditorialInlineText(
-                            summaryText,
-                            font: EditorialFonts.scaledFootnote(fontScale),
-                            color: palette.secondaryInk,
-                            codePointSize: 12,
-                            lineSpacing: 1,
-                            lineLimit: 1,
-                            showCodeBackground: false
-                        )
-                        .minimumScaleFactor(0.88)
-                        .allowsTightening(true)
-                    } else {
-                        Text(summaryText)
-                            .font(EditorialFonts.scaledFootnote(fontScale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .lineLimit(1)
+                        if hasInlineMarkdown {
+                            EditorialInlineText(
+                                summaryText,
+                                font: EditorialFonts.scaledFootnote(fontScale),
+                                color: palette.secondaryInk,
+                                codePointSize: 12,
+                                lineSpacing: 1,
+                                lineLimit: 1,
+                                showCodeBackground: false
+                            )
                             .minimumScaleFactor(0.88)
                             .allowsTightening(true)
+                        } else {
+                            Text(summaryText)
+                                .font(EditorialFonts.scaledFootnote(fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.88)
+                                .allowsTightening(true)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Weighted Spring Primary Capsule Action (>= 44pt tap target) opening the Spatial Detail Sheet
-                Button {
-                    onOpenDetailSheet()
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("看看详情")
-                            .font(
-                                EditorialFonts.scaled(
-                                    13,
-                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                    scale: fontScale
-                                )
-                            )
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: max(10, round(10 * fontScale.scaleMultiplier)), weight: .bold))
-                            .rotationEffect(.degrees(isSheetOpen ? 180 : 0))
-                            .animation(
-                                EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
-                                value: isSheetOpen
-                            )
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(palette.accentForeground)
-                    .padding(.horizontal, compact ? 12 : 14)
-                    .frame(minHeight: EditorialMetrics.minTapTarget)
-                    .background(
-                        Capsule()
-                            .fill(palette.accent)
-                    )
-                    .contentShape(Capsule())
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: max(11, round(11 * fontScale.scaleMultiplier)), weight: .semibold))
+                        .foregroundStyle(palette.accent)
+                        .rotationEffect(.degrees(isSheetOpen ? 180 : 0))
+                        .animation(
+                            EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
+                            value: isSheetOpen
+                        )
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(palette.accentTint))
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.965, pressedOpacity: 0.88))
-                .hoverEffect(.highlight)
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel("查看 \(node.id) 的定律与定义")
-                .accessibilityHint("打开悬浮详情抽屉，查看超类关系、最小完整定义、代数定律与经典实例")
+                .padding(.horizontal, compact ? 12 : 14)
+                .padding(.vertical, 10)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(shape)
             }
-            .padding(.horizontal, compact ? 12 : 14)
-            .padding(.vertical, 10)
+            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.92))
+            .hoverEffect(.highlight)
+            .accessibilityLabel("查看 \(node.id) 的定律与定义，\(lineage.accessibility)，\(summaryText)")
+            .accessibilityHint("打开悬浮详情抽屉，查看超类关系、最小完整定义、代数定律与经典实例")
 
             Group {
                 if reduceTransparency {
@@ -906,7 +800,6 @@ struct TypeclassFloatingSpecimenCardHost: View {
                 }
             }
             .studioTopHighlight(cornerRadius: StudioRadius.lg, palette: palette)
-            .accessibilityElement(children: .contain)
         }
     }
 
@@ -1192,7 +1085,6 @@ struct TypeclassCompactMobileCameraBar: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
-    @Environment(\.studioFontScale) private var fontScale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1226,8 +1118,8 @@ struct TypeclassCompactMobileCameraBar: View {
         let bevelTint = effectiveDark
             ? Color(red: 0.145, green: 0.165, blue: 0.285)
             : Color(red: 0.855, green: 0.835, blue: 0.935)
-        let actionFont = EditorialFonts.scaled(12, weight: .semibold, scale: fontScale)
         let tapHeight: CGFloat = slimLandscape ? 34 : 42
+        let iconBtnWidth: CGFloat = slimLandscape ? 34 : 42
 
         HStack(spacing: 4) {
             // Cluster 1: Zoom controls ([−] [zoom%] [+])
@@ -1242,13 +1134,13 @@ struct TypeclassCompactMobileCameraBar: View {
                         .foregroundStyle(palette.ink)
                         .symbolEffect(.bounce, value: zoomOutBounceCount)
                         .symbolEffectsRemoved(reduceMotion)
-                        .frame(width: slimLandscape ? 34 : 40, height: tapHeight)
+                        .frame(width: iconBtnWidth, height: tapHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
                 .accessibilityLabel("缩小图谱")
 
-                TypeclassZoomPercentReadout(hud: camera.hud, frameWidth: slimLandscape ? 36 : 38)
+                TypeclassZoomPercentReadout(hud: camera.hud, frameWidth: slimLandscape ? 36 : 40)
 
                 Button {
                     StudioHaptics.selection()
@@ -1260,7 +1152,7 @@ struct TypeclassCompactMobileCameraBar: View {
                         .foregroundStyle(palette.ink)
                         .symbolEffect(.bounce, value: zoomInBounceCount)
                         .symbolEffectsRemoved(reduceMotion)
-                        .frame(width: slimLandscape ? 34 : 40, height: tapHeight)
+                        .frame(width: iconBtnWidth, height: tapHeight)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
@@ -1276,102 +1168,79 @@ struct TypeclassCompactMobileCameraBar: View {
                 Spacer(minLength: 0)
             }
 
-            // Cluster 2: Navigation ([聚焦] + [全景] + optional conceptual edges icon)
+            // Cluster 2: Crisp icon-only actions (⌖ | ⤢ | ⛓)
             HStack(spacing: 4) {
-                if !slimLandscape {
-                    Button {
-                        StudioHaptics.selection()
-                        focusBounceCount &+= 1
-                        let fallbackId = repository.typeclassNode(id: "Monad")?.id ?? layout.nodes.first?.id
-                        if let targetId = store.selectedTypeclassId ?? fallbackId,
-                           layout.nodesById[targetId] != nil {
-                            camera.focusNode(targetId, forceCenter: true)
-                        } else if let firstId = layout.nodes.first?.id {
-                            camera.focusNode(firstId, forceCenter: true)
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "scope")
-                                .font(.system(size: 12, weight: .semibold))
-                                .symbolEffect(.bounce, value: focusBounceCount)
-                                .symbolEffectsRemoved(reduceMotion)
-                                .accessibilityHidden(true)
-                            Text("聚焦")
-                                .font(actionFont)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.78)
-                        }
-                        .foregroundStyle(graphAccent)
-                        .padding(.horizontal, 9)
-                        .frame(minWidth: 44, minHeight: tapHeight)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(graphTint)
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Button {
+                    StudioHaptics.selection()
+                    focusBounceCount &+= 1
+                    let fallbackId = repository.typeclassNode(id: "Monad")?.id ?? layout.nodes.first?.id
+                    if let targetId = store.selectedTypeclassId ?? fallbackId,
+                       layout.nodesById[targetId] != nil {
+                        camera.focusNode(targetId, forceCenter: true)
+                    } else if let firstId = layout.nodes.first?.id {
+                        camera.focusNode(firstId, forceCenter: true)
                     }
-                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.82))
-                    .accessibilityLabel("聚焦到当前选中类型类")
+                } label: {
+                    Image(systemName: "scope")
+                        .font(.system(size: slimLandscape ? 12 : 13, weight: .semibold))
+                        .foregroundStyle(graphAccent)
+                        .symbolEffect(.bounce, value: focusBounceCount)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .frame(width: iconBtnWidth, height: tapHeight)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(graphTint))
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.82))
+                .accessibilityLabel("聚焦到当前选中类型类")
 
                 Button {
                     StudioHaptics.selection()
                     fitBounceCount &+= 1
                     camera.fitToScreen(animated: true)
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
-                            .font(.system(size: slimLandscape ? 11 : 12, weight: .semibold))
-                            .symbolEffect(.bounce, value: fitBounceCount)
-                            .symbolEffectsRemoved(reduceMotion)
-                            .accessibilityHidden(true)
-                        Text("全景")
-                            .font(actionFont)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
-                    }
-                    .foregroundStyle(palette.ink)
-                    .padding(.horizontal, slimLandscape ? 8 : 9)
-                    .frame(minWidth: 44, minHeight: tapHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(effectiveDark ? palette.elevatedSurface : palette.linen)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
+                        .font(.system(size: slimLandscape ? 11.5 : 12.5, weight: .semibold))
+                        .foregroundStyle(palette.ink)
+                        .symbolEffect(.bounce, value: fitBounceCount)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .frame(width: iconBtnWidth, height: tapHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(effectiveDark ? palette.elevatedSurface : palette.linen)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.82))
                 .accessibilityLabel("回到整张图全景视图")
 
-                if !slimLandscape {
-                    Button {
-                        StudioHaptics.selection()
-                        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                            showConceptualEdges.toggle()
-                        }
-                    } label: {
-                        Image(systemName: "link")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(showConceptualEdges ? graphAccent : palette.mutedInk)
-                            .symbolEffect(.bounce, value: showConceptualEdges)
-                            .symbolEffectsRemoved(reduceMotion)
-                            .frame(width: 40, height: tapHeight)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(showConceptualEdges ? graphTint : Color.clear)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(
-                                        showConceptualEdges ? graphKind.faceColor.opacity(effectiveDark ? 0.45 : 0.30) : Color.clear,
-                                        lineWidth: 0.75
-                                    )
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Button {
+                    StudioHaptics.selection()
+                    EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                        showConceptualEdges.toggle()
                     }
-                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
-                    .accessibilityLabel(showConceptualEdges ? "隐藏概念关联连线" : "显示概念关联连线")
-                    .accessibilityAddTraits(showConceptualEdges ? .isSelected : [])
+                } label: {
+                    Image(systemName: "link")
+                        .font(.system(size: slimLandscape ? 12 : 13, weight: .semibold))
+                        .foregroundStyle(showConceptualEdges ? graphAccent : palette.mutedInk)
+                        .symbolEffect(.bounce, value: showConceptualEdges)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .frame(width: iconBtnWidth, height: tapHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(showConceptualEdges ? graphTint : Color.clear)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(
+                                    showConceptualEdges ? graphKind.faceColor.opacity(effectiveDark ? 0.45 : 0.30) : Color.clear,
+                                    lineWidth: 0.75
+                                )
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.80))
+                .accessibilityLabel(showConceptualEdges ? "隐藏概念关联连线" : "显示概念关联连线")
+                .accessibilityAddTraits(showConceptualEdges ? .isSelected : [])
             }
         }
         .padding(.horizontal, 6)
@@ -1394,7 +1263,6 @@ struct TypeclassCompactMobileSpecimenCard: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.legibilityWeight) private var legibilityWeight
 
     let isSheetOpen: Bool
     let slimLandscape: Bool
@@ -1427,103 +1295,82 @@ struct TypeclassCompactMobileSpecimenCard: View {
                 ? Color(red: 0.145, green: 0.165, blue: 0.285)
                 : Color(red: 0.855, green: 0.835, blue: 0.935)
             let summaryText = TypeclassFloatingSpecimenCardHost.conciseSpecimenSummary(for: node)
+            let lineage = TypeclassFloatingSpecimenCardHost.lineageMicroReadout(for: node, in: repository)
 
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: slimLandscape ? 2 : 5) {
-                    HStack(alignment: .center, spacing: 6) {
+            Button {
+                StudioHaptics.selection()
+                onOpenDetailSheet()
+            } label: {
+                VStack(spacing: slimLandscape ? 0 : 6) {
+                    if !slimLandscape {
                         Capsule()
-                            .fill(graphKind.faceColor)
-                            .frame(width: 3.5, height: 15)
+                            .fill(palette.structuralRule.opacity(0.65))
+                            .frame(width: 30, height: 3.5)
                             .accessibilityHidden(true)
+                    }
 
-                        Text(node.id)
-                            .font(EditorialFonts.scaledCode(slimLandscape ? 14.5 : 16, weight: .bold, scale: fontScale))
-                            .foregroundStyle(palette.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
-                            .layoutPriority(2)
-
-                        Text(node.kindShort)
-                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(graphAccent)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(Capsule().fill(graphTint))
-                            .overlay(
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: slimLandscape ? 2 : 4) {
+                            HStack(alignment: .center, spacing: 6) {
                                 Capsule()
-                                    .strokeBorder(
-                                        graphKind.faceColor.opacity(effectiveDark ? 0.35 : 0.22),
-                                        lineWidth: 0.6
-                                    )
-                            )
-                            .layoutPriority(1)
-                    }
+                                    .fill(graphKind.faceColor)
+                                    .frame(width: 3.5, height: 15)
+                                    .accessibilityHidden(true)
 
-                    if slimLandscape {
-                        Text(summaryText)
-                            .font(EditorialFonts.scaledCaption(fontScale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    } else {
-                        Text(summaryText)
-                            .font(EditorialFonts.scaledFootnote(fontScale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .multilineTextAlignment(.leading)
-                            .lineSpacing(2)
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(node.id)
+                                    .font(EditorialFonts.scaledCode(slimLandscape ? 14.5 : 16, weight: .bold, scale: fontScale))
+                                    .foregroundStyle(palette.ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.78)
+                                    .layoutPriority(2)
 
-                Button {
-                    onOpenDetailSheet()
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("看详情")
-                            .font(
-                                EditorialFonts.scaled(
-                                    13,
-                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                    scale: fontScale
-                                )
-                            )
-                            .lineLimit(1)
+                                Text(lineage.display)
+                                    .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                                    .foregroundStyle(graphAccent)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 6.5)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(graphTint))
+                                    .layoutPriority(1)
+                            }
+
+                            Text(summaryText)
+                                .font(slimLandscape ? EditorialFonts.scaledCaption(fontScale) : EditorialFonts.scaledFootnote(fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(slimLandscape ? 1 : 2)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
                         Image(systemName: "chevron.up")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: slimLandscape ? 11 : 12, weight: .bold))
+                            .foregroundStyle(graphAccent)
                             .rotationEffect(.degrees(isSheetOpen ? 180 : 0))
                             .animation(
                                 EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion),
                                 value: isSheetOpen
                             )
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(graphTint))
                             .accessibilityHidden(true)
                     }
                 }
-                .buttonStyle(
-                    DuolingoTactileButtonStyle(
-                        kind: .graph,
-                        cornerRadius: 12,
-                        lipHeight: 3,
-                        compact: true
-                    )
+                .padding(.horizontal, 12)
+                .padding(.top, slimLandscape ? 6 : 7)
+                .padding(.bottom, slimLandscape ? 6 : 10)
+                .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                .craftTactileCard(
+                    palette: palette,
+                    cornerRadius: StudioRadius.md,
+                    bevelColor: bevelTint
                 )
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel("查看 \(node.id) 的定律与定义详情")
-                .accessibilityHint("打开详情抽屉，查看超类关系、最小完整定义、代数定律与经典实例")
+                .contentShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, slimLandscape ? 5 : 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .craftTactileCard(
-                palette: palette,
-                cornerRadius: StudioRadius.md,
-                bevelColor: bevelTint
-            )
-            .accessibilityElement(children: .contain)
+            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.92))
+            .accessibilityLabel("查看 \(node.id) 的定律与定义详情，\(lineage.accessibility)，\(summaryText)")
+            .accessibilityHint("打开详情抽屉，查看超类关系、最小完整定义、代数定律与经典实例")
         }
     }
 }
@@ -1606,12 +1453,9 @@ struct TypeclassCompactCanvasTopPill: View {
     }
 }
 
-/// Layer 1 Compact「今日地图」(Plan §2.2):
-/// - Section A: 「今日相关类型类」(3–4 nodes) with single-primary progress state visual,
-///   tap to open Specimen Sheet, and crisp `"在簇中查看"` action opening Layer 2 on `node.cluster`.
-/// - Section B: 「效应脊柱（Functor → Monad）」card + all 5 algebraic cluster cards with
-///   node counts and compact progress dots opening Layer 2 cluster/spine canvases.
-/// - Quick switch to `Typed Holes` preserved.
+/// Layer 1 Compact「今日地图」:
+/// - Section A: Today's curated nodes (name + core signature + single visual state ring; tap enters canvas).
+/// - Section B: Effect Spine card + 5 algebraic cluster cards with live SwiftUI `Canvas` topology mini-maps.
 struct TypeclassCompactCuratedNodesView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(CurriculumRepository.self) private var repository
@@ -1623,25 +1467,19 @@ struct TypeclassCompactCuratedNodesView: View {
 
     let dataset: TypeclassGraphDataset
     let nodeProgressStates: [String: TypeclassNodeProgressState]
-    let onSelectNodeAndOpenSheet: (String) -> Void
     let onOpenClusterCanvas: (String, String?) -> Void
     let onOpenSpineCanvas: () -> Void
-    let onSwitchToTypedHoles: () -> Void
 
     init(
         dataset: TypeclassGraphDataset,
         nodeProgressStates: [String: TypeclassNodeProgressState],
-        onSelectNodeAndOpenSheet: @escaping (String) -> Void,
         onOpenClusterCanvas: @escaping (String, String?) -> Void,
-        onOpenSpineCanvas: @escaping () -> Void,
-        onSwitchToTypedHoles: @escaping () -> Void
+        onOpenSpineCanvas: @escaping () -> Void
     ) {
         self.dataset = dataset
         self.nodeProgressStates = nodeProgressStates
-        self.onSelectNodeAndOpenSheet = onSelectNodeAndOpenSheet
         self.onOpenClusterCanvas = onOpenClusterCanvas
         self.onOpenSpineCanvas = onOpenSpineCanvas
-        self.onSwitchToTypedHoles = onSwitchToTypedHoles
     }
 
     private var activeChapter: Chapter? {
@@ -1692,233 +1530,112 @@ struct TypeclassCompactCuratedNodesView: View {
         let isCompactLandscape = verticalSizeClass == .compact
         let graphKind = DuolingoTactileIconKind.graph
         let graphAccent = graphKind.foregroundAccent(isDark: effectiveDark)
-        let graphTint = graphKind.tintFill(isDark: effectiveDark)
         let bevelTint = effectiveDark
             ? Color(red: 0.145, green: 0.165, blue: 0.285)
             : Color(red: 0.855, green: 0.835, blue: 0.935)
         let curated = curatedResult
         let spineNodeIds = repository.effectSpineNodeIds()
+        let spineNodes = spineNodeIds.compactMap { repository.typeclassNode(id: $0) }
 
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: isCompactLandscape ? 14 : 18) {
-                    // Section A — 今日相关类型类 (3–4 nodes)
-                    VStack(alignment: .leading, spacing: isCompactLandscape ? 9 : 12) {
-                        HStack(alignment: .center, spacing: 10) {
-                            DuolingoTactileIconView(
-                                kind: .graph,
-                                isActive: true,
-                                isDark: effectiveDark,
-                                size: isCompactLandscape ? 28 : 32
+        ScrollView {
+            VStack(alignment: .leading, spacing: isCompactLandscape ? 14 : 18) {
+                // Section A — 今日类型类 (3–4 nodes)
+                VStack(alignment: .leading, spacing: isCompactLandscape ? 8 : 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("今日类型类")
+                            .font(
+                                EditorialFonts.scaled(
+                                    isCompactLandscape ? 15.5 : 17,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                    scale: fontScale
+                                )
                             )
+                            .foregroundStyle(palette.ink)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text("今天要认识的几位类型类好朋友")
-                                        .font(
-                                            EditorialFonts.scaled(
-                                                isCompactLandscape ? 15.5 : 17.5,
-                                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                                scale: fontScale
-                                            )
-                                        )
-                                        .foregroundStyle(palette.ink)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.82)
+                        Spacer(minLength: 4)
 
-                                    Text("\(curated.nodes.count) 位")
-                                        .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
-                                        .foregroundStyle(graphAccent)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(graphTint))
-                                        .fixedSize()
-                                }
-
-                                Text(curatedHeaderSubtitle(matchedActiveChapter: curated.matchedActiveChapter))
-                                    .font(EditorialFonts.scaledCaption(fontScale))
-                                    .foregroundStyle(palette.secondaryInk)
-                                    .lineLimit(1)
-                            }
-
-                            Spacer(minLength: 0)
+                        if let chapter = activeChapter {
+                            Text("Ch.\(chapter.formattedNumber)")
+                                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                                .foregroundStyle(palette.mutedInk)
                         }
-                        .padding(.top, isCompactLandscape ? 2 : 4)
+                    }
+                    .padding(.top, isCompactLandscape ? 2 : 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(curatedHeaderAccessibilityHint(matchedActiveChapter: curated.matchedActiveChapter))
 
-                        VStack(spacing: isCompactLandscape ? 9 : 12) {
-                            ForEach(curated.nodes) { node in
-                                curatedNodeCard(
-                                    node: node,
-                                    progressState: nodeProgressStates[node.id] ?? .notStarted,
+                    VStack(spacing: isCompactLandscape ? 8 : 10) {
+                        ForEach(curated.nodes) { node in
+                            curatedNodeCard(
+                                node: node,
+                                progressState: nodeProgressStates[node.id] ?? .notStarted,
+                                effectiveDark: effectiveDark,
+                                graphKind: graphKind,
+                                bevelTint: bevelTint
+                            )
+                        }
+                    }
+                }
+
+                // Section B — 效应脊柱 & 五大家族拓扑入口
+                VStack(alignment: .leading, spacing: isCompactLandscape ? 8 : 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("效应脊柱与五大家族")
+                            .font(
+                                EditorialFonts.scaled(
+                                    isCompactLandscape ? 15 : 16.5,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .foregroundStyle(palette.ink)
+
+                        Spacer(minLength: 4)
+
+                        Text("\(dataset.nodes.count)")
+                            .font(MicroLessonTypography.metaCode(scale: fontScale))
+                            .foregroundStyle(palette.mutedInk)
+                    }
+
+                    spineEntryCard(
+                        spineNodes: spineNodes,
+                        effectiveDark: effectiveDark,
+                        graphKind: graphKind,
+                        graphAccent: graphAccent,
+                        bevelTint: bevelTint
+                    )
+
+                    VStack(spacing: isCompactLandscape ? 8 : 9) {
+                        ForEach(dataset.clusters) { cluster in
+                            let clusterNodes = dataset.nodes.filter { $0.cluster == cluster.id }
+                            if !clusterNodes.isEmpty {
+                                clusterEntryCard(
+                                    cluster: cluster,
+                                    clusterNodes: clusterNodes,
                                     effectiveDark: effectiveDark,
-                                    graphKind: graphKind,
-                                    graphAccent: graphAccent,
-                                    graphTint: graphTint,
                                     bevelTint: bevelTint
                                 )
                             }
                         }
                     }
-
-                    // Section B — 效应脊柱 & 五大代数簇入口
-                    VStack(alignment: .leading, spacing: isCompactLandscape ? 9 : 11) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("效应脊柱与五大家族")
-                                .font(
-                                    EditorialFonts.scaled(
-                                        isCompactLandscape ? 15 : 16.5,
-                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                        scale: fontScale
-                                    )
-                                )
-                                .foregroundStyle(palette.ink)
-
-                            Spacer(minLength: 4)
-
-                            Text("共 \(dataset.nodes.count) 位")
-                                .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale).monospacedDigit())
-                                .foregroundStyle(palette.mutedInk)
-                        }
-
-                        // Highlighted Effect Spine entry card
-                        spineEntryCard(
-                            spineNodeIds: spineNodeIds,
-                            effectiveDark: effectiveDark,
-                            graphKind: graphKind,
-                            graphAccent: graphAccent,
-                            graphTint: graphTint,
-                            bevelTint: bevelTint
-                        )
-
-                        // All 5 Cluster Cards with node counts and compact progress dots
-                        VStack(spacing: isCompactLandscape ? 8 : 10) {
-                            ForEach(dataset.clusters) { cluster in
-                                let clusterNodes = dataset.nodes.filter { $0.cluster == cluster.id }
-                                if !clusterNodes.isEmpty {
-                                    clusterEntryCard(
-                                        cluster: cluster,
-                                        nodeIds: clusterNodes.map(\.id),
-                                        effectiveDark: effectiveDark,
-                                        bevelTint: bevelTint
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Secondary quick path to Typed Holes
-                    Button {
-                        StudioHaptics.selection()
-                        onSwitchToTypedHoles()
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "questionmark.square.dashed")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(graphAccent)
-                                .frame(width: 28, height: 28)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(graphTint)
-                                )
-                                .accessibilityHidden(true)
-
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("去玩 Typed Holes 类型侦探")
-                                    .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
-                                    .foregroundStyle(palette.ink)
-                                    .lineLimit(1)
-
-                                Text("顺着类型线索填拼图，共 \(dataset.typedHoles.count) 道破案题")
-                                    .font(EditorialFonts.scaledCaption(fontScale))
-                                    .foregroundStyle(palette.mutedInk)
-                                    .lineLimit(1)
-                            }
-
-                            Spacer(minLength: 4)
-
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(palette.mutedInk)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                                .fill(effectiveDark ? palette.elevatedSurface : palette.linen.opacity(0.75))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                                .strokeBorder(palette.hairline, lineWidth: 0.75)
-                        )
-                    }
-                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.88))
-                    .accessibilityIdentifier("typeclass_curated_switch_holes")
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, isCompactLandscape ? 10 : 14)
-                .padding(.bottom, 18)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            // Pinned bottom single primary CTA cleanly above the Tab Bar
-            VStack(spacing: 0) {
-                HairlineDivider()
-
-                Button {
-                    StudioHaptics.impact()
-                    onOpenSpineCanvas()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .font(.system(size: 14, weight: .bold))
-                            .accessibilityHidden(true)
-
-                        Text("进效应脊柱画布逛逛")
-                            .font(
-                                EditorialFonts.scaled(
-                                    15,
-                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                    scale: fontScale
-                                )
-                            )
-                            .lineLimit(1)
-
-                        Text("(\(spineNodeIds.count))")
-                            .font(EditorialFonts.scaledCode(12.5, weight: .semibold, scale: fontScale).monospacedDigit())
-                            .opacity(0.88)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(
-                    DuolingoTactileButtonStyle(
-                        kind: .graph,
-                        cornerRadius: 14,
-                        lipHeight: 3,
-                        compact: isCompactLandscape
-                    )
-                )
-                .padding(.horizontal, 16)
-                .padding(.top, isCompactLandscape ? 6 : 10)
-                .padding(.bottom, isCompactLandscape ? 6 : 12)
-                .accessibilityIdentifier("typeclass_enter_fullscreen_graph_cta")
-                .accessibilityLabel("打开效应脊柱图谱，从 Functor 到 Monad 完整浏览")
-            }
-            .background(palette.canvas)
+            .padding(.horizontal, 16)
+            .padding(.top, isCompactLandscape ? 10 : 14)
+            .padding(.bottom, CompactTabBarMetrics.totalBottomInset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.canvas)
     }
 
-    private func curatedHeaderSubtitle(matchedActiveChapter: Bool) -> String {
+    private func curatedHeaderAccessibilityHint(matchedActiveChapter: Bool) -> String {
         if matchedActiveChapter, let chapter = activeChapter {
-            return "配合第 \(chapter.formattedNumber) 章《\(chapter.title)》· 点一张卡片，进画布看它们的亲戚关系"
+            return "配合第 \(chapter.formattedNumber) 章《\(chapter.title)》，轻点任意卡片进入图谱画布查看继承关系"
         }
         if let chapter = activeChapter {
-            return "衔接第 \(chapter.formattedNumber) 章 · 点一张卡片，进画布看它们的亲戚关系"
+            return "衔接第 \(chapter.formattedNumber) 章，轻点任意卡片进入图谱画布查看继承关系"
         }
-        return "点一张卡片，进画布看它们的亲戚关系"
+        return "轻点任意卡片进入图谱画布查看继承关系"
     }
 
     @ViewBuilder
@@ -1927,8 +1644,6 @@ struct TypeclassCompactCuratedNodesView: View {
         progressState: TypeclassNodeProgressState,
         effectiveDark: Bool,
         graphKind: DuolingoTactileIconKind,
-        graphAccent: Color,
-        graphTint: Color,
         bevelTint: Color
     ) -> some View {
         let isSelected = (store.selectedTypeclassId == node.id)
@@ -1936,183 +1651,115 @@ struct TypeclassCompactCuratedNodesView: View {
         let signaturePreview = keySignaturePreview(for: node)
         let categoryTitle = categoryBadgeTitle(for: node)
 
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                StudioHaptics.tap()
-                onSelectNodeAndOpenSheet(node.id)
-            } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .center, spacing: 7) {
-                        Capsule()
-                            .fill(progressState == .todayRelevant ? palette.accent : graphKind.faceColor)
-                            .frame(width: 3.5, height: 16)
-                            .accessibilityHidden(true)
+        Button {
+            StudioHaptics.tap()
+            onOpenClusterCanvas(node.cluster, node.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
+                    Capsule()
+                        .fill(progressState == .todayRelevant ? palette.accent : graphKind.faceColor)
+                        .frame(width: 3.5, height: 15)
+                        .accessibilityHidden(true)
 
-                        Text(node.id)
-                            .font(EditorialFonts.scaledCode(16.5, weight: .bold, scale: fontScale))
-                            .foregroundStyle(palette.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
+                    Text(node.id)
+                        .font(EditorialFonts.scaledCode(16, weight: .bold, scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
 
-                        Text(categoryTitle)
-                            .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(graphAccent)
-                            .lineLimit(1)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(Capsule().fill(graphTint))
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(
-                                        graphKind.faceColor.opacity(effectiveDark ? 0.35 : 0.22),
-                                        lineWidth: 0.6
-                                    )
-                            )
+                    Spacer(minLength: 4)
 
-                        Spacer(minLength: 4)
+                    TypeclassNodeStateRingView(state: progressState)
 
-                        TypeclassProgressStatusPill(state: progressState, showNotStarted: false)
-                    }
-
-                    Text(summary)
-                        .font(EditorialFonts.scaledFootnote(fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Text(signaturePreview)
-                        .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale))
-                        .foregroundStyle(palette.codeInk)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                                .fill(palette.codeWell)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                                .strokeBorder(palette.hairline, lineWidth: 0.5)
-                        )
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.mutedInk.opacity(0.75))
+                        .accessibilityHidden(true)
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.99, pressedOpacity: 0.92))
-            .accessibilityIdentifier("typeclass_curated_node_\(node.id)")
-            .accessibilityLabel("\(node.id)，\(categoryTitle)，\(progressState.accessibilityLabel)，\(summary)")
-            .accessibilityHint("轻点查看 \(node.id) 的定律与定义详情")
 
-            HStack(spacing: 8) {
-                Text(node.kindShort)
-                    .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
-                    .foregroundStyle(palette.mutedInk)
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                Button {
-                    StudioHaptics.selection()
-                    onOpenClusterCanvas(node.cluster, node.id)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .font(.system(size: 11, weight: .semibold))
-                            .accessibilityHidden(true)
-
-                        Text("进画布看关系")
-                            .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(palette.accent)
+                Text(signaturePreview)
+                    .font(EditorialFonts.scaledCode(12, weight: .medium, scale: fontScale))
+                    .foregroundStyle(palette.codeInk)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
                     .padding(.horizontal, 10)
-                    .frame(minHeight: 32)
-                    .background(Capsule().fill(palette.accentTint))
-                    .overlay(Capsule().strokeBorder(palette.accent.opacity(0.28), lineWidth: 0.6))
-                    .frame(minHeight: EditorialMetrics.minTapTarget)
-                    .contentShape(Rectangle())
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                            .fill(palette.codeWell)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
+                            .strokeBorder(palette.hairline, lineWidth: 0.5)
+                    )
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+            .craftTactileCard(
+                palette: palette,
+                cornerRadius: StudioRadius.md,
+                bevelColor: isSelected ? graphKind.lipColor.opacity(effectiveDark ? 0.55 : 0.36) : bevelTint
+            )
+            .overlay {
+                if progressState == .todayRelevant {
+                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
+                        .strokeBorder(palette.accent.opacity(effectiveDark ? 0.85 : 0.75), lineWidth: 1.5)
+                        .allowsHitTesting(false)
                 }
-                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.95, pressedOpacity: 0.84))
-                .accessibilityIdentifier("typeclass_view_in_cluster_\(node.id)")
-                .accessibilityLabel("在\(categoryTitle)簇画布中查看 \(node.id)")
             }
+            .contentShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .craftTactileCard(
-            palette: palette,
-            cornerRadius: StudioRadius.md,
-            bevelColor: isSelected ? graphKind.lipColor.opacity(effectiveDark ? 0.55 : 0.36) : bevelTint
-        )
-        .overlay {
-            if progressState == .todayRelevant {
-                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                    .strokeBorder(palette.accent.opacity(effectiveDark ? 0.85 : 0.75), lineWidth: 1.75)
-                    .allowsHitTesting(false)
-            }
-        }
+        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.92))
+        .accessibilityIdentifier("typeclass_curated_node_\(node.id)")
+        .accessibilityLabel("\(node.id)，\(categoryTitle)，\(progressState.accessibilityLabel)，\(summary)")
+        .accessibilityHint("轻点进入\(categoryTitle)图谱画布查看 \(node.id) 的继承关系")
     }
 
     @ViewBuilder
     private func spineEntryCard(
-        spineNodeIds: [String],
+        spineNodes: [TypeclassNode],
         effectiveDark: Bool,
         graphKind: DuolingoTactileIconKind,
         graphAccent: Color,
-        graphTint: Color,
         bevelTint: Color
     ) -> some View {
+        let spineNodeIds = spineNodes.map(\.id)
         let learned = learnedCount(for: spineNodeIds)
 
         Button {
             StudioHaptics.selection()
             onOpenSpineCanvas()
         } label: {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
-                        Text("效应脊柱")
-                            .font(
-                                EditorialFonts.scaled(
-                                    15,
-                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                    scale: fontScale
-                                )
+                    Text("效应脊柱")
+                        .font(
+                            EditorialFonts.scaled(
+                                15,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
+                                scale: fontScale
                             )
-                            .foregroundStyle(palette.ink)
-
-                        Text("Functor → Monad")
-                            .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
-                            .foregroundStyle(palette.accent)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(palette.accentTint))
-                    }
-
-                    Text("最常打交道的主干亲戚链：Functor → Applicative → Monad 等 \(spineNodeIds.count) 位")
-                        .font(EditorialFonts.scaledCaption(fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                        .lineLimit(2)
-
-                    HStack(spacing: 8) {
-                        TypeclassClusterProgressDots(
-                            nodeIds: spineNodeIds,
-                            nodeProgressStates: nodeProgressStates
                         )
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
 
-                        if learned > 0 {
-                            Text("已学 \(learned)/\(spineNodeIds.count)")
-                                .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale).monospacedDigit())
-                                .foregroundStyle(palette.jade)
-                        }
-                    }
-                    .padding(.top, 2)
+                    Text("Functor → Monad")
+                        .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+
+                TypeclassClusterMiniMapView(
+                    nodes: spineNodes,
+                    edges: dataset.edges,
+                    nodeProgressStates: nodeProgressStates,
+                    isSpine: true
+                )
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
@@ -2120,7 +1767,7 @@ struct TypeclassCompactCuratedNodesView: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.vertical, 11)
             .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
             .craftTactileCard(
                 palette: palette,
@@ -2141,10 +1788,11 @@ struct TypeclassCompactCuratedNodesView: View {
     @ViewBuilder
     private func clusterEntryCard(
         cluster: TypeclassCluster,
-        nodeIds: [String],
+        clusterNodes: [TypeclassNode],
         effectiveDark: Bool,
         bevelTint: Color
     ) -> some View {
+        let nodeIds = clusterNodes.map(\.id)
         let learned = learnedCount(for: nodeIds)
         let hasToday = nodeIds.contains { nodeProgressStates[$0] == .todayRelevant }
 
@@ -2153,52 +1801,34 @@ struct TypeclassCompactCuratedNodesView: View {
             onOpenClusterCanvas(cluster.id, nil)
         } label: {
             HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .center, spacing: 6) {
-                        Text(cluster.labelZh)
-                            .font(
-                                EditorialFonts.scaled(
-                                    14.5,
-                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                    scale: fontScale
-                                )
+                HStack(alignment: .center, spacing: 6) {
+                    if hasToday {
+                        Circle()
+                            .fill(palette.accent)
+                            .frame(width: 6.5, height: 6.5)
+                            .accessibilityHidden(true)
+                    }
+
+                    Text(cluster.labelZh)
+                        .font(
+                            EditorialFonts.scaled(
+                                14.5,
+                                weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                scale: fontScale
                             )
-                            .foregroundStyle(palette.ink)
-                            .lineLimit(1)
-
-                        Text("\(nodeIds.count) 节点")
-                            .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale).monospacedDigit())
-                            .foregroundStyle(palette.mutedInk)
-
-                        if hasToday {
-                            Text("今日")
-                                .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
-                                .foregroundStyle(palette.accent)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1.5)
-                                .background(Capsule().fill(palette.accentTint))
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        TypeclassClusterProgressDots(
-                            nodeIds: nodeIds,
-                            nodeProgressStates: nodeProgressStates
                         )
-
-                        if learned > 0 {
-                            Text("已学 \(learned)/\(nodeIds.count)")
-                                .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale).monospacedDigit())
-                                .foregroundStyle(palette.jade)
-                        } else {
-                            Text(cluster.labelEn)
-                                .font(EditorialFonts.scaledCode(10.5, weight: .regular, scale: fontScale))
-                                .foregroundStyle(palette.mutedInk)
-                                .lineLimit(1)
-                        }
-                    }
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+
+                TypeclassClusterMiniMapView(
+                    nodes: clusterNodes,
+                    edges: dataset.edges,
+                    nodeProgressStates: nodeProgressStates,
+                    isSpine: false
+                )
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
@@ -2206,7 +1836,7 @@ struct TypeclassCompactCuratedNodesView: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 11)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
             .craftTactileCard(
                 palette: palette,
@@ -2297,10 +1927,6 @@ struct TypeclassSpecimenSheetView: View {
     var body: some View {
         Group {
             if let node {
-                let hasExtendedDescendants = activeDescendantsCount > node.subclasses.count
-                let baseLabelWidth: CGFloat = hasExtendedDescendants ? 58 : 36
-                let lineageLabelWidth: CGFloat = ceil(baseLabelWidth * fontScale.scaleMultiplier)
-
                 ScrollViewReader { scrollProxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
@@ -2308,38 +1934,38 @@ struct TypeclassSpecimenSheetView: View {
                                 .frame(height: 0)
                                 .id("specimen-top")
 
-                            // 1. Magazine-Grade Monograph Header (Monochrome Neutral + Signature Indigo Anchor)
+                            // 1. Magazine-Grade Monograph Header
                             specimenHeaderSection(node: node)
 
                             HairlineDivider()
 
-                            // 2. GeckoGraph Visual Polymorphism Blueprint & Core Class Definition (Above the Fold)
+                            // 2. GeckoGraph Visual Polymorphism Blueprint & Core Class Definition
                             specimenBlueprintAndCoreSection(node: node)
 
-                            // 3. Interactive Wrapping Lineage Matrix & Cross-Cluster Conceptual Jumps
-                            specimenLineageMatrixSection(
+                            // 3. Clickable Visual Inheritance Chain & Cross-Cluster Jumps
+                            TypeclassLineageDiagramView(
                                 node: node,
-                                hasExtendedDescendants: hasExtendedDescendants,
-                                lineageLabelWidth: lineageLabelWidth
+                                repository: repository,
+                                orderedAncestors: orderedAncestors,
+                                onSelectRelatedNode: onSelectRelatedNode,
+                                onSelectCrossClusterNode: onSelectCrossClusterNode
                             )
-
-                            specimenCrossClusterSection(node: node)
 
                             if !node.minimalDefinition.isEmpty {
                                 monographCodePlate(
-                                    title: "最少要写什么（最小完整定义）",
+                                    title: "最小定义",
                                     code: node.minimalDefinition,
                                     accentColor: palette.accent
                                 )
                             }
 
-                            // 4. Algebraic Laws (Clean Hairline-Ruled Editorial Rhythm)
+                            // 4. Algebraic Laws
                             if !node.laws.isEmpty {
                                 HairlineDivider()
                                 specimenAlgebraicLawsSection(laws: node.laws)
                             }
 
-                            // 5. Canonical Container Instance Matrix (Wave 27 Restrained Tabular Plate)
+                            // 5. Canonical Container Instances
                             if !node.instances.isEmpty {
                                 HairlineDivider()
                                 specimenContainerInstancesSection(instances: node.instances)
@@ -2347,7 +1973,7 @@ struct TypeclassSpecimenSheetView: View {
 
                             HairlineDivider()
 
-                            // 6. Cross-Module Deep Links (Chapters, Hackage, Typed Holes, FP Patterns)
+                            // 6. Cross-Module Deep Links
                             specimenDeepLinksSection(node: node)
                         }
                         .frame(maxWidth: EditorialMetrics.proseFocusedWidth, alignment: .leading)
@@ -2366,9 +1992,8 @@ struct TypeclassSpecimenSheetView: View {
                 }
             } else {
                 ContentUnavailableView(
-                    "点画布里任意一位类型类好友",
-                    systemImage: "point.3.connected.trianglepath.dotted",
-                    description: Text("立刻查看它的亲戚关系、最小定义、代数定律和日常例子～")
+                    "选择任意类型类节点",
+                    systemImage: "point.3.connected.trianglepath.dotted"
                 )
             }
         }
@@ -2434,7 +2059,7 @@ struct TypeclassSpecimenSheetView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
-                TypeclassProgressStatusPill(state: progressState, showNotStarted: true)
+                TypeclassProgressStatusPill(state: progressState, showNotStarted: false)
 
                 Spacer(minLength: 4)
             }
@@ -2508,150 +2133,9 @@ struct TypeclassSpecimenSheetView: View {
         }
     }
 
-    @ViewBuilder
-    private func specimenLineageMatrixSection(
-        node: TypeclassNode,
-        hasExtendedDescendants: Bool,
-        lineageLabelWidth: CGFloat
-    ) -> some View {
-        if !orderedAncestors.isEmpty || !node.subclasses.isEmpty || !(node.companions?.isEmpty ?? true) {
-            VStack(alignment: .leading, spacing: 11) {
-                Text("它的亲戚关系")
-                    .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.ink)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    if !orderedAncestors.isEmpty {
-                        lineageChipRow(
-                            title: "超类",
-                            ids: orderedAncestors,
-                            tone: .accent,
-                            labelWidth: lineageLabelWidth
-                        )
-                    }
-                    if !node.subclasses.isEmpty {
-                        lineageChipRow(
-                            title: hasExtendedDescendants ? "直属子类" : "子类",
-                            ids: node.subclasses,
-                            tone: .verified,
-                            labelWidth: lineageLabelWidth
-                        )
-                    }
-                    if let companions = node.companions, !companions.isEmpty {
-                        lineageChipRow(
-                            title: "关联",
-                            ids: companions,
-                            tone: .neutral,
-                            labelWidth: lineageLabelWidth
-                        )
-                    }
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.canvas, in: RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                    .strokeBorder(palette.hairline, lineWidth: 0.5)
-            )
-            .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
-        }
-    }
-
-    @ViewBuilder
-    private func specimenCrossClusterSection(node: TypeclassNode) -> some View {
-        let crossEdges = repository.crossClusterConceptualEdges(for: node.id)
-        if !crossEdges.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("隔壁家族的好友")
-                        .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(palette.ink)
-
-                    Text("\(crossEdges.count)")
-                        .font(EditorialFonts.scaledCode(11.5, scale: fontScale).monospacedDigit())
-                        .foregroundStyle(palette.mutedInk)
-
-                    Spacer(minLength: 4)
-
-                    Text(isCompactLayout ? "点一下飞去隔壁簇" : "点一下定位过去")
-                        .font(EditorialFonts.scaledCaption(fontScale))
-                        .foregroundStyle(palette.mutedInk)
-                }
-
-                TypeclassChipFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
-                    ForEach(Array(crossEdges.enumerated()), id: \.offset) { _, entry in
-                        let neighbor = entry.neighbor
-                        let clusterShort = repository.typeclassCluster(id: neighbor.cluster)
-                            .map { TypeclassClusterChipLabel.compactTitle(for: $0) } ?? neighbor.cluster
-                        let relationHint: String = {
-                            if let label = entry.edge.label, !label.isEmpty {
-                                return label
-                            }
-                            return entry.isOutgoing ? "→" : "←"
-                        }()
-
-                        Button {
-                            StudioHaptics.selection()
-                            onSelectCrossClusterNode(neighbor)
-                        } label: {
-                            HStack(spacing: 5) {
-                                Text(relationHint)
-                                    .font(EditorialFonts.scaledCode(10.5, weight: .medium, scale: fontScale))
-                                    .foregroundStyle(palette.mutedInk)
-                                    .lineLimit(1)
-
-                                Text(neighbor.id)
-                                    .font(
-                                        EditorialFonts.scaledCode(
-                                            12.5,
-                                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                            scale: fontScale
-                                        )
-                                    )
-                                    .foregroundStyle(palette.accent)
-                                    .lineLimit(1)
-
-                                Text("· \(clusterShort)")
-                                    .font(EditorialFonts.scaled(11, weight: .medium, scale: fontScale))
-                                    .foregroundStyle(palette.secondaryInk)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .frame(minHeight: 34)
-                            .background(Capsule().fill(palette.linen))
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(
-                                        palette.isHighContrast ? palette.structuralRule : palette.hairline,
-                                        lineWidth: palette.isHighContrast ? 1.0 : 0.65
-                                    )
-                            )
-                            .frame(minHeight: EditorialMetrics.minTapTarget)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.955, pressedOpacity: 0.82))
-                        .hoverEffect(.highlight)
-                        .accessibilityIdentifier("typeclass_cross_cluster_jump_\(neighbor.id)")
-                        .accessibilityLabel("跨簇关联 \(neighbor.id)，所属 \(clusterShort)，关系 \(relationHint)")
-                    }
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.canvas, in: RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                    .strokeBorder(palette.hairline, lineWidth: 0.5)
-            )
-            .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
-        }
-    }
-
     private func specimenAlgebraicLawsSection(laws: [TypeclassLaw]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            sheetSectionHeader("必须遵守的铁律（代数定律）", count: laws.count)
+            sheetSectionHeader("代数定律", count: laws.count)
 
             ForEach(Array(laws.enumerated()), id: \.element.id) { idx, law in
                 VStack(alignment: .leading, spacing: 9) {
@@ -2708,7 +2192,7 @@ struct TypeclassSpecimenSheetView: View {
 
     private func specimenContainerInstancesSection(instances: [TypeclassInstanceExample]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            sheetSectionHeader("常见好搭档（容器实例）", count: instances.count)
+            sheetSectionHeader("常见实例", count: instances.count)
 
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(instances.enumerated()), id: \.element.id) { idx, inst in
@@ -2796,98 +2280,94 @@ struct TypeclassSpecimenSheetView: View {
     }
 
     private func specimenDeepLinksSection(node: TypeclassNode) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sheetSectionHeader("顺藤摸瓜继续学", count: nil)
+        TypeclassChipFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+            StudioCrossLinkPill(
+                destination: .chapter,
+                title: "第 \(node.chapterId) 章",
+                prominence: .primary,
+                reduceMotion: reduceMotion
+            ) {
+                onOpenChapter(node.chapterId)
+            }
+            .accessibilityLabel("跳转至\(node.chapterLabel)")
 
-            TypeclassChipFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
+            StudioCrossLinkPill(
+                destination: .hackage,
+                title: "Hackage",
+                prominence: .secondary,
+                reduceMotion: reduceMotion,
+                tint: palette.accent
+            ) {
+                onOpenHackage(node.id)
+            }
+            .accessibilityLabel("在 Hackage 中检索 \(node.id)")
+
+            if dueFlashcardCount > 0 && node.chapterId > 0 {
+                Button {
+                    StudioHaptics.tap()
+                    onStartChapterReview(node.chapterId)
+                } label: {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(palette.warn)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+
+                        Text("复习本章闪卡 · \(dueFlashcardCount)")
+                            .font(
+                                EditorialFonts.scaled(
+                                    12.5,
+                                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
+                                    scale: fontScale
+                                )
+                            )
+                            .foregroundStyle(palette.warn)
+                            .lineLimit(1)
+
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(palette.warn.opacity(0.85))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .background(Capsule().fill(palette.warnTint))
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                palette.warn.opacity(palette.isHighContrast ? 0.65 : 0.30),
+                                lineWidth: palette.isHighContrast ? 1.15 : 0.7
+                            )
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.84))
+                .hoverEffect(.highlight)
+                .accessibilityIdentifier("typeclass_sheet_review_chapter_\(node.chapterId)")
+                .accessibilityLabel("去复习第 \(node.chapterId) 章闪卡，共 \(dueFlashcardCount) 张到期")
+            }
+
+            if let firstHole = relatedHoles.first {
                 StudioCrossLinkPill(
-                    destination: .chapter,
-                    title: "第 \(node.chapterId) 章",
-                    prominence: .primary,
+                    destination: .typeclass,
+                    title: firstHole.title,
+                    prominence: .secondary,
                     reduceMotion: reduceMotion
                 ) {
-                    onOpenChapter(node.chapterId)
+                    onOpenTypedHole(firstHole.id)
                 }
-                .accessibilityLabel("跳转至\(node.chapterLabel)")
+                .accessibilityLabel("前往 Typed Hole 推导题：\(firstHole.title)")
+            }
 
+            ForEach(relatedPatterns) { pattern in
                 StudioCrossLinkPill(
-                    destination: .hackage,
-                    title: "Hackage",
+                    destination: .pattern,
+                    title: pattern.title,
                     prominence: .secondary,
-                    reduceMotion: reduceMotion,
-                    tint: palette.accent
+                    reduceMotion: reduceMotion
                 ) {
-                    onOpenHackage(node.id)
-                }
-                .accessibilityLabel("在 Hackage 中检索 \(node.id)")
-
-                if dueFlashcardCount > 0 && node.chapterId > 0 {
-                    Button {
-                        StudioHaptics.tap()
-                        onStartChapterReview(node.chapterId)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(palette.warn)
-                                .frame(width: 6, height: 6)
-                                .accessibilityHidden(true)
-
-                            Text("抢救本章闪卡（\(dueFlashcardCount) 张到期）")
-                                .font(
-                                    EditorialFonts.scaled(
-                                        12.5,
-                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                                        scale: fontScale
-                                    )
-                                )
-                                .foregroundStyle(palette.warn)
-                                .lineLimit(1)
-
-                            Image(systemName: "arrow.up.right")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(palette.warn.opacity(0.85))
-                                .accessibilityHidden(true)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
-                        .background(Capsule().fill(palette.warnTint))
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(
-                                    palette.warn.opacity(palette.isHighContrast ? 0.65 : 0.30),
-                                    lineWidth: palette.isHighContrast ? 1.15 : 0.7
-                                )
-                        )
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.96, pressedOpacity: 0.84))
-                    .hoverEffect(.highlight)
-                    .accessibilityIdentifier("typeclass_sheet_review_chapter_\(node.chapterId)")
-                    .accessibilityLabel("去复习第 \(node.chapterId) 章闪卡，共 \(dueFlashcardCount) 张到期")
-                }
-
-                if let firstHole = relatedHoles.first {
-                    StudioCrossLinkPill(
-                        destination: .typeclass,
-                        title: firstHole.title,
-                        prominence: .secondary,
-                        reduceMotion: reduceMotion
-                    ) {
-                        onOpenTypedHole(firstHole.id)
-                    }
-                    .accessibilityLabel("前往 Typed Hole 推导题：\(firstHole.title)")
-                }
-
-                ForEach(relatedPatterns) { pattern in
-                    StudioCrossLinkPill(
-                        destination: .pattern,
-                        title: pattern.title,
-                        prominence: .secondary,
-                        reduceMotion: reduceMotion
-                    ) {
-                        onOpenPattern(pattern.id)
-                    }
+                    onOpenPattern(pattern.id)
                 }
             }
         }
@@ -2962,79 +2442,6 @@ struct TypeclassSpecimenSheetView: View {
         )
         .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
         .draggable(code)
-    }
-
-    private func lineageChipRow(
-        title: String,
-        ids: [String],
-        tone: EditorialBadgeTone,
-        labelWidth: CGFloat
-    ) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text(title)
-                .font(EditorialFonts.scaledCode(11.5, weight: .medium, scale: fontScale))
-                .foregroundStyle(palette.mutedInk)
-                .frame(width: labelWidth, alignment: .leading)
-                .padding(.top, 6)
-
-            TypeclassChipFlowLayout(horizontalSpacing: 7, verticalSpacing: 6) {
-                ForEach(ids, id: \.self) { targetId in
-                    Button {
-                        onSelectRelatedNode(targetId)
-                    } label: {
-                        lineageChipPill(targetId, tone: tone)
-                    }
-                    .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.955, pressedOpacity: 0.80))
-                    .hoverEffect(.highlight)
-                    .accessibilityLabel("切换焦点至\(title)节点 \(targetId)")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func lineageChipPill(_ text: String, tone: EditorialBadgeTone) -> some View {
-        let fg: Color = {
-            switch tone {
-            case .accent: return palette.accent
-            case .verified: return palette.verified
-            case .warn: return palette.warn
-            case .fault: return palette.fault
-            case .neutral: return palette.secondaryInk
-            }
-        }()
-        let bg: Color = {
-            switch tone {
-            case .accent: return palette.accentTint
-            case .verified: return palette.verifiedTint
-            case .warn: return palette.warnTint
-            case .fault: return palette.faultTint
-            case .neutral: return palette.linen
-            }
-        }()
-
-        return Text(text)
-            .font(
-                EditorialFonts.scaledCode(
-                    12.5,
-                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                    scale: fontScale
-                )
-            )
-            .foregroundStyle(fg)
-            .lineLimit(1)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .frame(minHeight: 32)
-            .background(Capsule().fill(bg))
-            .overlay(
-                Capsule()
-                    .strokeBorder(
-                        palette.isHighContrast ? fg.opacity(0.6) : fg.opacity(0.22),
-                        lineWidth: palette.isHighContrast ? 1.25 : 0.6
-                    )
-            )
-            .contentShape(Capsule())
     }
 
     private func matchingPatterns(for node: TypeclassNode) -> [FPPatternItem] {

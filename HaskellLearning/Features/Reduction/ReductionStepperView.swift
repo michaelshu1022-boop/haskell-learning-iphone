@@ -55,7 +55,8 @@ public struct ReductionStepperView: View {
 
     // Brilliant.org "Predict Next Step" interaction state (100% touch-first)
     @State private var localPredictMode: Bool = false
-    @State private var localFadingLevel: ReductFadingLevel = .code
+    @State private var localFadingLevel: ReductFadingLevel = .visual
+    private static var hasAppliedCompactVisualDefault: Bool = false
     @State private var wrongOptionIdsForCurrentStep: Set<String> = []
     @State private var shakeTriggerByOptionId: [String: Int] = [:]
     @State private var activeMisconceptionHint: String? = nil
@@ -369,6 +370,7 @@ public struct ReductionStepperView: View {
             }
         }
         .onAppear {
+            applyCompactVisualDefaultIfNeeded()
             prewarmReductionLottieAssets()
         }
         .onDisappear {
@@ -534,6 +536,7 @@ public struct ReductionStepperView: View {
                             compact: false,
                             hideSpoiler: hideContractumSpoiler,
                             showTopDivider: false,
+                            hideHeapNote: isCompactStreamlinedMode,
                             palette: palette,
                             fontScale: fontScale,
                             legibilityWeight: legibilityWeight
@@ -894,6 +897,17 @@ public struct ReductionStepperView: View {
         onCanResetChange?(false)
     }
 
+    private func applyCompactVisualDefaultIfNeeded() {
+        guard !compact,
+              isCompactStreamlinedMode,
+              !Self.hasAppliedCompactVisualDefault,
+              !ProcessInfo.processInfo.arguments.contains("-reductFading") else { return }
+        Self.hasAppliedCompactVisualDefault = true
+        if activeFadingLevel == .code {
+            selectFadingLevel(.visual)
+        }
+    }
+
     private func prewarmReductionLottieAssets() {
         for assetName in ["redex_tap_spark", "normal_form_seal_flourish", "verification_check_flourish"] {
             if LottieCache.shared.cachedAnimation(named: assetName) == nil {
@@ -918,13 +932,14 @@ public struct ReductionStepperView: View {
             stepDirection: stepDirection,
             redexTapSparkNonce: redexTapSparkNonce,
             compact: compact,
+            isCompactStreamlined: isCompactStreamlinedMode,
             hideContractumSpoiler: hideContractumSpoiler,
             isPredictMode: isPredictModeActive,
             fadingLevel: activeFadingLevel,
             palette: palette,
             fontScale: fontScale,
             reduceMotion: reduceMotion,
-            onSelectFadingLevel: (compact || isCompactStreamlinedMode) ? nil : { level in
+            onSelectFadingLevel: compact ? nil : { level in
                 selectFadingLevel(level)
             },
             onTapRedex: (!isPredictModeActive && !step.isFinalStep && !step.redex.isEmpty)
@@ -936,14 +951,12 @@ public struct ReductionStepperView: View {
 
     // MARK: - Compact Duolingo × Craft Streamlined Header, Collapsible Details & Single-CTA Dock
 
-    /// Super-clean 1-line compact header: scenario number + title on left, crisp `"第 X / Y 步"` counter badge on right.
-    /// Mode/variant/fading controls are tucked into the bottom `"⋯"` overflow menu (and CTA context menu).
+    /// Single-line compact header (step progress communicated via interactive `SegmentedStepTrack` + VoiceOver).
     private func compactStreamlinedHeader(
         variant: PreparedReductionVariant,
         isLandscape: Bool
     ) -> some View {
         let totalSteps = max(steps.count, 1)
-        let isFinal = activeStep?.isFinalStep ?? false
 
         return HStack(alignment: .center, spacing: 8) {
             Text(prepared?.num ?? scenario.num)
@@ -959,40 +972,17 @@ public struct ReductionStepperView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             if isPredictModeActive {
-                Text("预测")
-                    .font(EditorialFonts.scaled(11, weight: .semibold, scale: fontScale))
+                Image(systemName: "sparkles")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(palette.accentTint, in: Capsule())
-                    .fixedSize()
+                    .accessibilityLabel("预测挑战模式")
             }
-
-            Text("第 \(safeStepIndex + 1) / \(totalSteps) 步")
-                .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale).monospacedDigit())
-                .foregroundStyle(isFinal ? palette.jade : palette.secondaryInk)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(
-                    Capsule()
-                        .fill(isFinal ? palette.jadeTint : palette.linen)
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            isFinal ? palette.jade.opacity(0.38) : palette.hairline,
-                            lineWidth: 0.6
-                        )
-                )
-                .contentTransition(.numericText())
-                .fixedSize()
-                .accessibilityLabel("当前第 \(safeStepIndex + 1) 步，共 \(totalSteps) 步")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue("当前第 \(safeStepIndex + 1) 步，共 \(totalSteps) 步")
     }
 
-    /// Craft disclosure card housing `ReductionStepInsightPanel` & `ReductionProofLedger`, collapsed by default
-    /// on compact so the Hero Expression occupies the top ~55% cleanly and step rhythm stays razor-focused.
     private func compactCollapsibleDetailsSection(
         variant: PreparedReductionVariant,
         step: PreparedReductionStep,
@@ -1010,13 +1000,13 @@ public struct ReductionStepperView: View {
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(isCompactDetailsExpanded ? "收起拆解笔记与步骤记录" : "为啥这一步这么变？展开拆解")
+                        Text("这一步为何如此？")
                             .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                             .foregroundStyle(palette.ink)
                             .lineLimit(1)
 
-                        if !isCompactDetailsExpanded {
-                            Text(hideSpoiler ? "猜完这一步，马上揭晓背后原因～" : "\(step.rule) · 共 \(steps.count) 步拆解")
+                        if !isCompactDetailsExpanded && !hideSpoiler {
+                            Text(step.rule)
                                 .font(EditorialFonts.scaled(12, scale: fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .lineLimit(1)
@@ -1044,6 +1034,7 @@ public struct ReductionStepperView: View {
                         compact: false,
                         hideSpoiler: hideSpoiler,
                         showTopDivider: true,
+                        hideHeapNote: true,
                         palette: palette,
                         fontScale: fontScale,
                         legibilityWeight: legibilityWeight
@@ -1073,8 +1064,6 @@ public struct ReductionStepperView: View {
         .craftTactileCard(palette: palette, cornerRadius: StudioRadius.md)
     }
 
-    /// Compact single-CTA Duolingo tactile dock pinned cleanly above `CompactDuolingoTabBar`:
-    /// thin step progress scrubber + `[‹ 44×44]` `[ONE Duolingo Tactile Primary CTA]` `[⋯ 44×44 Overflow Menu]`.
     private func compactSinglePrimaryDock(
         variant: PreparedReductionVariant,
         step: PreparedReductionStep,
@@ -1086,12 +1075,21 @@ public struct ReductionStepperView: View {
         let isAtLastStep = steps.isEmpty || safeStepIndex >= steps.count - 1
 
         let primaryTitle: String = {
-            if isAutoPlaying { return "自动拆解中 · 先停一下" }
-            if isAtLastStep { return "拆到底啦！再来一轮" }
+            if isAutoPlaying { return "暂停" }
+            if isAtLastStep { return "重来" }
             if isPredictChallengeStep {
-                return solvedCurrentStepInSession ? "猜对了！冲下一步" : "先偷看这一步"
+                return solvedCurrentStepInSession ? "下一步" : "看答案"
             }
-            return "拆这一步！"
+            return "拆一步"
+        }()
+
+        let primaryAccessibilityLabel: String = {
+            if isAutoPlaying { return "暂停自动拆解" }
+            if isAtLastStep { return "已达范式，重新开始" }
+            if isPredictChallengeStep {
+                return solvedCurrentStepInSession ? "预测正确，进入下一步" : "揭晓当前步骤"
+            }
+            return "执行下一步归约"
         }()
 
         let primarySystemImage: String = {
@@ -1191,7 +1189,7 @@ public struct ReductionStepperView: View {
                 .contextMenu {
                     compactSecondaryControlsMenuItems(variant: variant)
                 }
-                .accessibilityLabel(primaryTitle)
+                .accessibilityLabel(primaryAccessibilityLabel)
                 .accessibilityIdentifier("reduction_compact_primary_cta")
 
                 // Right: 44×44 Overflow Menu housing all secondary controls
@@ -1332,15 +1330,13 @@ public struct ReductionStepperView: View {
         if dismissedNextStepCardScenarioId != scenario.id {
             if let onJumpToChapter {
                 CompactNextStepTaskCard(
-                    eyebrow: "顺手再逛逛",
+                    eyebrow: "",
                     title: relatedChapterTitle ?? scenario.relatedChapterLabel,
-                    subtitle: "趁热打铁！回精读章节把「\(prepared?.title ?? scenario.title)」的来龙去脉顺一遍。",
+                    subtitle: "",
                     iconKind: .reader,
-                    primaryTitle: "前往延伸精读",
-                    skipTitle: "再玩一会儿",
-                    onPrimary: {
-                        onJumpToChapter(scenario.relatedChapterId)
-                    },
+                    primaryTitle: "延伸精读",
+                    skipTitle: "稍后",
+                    onPrimary: { onJumpToChapter(scenario.relatedChapterId) },
                     onSkip: {
                         withAnimation(EditorialMotion.resolve(EditorialMotion.quick, reduceMotion: reduceMotion)) {
                             dismissedNextStepCardScenarioId = scenario.id
@@ -1348,22 +1344,17 @@ public struct ReductionStepperView: View {
                     }
                 )
             } else if let typeclassId = relatedTypeclassId, let onJumpToTypeclass {
-                let typeclassLabel: String = {
-                    if let kind = relatedTypeclassKind, !kind.isEmpty {
-                        return "\(typeclassId) · \(kind)"
-                    }
-                    return typeclassId
-                }()
+                let typeclassLabel = (relatedTypeclassKind?.isEmpty == false)
+                    ? "\(typeclassId) · \(relatedTypeclassKind!)"
+                    : typeclassId
                 CompactNextStepTaskCard(
-                    eyebrow: "顺手再逛逛",
+                    eyebrow: "",
                     title: typeclassLabel,
-                    subtitle: "去类型类图谱找找 \(typeclassId) 的亲戚关系与核心定律吧～",
+                    subtitle: "",
                     iconKind: .graph,
-                    primaryTitle: "去图谱逛逛",
-                    skipTitle: "再玩一会儿",
-                    onPrimary: {
-                        onJumpToTypeclass(typeclassId)
-                    },
+                    primaryTitle: "类型类图谱",
+                    skipTitle: "稍后",
+                    onPrimary: { onJumpToTypeclass(typeclassId) },
                     onSkip: {
                         withAnimation(EditorialMotion.resolve(EditorialMotion.quick, reduceMotion: reduceMotion)) {
                             dismissedNextStepCardScenarioId = scenario.id

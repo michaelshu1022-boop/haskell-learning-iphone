@@ -22,6 +22,7 @@ struct ReductionHeroStage: View, Equatable {
     let stepDirection: Int
     let redexTapSparkNonce: Int
     let compact: Bool
+    let isCompactStreamlined: Bool
     let hideContractumSpoiler: Bool
     let isPredictMode: Bool
     let fadingLevel: ReductFadingLevel
@@ -53,6 +54,7 @@ struct ReductionHeroStage: View, Equatable {
         stepDirection: Int,
         redexTapSparkNonce: Int,
         compact: Bool,
+        isCompactStreamlined: Bool = false,
         hideContractumSpoiler: Bool,
         isPredictMode: Bool,
         fadingLevel: ReductFadingLevel,
@@ -68,6 +70,7 @@ struct ReductionHeroStage: View, Equatable {
         self.stepDirection = stepDirection
         self.redexTapSparkNonce = redexTapSparkNonce
         self.compact = compact
+        self.isCompactStreamlined = isCompactStreamlined
         self.hideContractumSpoiler = hideContractumSpoiler
         self.isPredictMode = isPredictMode
         self.fadingLevel = fadingLevel
@@ -85,6 +88,7 @@ struct ReductionHeroStage: View, Equatable {
             && lhs.stepDirection == rhs.stepDirection
             && lhs.redexTapSparkNonce == rhs.redexTapSparkNonce
             && lhs.compact == rhs.compact
+            && lhs.isCompactStreamlined == rhs.isCompactStreamlined
             && lhs.hideContractumSpoiler == rhs.hideContractumSpoiler
             && lhs.isPredictMode == rhs.isPredictMode
             && lhs.fadingLevel == rhs.fadingLevel
@@ -152,6 +156,22 @@ struct ReductionHeroStage: View, Equatable {
                 redexAccent: redexAccent,
                 ruleAccent: ruleAccent
             )
+
+            if isCompactStreamlined && !compact && !hideContractumSpoiler
+                && (step.trimmedHeapNote != nil || step.isFinalStep
+                    || ["thunk", "share", "whnf", "strict", "shortcircuit", "normal", "nf"].contains(style.normalizedKind)) {
+                HairlineDivider()
+                ReductionThunkMeterBarView(
+                    heapNote: step.trimmedHeapNote,
+                    ruleKind: style.normalizedKind,
+                    isFinalStep: step.isFinalStep,
+                    isCompact: true,
+                    palette: palette,
+                    fontScale: fontScale,
+                    reduceMotion: reduceMotion
+                )
+                .equatable()
+            }
         }
         .padding(.leading, 2.5)
         .background(palette.codeWell)
@@ -183,9 +203,9 @@ struct ReductionHeroStage: View, Equatable {
 
     // MARK: - Stage Sub-Builders
 
-    /// Top continuity line + whisper-quiet ultra-compact Reduct Fading pill tucked at top-trailing.
+    /// Top continuity line + whisper-quiet Reduct Fading selector tucked at top-trailing.
     private func stageTopBar(redexAccent: Color, canTapRedex: Bool) -> some View {
-        let isNarrowTopBar = stageBoundsSize.width > 0 && stageBoundsSize.width < 430
+        let isNarrowTopBar = !isCompactStreamlined && stageBoundsSize.width > 0 && stageBoundsSize.width < 430
 
         return Group {
             if isNarrowTopBar && !compact, let onSelectFadingLevel {
@@ -198,24 +218,34 @@ struct ReductionHeroStage: View, Equatable {
                     )
                     .equatable()
 
-                    if previousStep != nil || (canTapRedex && fadingLevel == .code) {
-                        stageLeadingTopSlot(redexAccent: redexAccent, canTapRedex: canTapRedex)
+                    if previousStep != nil {
+                        stageLeadingTopSlot
                     }
                 }
             } else {
-                HStack(alignment: .center, spacing: 12) {
-                    stageLeadingTopSlot(redexAccent: redexAccent, canTapRedex: canTapRedex)
+                HStack(alignment: .center, spacing: 10) {
+                    stageLeadingTopSlot
 
                     Spacer(minLength: 8)
 
                     if !compact, let onSelectFadingLevel {
-                        ReductFadingMicroPill(
-                            selection: fadingLevel,
-                            fontScale: fontScale,
-                            fillAvailableWidth: false,
-                            onSelect: onSelectFadingLevel
-                        )
-                        .equatable()
+                        if isCompactStreamlined {
+                            CompactReductFadingIconToggle(
+                                selection: fadingLevel,
+                                palette: palette,
+                                reduceMotion: reduceMotion,
+                                onSelect: onSelectFadingLevel
+                            )
+                            .equatable()
+                        } else {
+                            ReductFadingMicroPill(
+                                selection: fadingLevel,
+                                fontScale: fontScale,
+                                fillAvailableWidth: false,
+                                onSelect: onSelectFadingLevel
+                            )
+                            .equatable()
+                        }
                     }
                 }
             }
@@ -226,7 +256,7 @@ struct ReductionHeroStage: View, Equatable {
     }
 
     @ViewBuilder
-    private func stageLeadingTopSlot(redexAccent: Color, canTapRedex: Bool) -> some View {
+    private var stageLeadingTopSlot: some View {
         if let prev = previousStep {
             HStack(spacing: 8) {
                 Text("=")
@@ -241,20 +271,6 @@ struct ReductionHeroStage: View, Equatable {
                     .truncationMode(.middle)
             }
             .accessibilityLabel("上一步表达式：\(prev.fullExpression)")
-        } else if !compact && canTapRedex && fadingLevel == .code {
-            HStack(spacing: 3.5) {
-                Image(systemName: "hand.tap")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .accessibilityHidden(true)
-                Text("点它拆开！")
-                    .font(EditorialFonts.scaled(10.5, weight: .semibold, scale: fontScale))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(redexAccent)
-            .padding(.horizontal, 6.5)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(redexAccent.opacity(palette.isDark ? 0.16 : 0.09)))
-            .fixedSize()
         }
     }
 
@@ -411,8 +427,10 @@ struct ReductionHeroStage: View, Equatable {
                             HStack(spacing: 4) {
                                 Text("?")
                                     .font(EditorialFonts.scaledCode(13, weight: .bold, scale: fontScale))
-                                Text("猜猜看")
-                                    .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                                if !isCompactStreamlined {
+                                    Text("猜猜看")
+                                        .font(EditorialFonts.scaled(12, weight: .semibold, scale: fontScale))
+                                }
                             }
                             .foregroundStyle(palette.accent)
                             .padding(.horizontal, 9)
@@ -461,7 +479,7 @@ struct ReductionHeroStage: View, Equatable {
                                 .foregroundStyle(palette.jade)
                                 .accessibilityHidden(true)
                         }
-                        Text("拆到底啦（范式）")
+                        Text(isCompactStreamlined ? "范式 NF" : "拆到底啦（范式）")
                             .font(EditorialFonts.scaled(13.5, weight: .medium, scale: fontScale))
                             .foregroundStyle(palette.jade)
                             .lineLimit(1)
@@ -912,30 +930,7 @@ struct ReductionPredictionDeck: View, Equatable {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Crisp Brilliant prompt header
-            HStack(alignment: .center, spacing: 8) {
-                Image(systemName: isSolved ? "checkmark.seal.fill" : "sparkles")
-                    .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(isSolved ? palette.jade : palette.accent)
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce.byLayer, value: isSolved)
-                    .symbolEffectsRemoved(reduceMotion)
-                    .accessibilityHidden(true)
-
-                Text("猜猜下一秒会变成啥？")
-                    .font(EditorialFonts.scaled(
-                        16,
-                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                        scale: fontScale
-                    ))
-                    .foregroundStyle(palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.88)
-
-                Spacer(minLength: 0)
-            }
-
+        VStack(alignment: .leading, spacing: 10) {
             // 3 Deterministic, Tactile Candidate Expression Cards (100% Touch-First — Zero Keycaps)
             VStack(alignment: .leading, spacing: 9) {
                 ForEach(Array(step.predictionOptions.enumerated()), id: \.element.id) { idx, option in
@@ -1003,12 +998,6 @@ struct ReductionPredictionDeck: View, Equatable {
                                     .symbolEffectsRemoved(reduceMotion)
                                     .transition(.scale(scale: 0.65).combined(with: .opacity))
                                     .accessibilityHidden(true)
-                            } else if isWrong {
-                                Text("差一点")
-                                    .font(EditorialFonts.scaled(12, weight: .medium, scale: fontScale))
-                                    .foregroundStyle(palette.vermilion)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .transition(.opacity)
                             }
                         }
                         .padding(.horizontal, 14)
@@ -1321,52 +1310,22 @@ struct ReductionProgressScrubber: View, Equatable {
         VStack(alignment: .leading, spacing: 2) {
             Group {
                 if let compactHeight = compactTrackHeight {
-                    // Compact iPhone: Duolingo specular surging progress bar with full tap & drag scrub support
-                    let stepProgress = Double(min(currentIndex + 1, count)) / Double(count)
-                    let surgeFillColor: Color = isAtLastStep
-                        ? palette.jade
-                        : DuolingoTactileIconKind.reduction.faceColor
-
-                    ZStack(alignment: .center) {
-                        DuolingoSpecularProgressBar(
-                            progress: stepProgress,
-                            fillColor: surgeFillColor,
-                            trackColor: palette.linen,
-                            height: 8
-                        )
-
-                        if count > 1 && count <= 10 {
-                            HStack(spacing: 0) {
-                                ForEach(0..<count, id: \.self) { idx in
-                                    if idx > 0 {
-                                        Spacer(minLength: 0)
-                                        Circle()
-                                            .fill(
-                                                idx <= currentIndex
-                                                    ? Color.white.opacity(0.45)
-                                                    : palette.canvas.opacity(palette.isDark ? 0.35 : 0.70)
-                                            )
-                                            .frame(width: 3, height: 3)
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 6)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                    let segmentStates: [SegmentedStepTrack.SegmentState] = steps.map { step in
+                        if step.index == currentIndex {
+                            return step.isFinalStep ? .completed : .current
                         }
+                        return step.index < currentIndex ? .completed : .pending
                     }
+
+                    SegmentedStepTrack(
+                        states: segmentStates,
+                        barHeight: 6,
+                        spacing: count > 8 ? 3 : 5,
+                        onSelectIndex: { onJump($0) },
+                        accessibilityText: "归约进度，第 \(currentIndex + 1) 步，共 \(count) 步"
+                    )
                     .frame(maxWidth: .infinity)
-                    .frame(height: compactHeight)
-                    .contentShape(Rectangle())
-                    .onTapGesture { location in
-                        let ratio = min(max(location.x / max(trackWidth, 1), 0), 0.9999)
-                        let target = min(max(Int(ratio * CGFloat(count)), 0), count - 1)
-                        onJump(target)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("归约进度，第 \(currentIndex + 1) 步，共 \(count) 步")
-                    .accessibilityValue("\(Int((stepProgress * 100).rounded()))%")
+                    .frame(minHeight: compactHeight)
                 } else {
                     HStack(spacing: 5) {
                         ForEach(steps) { step in
@@ -1781,6 +1740,7 @@ struct ReductionStepInsightPanel: View, Equatable {
     let compact: Bool
     let hideSpoiler: Bool
     let showTopDivider: Bool
+    var hideHeapNote: Bool = false
     let palette: EditorialPalette
     let fontScale: ReaderFontScale
     let legibilityWeight: LegibilityWeight?
@@ -1791,6 +1751,7 @@ struct ReductionStepInsightPanel: View, Equatable {
             && lhs.compact == rhs.compact
             && lhs.hideSpoiler == rhs.hideSpoiler
             && lhs.showTopDivider == rhs.showTopDivider
+            && lhs.hideHeapNote == rhs.hideHeapNote
             && lhs.palette == rhs.palette
             && lhs.fontScale == rhs.fontScale
             && lhs.legibilityWeight == rhs.legibilityWeight
@@ -1805,22 +1766,11 @@ struct ReductionStepInsightPanel: View, Equatable {
             }
 
             if hideSpoiler {
-                // Spoiler-free active learning state directly on open studio canvas
-                HStack(spacing: 8) {
-                    Image(systemName: "eye.slash")
-                        .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(palette.accent)
-                        .accessibilityHidden(true)
-                    Text("先猜一猜，答完立马揭晓背后原理～")
-                        .font(EditorialFonts.scaled(
-                            15,
-                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                            scale: fontScale
-                        ))
-                        .foregroundStyle(palette.secondaryInk)
-                }
-                .padding(.vertical, 2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "lock.fill")
+                    .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
+                    .padding(.vertical, 2)
+                    .accessibilityLabel("完成当前预测后解锁步骤解说")
             } else {
                 // Open architectural Step Insight section directly on canvas (zero boxed card!)
                 VStack(alignment: .leading, spacing: 12) {
@@ -1856,7 +1806,7 @@ struct ReductionStepInsightPanel: View, Equatable {
                     )
                     .fixedSize(horizontal: false, vertical: true)
 
-                    if let heapNote = step.trimmedHeapNote {
+                    if !hideHeapNote, let heapNote = step.trimmedHeapNote {
                         let accent = style.accentColor(in: palette)
                         let tint = style.tintColor(in: palette)
 
@@ -1979,14 +1929,6 @@ struct ReductionProofLedger: View, Equatable {
                 HairlineDivider()
             }
 
-            Text("完整拆解足迹")
-                .font(EditorialFonts.scaled(
-                    15.5,
-                    weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                    scale: fontScale
-                ))
-                .foregroundStyle(palette.ink)
-
             // Small deterministic step list (5–15 rows): plain `VStack` + `.fixedSize(horizontal: false, vertical: true)`
             // avoids iPadOS 17 `LazyVStack`-inside-`HStack`-inside-`ScrollView` repeated size re-probing.
             VStack(alignment: .leading, spacing: 0) {
@@ -2069,19 +2011,13 @@ private struct ReductionLedgerRow: View, Equatable {
                     .padding(.top, 1)
 
                 if isMasked {
-                    HStack(spacing: 6) {
-                        Image(systemName: "lock.fill")
-                            .font(.caption2)
-                            .foregroundStyle(palette.mutedInk)
-                            .accessibilityHidden(true)
-                        Text("猜完解锁")
-                            .font(EditorialFonts.scaledFootnote(fontScale))
-                            .foregroundStyle(palette.mutedInk)
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 2)
-                    .transition(.opacity)
+                    Image(systemName: "lock.fill")
+                        .font(.caption2)
+                        .foregroundStyle(palette.mutedInk)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 2)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
                 } else {
                     VStack(alignment: .leading, spacing: 3.5) {
                         composedExpressionText
@@ -2145,7 +2081,7 @@ struct RuleKindPresentation: Equatable, Sendable {
     let semanticBadgeTitle: String
     let badgeTone: EditorialBadgeTone
     let systemImage: String
-    private let normalizedKind: String
+    let normalizedKind: String
     private let isFinalStep: Bool
 
     init(kind: String, isFinalStep: Bool) {

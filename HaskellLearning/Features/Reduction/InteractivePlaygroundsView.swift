@@ -16,12 +16,7 @@ extension EnvironmentValues {
 
 // MARK: - Interactive Playgrounds Entry & Sidebar Components
 
-/// Spacious iPadOS detail workspace hosting the 5 tactile FP Instruments:
-///   1. Cube Composer (Pure-Haskell Higher-Order Pipeline + Free Sandbox)
-///   2. Enso Dataflow (Type-Adaptive Maybe / Either Short-Circuit Graph)
-///   3. Optics / Lens (Immutable Nested Record Lens / Prism / Traversal Focal Inspector)
-///   4. Strudel Rhythm (Single Signature 16-Step Radial Wheel + Safe Native Percussion Synth)
-///   5. Strudel Studio (Multi-Instrument 4-Bar Pure-Functional Song Composer + Polyphonic DSP Synth + WAV Export)
+/// Workspace hosting the 5 tactile FP Instruments (Cube Composer, Enso Dataflow, Optics/Lens, Strudel Rhythm, Song Studio).
 public struct InteractivePlaygroundsDetailView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
@@ -83,85 +78,71 @@ public struct InteractivePlaygroundsDetailView: View {
 
     private func companionLabIntro(for kind: InteractivePlaygroundKind) -> String {
         switch kind {
-        case .cubeComposer:
-            return "像搭积木一样把 map / filter / fold 拼成流水线，亲眼看数据一步步变身！"
-        case .ensoDataflow:
-            return "把值丢进 Maybe / Either 管道里跑一圈，看它出错时怎么优雅短路、不炸程序。"
-        case .opticsLens:
-            return "不用把深层嵌套对象全拆散重组，用 Lens 精准对焦改你想改的那一小格！"
-        case .strudelRhythm:
-            return "用纯函数变换敲出 16 拍循环鼓点圆环——原来写 Haskell 也能搓碟打节奏！"
-        case .songStudio:
-            return "多轨纯函数编曲台：叠上鼓点、贝斯与和弦，自由拼出属于你的 4 小节曲子！"
+        case .cubeComposer: return "像搭积木一样把 map / filter / fold 拼成流水线，亲眼看数据一步步变身！"
+        case .ensoDataflow: return "把值丢进 Maybe / Either 管道里跑一圈，看它出错时怎么优雅短路、不炸程序。"
+        case .opticsLens: return "不用把深层嵌套对象全拆散重组，用 Lens 精准对焦改你想改的那一小格！"
+        case .strudelRhythm: return "用纯函数变换敲出 16 拍循环鼓点圆环——原来写 Haskell 也能搓碟打节奏！"
+        case .songStudio: return "多轨纯函数编曲台：叠上鼓点、贝斯与和弦，自由拼出属于你的 4 小节曲子！"
         }
     }
 
     private var playgroundMasthead: some View {
         let kind = store.selectedPlayground
-        let titleLockup = HStack(alignment: .top, spacing: 12) {
-            DuolingoTactileIconView(
-                kind: .workshop,
-                isActive: true,
-                isDark: palette.isDark,
-                size: 32
-            )
-            .padding(.top, 2)
+        let isCompactHorizontal = horizontalSizeClass == .compact
+        let intro = companionLabIntro(for: kind)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(kind.title)
-                    .font(EditorialFonts.scaledHeading(fontScale, design: .serif))
-                    .foregroundStyle(palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+        return HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: isCompactHorizontal ? .center : .top, spacing: 10) {
+                DuolingoTactileIconView(
+                    kind: .workshop,
+                    isActive: true,
+                    isDark: palette.isDark,
+                    size: isCompactHorizontal ? 28 : 32
+                )
 
-                Text(companionLabIntro(for: kind))
-                    .font(EditorialFonts.scaledCaption(fontScale))
-                    .foregroundStyle(palette.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(kind.title)
+                        .font(EditorialFonts.scaledHeading(fontScale, design: .serif))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.86)
 
-        let chapterButton = Button {
-            StudioHaptics.tap()
-            store.jumpToChapter(kind.relatedChapterId)
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "book.closed")
-                    .font(.caption.weight(.semibold))
-                Text("第 \(String(format: "%02d", kind.relatedChapterId)) 章精读")
-                    .font(EditorialFonts.scaled(12.5, weight: .medium, scale: fontScale))
-                    .lineLimit(1)
-            }
-            .frame(minHeight: EditorialMetrics.minTapTarget - 14)
-        }
-        .buttonStyle(EditorialOutlineButtonStyle(compact: true))
-        .fixedSize()
-        .accessibilityLabel("前往关联章节第 \(kind.relatedChapterId) 章精读")
-
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 12) {
-                titleLockup
-                Spacer(minLength: 8)
-                chapterButton
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                titleLockup
-                HStack {
-                    chapterButton
-                    Spacer(minLength: 0)
+                    if !isCompactHorizontal {
+                        Text(intro)
+                            .font(EditorialFonts.scaledCaption(fontScale))
+                            .foregroundStyle(palette.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(intro)
+
+            Button {
+                StudioHaptics.tap()
+                store.jumpToChapter(kind.relatedChapterId)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "book.closed")
+                        .font(.caption.weight(.semibold))
+                    Text("Ch.\(String(format: "%02d", kind.relatedChapterId))")
+                        .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale).monospacedDigit())
+                        .lineLimit(1)
+                }
+                .frame(minHeight: EditorialMetrics.minTapTarget - 14)
+            }
+            .buttonStyle(EditorialOutlineButtonStyle(compact: true))
+            .fixedSize()
+            .accessibilityLabel("前往关联章节第 \(kind.relatedChapterId) 章精读")
         }
     }
 }
 
-/// Reusable sidebar rows for the 4 Interactive FP Instruments, ready to embed inside `ReductionSidebarView`.
+/// Reusable sidebar rows for the Interactive FP Instruments, ready to embed inside `ReductionSidebarView`.
 public struct InteractivePlaygroundSidebarRows: View {
     @Environment(AppStateStore.self) private var store
-    @Environment(\.editorialPalette) private var palette
-    @Environment(\.studioFontScale) private var fontScale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public init() {}
 
@@ -170,7 +151,7 @@ public struct InteractivePlaygroundSidebarRows: View {
             let isSelected = store.selectedPlayground == kind
             StudioSidebarRow(
                 title: kind.title,
-                subtitle: sidebarSubtitle(for: kind),
+                subtitle: horizontalSizeClass == .compact ? nil : shortSubtitle(for: kind),
                 isSelected: isSelected,
                 action: {
                     guard store.selectedPlayground != kind || store.reductionSubmode != .playgrounds else { return }
@@ -182,44 +163,27 @@ public struct InteractivePlaygroundSidebarRows: View {
                         store.selectedPlayground = kind
                     }
                 },
-                leading: {
-                    StudioSidebarIndexBadge(kind.indexNumber, isSelected: isSelected)
-                },
-                trailing: {
-                    EmptyView()
-                }
+                leading: { StudioSidebarIndexBadge(kind.indexNumber, isSelected: isSelected) },
+                trailing: { EmptyView() }
             )
         }
     }
 
-    private func sidebarSubtitle(for kind: InteractivePlaygroundKind) -> String {
+    private func shortSubtitle(for kind: InteractivePlaygroundKind) -> String {
         switch kind {
-        case .cubeComposer:
-            return "拼积木玩转高阶函数流水线"
-        case .ensoDataflow:
-            return "看 Maybe / Either 优雅短路"
-        case .opticsLens:
-            return "隔空精准改深层嵌套数据"
-        case .strudelRhythm:
-            return "用纯函数敲出循环节拍"
-        case .songStudio:
-            return "多乐器纯函数自由编曲台"
+        case .cubeComposer: return "map · filter · fold"
+        case .ensoDataflow: return "Maybe · Either"
+        case .opticsLens: return "Lens · Prism"
+        case .strudelRhythm: return "16 拍循环节拍"
+        case .songStudio: return "4 小节多轨编曲"
         }
     }
 }
 
 // MARK: - Shared Hardware-Grade Tactile Ruler Scrubber
 
-/// Braun / Teenage Engineering inspired precision hardware ruler scrubber.
-/// Uses directional-intent `DragGesture(minimumDistance: 4)` so vertical `ScrollView` swipes
-/// are never hijacked, paired with direct `SpatialTapGesture` tick snapping, crisp spring thumb
-/// expansion, numeric detent bounce, >=44pt touch target, and full VoiceOver support.
 struct StudioPrecisionScrubber: View {
-    private enum ScrubDragIntent {
-        case undecided
-        case horizontal
-        case vertical
-    }
+    private enum ScrubDragIntent { case undecided, horizontal, vertical }
 
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
@@ -259,21 +223,15 @@ struct StudioPrecisionScrubber: View {
         self.onValueStep = onValueStep
     }
 
-    private var span: Int {
-        max(1, range.upperBound - range.lowerBound)
-    }
+    private var span: Int { max(1, range.upperBound - range.lowerBound) }
 
     private var normalizedFraction: CGFloat {
-        let clamped = min(max(value, range.lowerBound), range.upperBound)
-        return CGFloat(clamped - range.lowerBound) / CGFloat(span)
+        CGFloat(min(max(value, range.lowerBound), range.upperBound) - range.lowerBound) / CGFloat(span)
     }
 
     private func stepForLocationX(_ x: CGFloat, containerWidth: CGFloat) -> Int {
-        let thumbHalfWidth: CGFloat = 11
-        let trackLeft = thumbHalfWidth
-        let trackWidth = max(1, containerWidth - thumbHalfWidth * 2)
-        let clampedX = min(max(x - trackLeft, 0), trackWidth)
-        let ratio = clampedX / trackWidth
+        let trackWidth = max(1, containerWidth - 22)
+        let ratio = min(max(x - 11, 0), trackWidth) / trackWidth
         let rawStep = range.lowerBound + Int((Double(ratio) * Double(span)).rounded())
         return min(max(rawStep, range.lowerBound), range.upperBound)
     }
@@ -281,9 +239,7 @@ struct StudioPrecisionScrubber: View {
     private func commitStep(_ next: Int) {
         guard next != value else { return }
         value = next
-        if !reduceMotion {
-            detentBounceCount &+= 1
-        }
+        if !reduceMotion { detentBounceCount &+= 1 }
         StudioHaptics.selection()
         onValueStep?(next)
     }
@@ -420,52 +376,30 @@ struct StudioPrecisionScrubber: View {
                 tick.addLine(to: CGPoint(x: x, y: midY + tickHalfH))
 
                 let isCovered = stepValue <= value && !isDisabled
-                let tickColor: Color = {
-                    if isSelectedTick {
-                        return accentColor.opacity(0.85)
-                    }
-                    if isZeroDatum {
-                        return palette.ink.opacity(isDisabled ? 0.25 : 0.65)
-                    }
-                    if isCovered {
-                        return accentColor.opacity(isMajor ? 0.55 : 0.30)
-                    }
-                    return isMajor
-                        ? palette.structuralRule.opacity(0.65)
-                        : palette.hairline.opacity(0.85)
-                }()
+                let tickColor: Color = isSelectedTick ? accentColor.opacity(0.85)
+                    : isZeroDatum ? palette.ink.opacity(isDisabled ? 0.25 : 0.65)
+                    : isCovered ? accentColor.opacity(isMajor ? 0.55 : 0.30)
+                    : (isMajor ? palette.structuralRule.opacity(0.65) : palette.hairline.opacity(0.85))
 
                 context.stroke(
                     tick,
                     with: .color(tickColor),
-                    style: StrokeStyle(
-                        lineWidth: isSelectedTick ? 1.4 : (isZeroDatum ? 1.25 : (isMajor ? 1.0 : 0.65)),
-                        lineCap: .round
-                    )
+                    style: StrokeStyle(lineWidth: isSelectedTick ? 1.4 : (isZeroDatum ? 1.25 : (isMajor ? 1.0 : 0.65)), lineCap: .round)
                 )
 
                 if isZeroDatum {
-                    let dotR: CGFloat = 1.6
-                    let dotRect = CGRect(x: x - dotR, y: midY + tickHalfH + 2.5, width: dotR * 2, height: dotR * 2)
+                    let dotRect = CGRect(x: x - 1.6, y: midY + tickHalfH + 2.5, width: 3.2, height: 3.2)
                     context.fill(Path(ellipseIn: dotRect), with: .color(palette.mutedInk.opacity(0.75)))
                 }
             }
 
-            // Base architectural rail
             let railH: CGFloat = 4.0
             let railRect = CGRect(x: localTrackLeft, y: midY - railH * 0.5, width: localTrackWidth, height: railH)
-            context.fill(
-                Path(roundedRect: railRect, cornerRadius: railH * 0.5),
-                with: .color(palette.linen)
-            )
+            context.fill(Path(roundedRect: railRect, cornerRadius: railH * 0.5), with: .color(palette.linen))
 
-            // Sculpted active fill bar
             let activeW = max(railH, normalizedFraction * localTrackWidth)
             let activeRect = CGRect(x: localTrackLeft, y: midY - railH * 0.5, width: activeW, height: railH)
-            context.fill(
-                Path(roundedRect: activeRect, cornerRadius: railH * 0.5),
-                with: .color(isDisabled ? palette.mutedInk.opacity(0.35) : accentColor)
-            )
+            context.fill(Path(roundedRect: activeRect, cornerRadius: railH * 0.5), with: .color(isDisabled ? palette.mutedInk.opacity(0.35) : accentColor))
         }
         .allowsHitTesting(false)
     }

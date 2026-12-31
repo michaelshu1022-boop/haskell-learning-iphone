@@ -138,8 +138,8 @@ public struct TypeclassSidebarView: View {
             TypeclassSidebarSearchBar(
                 text: activeSearchBinding,
                 prompt: isGraphSubmode
-                    ? "找找 Functor、Monad 或模块…"
-                    : "搜搜空洞类型或侦探线索…",
+                    ? "搜索类型类或模块"
+                    : "搜索空洞类型",
                 onFocusTransitionChange: onFocusTransitionChange
             )
 
@@ -249,7 +249,7 @@ public struct TypeclassSidebarView: View {
                     .multilineTextAlignment(.center)
             }
 
-            Button("清空再找", action: onReset)
+            Button("重置筛选", action: onReset)
                 .buttonStyle(EditorialOutlineButtonStyle(compact: true))
                 .padding(.top, 4)
         }
@@ -266,8 +266,8 @@ public struct TypeclassSidebarView: View {
             Section {
                 StudioSidebarEmptyState(
                     systemImage: "point.3.connected.trianglepath.dotted",
-                    title: "围巾袋熊正在铺开类型类地图",
-                    message: "马上就能看到大家的亲戚关系啦～",
+                    title: "正在加载类型类图谱",
+                    message: "",
                     resetLabel: nil,
                     onReset: nil
                 )
@@ -276,7 +276,7 @@ public struct TypeclassSidebarView: View {
             Section {
                 typeclassSidebarLottieEmptyState(
                     title: CompanionVoice.emptySearchTitle(domain: "类型类地图"),
-                    message: CompanionVoice.emptySearchSubtitle(hint: "说不定它躲在别的家族簇里哦！")
+                    message: "切换家族簇或清空关键词"
                 ) {
                     resetGraphFilters()
                 }
@@ -305,8 +305,8 @@ public struct TypeclassSidebarView: View {
             Section {
                 StudioSidebarEmptyState(
                     systemImage: "questionmark.square.dashed",
-                    title: "类型空洞题库还在路上",
-                    message: "稍等片刻，侦探破案题马上送到～",
+                    title: "正在加载空洞题库",
+                    message: "",
                     resetLabel: nil,
                     onReset: nil
                 )
@@ -315,7 +315,7 @@ public struct TypeclassSidebarView: View {
             Section {
                 typeclassSidebarLottieEmptyState(
                     title: CompanionVoice.emptySearchTitle(domain: "空洞题库"),
-                    message: CompanionVoice.emptySearchSubtitle(hint: "清空搜索词就能看到全部破案题～")
+                    message: "清空关键词以查看全部题目"
                 ) {
                     holeSearchQuery = ""
                 }
@@ -330,7 +330,7 @@ public struct TypeclassSidebarView: View {
                     )
                 }
             } header: {
-                StudioSidebarSectionHeader("类型侦探破案题", countText: "\(items.count)")
+                StudioSidebarSectionHeader("Typed Holes", countText: "\(items.count)")
             }
         }
     }

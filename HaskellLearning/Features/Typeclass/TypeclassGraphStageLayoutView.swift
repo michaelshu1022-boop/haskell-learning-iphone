@@ -11,31 +11,19 @@ extension TypeclassGraphStageHost {
     ) -> some View {
         if dataset.nodes.isEmpty {
             ContentUnavailableView(
-                "正在铺开 Typeclassopedia 地图",
-                systemImage: "point.3.connected.trianglepath.dotted",
-                description: Text("核心类型类节点与亲戚关系马上就绪～")
+                "正在加载类型类图谱",
+                systemImage: "point.3.connected.trianglepath.dotted"
             )
         } else if useCompactGraphLayout && !showFullscreenGraphCanvas {
             // Layer 1 Compact Default (Plan §2.2): 「今日地图」
             TypeclassCompactCuratedNodesView(
                 dataset: dataset,
                 nodeProgressStates: nodeProgressStates,
-                onSelectNodeAndOpenSheet: { nodeId in
-                    selectNode(nodeId, focusOnCanvas: false, forceCenter: false)
-                    openDetailSheet()
-                },
                 onOpenClusterCanvas: { clusterId, focusNodeId in
                     openCompactClusterCanvas(clusterId: clusterId, focusNodeId: focusNodeId)
                 },
                 onOpenSpineCanvas: {
                     openCompactSpineCanvas()
-                },
-                onSwitchToTypedHoles: {
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        store.typeclassSubmode = .typedHoles
-                    }
                 }
             )
         } else if let layout = resolvedLayout {

@@ -392,7 +392,7 @@ private struct TypedHoleRelatedToolbarButton: View {
                 }
                 studio.requestFocus(on: relatedTC, in: repository, forceCenter: true)
             } label: {
-                Label("去图谱看 \(relatedTC)", systemImage: "point.3.connected.trianglepath.dotted")
+                Label(relatedTC, systemImage: "point.3.connected.trianglepath.dotted")
             }
             .accessibilityLabel("切换到类型类图谱并定位 \(relatedTC)")
         }

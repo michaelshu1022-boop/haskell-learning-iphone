@@ -856,6 +856,7 @@ struct GeckoTypeSignatureDiagram: View {
     @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let title: String
     let methodName: String?
@@ -921,8 +922,8 @@ struct GeckoTypeSignatureDiagram: View {
         let root = parsedSig.root
         let chain = root.curriedChain
         let registry = GeckoTypeVarRegistry(variables: root.distinctTypeVariables)
-        let order = root.functionOrder
-        let showOrderBadge = order >= 2
+        let isCompact = horizontalSizeClass == .compact
+        let showOrderBadge = !isCompact && root.functionOrder >= 2
         let orderTone: EditorialBadgeTone = holeState.isUnified ? .verified : .accent
         let resolvedMethodName = methodName ?? parsedSig.methodName
         let candidateParsed: ParsedGeckoSignature? = candidateComparison.map {
@@ -936,14 +937,14 @@ struct GeckoTypeSignatureDiagram: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
-                // Header strip (wrapping cleanly across all 3 font scales with zero clipping)
-                headerBar(
-                    constraint: parsedSig.constraint,
-                    orderLabel: showOrderBadge ? root.functionOrderLabel : nil,
-                    orderTone: orderTone
-                )
-
-                HairlineDivider()
+                if !isCompact {
+                    headerBar(
+                        constraint: parsedSig.constraint,
+                        orderLabel: showOrderBadge ? root.functionOrderLabel : nil,
+                        orderTone: orderTone
+                    )
+                    HairlineDivider()
+                }
 
                 // Blueprint stage: method/hole anchor + right-associative curried chain
                 VStack(alignment: .leading, spacing: 10) {
@@ -955,58 +956,29 @@ struct GeckoTypeSignatureDiagram: View {
                                 doubleColonSeparator
                             }
                         case .open(let placeholder):
-                            typedHoleSocketChip(
-                                isUnified: false,
-                                isMismatch: false,
-                                label: placeholder
-                            )
+                            typedHoleSocketChip(isUnified: false, isMismatch: false, label: placeholder)
                             doubleColonSeparator
                         case .unified(let code):
-                            typedHoleSocketChip(
-                                isUnified: true,
-                                isMismatch: false,
-                                label: code
-                            )
+                            typedHoleSocketChip(isUnified: true, isMismatch: false, label: code)
                             doubleColonSeparator
                         case .mismatch(let placeholder, _):
-                            typedHoleSocketChip(
-                                isUnified: false,
-                                isMismatch: true,
-                                label: placeholder
-                            )
+                            typedHoleSocketChip(isUnified: false, isMismatch: true, label: placeholder)
                             doubleColonSeparator
                         }
 
-                        if chain.arguments.isEmpty {
-                            GeckoTypeNodeView(
-                                node: chain.result,
-                                registry: registry,
-                                depth: 0,
-                                isInsideHigherOrderSlot: false
-                            )
-                        } else {
-                            ForEach(Array(chain.arguments.enumerated()), id: \.offset) { _, arg in
-                                GeckoTypeNodeView(
-                                    node: arg,
-                                    registry: registry,
-                                    depth: 0,
-                                    isInsideHigherOrderSlot: false
-                                )
-
-                                curriedArrowSeparator
-                            }
-
-                            GeckoTypeNodeView(
-                                node: chain.result,
-                                registry: registry,
-                                depth: 0,
-                                isInsideHigherOrderSlot: false
-                            )
+                        if isCompact, let constraint = parsedSig.constraint, !constraint.isEmpty {
+                            Text("\(constraint) ⇒")
+                                .font(EditorialFonts.scaledCode(11, weight: .medium, scale: fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
+
+                        curriedNodesRow(chain: chain, registry: registry, depth: 0, arrowSize: 11)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, isCompact ? 11 : 13)
+                    .padding(.vertical, isCompact ? 10 : 12)
                     .background(
                         RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                             .fill(stageBackground)
@@ -1014,48 +986,57 @@ struct GeckoTypeSignatureDiagram: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                             .strokeBorder(
-                                holeState.isUnified
-                                    ? palette.jade.opacity(0.40)
-                                    : palette.hairline,
+                                holeState.isUnified ? palette.jade.opacity(0.40) : palette.hairline,
                                 lineWidth: holeState.isUnified ? 1.0 : 0.5
                             )
                     )
 
-                    // Optional compact polymorphic context blueprint (links concrete hole to enclosing typeclass)
                     if let contextBlueprint {
                         enclosingContextStrip(contextBlueprint)
                     }
 
-                    // Smoothly revealed candidate unification strip inside Typed Holes Workbench
                     if let comparison = candidateComparison, let candParsed = candidateParsed {
-                        candidateUnificationStrip(
-                            comparison: comparison,
-                            candidateParsed: candParsed
-                        )
+                        candidateUnificationStrip(comparison: comparison, candidateParsed: candParsed)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.horizontal, isCompact ? 10 : 14)
+                .padding(.vertical, isCompact ? 10 : 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .fill(plateBackground)
-        )
+        .background(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous).fill(plateBackground))
         .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
                 .strokeBorder(
-                    holeState.isUnified
-                        ? palette.jade.opacity(0.45)
-                        : palette.hairline,
+                    holeState.isUnified ? palette.jade.opacity(0.45) : palette.hairline,
                     lineWidth: palette.isHighContrast ? 1.25 : (holeState.isUnified ? 1.0 : 0.5)
                 )
         )
         .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary(parsed: parsedSig))
+    }
+
+    @ViewBuilder
+    private func curriedNodesRow(
+        chain: (arguments: [GeckoTypeNode], result: GeckoTypeNode),
+        registry: GeckoTypeVarRegistry,
+        depth: Int,
+        arrowSize: CGFloat
+    ) -> some View {
+        if chain.arguments.isEmpty {
+            GeckoTypeNodeView(node: chain.result, registry: registry, depth: depth, isInsideHigherOrderSlot: false)
+        } else {
+            ForEach(Array(chain.arguments.enumerated()), id: \.offset) { _, arg in
+                GeckoTypeNodeView(node: arg, registry: registry, depth: depth, isInsideHigherOrderSlot: false)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: max(arrowSize - 0.5, round(arrowSize * fontScale.scaleMultiplier)), weight: .semibold))
+                    .foregroundStyle(palette.mutedInk)
+                    .accessibilityHidden(true)
+            }
+            GeckoTypeNodeView(node: chain.result, registry: registry, depth: depth, isInsideHigherOrderSlot: false)
+        }
     }
 
     // MARK: - Subcomponents
@@ -1191,13 +1172,6 @@ struct GeckoTypeSignatureDiagram: View {
             .accessibilityHidden(true)
     }
 
-    private var curriedArrowSeparator: some View {
-        Image(systemName: "arrow.right")
-            .font(.system(size: max(10.5, round(11 * fontScale.scaleMultiplier)), weight: .semibold))
-            .foregroundStyle(palette.mutedInk)
-            .accessibilityHidden(true)
-    }
-
     private func enclosingContextStrip(_ context: GeckoContextBlueprint) -> some View {
         let ctxParsed = GeckoTypeSignatureParser.parse(context.typeSignature)
         let ctxChain = ctxParsed.root.curriedChain
@@ -1229,33 +1203,7 @@ struct GeckoTypeSignatureDiagram: View {
                         .fixedSize(horizontal: true, vertical: false)
                 }
 
-                if ctxChain.arguments.isEmpty {
-                    GeckoTypeNodeView(
-                        node: ctxChain.result,
-                        registry: ctxRegistry,
-                        depth: 1,
-                        isInsideHigherOrderSlot: false
-                    )
-                } else {
-                    ForEach(Array(ctxChain.arguments.enumerated()), id: \.offset) { _, arg in
-                        GeckoTypeNodeView(
-                            node: arg,
-                            registry: ctxRegistry,
-                            depth: 1,
-                            isInsideHigherOrderSlot: false
-                        )
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: max(9.5, round(10 * fontScale.scaleMultiplier)), weight: .semibold))
-                            .foregroundStyle(palette.mutedInk)
-                            .accessibilityHidden(true)
-                    }
-                    GeckoTypeNodeView(
-                        node: ctxChain.result,
-                        registry: ctxRegistry,
-                        depth: 1,
-                        isInsideHigherOrderSlot: false
-                    )
-                }
+                curriedNodesRow(chain: ctxChain, registry: ctxRegistry, depth: 1, arrowSize: 10)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1304,33 +1252,7 @@ struct GeckoTypeSignatureDiagram: View {
                     .fixedSize(horizontal: true, vertical: false)
             }
 
-            if candChain.arguments.isEmpty {
-                GeckoTypeNodeView(
-                    node: candChain.result,
-                    registry: candRegistry,
-                    depth: 1,
-                    isInsideHigherOrderSlot: false
-                )
-            } else {
-                ForEach(Array(candChain.arguments.enumerated()), id: \.offset) { _, arg in
-                    GeckoTypeNodeView(
-                        node: arg,
-                        registry: candRegistry,
-                        depth: 1,
-                        isInsideHigherOrderSlot: false
-                    )
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: max(9.5, round(10 * fontScale.scaleMultiplier)), weight: .semibold))
-                        .foregroundStyle(palette.mutedInk)
-                        .accessibilityHidden(true)
-                }
-                GeckoTypeNodeView(
-                    node: candChain.result,
-                    registry: candRegistry,
-                    depth: 1,
-                    isInsideHigherOrderSlot: false
-                )
-            }
+            curriedNodesRow(chain: candChain, registry: candRegistry, depth: 1, arrowSize: 10)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)

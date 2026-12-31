@@ -100,13 +100,13 @@ struct TypedHolesWorkbenchView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
 
+    @AppStorage("typedHolesFirstTimeHintDismissed") private var firstTimeHintDismissed: Bool = false
+
     @State private var studio = TypeclassStudioCoordinator.shared
     @State private var scrollViewBox = TypedHoleScrollViewBox()
     @State private var showVerificationLottie: Bool = false
     @State private var verificationLottieToken: Int = 0
     @State private var verificationLottieDismissTask: Task<Void, Never>? = nil
-    @State private var showCompactDiagramByHole: [String: Bool] = [:]
-    @State private var pendingCandidateIdByHole: [String: String] = [:]
     @State private var showCelebrationOverlay: Bool = false
     @State private var celebrationTitle: String = ""
     @State private var celebrationSubtitle: String = ""
@@ -167,7 +167,7 @@ struct TypedHolesWorkbenchView: View {
         triggerVerificationLottieFlourish()
         celebrationTitle = feedback.title
         if let evalResult = candidate.evalResult, !evalResult.isEmpty {
-            celebrationSubtitle = "跑出结果：\(evalResult)"
+            celebrationSubtitle = "⇒ \(evalResult)"
         } else {
             celebrationSubtitle = feedback.subtitle
         }
@@ -181,8 +181,10 @@ struct TypedHolesWorkbenchView: View {
     }
 
     private func commitCandidateVerification(_ candidate: TypedHoleCandidate, for hole: TypedHoleChallenge) {
-        pendingCandidateIdByHole[hole.id] = candidate.id
         if candidate.isValid {
+            if !firstTimeHintDismissed {
+                firstTimeHintDismissed = true
+            }
             dismissedNextStepHoleIds.remove(hole.id)
             triggerValidUnificationCelebration(candidate: candidate, hole: hole)
         } else {
@@ -442,38 +444,29 @@ struct TypedHolesWorkbenchView: View {
         selectedCandidate: PreparedTypedHoleCandidate?,
         scrollProxy: ScrollViewProxy
     ) -> some View {
-        typedHoleExpressionPlate(
+        TypedHoleDirectTapSlotView(
             prepared: prepared,
             selectedCandidate: selectedCandidate,
-            onResetWithScroll: { targetHole in
-                onResetHole(targetHole)
-                scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
+            relatedTypeclassNode: relatedTypeclassNode,
+            isCompactPhone: isCompactPhone,
+            isCompactViewport: isCompactViewport,
+            holeMismatchShakeTrigger: holeMismatchShakeTrigger,
+            onTapResetHole: {
+                cancelVerificationLottieFlourish()
+                showCelebrationOverlay = false
+                onResetHole(hole)
+                if !isCompactPhone {
+                    scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
+                }
+            },
+            onTapOpenHoleHint: {
+                scheduleAutoFollowScroll(
+                    proxy: scrollProxy,
+                    targetId: "typed-hole-candidates",
+                    anchor: .top
+                )
             }
         )
-
-        if isCompactPhone {
-            // Evaluation §3: Fold parallel diagram behind a crisp disclosure on compact iPhone so
-            // Expression + Big Tactile Candidate Rows stay front-and-center.
-            compactDiagramDisclosure(
-                hole: hole,
-                selectedCandidate: selectedCandidate
-            )
-        } else {
-            GeckoTypeSignatureDiagram(
-                title: "类型结构图谱",
-                methodName: nil,
-                signature: hole.inferredHoleType,
-                holeState: geckoHoleState(
-                    for: hole,
-                    selectedCandidate: selectedCandidate
-                ),
-                candidateComparison: geckoCandidateComparison(
-                    for: selectedCandidate
-                ),
-                contextBlueprint: geckoContextBlueprint(for: relatedTypeclassNode),
-                surfaceStyle: .workbench
-            )
-        }
 
         HairlineDivider()
             .padding(.top, 2)
@@ -510,44 +503,6 @@ struct TypedHolesWorkbenchView: View {
         unificationDerivationSection(
             prepared: prepared,
             revealedCount: revealedCount
-        )
-    }
-
-    private func geckoHoleState(
-        for hole: TypedHoleChallenge,
-        selectedCandidate: PreparedTypedHoleCandidate?
-    ) -> GeckoHoleSocketState {
-        guard let candidate = selectedCandidate?.candidate else {
-            return .open(placeholder: hole.holeDisplay)
-        }
-        if candidate.isValid {
-            return .unified(code: candidate.code)
-        }
-        return .mismatch(placeholder: hole.holeDisplay, attemptedCode: candidate.code)
-    }
-
-    private func geckoCandidateComparison(
-        for selectedCandidate: PreparedTypedHoleCandidate?
-    ) -> GeckoCandidateComparison? {
-        guard let candidate = selectedCandidate?.candidate else { return nil }
-        return GeckoCandidateComparison(
-            code: candidate.code,
-            typeSignature: candidate.typeSignature,
-            isValid: candidate.isValid
-        )
-    }
-
-    private func geckoContextBlueprint(
-        for node: TypeclassNode?
-    ) -> GeckoContextBlueprint? {
-        guard let node,
-              let primary = GeckoTypeSignatureParser.extractPrimaryMethod(for: node) else {
-            return nil
-        }
-        return GeckoContextBlueprint(
-            typeclassName: node.id,
-            methodName: primary.methodName,
-            typeSignature: primary.typeSignature
         )
     }
 
@@ -600,230 +555,15 @@ struct TypedHolesWorkbenchView: View {
                 .lineSpacing(3 * fontScale.scaleMultiplier)
                 .fixedSize(horizontal: false, vertical: true)
 
-            EditorialInlineText(
-                "什么是类型空洞（Typed Hole）？代码里的 `_` 就像拼图缺了一格——顺着上下文线索，把形状严丝合缝的函数填进去就行！",
-                font: EditorialFonts.scaledCaption(fontScale),
-                color: palette.secondaryInk,
-                codePointSize: 12.5,
-                lineSpacing: 3.5
-            )
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func typedHoleExpressionPlate(
-        prepared: PreparedTypedHole,
-        selectedCandidate: PreparedTypedHoleCandidate?,
-        onResetWithScroll: @escaping (TypedHoleChallenge) -> Void
-    ) -> some View {
-        let hole = prepared.hole
-        let candidate = selectedCandidate?.candidate
-        let holeText = candidate?.code ?? hole.holeDisplay
-        let holeAccent: Color = {
-            guard let candidate else { return palette.tintedSelectionInk }
-            return candidate.isValid ? palette.jade : palette.vermilion
-        }()
-        let holeFillTint: Color = {
-            guard let candidate else { return palette.tintedSelectionFill }
-            return candidate.isValid ? palette.jadeTint : palette.vermilionTint
-        }()
-        let holeBorderColor: Color = {
-            guard let candidate else { return palette.tintedSelectionBorder }
-            return (candidate.isValid ? palette.jade : palette.vermilion).opacity(0.75)
-        }()
-        let filledExpression = "\(hole.exprBefore)\(holeText)\(hole.exprAfter)"
-
-        let expressionContent = ViewThatFits(in: .horizontal) {
-            typedHoleSingleLineExpression(
-                prepared: prepared,
-                holeText: holeText,
-                holeAccent: holeAccent,
-                holeFillTint: holeFillTint,
-                holeBorderColor: holeBorderColor,
-                pointSize: isCompactViewport ? 17.0 : 19.5
-            )
-
-            typedHoleSingleLineExpression(
-                prepared: prepared,
-                holeText: holeText,
-                holeAccent: holeAccent,
-                holeFillTint: holeFillTint,
-                holeBorderColor: holeBorderColor,
-                pointSize: isCompactViewport ? 14.5 : 16.0
-            )
-
-            typedHoleWrappingExpression(
-                prepared: prepared,
-                holeText: holeText,
-                holeAccent: holeAccent,
-                holeFillTint: holeFillTint,
-                holeBorderColor: holeBorderColor,
-                pointSize: isCompactViewport ? 14.0 : 15.0
-            )
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .textSelection(.enabled)
-
-        return Group {
-            if isCompactPhone {
-                // On compact iPhone, Reset lives in the bottom bar's "⋯" overflow menu to enforce a single primary CTA
-                expressionContent
-            } else if isCompactViewport && candidate != nil {
-                VStack(alignment: .leading, spacing: 10) {
-                    expressionContent
-
-                    HStack {
-                        Spacer(minLength: 0)
-                        StudioResetButton(
-                            title: "重置",
-                            reduceMotion: reduceMotion,
-                            accessibilityLabel: "重置表达式为空洞占位符"
-                        ) {
-                            cancelVerificationLottieFlourish()
-                            onResetWithScroll(hole)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
+            if !firstTimeHintDismissed {
+                TypedHoleFirstTimeHintBar {
+                    withAnimation(EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion)) {
+                        firstTimeHintDismissed = true
                     }
                 }
-            } else {
-                HStack(alignment: .center, spacing: 12) {
-                    expressionContent
-
-                    if candidate != nil {
-                        StudioResetButton(
-                            title: "重置",
-                            reduceMotion: reduceMotion,
-                            accessibilityLabel: "重置表达式为空洞占位符"
-                        ) {
-                            cancelVerificationLottieFlourish()
-                            onResetWithScroll(hole)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                    }
-                }
+                .transition(.opacity)
             }
         }
-        .padding(.horizontal, isCompactViewport ? 14 : 18)
-        .padding(.vertical, candidate != nil ? 12 : (isCompactViewport ? 16 : 20))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .fill(palette.codeWell)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .strokeBorder(
-                    candidate != nil ? holeAccent.opacity(0.45) : palette.hairline,
-                    lineWidth: candidate != nil ? 1.25 : 0.5
-                )
-        )
-        .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
-        .draggable(filledExpression)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Typed Hole 表达式：\(filledExpression)，空洞推断类型 \(hole.inferredHoleType)")
-    }
-
-    private func typedHolePillView(
-        holeText: String,
-        holeAccent: Color,
-        holeFillTint: Color,
-        holeBorderColor: Color,
-        pointSize: CGFloat,
-        allowWrap: Bool = false
-    ) -> some View {
-        Text(holeText)
-            .font(EditorialFonts.scaledCode(pointSize, weight: .bold, scale: fontScale))
-            .foregroundStyle(holeAccent)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, pointSize >= 18 ? 10 : 8)
-            .padding(.vertical, pointSize >= 18 ? 4 : 3)
-            .background(
-                RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                    .fill(holeFillTint)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
-                    .strokeBorder(holeBorderColor, lineWidth: 1.25)
-            )
-            .fixedSize(horizontal: !allowWrap, vertical: allowWrap)
-            .padding(.horizontal, 4)
-            .contentTransition(.opacity)
-            .editorialShake(trigger: holeMismatchShakeTrigger, amplitude: 6)
-    }
-
-    private func typedHoleSingleLineExpression(
-        prepared: PreparedTypedHole,
-        holeText: String,
-        holeAccent: Color,
-        holeFillTint: Color,
-        holeBorderColor: Color,
-        pointSize: CGFloat
-    ) -> some View {
-        let hole = prepared.hole
-        let exprFont = EditorialFonts.scaledCode(pointSize, scale: fontScale)
-        return HStack(alignment: .center, spacing: 0) {
-            if !hole.exprBefore.isEmpty {
-                Text(prepared.highlightedExprBefore)
-                    .font(exprFont)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-
-            typedHolePillView(
-                holeText: holeText,
-                holeAccent: holeAccent,
-                holeFillTint: holeFillTint,
-                holeBorderColor: holeBorderColor,
-                pointSize: pointSize,
-                allowWrap: false
-            )
-
-            if !hole.exprAfter.isEmpty {
-                Text(prepared.highlightedExprAfter)
-                    .font(exprFont)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-        }
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private func typedHoleWrappingExpression(
-        prepared: PreparedTypedHole,
-        holeText: String,
-        holeAccent: Color,
-        holeFillTint: Color,
-        holeBorderColor: Color,
-        pointSize: CGFloat
-    ) -> some View {
-        let hole = prepared.hole
-        let exprFont = EditorialFonts.scaledCode(pointSize, scale: fontScale)
-        return GeckoCenteredFlowLayout(horizontalSpacing: 0, verticalSpacing: 8) {
-            if !hole.exprBefore.isEmpty {
-                Text(prepared.highlightedExprBefore)
-                    .font(exprFont)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            typedHolePillView(
-                holeText: holeText,
-                holeAccent: holeAccent,
-                holeFillTint: holeFillTint,
-                holeBorderColor: holeBorderColor,
-                pointSize: pointSize,
-                allowWrap: true
-            )
-
-            if !hole.exprAfter.isEmpty {
-                Text(prepared.highlightedExprAfter)
-                    .font(exprFont)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func candidateListSection(
@@ -832,19 +572,17 @@ struct TypedHolesWorkbenchView: View {
     ) -> some View {
         let hole = prepared.hole
 
-        return VStack(alignment: .leading, spacing: 12) {
-            EditorialSectionHeader(title: "挑一块拼图填进 `_`")
-
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(prepared.candidates) { item in
-                    candidateRowCard(
-                        item: item,
-                        hole: hole,
-                        isChosen: selectedCandidate?.id == item.candidate.id
-                    )
-                }
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(prepared.candidates) { item in
+                candidateRowCard(
+                    item: item,
+                    hole: hole,
+                    isChosen: selectedCandidate?.id == item.candidate.id
+                )
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("候选表达式")
     }
 
     private func candidateRowCard(
@@ -853,56 +591,31 @@ struct TypedHolesWorkbenchView: View {
         isChosen: Bool
     ) -> some View {
         let candidate = item.candidate
-        let pendingId = pendingCandidateIdByHole[hole.id]
-        let isStaged = isCompactPhone && (pendingId == candidate.id) && !isChosen
         let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
-        let graphKind = DuolingoTactileIconKind.graph
-        let graphAccent = graphKind.foregroundAccent(isDark: effectiveDark)
-        let graphTint = graphKind.tintFill(isDark: effectiveDark)
 
-        let surfaceColor: Color = {
-            if isChosen {
-                return candidate.isValid ? palette.jadeTint : palette.vermilionTint
-            }
-            if isStaged {
-                return graphTint
-            }
-            return palette.folio
-        }()
-        let statusColor: Color = {
-            if isChosen {
-                return candidate.isValid ? palette.jade : palette.vermilion
-            }
-            if isStaged {
-                return graphAccent
-            }
-            return palette.mutedInk
-        }()
+        let surfaceColor: Color = isChosen
+            ? (candidate.isValid ? palette.jadeTint : palette.vermilionTint)
+            : palette.folio
+        let statusColor: Color = isChosen
+            ? (candidate.isValid ? palette.jade : palette.vermilion)
+            : palette.mutedInk
 
         let shakeTrigger = studio.wrongShakeTriggerByKey["\(hole.id)::\(candidate.id)"] ?? 0
 
-        let tactileBevelColor: Color = {
-            if isChosen {
-                return statusColor.opacity(effectiveDark ? 0.56 : 0.42)
-            }
-            if isStaged {
-                return graphKind.lipColor.opacity(effectiveDark ? 0.65 : 0.45)
-            }
-            return effectiveDark
+        let tactileBevelColor: Color = isChosen
+            ? statusColor.opacity(effectiveDark ? 0.56 : 0.42)
+            : (effectiveDark
                 ? Color(red: 0.094, green: 0.122, blue: 0.180)
-                : Color(red: 0.875, green: 0.863, blue: 0.831)
-        }()
+                : Color(red: 0.875, green: 0.863, blue: 0.831))
 
         return Button {
+            if isChosen && candidate.isValid {
+                StudioHaptics.selection()
+                return
+            }
             if isCompactPhone {
-                if isStaged {
-                    // Tapping the already-staged candidate verifies immediately as a power-user shortcut
+                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78)) {
                     commitCandidateVerification(candidate, for: hole)
-                } else {
-                    StudioHaptics.selection()
-                    withAnimation(EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion)) {
-                        pendingCandidateIdByHole[hole.id] = candidate.id
-                    }
                 }
             } else {
                 commitCandidateVerification(candidate, for: hole)
@@ -912,10 +625,10 @@ struct TypedHolesWorkbenchView: View {
                 Image(
                     systemName: isChosen
                         ? (candidate.isValid ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        : (isStaged ? "largecircle.fill.circle" : "circle")
+                        : "circle"
                 )
                 .font(EditorialFonts.scaled(19, scale: fontScale))
-                .foregroundStyle(isChosen || isStaged ? statusColor : palette.mutedInk)
+                .foregroundStyle(isChosen ? statusColor : palette.mutedInk)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce.byLayer, value: isChosen && candidate.isValid)
                 .symbolEffectsRemoved(reduceMotion)
@@ -949,10 +662,10 @@ struct TypedHolesWorkbenchView: View {
                         .overlay(
                             RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                                 .strokeBorder(
-                                    (isChosen || isStaged)
+                                    isChosen
                                         ? statusColor.opacity(0.65)
                                         : (palette.isHighContrast ? palette.structuralRule : palette.hairline),
-                                    lineWidth: (isChosen || isStaged) ? 1.4 : 0.75
+                                    lineWidth: isChosen ? 1.4 : 0.75
                                 )
                         )
                         .studioTopHighlight(cornerRadius: StudioRadius.sm, palette: palette)
@@ -964,79 +677,8 @@ struct TypedHolesWorkbenchView: View {
         .editorialShake(trigger: shakeTrigger, amplitude: 7)
         .hoverEffect(.highlight)
         .accessibilityLabel("候选表达式 \(candidate.code)，类型 \(candidate.typeSignature)")
-        .accessibilityValue(isChosen ? (candidate.isValid ? "类型匹配" : "类型冲突") : (isStaged ? "已选中待验证" : "未检验"))
-        .accessibilityAddTraits((isChosen || isStaged) ? [.isButton, .isSelected] : [.isButton])
-    }
-
-    private func compactDiagramDisclosure(
-        hole: TypedHoleChallenge,
-        selectedCandidate: PreparedTypedHoleCandidate?
-    ) -> some View {
-        let isExpandedBinding = Binding<Bool>(
-            get: { showCompactDiagramByHole[hole.id] ?? false },
-            set: { showCompactDiagramByHole[hole.id] = $0 }
-        )
-        let isExpanded = isExpandedBinding.wrappedValue
-        let effectiveDark = palette.isDark || (palette.isAdaptive && colorScheme == .dark)
-        let graphAccent = DuolingoTactileIconKind.graph.foregroundAccent(isDark: effectiveDark)
-
-        return EditorialFluidDisclosure(
-            isExpanded: isExpandedBinding,
-            showChevron: true,
-            chevronTint: graphAccent,
-            headerPadding: EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12),
-            contentSpacing: 10,
-            showDividerWhenExpanded: false,
-            accessibilityExpandLabel: "查看类型结构图示",
-            accessibilityCollapseLabel: "收起类型结构图示"
-        ) {
-            HStack(spacing: 8) {
-                Image(systemName: "point.3.connected.trianglepath.dotted")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(graphAccent)
-                    .accessibilityHidden(true)
-
-                Text(isExpanded ? "收起类型拼图结构" : "偷看类型拼图结构")
-                    .font(
-                        EditorialFonts.scaled(
-                            13.5,
-                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .semibold, bold: .bold),
-                            scale: fontScale
-                        )
-                    )
-                    .foregroundStyle(palette.ink)
-                    .lineLimit(1)
-
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: 32)
-        } content: {
-            GeckoTypeSignatureDiagram(
-                title: "类型结构图谱",
-                methodName: nil,
-                signature: hole.inferredHoleType,
-                holeState: geckoHoleState(
-                    for: hole,
-                    selectedCandidate: selectedCandidate
-                ),
-                candidateComparison: geckoCandidateComparison(
-                    for: selectedCandidate
-                ),
-                contextBlueprint: geckoContextBlueprint(for: relatedTypeclassNode),
-                surfaceStyle: .workbench
-            )
-            .padding(.horizontal, 4)
-            .padding(.bottom, 4)
-        }
-        .background(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .fill(palette.folio)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                .strokeBorder(palette.hairline, lineWidth: 0.75)
-        )
-        .accessibilityIdentifier("typed_holes_compact_diagram_toggle")
+        .accessibilityValue(isChosen ? (candidate.isValid ? "类型匹配" : "类型冲突") : "未检验")
+        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : [.isButton])
     }
 
     private func compactBottomCTABar(
@@ -1046,14 +688,9 @@ struct TypedHolesWorkbenchView: View {
         scrollProxy: ScrollViewProxy
     ) -> some View {
         let isSolvedValid = selectedCandidate?.candidate.isValid == true
-        let hasWrongAttempt = selectedCandidate?.candidate.isValid == false
-        let pendingId = pendingCandidateIdByHole[hole.id]
-        let stagedCandidate: PreparedTypedHoleCandidate? = pendingId.flatMap { prepared.candidatesById[$0] }
-        let canVerifyStaged = !isSolvedValid
-            && stagedCandidate != nil
-            && (stagedCandidate?.id != selectedCandidate?.id)
-        let isDiagramExpanded = showCompactDiagramByHole[hole.id] ?? false
         let isCompactLandscape = verticalSizeClass == .compact
+        let totalSteps = max(prepared.unificationSteps.count, 1)
+        let currentRevealed = resolvedRevealedStepCount(for: hole)
 
         return VStack(spacing: 0) {
             HairlineDivider()
@@ -1067,13 +704,12 @@ struct TypedHolesWorkbenchView: View {
                         } else {
                             cancelVerificationLottieFlourish()
                             showCelebrationOverlay = false
-                            pendingCandidateIdByHole.removeValue(forKey: hole.id)
                             dismissedNextStepHoleIds.remove(hole.id)
                             onResetHole(hole)
                         }
                     } label: {
                         HStack(spacing: 7) {
-                            Text(allHoles.count > 1 ? "换一题继续破案" : "再来破一次")
+                            Text(allHoles.count > 1 ? "下一题" : "重来")
                                 .font(
                                     EditorialFonts.scaled(
                                         15,
@@ -1097,151 +733,87 @@ struct TypedHolesWorkbenchView: View {
                             compact: isCompactLandscape
                         )
                     )
+                    .accessibilityLabel(allHoles.count > 1 ? "下一题" : "再来一次")
                     .accessibilityIdentifier("typed_holes_primary_next_cta")
 
-                    Menu {
-                        Button {
+                    compactQuietIconButton(
+                        systemImage: "arrow.counterclockwise",
+                        accessibilityLabel: "清空重来",
+                        identifier: "typed_holes_overflow_menu"
+                    ) {
+                        cancelVerificationLottieFlourish()
+                        showCelebrationOverlay = false
+                        dismissedNextStepHoleIds.remove(hole.id)
+                        onResetHole(hole)
+                        scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
+                    }
+                } else {
+                    compactQuietIconButton(
+                        systemImage: "lightbulb",
+                        accessibilityLabel: "查看推导提示",
+                        identifier: "typed_holes_hint_action"
+                    ) {
+                        StudioHaptics.selection()
+                        withAnimation(EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion)) {
+                            studio.showGhcHintByHole[hole.id] = true
+                            if currentRevealed < totalSteps {
+                                studio.revealedStepsCountByHole[hole.id] = currentRevealed + 1
+                            }
+                        }
+                        scheduleAutoFollowScroll(
+                            proxy: scrollProxy,
+                            targetId: "unification-section-top",
+                            anchor: .top
+                        )
+                    }
+
+                    Spacer(minLength: 0)
+
+                    if selectedCandidate != nil {
+                        compactQuietIconButton(
+                            systemImage: "arrow.counterclockwise",
+                            accessibilityLabel: "清空重来",
+                            identifier: "typed_holes_overflow_menu"
+                        ) {
                             cancelVerificationLottieFlourish()
-                            showCelebrationOverlay = false
-                            pendingCandidateIdByHole.removeValue(forKey: hole.id)
-                            dismissedNextStepHoleIds.remove(hole.id)
                             onResetHole(hole)
                             scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
-                        } label: {
-                            Label("清空重来", systemImage: "arrow.counterclockwise")
                         }
-
-                        Button {
-                            StudioHaptics.selection()
-                            withAnimation(EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion)) {
-                                showCompactDiagramByHole[hole.id] = !isDiagramExpanded
-                            }
-                        } label: {
-                            Label(
-                                isDiagramExpanded ? "收起类型图示" : "偷看类型图示",
-                                systemImage: "point.3.connected.trianglepath.dotted"
-                            )
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(palette.ink)
-                            .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(palette.folio)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(palette.hairline, lineWidth: 0.75)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                    .accessibilityLabel("更多操作")
-                    .accessibilityIdentifier("typed_holes_overflow_menu")
-                } else {
-                    Button {
-                        if canVerifyStaged, let staged = stagedCandidate {
-                            commitCandidateVerification(staged.candidate, for: hole)
-                        } else {
-                            StudioHaptics.selection()
-                            scheduleAutoFollowScroll(
-                                proxy: scrollProxy,
-                                targetId: "typed-hole-candidates",
-                                anchor: .top
-                            )
-                        }
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: canVerifyStaged ? "checkmark.shield.fill" : "hand.tap.fill")
-                                .font(.system(size: 14, weight: .bold))
-                                .accessibilityHidden(true)
-
-                            Text(canVerifyStaged ? "填入拼图" : (hasWrongAttempt ? "换块拼图再试试" : "先挑一块拼图"))
-                                .font(
-                                    EditorialFonts.scaled(
-                                        15,
-                                        weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                                        scale: fontScale
-                                    )
-                                )
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(
-                        DuolingoTactileButtonStyle(
-                            kind: .graph,
-                            cornerRadius: 14,
-                            lipHeight: 3,
-                            compact: isCompactLandscape
-                        )
-                    )
-                    .opacity(canVerifyStaged ? 1.0 : 0.78)
-                    .accessibilityIdentifier("typed_holes_primary_verify_cta")
-
-                    if selectedCandidate != nil || isDiagramExpanded {
-                        Menu {
-                            if selectedCandidate != nil {
-                                Button {
-                                    cancelVerificationLottieFlourish()
-                                    pendingCandidateIdByHole.removeValue(forKey: hole.id)
-                                    onResetHole(hole)
-                                    scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
-                                } label: {
-                                    Label("清空重来", systemImage: "arrow.counterclockwise")
-                                }
-                            }
-
-                            Button {
-                                StudioHaptics.selection()
-                                withAnimation(EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion)) {
-                                    showCompactDiagramByHole[hole.id] = !isDiagramExpanded
-                                }
-                            } label: {
-                                Label(
-                                    isDiagramExpanded ? "收起类型图示" : "偷看类型图示",
-                                    systemImage: "point.3.connected.trianglepath.dotted"
-                                )
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(palette.ink)
-                                .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(palette.folio)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .strokeBorder(palette.hairline, lineWidth: 0.75)
-                                )
-                                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        }
-                        .accessibilityLabel("更多操作")
-                        .accessibilityIdentifier("typed_holes_overflow_menu")
                     }
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, isCompactLandscape ? 6 : 10)
-            .padding(.bottom, isCompactLandscape ? 6 : 12)
+            .padding(.top, isCompactLandscape ? 5 : 8)
+            .padding(.bottom, isCompactLandscape ? 5 : 10)
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80), value: isSolvedValid)
         }
         .background(palette.canvas)
     }
 
-    private func compactShortErrorMessage(for candidate: TypedHoleCandidate, hole: TypedHoleChallenge) -> String {
-        let trimmed = candidate.explanation.trimmingCharacters(in: .whitespacesAndNewlines)
-        for separator in ["。", "；", "\n"] {
-            if let range = trimmed.range(of: separator) {
-                let firstSentence = String(trimmed[..<range.upperBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if firstSentence.count >= 8 && firstSentence.count <= 72 {
-                    return firstSentence
-                }
-            }
+    private func compactQuietIconButton(
+        systemImage: String,
+        accessibilityLabel: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.secondaryInk)
+                .frame(width: EditorialMetrics.minTapTarget, height: 38)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(palette.folio)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.75)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        return "`\(candidate.code)` 的类型与 `_ :: \(hole.inferredHoleType)` 不兼容，换一个候选试试吧。"
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityIdentifier(identifier)
     }
 
     private func compactDetailedErrorExplanation(for candidate: TypedHoleCandidate, hole: TypedHoleChallenge) -> String {
@@ -1295,23 +867,6 @@ struct TypedHolesWorkbenchView: View {
                             isValid: true,
                             accent: palette.jade
                         )
-
-                        if let evalResult = candidate.evalResult, !evalResult.isEmpty {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("跑出结果")
-                                    .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
-                                    .foregroundStyle(palette.jade)
-
-                                Text(evalResult)
-                                    .font(EditorialFonts.scaledCode(14, weight: .semibold, scale: fontScale))
-                                    .foregroundStyle(palette.ink)
-                                    .textSelection(.enabled)
-                            }
-                            .padding(.vertical, 5)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .overlay(alignment: .top) { HairlineDivider() }
-                            .overlay(alignment: .bottom) { HairlineDivider() }
-                        }
 
                         Text(preparedCandidate.renderedExplanation)
                             .font(EditorialFonts.scaled(14, scale: fontScale))
@@ -1371,20 +926,13 @@ struct TypedHolesWorkbenchView: View {
                         )
 
                         if candidate.isValid, let evalResult = candidate.evalResult, !evalResult.isEmpty {
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text("跑出结果")
-                                    .font(EditorialFonts.scaledCode(11.5, weight: .semibold, scale: fontScale))
-                                    .foregroundStyle(palette.jade)
-
-                                Text(evalResult)
-                                    .font(EditorialFonts.scaledCode(14.5, weight: .semibold, scale: fontScale))
-                                    .foregroundStyle(palette.ink)
-                                    .textSelection(.enabled)
-                            }
-                            .padding(.vertical, 6)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .overlay(alignment: .top) { HairlineDivider() }
-                            .overlay(alignment: .bottom) { HairlineDivider() }
+                            InlineCodeOutputStrip(
+                                output: evalResult,
+                                tone: .success,
+                                symbol: "⇒",
+                                compact: false,
+                                accessiblePrefix: "求值结果"
+                            )
                         }
 
                         if !candidate.isValid, let ghcError = candidate.ghcError, !ghcError.isEmpty {
@@ -1494,7 +1042,7 @@ struct TypedHolesWorkbenchView: View {
                     .foregroundStyle(palette.codeAccent)
                     .accessibilityHidden(true)
 
-                Text("GHC 9.10 侦探线索（编译器原话）")
+                Text("GHC 9.10")
                     .font(
                         EditorialFonts.scaledCode(
                             13.5,
@@ -1504,6 +1052,7 @@ struct TypedHolesWorkbenchView: View {
                     )
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
+                    .accessibilityLabel("GHC 9.10 编译器诊断")
             }
         } content: {
             HStack(alignment: .top, spacing: 14) {
@@ -1548,33 +1097,54 @@ struct TypedHolesWorkbenchView: View {
                 .frame(height: 0)
                 .id("unification-section-top")
 
-            EditorialSectionHeader(
-                title: "一步步顺藤摸瓜（\(clampedRevealed)/\(total)）"
-            ) {
-                HStack(spacing: 6) {
-                    if total > 1 {
-                        Button {
-                            StudioHaptics.selection()
-                            let nextCount = isComplete ? 1 : total
-                            withAnimation(EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion)) {
-                                studio.revealedStepsCountByHole[hole.id] = nextCount
-                            }
-                        } label: {
+            HStack(alignment: .center, spacing: 8) {
+                Text(isCompactPhone ? "类型推导" : "类型统一推导")
+                    .font(MicroLessonTypography.subheading(scale: fontScale))
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(1)
+
+                Spacer(minLength: 8)
+
+                if total > 1 {
+                    Button {
+                        StudioHaptics.selection()
+                        let nextCount = isComplete ? 1 : total
+                        withAnimation(EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion)) {
+                            studio.revealedStepsCountByHole[hole.id] = nextCount
+                        }
+                    } label: {
+                        if isCompactPhone {
+                            Image(systemName: isComplete ? "arrow.counterclockwise" : "list.bullet.indent")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(activeInk)
+                                .frame(minWidth: 32, minHeight: 32)
+                                .contentShape(Rectangle())
+                        } else {
                             Label(
-                                isComplete ? "从头一步步看" : "线索全摊开",
+                                isComplete ? "重看" : "全展开",
                                 systemImage: isComplete ? "arrow.counterclockwise" : "list.bullet.indent"
                             )
                         }
-                        .buttonStyle(EditorialGhostButtonStyle(tint: activeInk))
                     }
+                    .buttonStyle(EditorialGhostButtonStyle(tint: activeInk))
+                    .accessibilityLabel(isComplete ? "从头一步步看" : "展开全部推导步骤")
                 }
             }
 
-            // Crisp progress bar visualizing Hindley-Milner narrowing progress
-            unificationProgressBar(
-                clampedRevealed: clampedRevealed,
-                total: total,
-                activeColor: activeColor
+            // Shared SegmentedStepTrack: tap any segment (including next) to reveal or rewind derivation steps
+            SegmentedStepTrack(
+                totalSteps: total,
+                currentIndex: clampedRevealed - 1,
+                completedIndices: isComplete ? Set(0..<total) : Set(0..<max(clampedRevealed - 1, 0)),
+                barHeight: 6,
+                spacing: 5,
+                onSelectIndex: total > 1 ? { tappedIndex in
+                    let targetCount = min(max(tappedIndex + 1, 1), total)
+                    withAnimation(EditorialMotion.resolve(EditorialMotion.disclosure, reduceMotion: reduceMotion)) {
+                        studio.revealedStepsCountByHole[hole.id] = targetCount
+                    }
+                } : nil,
+                accessibilityText: "类型统一推导进度，已显示第 \(clampedRevealed) 步，共 \(total) 步"
             )
 
             // Vertical Derivation Timeline Spine connecting Step 1 -> Step 2 -> ... -> Final Unified Type
@@ -1608,25 +1178,6 @@ struct TypedHolesWorkbenchView: View {
                 .frame(height: 24)
                 .id("unification-follow-anchor")
         }
-    }
-
-    private func unificationProgressBar(
-        clampedRevealed: Int,
-        total: Int,
-        activeColor: Color
-    ) -> some View {
-        let progressRatio = Double(clampedRevealed) / Double(max(total, 1))
-        let fillTint: Color = (clampedRevealed >= total)
-            ? palette.jade
-            : (isCompactPhone ? DuolingoTactileIconKind.graph.faceColor : activeColor)
-
-        return DuolingoSpecularProgressBar(
-            progress: progressRatio,
-            fillColor: fillTint,
-            trackColor: palette.linen,
-            height: 7
-        )
-        .accessibilityHidden(true)
     }
 
     private func unificationStepRow(
@@ -1815,41 +1366,36 @@ struct TypedHolesWorkbenchView: View {
                         studio.revealedStepsCountByHole[hole.id] = min(clampedRevealed + 1, total)
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.down.circle.fill")
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.down")
+                            .font(.system(size: 12, weight: .bold))
                             .accessibilityHidden(true)
-                        Text("再掏一条线索（\(clampedRevealed + 1)/\(total)）")
+                        Text("\(clampedRevealed + 1)/\(total)")
+                            .font(MicroLessonTypography.metaCode(scale: fontScale))
                     }
+                    .foregroundStyle(palette.tintedSelectionInk)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(palette.tintedSelectionFill)
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(palette.tintedSelectionBorder, lineWidth: 0.9)
+                    )
                 }
-                .buttonStyle(EditorialPrimaryButtonStyle(compact: true))
+                .buttonStyle(.plain)
                 .accessibilityLabel("推进到第 \(clampedRevealed + 1) 步类型统一推导")
                 .padding(.top, 2)
             } else {
-                // Final Unified Type Conclusion Card
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("破案锁定！空洞真身")
-                        .font(EditorialFonts.scaled(12.5, weight: .semibold, scale: fontScale))
-                        .foregroundStyle(palette.jade)
-
-                    Text("_ :: \(hole.inferredHoleType)")
-                        .font(EditorialFonts.scaledCode(14, weight: .bold, scale: fontScale))
-                        .foregroundStyle(palette.ink)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                        .fill(palette.jadeTint.opacity(palette.isDark ? 0.24 : 0.45))
+                InlineCodeOutputStrip(
+                    output: "_ :: \(hole.inferredHoleType)",
+                    tone: .success,
+                    symbol: "✓",
+                    compact: isCompactPhone,
+                    accessiblePrefix: "推导完成，空洞类型"
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: StudioRadius.md, style: .continuous)
-                        .strokeBorder(palette.jade.opacity(palette.isDark ? 0.48 : 0.40), lineWidth: 1.0)
-                )
-                .studioTopHighlight(cornerRadius: StudioRadius.md, palette: palette)
                 .transition(.opacity.combined(with: .offset(y: 6)))
             }
         }
