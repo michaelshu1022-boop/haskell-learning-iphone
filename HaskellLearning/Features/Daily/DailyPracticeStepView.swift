@@ -39,6 +39,10 @@ struct DailyPracticeStepView: View {
         self._selectedKind = State(initialValue: task.effectiveKind(preferred: nil))
     }
 
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular
+    }
+
     private var activeKind: DailyPracticeKind {
         task.effectiveKind(preferred: selectedKind)
     }
@@ -103,8 +107,12 @@ struct DailyPracticeStepView: View {
                             Image(systemName: activeKind == .reduction ? "arrow.triangle.branch" : "point.3.connected.trianglepath.dotted")
                                 .font(.caption.weight(.semibold))
                                 .accessibilityHidden(true)
-                            Text(activeKind == .reduction ? "打开完整归约实验室" : "打开完整 Typed Holes 工坊")
-                                .font(MicroLessonTypography.meta(scale: fontScale))
+                            Text(
+                                activeKind == .reduction
+                                    ? (isRegularWidth ? "打开完整归约实验室" : "完整归约实验室")
+                                    : (isRegularWidth ? "打开完整 Typed Holes 工坊" : "完整 Typed Holes 工坊")
+                            )
+                            .font(MicroLessonTypography.meta(scale: fontScale))
                             Image(systemName: "arrow.up.right")
                                 .font(.caption2.weight(.bold))
                                 .accessibilityHidden(true)
@@ -114,8 +122,9 @@ struct DailyPracticeStepView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(activeKind == .reduction ? "打开完整归约实验室" : "打开完整 Typed Holes 工坊")
                 }
-                .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
+                .dailyAdaptiveColumn(isRegular: isRegularWidth)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
             }
@@ -126,12 +135,18 @@ struct DailyPracticeStepView: View {
     }
 
     private var practiceHeader: some View {
-        HStack(alignment: .center, spacing: MicroLessonRhythm.compactSpacing) {
-            Text("步骤 2 / 3 · \(activeKind == .reduction ? "等式归约" : "Typed Hole") · 约 \(task.estimatedMinutes) 分钟")
+        let modeTitle = activeKind == .reduction ? "等式归约" : "Typed Hole"
+        let headerMeta = isRegularWidth
+            ? "\(modeTitle) · 约 \(task.estimatedMinutes) 分钟"
+            : modeTitle
+
+        return HStack(alignment: .center, spacing: MicroLessonRhythm.compactSpacing) {
+            Text(headerMeta)
                 .font(MicroLessonTypography.metaCode(scale: fontScale))
                 .foregroundStyle(palette.mutedInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
+                .accessibilityLabel("步骤 2，\(modeTitle)，约 \(task.estimatedMinutes) 分钟")
 
             Spacer(minLength: 8)
 
@@ -153,17 +168,24 @@ struct DailyPracticeStepView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("切换题型")
-                            .font(MicroLessonTypography.meta(scale: fontScale))
-                        Image(systemName: "ellipsis.circle")
+                        if isRegularWidth {
+                            Text("切换题型")
+                                .font(MicroLessonTypography.meta(scale: fontScale))
+                        }
+                        Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.caption.weight(.semibold))
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(palette.secondaryInk)
-                    .frame(minHeight: EditorialMetrics.minTapTarget)
+                    .frame(
+                        minWidth: isRegularWidth ? nil : EditorialMetrics.minTapTarget,
+                        minHeight: EditorialMetrics.minTapTarget,
+                        alignment: .trailing
+                    )
                     .contentShape(Rectangle())
                 }
-                .accessibilityLabel("切换练习题型，当前为\(activeKind.title)")
+                .accessibilityLabel("切换题型")
+                .accessibilityValue(activeKind.title)
             }
         }
     }
@@ -197,7 +219,7 @@ struct DailyPracticeStepView: View {
                     typedHolePrimaryCTA
                 }
             }
-            .dailyAdaptiveColumn(isRegular: horizontalSizeClass == .regular)
+            .dailyAdaptiveColumn(isRegular: isRegularWidth)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
@@ -209,6 +231,15 @@ struct DailyPracticeStepView: View {
         if let variant = task.reductionVariant, !variant.steps.isEmpty {
             let lastIdx = variant.steps.count - 1
             let isAtNormalForm = reductionStepIndex >= lastIdx && isPracticeSolved
+            let ctaLabel: String = {
+                if isAtNormalForm {
+                    return isRegularWidth ? "走起，看看速查对照" : "下一步"
+                }
+                return lastIdx > 0 ? "拆一步" : (isRegularWidth ? "验证最简范式" : "验证范式")
+            }()
+            let ctaAccessibilityLabel: String = isAtNormalForm
+                ? "已完成归约，进入下一步速查对照"
+                : (lastIdx > 0 ? "拆解下一步，当前第 \(reductionStepIndex + 1) 步，共 \(lastIdx) 步" : "验证最简范式")
 
             Button {
                 if isAtNormalForm {
@@ -238,12 +269,8 @@ struct DailyPracticeStepView: View {
                 }
             } label: {
                 HStack(spacing: 7) {
-                    Text(
-                        isAtNormalForm
-                            ? "走起，看看速查对照"
-                            : (lastIdx > 0 ? "拆这一步！（\(reductionStepIndex + 1)/\(lastIdx)）" : "验证最简范式")
-                    )
-                    .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
+                    Text(ctaLabel)
+                        .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     Image(systemName: isAtNormalForm ? "arrow.right" : "play.fill")
                         .font(.caption.weight(.bold))
                         .accessibilityHidden(true)
@@ -258,17 +285,19 @@ struct DailyPracticeStepView: View {
                     lipHeight: 3.5
                 )
             )
+            .accessibilityLabel(ctaAccessibilityLabel)
             .accessibilityIdentifier("dailyPracticeReductionCTA")
         } else {
             Button {
                 StudioHaptics.impact()
                 onComplete()
             } label: {
-                Text("继续下一步")
+                Text("下一步")
                     .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(DuolingoTactileButtonStyle(kind: .reduction))
+            .accessibilityLabel("继续下一步")
         }
     }
 
@@ -276,6 +305,10 @@ struct DailyPracticeStepView: View {
     private var typedHolePrimaryCTA: some View {
         if let hole = task.typedHole {
             let canProceed = holeSolved && isPracticeSolved
+            let ctaLabel: String = canProceed
+                ? (isRegularWidth ? "走起，看看速查对照" : "下一步")
+                : (isRegularWidth ? "塞进空洞试试看" : "验证填空")
+
             Button {
                 if canProceed {
                     StudioHaptics.impact()
@@ -313,7 +346,7 @@ struct DailyPracticeStepView: View {
                 }
             } label: {
                 HStack(spacing: 7) {
-                    Text(canProceed ? "走起，看看速查对照" : "塞进空洞试试看")
+                    Text(ctaLabel)
                         .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     Image(systemName: canProceed ? "arrow.right" : "checkmark")
                         .font(.caption.weight(.bold))
@@ -330,17 +363,19 @@ struct DailyPracticeStepView: View {
                 )
             )
             .disabled(!canProceed && selectedCandidateId == nil)
+            .accessibilityLabel(canProceed ? "已完成填空，进入下一步速查对照" : "将所选表达式填入空洞并验证")
             .accessibilityIdentifier("dailyPracticeTypedHoleCTA")
         } else {
             Button {
                 StudioHaptics.impact()
                 onComplete()
             } label: {
-                Text("继续下一步")
+                Text("下一步")
                     .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(DuolingoTactileButtonStyle(kind: .graph))
+            .accessibilityLabel("继续下一步")
         }
     }
 }

@@ -1,29 +1,43 @@
 import Foundation
 import SwiftUI
 
+// MARK: - Horizontal Connector Track Line
+
+private struct HorizontalTrackLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
 // MARK: - Primary Above-the-Fold Daily Hero Card
 
 /// Single unmistakable focal card on Home that owns the first iPhone viewport:
-/// Tier-4 quiet meta -> Tier-1 serif lesson title -> Tier-3 companion greeting
-/// -> single horizontal progress bar + subtle 3-step micro-indicator -> Primary CTA.
+/// compact visual section progress ring + duration -> prominent Serif lesson title
+/// -> 3-Node Visual Track (精读 -> 练习 -> 速查) -> Primary CTA.
 struct DailyHomeHeroCardView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     let plan: DailyLessonPlan
     let completedSet: Set<String>
     let completedCount: Int
     let firstUnfinished: DailyLessonStep
+    let isRegularWidth: Bool
     let compactLandscape: Bool
     let onLaunchSession: (DailyLessonStep, Int) -> Void
 
-    init(
+    internal init(
         plan: DailyLessonPlan,
         completedSet: Set<String>,
         completedCount: Int,
         firstUnfinished: DailyLessonStep,
+        isRegularWidth: Bool = false,
         compactLandscape: Bool = false,
         onLaunchSession: @escaping (DailyLessonStep, Int) -> Void
     ) {
@@ -31,13 +45,22 @@ struct DailyHomeHeroCardView: View {
         self.completedSet = completedSet
         self.completedCount = completedCount
         self.firstUnfinished = firstUnfinished
+        self.isRegularWidth = isRegularWidth
         self.compactLandscape = compactLandscape
         self.onLaunchSession = onLaunchSession
     }
 
+    private var practiceNodeSymbol: String {
+        switch plan.practiceTask.effectiveKind(preferred: nil) {
+        case .reduction:
+            return "bolt.fill"
+        case .typedHole:
+            return "puzzlepiece.extension.fill"
+        }
+    }
+
     var body: some View {
         let clampedCompleted = min(max(completedCount, 0), 3)
-        let fraction = CGFloat(clampedCompleted) / 3.0
         let isAllDone = clampedCompleted >= 3
         let greeting = CompanionVoice.dailyGreeting(
             streakDays: store.currentStudyStreakDays,
@@ -45,28 +68,11 @@ struct DailyHomeHeroCardView: View {
             totalSteps: 3,
             chapterId: plan.targetChapter.id
         )
-        let metaLine = "第 \(plan.targetChapter.formattedNumber) 章 · 第 \(plan.readingTask.sectionIndex)/\(plan.readingTask.totalSections) 节 · 约 \(plan.estimatedTotalMinutes) 分钟"
 
-        VStack(alignment: .leading, spacing: compactLandscape ? 10 : MicroLessonRhythm.blockSpacing) {
-            // Tier 4: Quiet muted context line (no capsule badge wall)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(metaLine)
-                    .font(MicroLessonTypography.meta(scale: fontScale).monospacedDigit())
-                    .foregroundStyle(palette.mutedInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.86)
+        VStack(alignment: .leading, spacing: compactLandscape ? 11 : MicroLessonRhythm.blockSpacing) {
+            heroTopMetaRow(isAllDone: isAllDone)
 
-                if isAllDone {
-                    Text("· 已通关")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.jade)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 0)
-            }
-
-            // Tier 1: Prominent Serif Hero Title + Tier 3: Calm 1-line companion greeting
+            // Tier 1: Prominent Serif Hero Title (unmistakable focal point on Compact)
             VStack(alignment: .leading, spacing: compactLandscape ? 5 : MicroLessonRhythm.compactSpacing) {
                 EditorialInlineText(
                     plan.readingTask.section.heading,
@@ -81,25 +87,21 @@ struct DailyHomeHeroCardView: View {
                     scalesWithEnvironment: false
                 )
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHint(isRegularWidth ? "" : greeting)
 
-                Text(greeting)
-                    .font(MicroLessonTypography.compactBody(scale: fontScale))
-                    .lineSpacing(compactLandscape ? 2 : 3)
-                    .foregroundStyle(palette.secondaryInk)
-                    .lineLimit(compactLandscape ? 1 : 2)
-                    .fixedSize(horizontal: false, vertical: !compactLandscape)
+                if isRegularWidth {
+                    Text(greeting)
+                        .font(MicroLessonTypography.compactBody(scale: fontScale))
+                        .lineSpacing(3)
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
-            // Progress cluster: ONE sleek horizontal bar + subtle inline 3-step micro-indicator
-            VStack(alignment: .leading, spacing: 9) {
-                DailyProgressPillBar(
-                    progress: fraction,
-                    isComplete: isAllDone
-                )
-
-                stepMicroIndicatorRow
-            }
-            .padding(.top, compactLandscape ? 0 : 2)
+            // Visual 3-Node Step Track replacing progress bar + text micro-indicators
+            threeNodeVisualTrack
+                .padding(.top, compactLandscape ? 0 : 2)
 
             // ONE unmistakable full-width Primary CTA directly inside the Hero Card
             DailyHomePrimaryCTAButton(
@@ -121,87 +123,181 @@ struct DailyHomeHeroCardView: View {
         .accessibilityIdentifier("dailyProgressCard")
     }
 
-    private var stepMicroIndicatorRow: some View {
+    private func heroTopMetaRow(isAllDone: Bool) -> some View {
+        let currentSection = plan.readingTask.sectionIndex
+        let totalSections = max(plan.readingTask.totalSections, 1)
+        let ringProgress = min(max(CGFloat(currentSection) / CGFloat(totalSections), 0.08), 1.0)
+        let minutes = plan.estimatedTotalMinutes
+        let accessibleSummary = "第 \(plan.targetChapter.formattedNumber) 章，第 \(currentSection) 共 \(totalSections) 节，约 \(minutes) 分钟\(isAllDone ? "，今日已通关" : "")"
+
+        return HStack(alignment: .center, spacing: 8) {
+            HStack(spacing: 6) {
+                sectionProgressRing(progress: ringProgress, isComplete: isAllDone)
+
+                if isRegularWidth {
+                    Text("第 \(plan.targetChapter.formattedNumber) 章 · 第 \(currentSection)/\(totalSections) 节")
+                        .font(MicroLessonTypography.meta(scale: fontScale).monospacedDigit())
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
+                } else {
+                    Text("\(currentSection)/\(totalSections) 节")
+                        .font(MicroLessonTypography.metaCode(scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 4) {
+                Image(systemName: "clock")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(palette.mutedInk)
+                    .accessibilityHidden(true)
+
+                Text(isRegularWidth ? "约 \(minutes) 分钟" : "\(minutes)m")
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibleSummary)
+    }
+
+    private func sectionProgressRing(progress: CGFloat, isComplete: Bool) -> some View {
+        let tint = isComplete ? palette.jade : palette.accent
+        return ZStack {
+            Circle()
+                .stroke(palette.hairline.opacity(palette.isDark ? 0.9 : 0.78), lineWidth: 2)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: 13.5, height: 13.5)
+        .accessibilityHidden(true)
+    }
+
+    private var threeNodeVisualTrack: some View {
         let step1Done = completedSet.contains(plan.readingTask.taskId)
         let step2Done = completedSet.contains(plan.practiceTask.taskId)
         let step3Done = completedSet.contains(plan.referenceTask.taskId)
+        let nodeSize: CGFloat = compactLandscape ? 25 : 29
 
-        return HStack(spacing: 6) {
-            stepMicroItem(
-                number: 1,
+        let step1State = step1Done ? "已完成" : (firstUnfinished == .reading ? "进行中" : "待开始")
+        let step2State = step2Done ? "已完成" : (firstUnfinished == .practice ? "进行中" : "待开始")
+        let step3State = step3Done ? "已完成" : (firstUnfinished == .reference ? "进行中" : "待开始")
+
+        return HStack(alignment: .top, spacing: 0) {
+            trackNode(
+                symbol: "book.fill",
                 label: DailyLessonStep.reading.shortTitle,
                 isDone: step1Done,
-                isCurrent: !step1Done && firstUnfinished == .reading
+                isCurrent: !step1Done && firstUnfinished == .reading,
+                nodeSize: nodeSize
             )
 
-            stepDotSeparator
+            trackConnector(isCompleted: step1Done, nodeSize: nodeSize)
 
-            stepMicroItem(
-                number: 2,
+            trackNode(
+                symbol: practiceNodeSymbol,
                 label: DailyLessonStep.practice.shortTitle,
                 isDone: step2Done,
-                isCurrent: !step2Done && firstUnfinished == .practice
+                isCurrent: !step2Done && firstUnfinished == .practice,
+                nodeSize: nodeSize
             )
 
-            stepDotSeparator
+            trackConnector(isCompleted: step2Done, nodeSize: nodeSize)
 
-            stepMicroItem(
-                number: 3,
+            trackNode(
+                symbol: "bookmark.fill",
                 label: DailyLessonStep.reference.shortTitle,
                 isDone: step3Done,
-                isCurrent: !step3Done && firstUnfinished == .reference
+                isCurrent: !step3Done && firstUnfinished == .reference,
+                nodeSize: nodeSize
             )
-
-            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "今日三步：1 精读\(step1Done ? "已完成" : "待开始")，2 练习\(step2Done ? "已完成" : "待开始")，3 速查\(step3Done ? "已完成" : "待开始")"
+        .padding(.horizontal, 4)
+        .animation(
+            EditorialMotion.resolve(.spring(response: 0.34, dampingFraction: 0.8), reduceMotion: reduceMotion),
+            value: completedSet
         )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("今日三步：精读\(step1State)，练习\(step2State)，速查\(step3State)")
     }
 
-    private var stepDotSeparator: some View {
-        Text("·")
-            .font(MicroLessonTypography.meta(scale: fontScale))
-            .foregroundStyle(palette.mutedInk.opacity(0.65))
-            .accessibilityHidden(true)
+    private func trackConnector(isCompleted: Bool, nodeSize: CGFloat) -> some View {
+        Group {
+            if isCompleted {
+                HorizontalTrackLine()
+                    .stroke(palette.jade, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+            } else {
+                HorizontalTrackLine()
+                    .stroke(
+                        palette.mutedInk.opacity(palette.isDark ? 0.38 : 0.32),
+                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 3.5])
+                    )
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: nodeSize)
+        .padding(.horizontal, 6)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
-    private func stepMicroItem(
-        number: Int,
+    private func trackNode(
+        symbol: String,
         label: String,
         isDone: Bool,
-        isCurrent: Bool
+        isCurrent: Bool,
+        nodeSize: CGFloat
     ) -> some View {
-        let textColor: Color = {
+        let activeTint = DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark)
+        let activeRing = DuolingoTactileIconKind.daily.faceColor
+        let activeFill = DuolingoTactileIconKind.daily.tintFill(isDark: palette.isDark)
+        let labelColor: Color = {
             if isDone { return palette.jade }
             if isCurrent { return palette.ink }
             return palette.mutedInk
         }()
 
-        HStack(spacing: 4) {
-            if isDone {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(palette.jade)
-                    .accessibilityHidden(true)
-            } else if isCurrent {
-                Circle()
-                    .fill(DuolingoTactileIconKind.daily.faceColor)
-                    .frame(width: 6.5, height: 6.5)
-                    .accessibilityHidden(true)
-            } else {
-                Circle()
-                    .strokeBorder(palette.mutedInk.opacity(0.45), lineWidth: 1)
-                    .frame(width: 6.5, height: 6.5)
-                    .accessibilityHidden(true)
+        VStack(spacing: compactLandscape ? 4 : 5) {
+            ZStack {
+                if isDone {
+                    Circle()
+                        .fill(palette.jade)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: compactLandscape ? 10.5 : 12, weight: .bold))
+                        .foregroundStyle(Color.white)
+                } else if isCurrent {
+                    Circle()
+                        .fill(activeFill)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(activeRing, lineWidth: 2)
+                        )
+                    Image(systemName: symbol)
+                        .font(.system(size: compactLandscape ? 10.5 : 12, weight: .semibold))
+                        .foregroundStyle(activeTint)
+                } else {
+                    Circle()
+                        .strokeBorder(
+                            palette.mutedInk.opacity(palette.isDark ? 0.42 : 0.34),
+                            lineWidth: 1.25
+                        )
+                    Image(systemName: symbol)
+                        .font(.system(size: compactLandscape ? 10 : 11.5, weight: .medium))
+                        .foregroundStyle(palette.mutedInk.opacity(0.82))
+                }
             }
+            .frame(width: nodeSize, height: nodeSize)
 
-            Text("\(number) \(label)")
+            Text(label)
                 .font(
                     EditorialFonts.scaled(
-                        12,
+                        compactLandscape ? 11 : 11.5,
                         weight: EditorialFonts.weight(
                             for: legibilityWeight,
                             regular: (isDone || isCurrent) ? .semibold : .medium,
@@ -209,11 +305,10 @@ struct DailyHomeHeroCardView: View {
                         ),
                         scale: fontScale
                     )
-                    .monospacedDigit()
                 )
-                .foregroundStyle(textColor)
+                .foregroundStyle(labelColor)
                 .lineLimit(1)
-                .minimumScaleFactor(0.88)
         }
+        .frame(minWidth: 42)
     }
 }

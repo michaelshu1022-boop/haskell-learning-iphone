@@ -1,172 +1,248 @@
 import Foundation
 import SwiftUI
 
-// MARK: - Daily Lesson Result Subcards & Bottom Action Bar
+// MARK: - Daily Lesson Result Summary Card & Bottom Action Bar
 
-struct DailyResultTomorrowSliceCard: View {
+struct DailyResultSummaryCard: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
-    @Environment(\.legibilityWeight) private var legibilityWeight
 
-    let tomorrow: DailyTomorrowSlice
+    let plan: DailyLessonPlan
+    let completedSet: Set<String>
+    let tomorrowSlice: DailyTomorrowSlice?
+    let reviewSnapshot: DailyReviewSnapshot
+    let isRegularWidth: Bool
+    let onRevisitStep: (DailyLessonStep) -> Void
+    let onTriggerReview: () -> Void
 
-    init(tomorrow: DailyTomorrowSlice) {
-        self.tomorrow = tomorrow
+    internal init(
+        plan: DailyLessonPlan,
+        completedSet: Set<String>,
+        tomorrowSlice: DailyTomorrowSlice?,
+        reviewSnapshot: DailyReviewSnapshot,
+        isRegularWidth: Bool,
+        onRevisitStep: @escaping (DailyLessonStep) -> Void,
+        onTriggerReview: @escaping () -> Void
+    ) {
+        self.plan = plan
+        self.completedSet = completedSet
+        self.tomorrowSlice = tomorrowSlice
+        self.reviewSnapshot = reviewSnapshot
+        self.isRegularWidth = isRegularWidth
+        self.onRevisitStep = onRevisitStep
+        self.onTriggerReview = onTriggerReview
+    }
+
+    private var hasReviewItems: Bool {
+        reviewSnapshot.totalCount > 0
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let readingDone = completedSet.contains(plan.readingTask.taskId)
+        let practiceDone = completedSet.contains(plan.practiceTask.taskId)
+        let referenceDone = completedSet.contains(plan.referenceTask.taskId)
+
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+            // 1. 3-Step Visual Check Strip (Compact) / Detailed Recap List (Regular)
+            if isRegularWidth {
+                VStack(alignment: .leading, spacing: 8) {
+                    regularTaskRow(step: .reading, title: plan.readingTask.section.heading, isDone: readingDone)
+                    HairlineDivider()
+                    regularTaskRow(step: .practice, title: plan.practiceTask.primaryTitle, isDone: practiceDone)
+                    HairlineDivider()
+                    regularTaskRow(step: .reference, title: plan.referenceTask.primaryTitle, isDone: referenceDone)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    compactStepPill(step: .reading, detail: plan.readingTask.section.heading, isDone: readingDone)
+                    compactStepPill(step: .practice, detail: plan.practiceTask.primaryTitle, isDone: practiceDone)
+                    compactStepPill(step: .reference, detail: plan.referenceTask.primaryTitle, isDone: referenceDone)
+                }
+            }
+
+            // 2. Compact Tomorrow Slice Preview Strip
+            if let tomorrow = tomorrowSlice {
+                HairlineDivider(structural: true)
+                tomorrowPreviewStrip(tomorrow: tomorrow)
+            }
+
+            // 3. Compact Due-Review Visual Badge Row
+            HairlineDivider(structural: true)
+            reviewBadgeRow
+        }
+        .padding(MicroLessonRhythm.surfacePadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .microLessonTintedSurface(palette: palette, cornerRadius: StudioRadius.lg)
+    }
+
+    private func compactStepPill(step: DailyLessonStep, detail: String, isDone: Bool) -> some View {
+        Button {
+            StudioHaptics.selection()
+            onRevisitStep(step)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle.dashed")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isDone ? palette.jade : palette.mutedInk)
+                    .accessibilityHidden(true)
+                Text(step.shortTitle)
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    .foregroundStyle(isDone ? palette.ink : palette.secondaryInk)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
+            .padding(.horizontal, 6)
+            .background(
+                RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                    .fill(isDone ? palette.jadeTint.opacity(palette.isDark ? 0.35 : 0.55) : palette.folio)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(step.shortTitle)：\(detail)，\(isDone ? "已完成" : "未完成，轻点回顾")")
+    }
+
+    private func regularTaskRow(step: DailyLessonStep, title: String, isDone: Bool) -> some View {
+        Button {
+            StudioHaptics.selection()
+            onRevisitStep(step)
+        } label: {
+            HStack(spacing: 10) {
+                DuolingoTactileIconView(
+                    kind: step.iconKind,
+                    isActive: isDone,
+                    isDark: palette.isDark,
+                    size: 24
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(step.shortTitle)
+                        .font(MicroLessonTypography.meta(scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                    Text(title)
+                        .font(MicroLessonTypography.compactBody(scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: isDone ? "checkmark.circle.fill" : "chevron.right")
+                    .font(isDone ? .body : .caption.weight(.semibold))
+                    .foregroundStyle(isDone ? palette.jade : palette.accent)
+            }
+            .frame(minHeight: EditorialMetrics.minTapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(step.title)：\(title)，\(isDone ? "已完成" : "去完成")")
+    }
+
+    private func tomorrowPreviewStrip(tomorrow: DailyTomorrowSlice) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Image(systemName: "sunrise.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
                     .accessibilityHidden(true)
-                Text("明天切片 · 约 \(tomorrow.estimatedTotalMinutes) 分钟")
-                    .font(
-                        EditorialFonts.scaled(
-                            13,
-                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                            scale: fontScale
-                        )
-                    )
-                    .monospacedDigit()
+
+                Text("明日 · Ch.\(tomorrow.chapter.formattedNumber) \(tomorrow.sectionIndex)/\(tomorrow.totalSections)")
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
                     .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
+                    .lineLimit(1)
 
                 Spacer(minLength: 6)
 
-                Text("第 \(tomorrow.chapter.formattedNumber) 章 · \(tomorrow.sectionIndex)/\(tomorrow.totalSections) 节")
-                    .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale).monospacedDigit())
+                Text("\(tomorrow.estimatedTotalMinutes)m")
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
                     .foregroundStyle(palette.mutedInk)
             }
 
             Text(tomorrow.section.heading)
-                .font(
-                    EditorialFonts.scaled(
-                        15.5,
-                        weight: .bold,
-                        design: .serif,
-                        scale: fontScale
-                    )
-                )
+                .font(MicroLessonTypography.subheading(scale: fontScale))
                 .foregroundStyle(palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Text("《\(tomorrow.chapter.title)》· 明天约 \(tomorrow.estimatedTotalMinutes) 分钟，咱们接着把函数式直觉养得更顺手！")
-                .font(EditorialFonts.scaledFootnote(fontScale))
-                .foregroundStyle(palette.secondaryInk)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .craftTactileCard(
-            palette: palette,
-            cornerRadius: StudioRadius.lg,
-            bevelColor: DuolingoTactileIconKind.reader.lipColor.opacity(palette.isDark ? 0.30 : 0.18)
-        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("明日切片：第 \(tomorrow.chapter.formattedNumber) 章第 \(tomorrow.sectionIndex) 节，\(tomorrow.section.heading)，约 \(tomorrow.estimatedTotalMinutes) 分钟")
         .accessibilityIdentifier("dailyResultTomorrowSliceCard")
     }
-}
 
-struct DailyResultReviewSuggestionCard: View {
-    @Environment(\.editorialPalette) private var palette
-    @Environment(\.studioFontScale) private var fontScale
-    @Environment(\.legibilityWeight) private var legibilityWeight
+    @ViewBuilder
+    private var reviewBadgeRow: some View {
+        if hasReviewItems {
+            Button {
+                StudioHaptics.selection()
+                onTriggerReview()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "rectangle.stack.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.verified)
+                        .accessibilityHidden(true)
 
-    let dueCount: Int
-    let unmasteredCount: Int
-    let totalCount: Int
-    let onTriggerReview: () -> Void
+                    Text("待复习")
+                        .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                        .foregroundStyle(palette.ink)
 
-    init(
-        dueCount: Int,
-        unmasteredCount: Int,
-        totalCount: Int,
-        onTriggerReview: @escaping () -> Void
-    ) {
-        self.dueCount = dueCount
-        self.unmasteredCount = unmasteredCount
-        self.totalCount = totalCount
-        self.onTriggerReview = onTriggerReview
-    }
+                    Text("\(reviewSnapshot.flashcardCount) 闪卡 · \(reviewSnapshot.checkpointCount) 检查点")
+                        .font(MicroLessonTypography.metaCode(scale: fontScale))
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
 
-    private var hasReviewItems: Bool {
-        totalCount > 0
-    }
+                    Spacer(minLength: 4)
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                DuolingoTactileIconView(
-                    kind: .reduction,
-                    isActive: hasReviewItems,
-                    isDark: palette.isDark,
-                    size: 24
-                )
-                Text(hasReviewItems ? "趁热打铁 · 今日待复习" : "顺手热身 · 概念复习")
-                    .font(
-                        EditorialFonts.scaled(
-                            13.5,
-                            weight: EditorialFonts.weight(for: legibilityWeight, regular: .bold, bold: .bold),
-                            scale: fontScale
-                        )
+                    CompactVisualStateChip(
+                        icon: nil,
+                        compactLabel: "\(reviewSnapshot.totalCount)",
+                        regularLabel: "\(reviewSnapshot.totalCount) 项",
+                        tone: .verified,
+                        isCompact: !isRegularWidth,
+                        accessibilityText: "共 \(reviewSnapshot.totalCount) 项待复习"
                     )
+                }
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("待复习 \(reviewSnapshot.totalCount) 项，包含 \(reviewSnapshot.flashcardCount) 张闪卡和 \(reviewSnapshot.checkpointCount) 个检查点")
+            .accessibilityIdentifier("dailyResultReviewSuggestionCard")
+        } else {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.jade)
+                    .accessibilityHidden(true)
+
+                Text("概念复习")
+                    .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                     .foregroundStyle(palette.ink)
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 6)
 
-                if hasReviewItems {
-                    Text("\(totalCount) 项待刷")
-                        .font(EditorialFonts.scaledCode(11, weight: .bold, scale: fontScale).monospacedDigit())
-                        .foregroundStyle(palette.verified)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(palette.verifiedTint)
-                        )
-                }
-            }
-
-            Text(
-                hasReviewItems
-                    ? "眼下有 \(dueCount) 张到期概念卡、\(unmasteredCount) 个待巩固检查点，点下方按钮 2 分钟就能顺手巩固！"
-                    : "眼下没有到期卡，记忆库干干净净；想随便翻几张旧卡热身也随时欢迎！"
-            )
-            .font(EditorialFonts.scaled(13.5, scale: fontScale).monospacedDigit())
-            .foregroundStyle(palette.secondaryInk)
-            .fixedSize(horizontal: false, vertical: true)
-
-            if !hasReviewItems {
                 Button {
                     StudioHaptics.selection()
                     onTriggerReview()
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "rectangle.stack")
-                            .font(.caption.weight(.semibold))
-                            .accessibilityHidden(true)
-                        Text("随便翻几张旧卡热身")
-                            .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
+                    HStack(spacing: 4) {
+                        Text(isRegularWidth ? "随便翻几张旧卡热身" : "热身")
+                            .font(MicroLessonTypography.meta(scale: fontScale))
                         Image(systemName: "chevron.right")
                             .font(.caption2.weight(.bold))
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(palette.accent)
-                    .frame(minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
+                    .frame(minHeight: EditorialMetrics.minTapTarget)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("眼下没有到期卡，点此随便翻几张旧卡热身")
                 .accessibilityIdentifier("dailyResultReviewButton")
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("dailyResultReviewSuggestionCard")
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .craftTactileCard(
-            palette: palette,
-            cornerRadius: StudioRadius.lg,
-            bevelColor: DuolingoTactileIconKind.reduction.lipColor.opacity(palette.isDark ? 0.32 : 0.20)
-        )
-        .accessibilityIdentifier("dailyResultReviewSuggestionCard")
     }
 }
 
@@ -180,7 +256,7 @@ struct DailyResultBottomActionBar: View {
     let onEnterChapterReader: () -> Void
     let onReturnHome: () -> Void
 
-    init(
+    internal init(
         totalReviewCount: Int,
         isRegularWidth: Bool,
         onTriggerReview: @escaping () -> Void,
@@ -216,7 +292,7 @@ struct DailyResultBottomActionBar: View {
                             Image(systemName: "rectangle.stack.fill")
                                 .font(.caption.weight(.bold))
                                 .accessibilityHidden(true)
-                            Text("顺手复习（\(totalReviewCount) 项）")
+                            Text(isRegularWidth ? "顺手复习（\(totalReviewCount) 项）" : "顺手复习 (\(totalReviewCount))")
                                 .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale).monospacedDigit())
                             Image(systemName: "arrow.right")
                                 .font(.caption.weight(.bold))
@@ -232,6 +308,7 @@ struct DailyResultBottomActionBar: View {
                             lipHeight: 3.5
                         )
                     )
+                    .accessibilityLabel("顺手复习，共 \(totalReviewCount) 项")
                     .accessibilityIdentifier("dailyResultReviewButton")
 
                     HStack(spacing: 12) {
@@ -239,26 +316,28 @@ struct DailyResultBottomActionBar: View {
                             StudioHaptics.selection()
                             onEnterChapterReader()
                         } label: {
-                            Text("进精读看全文")
+                            Text(isRegularWidth ? "进精读看全文" : "看全文")
                                 .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                                 .foregroundStyle(palette.accent)
                                 .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.78))
+                        .accessibilityLabel("进精读看全文")
                         .accessibilityIdentifier("dailyResultEnterReaderButton")
 
                         Button {
                             StudioHaptics.selection()
                             onReturnHome()
                         } label: {
-                            Text("先歇会儿 · 回主页")
+                            Text(isRegularWidth ? "先歇会儿 · 回主页" : "回主页")
                                 .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                                 .foregroundStyle(palette.secondaryInk)
                                 .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.78))
+                        .accessibilityLabel("先歇会儿，回主页")
                         .accessibilityIdentifier("dailyResultReturnHomeButton")
                     }
                 } else {
@@ -267,7 +346,7 @@ struct DailyResultBottomActionBar: View {
                         onEnterChapterReader()
                     } label: {
                         HStack(spacing: 7) {
-                            Text("意犹未尽？进精读看全文")
+                            Text(isRegularWidth ? "意犹未尽？进精读看全文" : "进精读看全文")
                                 .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
                             Image(systemName: "arrow.right")
                                 .font(.caption.weight(.bold))
@@ -283,19 +362,21 @@ struct DailyResultBottomActionBar: View {
                             lipHeight: 3.5
                         )
                     )
+                    .accessibilityLabel("意犹未尽，进精读看全文")
                     .accessibilityIdentifier("dailyResultEnterReaderButton")
 
                     Button {
                         StudioHaptics.selection()
                         onReturnHome()
                     } label: {
-                        Text("先歇会儿 · 回今日主页")
+                        Text(isRegularWidth ? "先歇会儿 · 回今日主页" : "回主页")
                             .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                             .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.78))
+                    .accessibilityLabel("先歇会儿，回今日主页")
                     .accessibilityIdentifier("dailyResultReturnHomeButton")
                 }
             }

@@ -96,40 +96,44 @@ struct DailyReadingExerciseCard: View {
     }
 
     @ViewBuilder
+    private func headerLeadingIcon(verified: Bool) -> some View {
+        if verified {
+            StudioVerificationLottieBadge(size: 22, isPlaying: !reduceMotion)
+        } else {
+            Image(systemName: "pencil.and.outline")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
     private func masteryGateHeader(verified: Bool) -> some View {
+        let totalCount = max(task.chapter.exercises.count, 1)
         HStack(alignment: .center, spacing: 8) {
-            if verified {
-                StudioVerificationLottieBadge(size: 22, isPlaying: !reduceMotion)
-            } else {
-                Image(systemName: "pencil.and.outline")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.accent)
-                    .accessibilityHidden(true)
-            }
+            headerLeadingIcon(verified: verified)
 
             Text("精练习题微挑战")
                 .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                 .foregroundStyle(verified ? palette.verified : palette.ink)
 
-            Text("第 \(index + 1)/\(max(task.chapter.exercises.count, 1)) 题")
+            Text("\(index + 1)/\(totalCount)")
                 .font(MicroLessonTypography.metaCode(scale: fontScale))
                 .foregroundStyle(palette.mutedInk)
+                .accessibilityLabel("第 \(index + 1) 题，共 \(totalCount) 题")
 
             Spacer(minLength: 4)
 
-            HStack(spacing: 4) {
-                Image(systemName: verified ? "checkmark" : "lock.fill")
-                    .font(.caption2.weight(.semibold))
-                    .accessibilityHidden(true)
-                Text(verified ? "已验证" : "必过检验")
-                    .font(MicroLessonTypography.meta(scale: fontScale))
-            }
-            .foregroundStyle(verified ? palette.verified : palette.mutedInk)
+            Image(systemName: verified ? "checkmark.circle.fill" : "lock.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(verified ? palette.verified : palette.mutedInk.opacity(0.78))
+                .accessibilityLabel(verified ? "已验证" : "必过检验")
         }
     }
 
     @ViewBuilder
     private func bonusExerciseHeader(verified: Bool) -> some View {
+        let totalCount = max(task.chapter.exercises.count, 1)
         Button {
             StudioHaptics.selection()
             EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
@@ -137,35 +141,27 @@ struct DailyReadingExerciseCard: View {
             }
         } label: {
             HStack(alignment: .center, spacing: 8) {
-                if verified {
-                    StudioVerificationLottieBadge(size: 22, isPlaying: !reduceMotion)
-                } else {
-                    Image(systemName: "pencil.and.outline")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.accent)
-                        .accessibilityHidden(true)
-                }
+                headerLeadingIcon(verified: verified)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("加餐小练（可选 · +1 分钟）")
-                        .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                        .foregroundStyle(verified ? palette.verified : palette.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.9)
+                Text("加餐小练")
+                    .font(MicroLessonTypography.sectionLabel(scale: fontScale))
+                    .foregroundStyle(verified ? palette.verified : palette.ink)
+                    .lineLimit(1)
 
-                    Text("第 \(index + 1)/\(max(task.chapter.exercises.count, 1)) 题 · 不影响今日 5–8 分钟通关")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                CompactVisualStateChip(
+                    compactLabel: "可选",
+                    tone: .neutral,
+                    isCompact: true,
+                    dashedBorder: true,
+                    accessibilityText: "可选加餐"
+                )
 
-                if verified {
-                    Text("已验证")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.verified)
-                }
+                Text("\(index + 1)/\(totalCount)")
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
 
                 EditorialDisclosureChevron(
                     isExpanded: showBonusExercise,
@@ -176,7 +172,9 @@ struct DailyReadingExerciseCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(showBonusExercise ? "收起加餐小练" : "展开加餐小练（可选 · +1 分钟）")
+        .accessibilityLabel(
+            "\(showBonusExercise ? "收起" : "展开")加餐小练，可选，第 \(index + 1)/\(totalCount) 题\(verified ? "，已验证" : "，不影响今日 5 至 8 分钟通关")"
+        )
         .accessibilityIdentifier("dailyReadingBonusExerciseToggle")
     }
 
@@ -195,7 +193,7 @@ struct DailyReadingExerciseCard: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(palette.accent)
                             .accessibilityHidden(true)
-                        Text(showExerciseHint ? "收起提示" : "查看提示")
+                        Text("提示")
                             .font(MicroLessonTypography.meta(scale: fontScale))
                             .foregroundStyle(palette.accent)
                         EditorialDisclosureChevron(isExpanded: showExerciseHint, tint: palette.accent)
@@ -205,6 +203,7 @@ struct DailyReadingExerciseCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(showExerciseHint ? "收起提示" : "查看提示")
 
                 if showExerciseHint {
                     EditorialInlineText(
@@ -236,7 +235,7 @@ struct DailyReadingExerciseCard: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(palette.secondaryInk)
                             .accessibilityHidden(true)
-                        Text(showExerciseSolution ? "收起参考解答" : "核对参考解答")
+                        Text("参考解答")
                             .font(MicroLessonTypography.meta(scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                         EditorialDisclosureChevron(isExpanded: showExerciseSolution, tint: palette.secondaryInk)
@@ -246,6 +245,7 @@ struct DailyReadingExerciseCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(showExerciseSolution ? "收起参考解答" : "核对参考解答")
 
                 if showExerciseSolution {
                     CodePlateView(

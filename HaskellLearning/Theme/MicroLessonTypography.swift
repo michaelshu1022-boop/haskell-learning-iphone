@@ -88,6 +88,21 @@ public enum CompactTabBarMetrics {
     public static let totalBottomInset: CGFloat = 32
 }
 
+// MARK: - Visual Label Budget (Anti-Clutter Guardrails)
+
+/// Design-system guardrails enforcing the 3 visual principles on Compact iPhone:
+/// 1) Let the layout explain, 2) Remove unnecessary secondary labels, 3) Make it visual.
+public enum VisualLabelBudget {
+    /// Maximum status pills allowed per card on Compact iPhone; extra states must use icons/dots.
+    public static let maxStatusPillsPerCard: Int = 1
+    /// Maximum header text tiers per card/stage (quiet meta + title; never stack helper prose).
+    public static let maxHeaderTextTiers: Int = 2
+    /// Recommended maximum Chinese character count for Compact primary CTAs.
+    public static let compactPrimaryCTAMaxChars: Int = 6
+    /// Hide pure category eyebrow labels on Compact when surface, accent rail, or icon communicates role.
+    public static let hideCategoryEyebrowsOnCompact: Bool = true
+}
+
 // MARK: - Flat Surface Modifiers (Zero Nested Card Clutter)
 
 public extension View {

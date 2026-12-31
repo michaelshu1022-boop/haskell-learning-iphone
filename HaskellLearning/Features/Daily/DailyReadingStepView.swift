@@ -70,7 +70,7 @@ struct DailyReadingStepView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
                         conceptStage
-                        if let snippet = task.keySnippet { codeStage(snippet: snippet) }
+                        if let snippet = task.keySnippet { CodePlateView(snippet: snippet, showLineNumbers: true) }
                         if hasCalloutStage { takeawayCalloutStage }
                         if hasPracticeStage { practiceStage }
                         fullChapterLink
@@ -105,11 +105,19 @@ struct DailyReadingStepView: View {
     private var conceptStage: some View {
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                Text("步骤 1 / 3 · 第 \(task.chapter.formattedNumber) 章 · \(task.sectionIndex)/\(task.totalSections) 节 · 约 \(task.estimatedMinutes) 分钟")
-                    .font(MicroLessonTypography.metaCode(scale: fontScale))
-                    .foregroundStyle(palette.mutedInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                HStack(spacing: 6) {
+                    Text(isRegularWidth
+                        ? "第 \(task.chapter.formattedNumber) 章 · \(task.sectionIndex)/\(task.totalSections) 节"
+                        : "Ch.\(task.chapter.formattedNumber) · \(task.sectionIndex)/\(task.totalSections)")
+                    Spacer(minLength: 8)
+                    Image(systemName: "clock").font(.system(size: 10.5, weight: .medium)).accessibilityHidden(true)
+                    Text(isRegularWidth ? "约 \(task.estimatedMinutes) 分钟" : "\(task.estimatedMinutes)m")
+                }
+                .font(MicroLessonTypography.metaCode(scale: fontScale))
+                .foregroundStyle(palette.mutedInk)
+                .lineLimit(1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("步骤 1 / 3，第 \(task.chapter.formattedNumber) 章，第 \(task.sectionIndex)/\(task.totalSections) 节，约 \(task.estimatedMinutes) 分钟")
 
                 Text(task.section.heading)
                     .font(MicroLessonTypography.title(scale: fontScale, serif: true))
@@ -137,7 +145,7 @@ struct DailyReadingStepView: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(showExtraParagraphs ? "收起展开段落" : "展开本节其余 \(task.extraParagraphs.count) 段")
+                            Text("其余 \(task.extraParagraphs.count) 段")
                                 .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                                 .foregroundStyle(palette.accent)
                             EditorialDisclosureChevron(isExpanded: showExtraParagraphs, tint: palette.accent)
@@ -146,6 +154,9 @@ struct DailyReadingStepView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(
+                        showExtraParagraphs ? "收起展开段落" : "展开本节其余 \(task.extraParagraphs.count) 段"
+                    )
                 }
             }
         }
@@ -162,28 +173,10 @@ struct DailyReadingStepView: View {
         )
     }
 
-    // MARK: - Stage 2: Core Code
-
-    @ViewBuilder
-    private func codeStage(snippet: CodeSnippet) -> some View {
-        let label = snippet.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "示例" : "核心代码"
-        VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-            Text(label)
-                .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                .foregroundStyle(palette.ink)
-
-            CodePlateView(snippet: snippet, showLineNumbers: true)
-        }
-    }
-
     // MARK: - Stage 3: Takeaway & Callouts
 
     private var takeawayCalloutStage: some View {
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
-            Text("要点与延伸")
-                .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                .foregroundStyle(palette.ink)
-
             if let pitfall = task.pitfall { DailyReadingPitfallCard(pitfall: pitfall) }
             if let derivation = task.derivation, !derivation.steps.isEmpty { DailyReadingDerivationCard(derivation: derivation) }
             if let contrast = task.imperativeContrast { DailyReadingImperativeContrastCard(contrast: contrast) }
@@ -195,10 +188,6 @@ struct DailyReadingStepView: View {
     private var practiceStage: some View {
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             HairlineDivider()
-
-            Text("动手过关")
-                .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                .foregroundStyle(palette.ink)
 
             DailyReadingTakeawayCheckCard(
                 task: task,
@@ -311,7 +300,8 @@ struct DailyReadingStepView: View {
 
             if explanation.count > 36 {
                 dockExplanationToggle(
-                    title: showDockExplanation ? "收起完整解析" : "展开完整解析",
+                    title: "完整解析",
+                    accessibleText: showDockExplanation ? "收起完整解析" : "展开完整解析",
                     tint: palette.verified,
                     identifier: "dailyReadingDockExplanationToggle"
                 )
@@ -347,7 +337,8 @@ struct DailyReadingStepView: View {
 
             if !explanation.isEmpty {
                 dockExplanationToggle(
-                    title: showDockExplanation ? "收起解析" : "为什么？",
+                    title: "为什么？",
+                    accessibleText: showDockExplanation ? "收起解析" : "为什么？展开解析",
                     tint: palette.vermilion,
                     identifier: "dailyReadingDockWhyToggle"
                 )
@@ -373,12 +364,10 @@ struct DailyReadingStepView: View {
         )
     }
 
-    private func dockExplanationToggle(title: String, tint: Color, identifier: String) -> some View {
+    private func dockExplanationToggle(title: String, accessibleText: String, tint: Color, identifier: String) -> some View {
         Button {
             StudioHaptics.selection()
-            EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) {
-                showDockExplanation.toggle()
-            }
+            EditorialMotion.perform(EditorialMotion.disclosure, reduceMotion: reduceMotion) { showDockExplanation.toggle() }
         } label: {
             HStack(spacing: 5) {
                 Text(title)
@@ -390,6 +379,7 @@ struct DailyReadingStepView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(accessibleText)
         .accessibilityIdentifier(identifier)
     }
 
@@ -411,14 +401,12 @@ struct DailyReadingStepView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(
-                DuolingoTactileButtonStyle(
-                    kind: hasCorrectQuiz ? .reduction : .reader,
-                    foregroundColor: .white,
-                    cornerRadius: 14,
-                    lipHeight: 3.5
-                )
-            )
+            .buttonStyle(DuolingoTactileButtonStyle(
+                kind: hasCorrectQuiz ? .reduction : .reader,
+                foregroundColor: .white,
+                cornerRadius: 14,
+                lipHeight: 3.5
+            ))
             .accessibilityIdentifier("dailyReadingCompleteButton")
         } else {
             Button {
@@ -432,22 +420,21 @@ struct DailyReadingStepView: View {
                     Image(systemName: "lock.fill")
                         .font(.caption.weight(.bold))
                         .accessibilityHidden(true)
-                    Text("先答对上面这题再放行")
+                    Text("完成上方检验")
                         .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(
-                DuolingoTactileButtonStyle(
-                    faceColor: palette.folio,
-                    lipColor: palette.hairline,
-                    foregroundColor: palette.secondaryInk,
-                    cornerRadius: 14,
-                    lipHeight: 3
-                )
-            )
+            .buttonStyle(DuolingoTactileButtonStyle(
+                faceColor: palette.folio,
+                lipColor: palette.hairline,
+                foregroundColor: palette.secondaryInk,
+                cornerRadius: 14,
+                lipHeight: 3
+            ))
+            .accessibilityLabel("先答对上面这题再放行，点击跳转到上方检验")
             .accessibilityIdentifier("dailyReadingLockedGateButton")
         }
     }

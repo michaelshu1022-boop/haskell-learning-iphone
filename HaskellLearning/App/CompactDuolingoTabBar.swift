@@ -94,12 +94,11 @@ struct CompactDuolingoTabBar: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
 
-                            if let referenceCue {
-                                Text("·\(referenceCue)")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundStyle(isSelected ? activeLabelColor.opacity(0.90) : kind.foregroundAccent(isDark: palette.isDark).opacity(0.85))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
+                            if referenceCue != nil {
+                                Circle()
+                                    .fill(kind.foregroundAccent(isDark: palette.isDark))
+                                    .frame(width: 4.5, height: 4.5)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }

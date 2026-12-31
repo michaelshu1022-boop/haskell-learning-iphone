@@ -224,6 +224,7 @@ public struct DailyLessonHomeView: View {
                                 completedSet: completedSet,
                                 completedCount: completedCount,
                                 firstUnfinished: firstUnfinished,
+                                isRegularWidth: false,
                                 compactLandscape: true,
                                 onLaunchSession: { step, chapterId in
                                     launchSession(at: step, chapterId: chapterId)
@@ -234,6 +235,7 @@ public struct DailyLessonHomeView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 DailyHomeReviewEntryCardView(
                                     plan: plan,
+                                    isRegularWidth: false,
                                     compactLandscape: true,
                                     onOpenReview: {
                                         activeReviewCardId = nil
@@ -265,6 +267,7 @@ public struct DailyLessonHomeView: View {
 
                                 DailyHomeQuickLinksCardView(
                                     plan: plan,
+                                    isRegularWidth: false,
                                     onOpenChapterInReader: onOpenChapterInReader,
                                     onOpenStudioTab: onOpenStudioTab
                                 )
@@ -289,6 +292,7 @@ public struct DailyLessonHomeView: View {
                             completedSet: completedSet,
                             completedCount: completedCount,
                             firstUnfinished: firstUnfinished,
+                            isRegularWidth: isRegularWidth,
                             compactLandscape: false,
                             onLaunchSession: { step, chapterId in
                                 launchSession(at: step, chapterId: chapterId)
@@ -297,6 +301,7 @@ public struct DailyLessonHomeView: View {
 
                         DailyHomeReviewEntryCardView(
                             plan: plan,
+                            isRegularWidth: isRegularWidth,
                             compactLandscape: false,
                             onOpenReview: {
                                 activeReviewCardId = nil
@@ -328,6 +333,7 @@ public struct DailyLessonHomeView: View {
 
                         DailyHomeQuickLinksCardView(
                             plan: plan,
+                            isRegularWidth: isRegularWidth,
                             onOpenChapterInReader: onOpenChapterInReader,
                             onOpenStudioTab: onOpenStudioTab
                         )

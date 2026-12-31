@@ -114,38 +114,136 @@ struct StudySevenDayRhythmStrip: View {
     }
 }
 
+/// Compact 20-segment horizontal mastery strip for collapsed disclosure rows,
+/// showing all 20 chapters at a glance (jade = completed, warn = current, accent = progressed, hairline = unread).
+struct MiniChapterMasteryBar: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
+    @Environment(\.editorialPalette) private var palette
+
+    let currentChapterId: Int
+    let barHeight: CGFloat
+
+    internal init(currentChapterId: Int, barHeight: CGFloat = 6) {
+        self.currentChapterId = currentChapterId
+        self.barHeight = barHeight
+    }
+
+    private var chapterSlots: [Int] {
+        if !repository.chapters.isEmpty {
+            return repository.chapters.map(\.id)
+        }
+        return Array(1...20)
+    }
+
+    private func hasProgressed(chapterId: Int) -> Bool {
+        guard let chapter = repository.chapter(id: chapterId) else { return false }
+        return chapter.sections.contains { section in
+            let key = AppStateStore.sectionChecklistKey(chapterId: chapter.id, sectionId: section.id)
+            return store.completedSectionKeys.contains(key)
+        }
+    }
+
+    private func segmentColor(for chapterId: Int) -> Color {
+        if store.completedChapterIds.contains(chapterId) {
+            return palette.jade
+        }
+        if chapterId == currentChapterId {
+            return palette.warn
+        }
+        if hasProgressed(chapterId: chapterId) {
+            return palette.accent
+        }
+        return palette.hairline.opacity(palette.isDark ? 0.85 : 0.72)
+    }
+
+    var body: some View {
+        let slots = chapterSlots
+        let completedCount = store.completedChapterIds.count
+
+        HStack(spacing: 2) {
+            ForEach(slots, id: \.self) { chapterId in
+                let isCurrent = chapterId == currentChapterId
+                Capsule(style: .continuous)
+                    .fill(segmentColor(for: chapterId))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: isCurrent ? barHeight + 1.5 : barHeight)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("20 章学习进度，已精读 \(completedCount) 章，当前第 \(currentChapterId) 章")
+    }
+}
+
 /// 20-chapter tactile mastery dot matrix powered exclusively by persisted chapter/section/bookmark progress
 /// (strictly zero XP, zero leagues, zero achievements).
 struct DailyChapterMasteryMatrixView: View {
+    @Environment(AppStateStore.self) private var store
+    @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
 
-    let chapters: [Chapter]
+    let chaptersOverride: [Chapter]?
     let activeChapterId: Int
-    let completedChapterIds: Set<Int>
-    let bookmarkedChapterIds: Set<Int>
-    let completedSectionKeys: Set<String>
+    let completedChapterIdsOverride: Set<Int>?
+    let bookmarkedChapterIdsOverride: Set<Int>?
+    let completedSectionKeysOverride: Set<String>?
     let isCompactLandscape: Bool
+    let showHeader: Bool
     let onSelectChapter: ((Int) -> Void)?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 10)
 
-    init(
+    internal init(
         chapters: [Chapter],
         activeChapterId: Int,
         completedChapterIds: Set<Int>,
         bookmarkedChapterIds: Set<Int>,
         completedSectionKeys: Set<String>,
         isCompactLandscape: Bool = false,
-        onSelectChapter: ((Int) -> Void)?
+        showHeader: Bool = true,
+        onSelectChapter: ((Int) -> Void)? = nil
     ) {
-        self.chapters = chapters
+        self.chaptersOverride = chapters
         self.activeChapterId = activeChapterId
-        self.completedChapterIds = completedChapterIds
-        self.bookmarkedChapterIds = bookmarkedChapterIds
-        self.completedSectionKeys = completedSectionKeys
+        self.completedChapterIdsOverride = completedChapterIds
+        self.bookmarkedChapterIdsOverride = bookmarkedChapterIds
+        self.completedSectionKeysOverride = completedSectionKeys
         self.isCompactLandscape = isCompactLandscape
+        self.showHeader = showHeader
         self.onSelectChapter = onSelectChapter
+    }
+
+    internal init(
+        currentChapterId: Int,
+        compact: Bool = false,
+        showHeader: Bool = true,
+        onSelectChapter: ((Int) -> Void)? = nil
+    ) {
+        self.chaptersOverride = nil
+        self.activeChapterId = currentChapterId
+        self.completedChapterIdsOverride = nil
+        self.bookmarkedChapterIdsOverride = nil
+        self.completedSectionKeysOverride = nil
+        self.isCompactLandscape = compact
+        self.showHeader = showHeader
+        self.onSelectChapter = onSelectChapter
+    }
+
+    private var chapters: [Chapter] {
+        chaptersOverride ?? repository.chapters
+    }
+
+    private var completedChapterIds: Set<Int> {
+        completedChapterIdsOverride ?? store.completedChapterIds
+    }
+
+    private var bookmarkedChapterIds: Set<Int> {
+        bookmarkedChapterIdsOverride ?? store.bookmarkedChapterIds
+    }
+
+    private var completedSectionKeys: Set<String> {
+        completedSectionKeysOverride ?? store.completedSectionKeys
     }
 
     private func completedSectionCount(in chapter: Chapter) -> Int {
@@ -174,19 +272,21 @@ struct DailyChapterMasteryMatrixView: View {
         let progressedSections = totalCompletedSections
 
         VStack(alignment: .leading, spacing: isCompactLandscape ? 6 : 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("20 章掌握脉络")
-                    .font(EditorialFonts.scaled(isCompactLandscape ? 11.5 : 12.5, weight: .semibold, scale: fontScale))
-                    .foregroundStyle(palette.ink)
-                    .lineLimit(1)
+            if showHeader {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("20 章掌握脉络")
+                        .font(EditorialFonts.scaled(isCompactLandscape ? 11.5 : 12.5, weight: .semibold, scale: fontScale))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
 
-                Spacer(minLength: 4)
+                    Spacer(minLength: 4)
 
-                Text("已推进 \(progressedSections) 节 · 已精读 \(completedCount) / \(total) 章")
-                    .font(EditorialFonts.scaledCode(isCompactLandscape ? 10.5 : 11, weight: .semibold, scale: fontScale).monospacedDigit())
-                    .foregroundStyle(progressedSections > 0 || completedCount > 0 ? palette.accent : palette.secondaryInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                    Text("已推进 \(progressedSections) 节 · 已精读 \(completedCount) / \(total) 章")
+                        .font(EditorialFonts.scaledCode(isCompactLandscape ? 10.5 : 11, weight: .semibold, scale: fontScale).monospacedDigit())
+                        .foregroundStyle(progressedSections > 0 || completedCount > 0 ? palette.accent : palette.secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                }
             }
 
             LazyVGrid(columns: columns, spacing: isCompactLandscape ? 5 : 6) {

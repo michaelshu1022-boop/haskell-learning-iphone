@@ -78,7 +78,7 @@ public struct DailyLessonResultView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
-                    // Stage 1: Celebration Hero directly on palette.canvas (4-Tier Typographic Scale)
+                    // Stage 1: Celebration Hero directly on palette.canvas
                     celebrationHeroSection(
                         completedCount: completedCount,
                         isFullComplete: isFullComplete,
@@ -86,19 +86,23 @@ public struct DailyLessonResultView: View {
                         rhythmDays: rhythmDays
                     )
 
-                    // Optional Chapter Completion Prompt (single-layer accent-rail callout)
+                    // Optional Chapter Completion Prompt
                     if shouldPromptChapterCompletion {
                         chapterCompletionPromptCard
                     }
 
-                    // Stage 2: ONE Unified Recap + Tomorrow Slice + Review Suggestion Card
-                    unifiedRecapCard(
+                    // Stage 2: ONE Crisp Visual Summary Card (3-step checks + tomorrow strip + due review)
+                    DailyResultSummaryCard(
+                        plan: plan,
                         completedSet: completedSet,
                         tomorrowSlice: tomorrowSlice,
-                        reviewSnapshot: reviewSnapshot
+                        reviewSnapshot: reviewSnapshot,
+                        isRegularWidth: isRegularWidth,
+                        onRevisitStep: onRevisitStep,
+                        onTriggerReview: triggerReviewFlow
                     )
 
-                    // Stage 3: Quiet On-Canvas Mastery Progress Disclosure (zero stacked outer card)
+                    // Stage 3: 20-Chapter Mastery Disclosure with MiniChapterMasteryBar
                     masteryProgressDisclosure
                 }
                 .dailyAdaptiveColumn(isRegular: isRegularWidth)
@@ -106,7 +110,7 @@ public struct DailyLessonResultView: View {
                 .padding(.vertical, 16)
             }
 
-            // Pinned Bottom Action Bar (strictly ONE clear primary Duolingo tactile CTA)
+            // Pinned Bottom Action Bar (ONE primary Duolingo tactile CTA)
             DailyResultBottomActionBar(
                 totalReviewCount: reviewSnapshot.totalCount,
                 isRegularWidth: isRegularWidth,
@@ -163,9 +167,11 @@ public struct DailyLessonResultView: View {
                 StudioVerificationLottieBadge(size: 56, isPlaying: !reduceMotion)
             }
 
-            Text("今日日课 · 第 \(plan.targetChapter.formattedNumber) 章 · \(completedCount)/3")
-                .font(MicroLessonTypography.metaCode(scale: fontScale))
-                .foregroundStyle(palette.mutedInk)
+            if isRegularWidth {
+                Text("第 \(plan.targetChapter.formattedNumber) 章 · \(completedCount)/3")
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle(palette.mutedInk)
+            }
 
             Text(CompanionVoice.dailyResultTitle(isFullComplete: isFullComplete, streakDays: streakDays))
                 .font(MicroLessonTypography.heroTitle(scale: fontScale, serif: true))
@@ -184,141 +190,29 @@ public struct DailyLessonResultView: View {
             .foregroundStyle(palette.secondaryInk)
             .multilineTextAlignment(.center)
 
-            // Quiet inline streak + 7-day rhythm (zero XP, zero bordered capsule wall)
+            // Quiet inline streak + 7-day rhythm strip
             HStack(alignment: .center, spacing: 12) {
                 HStack(spacing: 4) {
                     Image(systemName: streakDays > 0 ? "sparkles" : "calendar")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
                         .accessibilityHidden(true)
-                    Text(streakDays > 0 ? "连学 \(streakDays) 天" : "开启第 1 天")
+                    Text(streakDays > 0 ? "连学 \(streakDays) 天" : "第 1 天")
                         .font(MicroLessonTypography.meta(scale: fontScale).monospacedDigit())
                         .foregroundStyle(DuolingoTactileIconKind.daily.foregroundAccent(isDark: palette.isDark))
                         .lineLimit(1)
                 }
+                .accessibilityLabel(streakDays > 0 ? "连续学习 \(streakDays) 天" : "开启第 1 天学习")
                 .accessibilityIdentifier("dailyResultStreakBadge")
 
-                StudySevenDayRhythmStrip(days: rhythmDays, compact: false)
+                StudySevenDayRhythmStrip(days: rhythmDays, compact: !isRegularWidth)
             }
             .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 8)
-    }
-
-    private func unifiedRecapCard(
-        completedSet: Set<String>,
-        tomorrowSlice: DailyTomorrowSlice?,
-        reviewSnapshot: DailyReviewSnapshot
-    ) -> some View {
-        let hasReviewItems = reviewSnapshot.totalCount > 0
-
-        return VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
-            // Today's 3-step recap
-            VStack(alignment: .leading, spacing: 8) {
-                Text("今日回看")
-                    .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                    .foregroundStyle(palette.secondaryInk)
-
-                resultTaskRow(
-                    step: .reading,
-                    title: plan.readingTask.section.heading,
-                    isDone: completedSet.contains(plan.readingTask.taskId)
-                )
-                HairlineDivider()
-                resultTaskRow(
-                    step: .practice,
-                    title: plan.practiceTask.primaryTitle,
-                    isDone: completedSet.contains(plan.practiceTask.taskId)
-                )
-                HairlineDivider()
-                resultTaskRow(
-                    step: .reference,
-                    title: plan.referenceTask.primaryTitle,
-                    isDone: completedSet.contains(plan.referenceTask.taskId)
-                )
-            }
-
-            // Tomorrow's next uncompleted reading slice preview
-            if let tomorrow = tomorrowSlice {
-                HairlineDivider(structural: true)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("明日切片 · 第 \(tomorrow.chapter.formattedNumber) 章 \(tomorrow.sectionIndex)/\(tomorrow.totalSections) 节 · 约 \(tomorrow.estimatedTotalMinutes) 分钟")
-                        .font(MicroLessonTypography.metaCode(scale: fontScale))
-                        .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
-
-                    Text(tomorrow.section.heading)
-                        .font(MicroLessonTypography.subheading(scale: fontScale))
-                        .foregroundStyle(palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Text("《\(tomorrow.chapter.title)》· 明天接着把函数式直觉养得更顺手。")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("dailyResultTomorrowSliceCard")
-            }
-
-            // Due-review suggestion
-            HairlineDivider(structural: true)
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(hasReviewItems ? "趁热打铁 · 待复习" : "顺手热身 · 概念复习")
-                        .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                        .foregroundStyle(palette.ink)
-
-                    Spacer(minLength: 4)
-
-                    if hasReviewItems {
-                        Text("\(reviewSnapshot.totalCount) 项待刷")
-                            .font(MicroLessonTypography.metaCode(scale: fontScale))
-                            .foregroundStyle(palette.verified)
-                    }
-                }
-
-                Text(
-                    hasReviewItems
-                        ? "眼下有 \(reviewSnapshot.flashcardCount) 张到期概念卡、\(reviewSnapshot.checkpointCount) 个待巩固检查点，点下方按钮 2 分钟顺手巩固。"
-                        : "眼下没有到期卡，记忆库干干净净；想随便翻几张旧卡热身也随时欢迎。"
-                )
-                .font(MicroLessonTypography.compactBody(scale: fontScale))
-                .lineSpacing(MicroLessonTypography.compactBodyLineSpacing(for: fontScale))
-                .foregroundStyle(palette.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-
-                if !hasReviewItems {
-                    Button {
-                        StudioHaptics.selection()
-                        triggerReviewFlow()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "rectangle.stack")
-                                .font(.caption.weight(.semibold))
-                                .accessibilityHidden(true)
-                            Text("随便翻几张旧卡热身")
-                                .font(MicroLessonTypography.meta(scale: fontScale))
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.bold))
-                                .accessibilityHidden(true)
-                        }
-                        .foregroundStyle(palette.accent)
-                        .frame(minHeight: EditorialMetrics.minTapTarget, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("dailyResultReviewButton")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("dailyResultReviewSuggestionCard")
-        }
-        .padding(MicroLessonRhythm.surfacePadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .microLessonTintedSurface(palette: palette, cornerRadius: StudioRadius.lg)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("今日第 \(plan.targetChapter.formattedNumber) 章日课，已完成 \(completedCount) / 3 步")
     }
 
     private var masteryProgressDisclosure: some View {
@@ -329,28 +223,28 @@ public struct DailyLessonResultView: View {
                     showMasteryMatrix.toggle()
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Text("20 章掌握脉络")
+                HStack(spacing: 10) {
+                    Text("20 章进度")
                         .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                         .foregroundStyle(palette.ink)
-                    Spacer(minLength: 8)
-                    Text("已精读 \(store.completedChapterIds.count) / \(max(repository.chapters.count, 20)) 章")
-                        .font(MicroLessonTypography.metaCode(scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
+
+                    MiniChapterMasteryBar(currentChapterId: plan.targetChapter.id, barHeight: 6)
+                        .frame(maxWidth: .infinity)
+
                     EditorialDisclosureChevron(isExpanded: showMasteryMatrix, tint: palette.secondaryInk)
                 }
                 .frame(minHeight: EditorialMetrics.minTapTarget)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("20 章进度，已精读 \(store.completedChapterIds.count) / \(max(repository.chapters.count, 20)) 章，\(showMasteryMatrix ? "已展开" : "已收起")")
 
             if showMasteryMatrix {
                 DailyChapterMasteryMatrixView(
-                    chapters: repository.chapters,
-                    activeChapterId: plan.targetChapter.id,
-                    completedChapterIds: store.completedChapterIds,
-                    bookmarkedChapterIds: store.bookmarkedChapterIds,
-                    completedSectionKeys: store.completedSectionKeys,
+                    currentChapterId: plan.targetChapter.id,
+                    compact: !isRegularWidth,
+                    showHeader: false,
                     onSelectChapter: nil
                 )
             }
@@ -419,45 +313,5 @@ public struct DailyLessonResultView: View {
             accent: palette.jade,
             background: palette.jadeTint
         )
-    }
-
-    private func resultTaskRow(step: DailyLessonStep, title: String, isDone: Bool) -> some View {
-        Button {
-            StudioHaptics.selection()
-            onRevisitStep(step)
-        } label: {
-            HStack(spacing: 10) {
-                DuolingoTactileIconView(
-                    kind: step.iconKind,
-                    isActive: isDone,
-                    isDark: palette.isDark,
-                    size: 24
-                )
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(step.title)
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.mutedInk)
-                    Text(title)
-                        .font(MicroLessonTypography.compactBody(scale: fontScale))
-                        .foregroundStyle(palette.ink)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if isDone {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.body)
-                        .foregroundStyle(palette.jade)
-                } else {
-                    Text("去拿下")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                        .foregroundStyle(palette.accent)
-                }
-            }
-            .frame(minHeight: EditorialMetrics.minTapTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }

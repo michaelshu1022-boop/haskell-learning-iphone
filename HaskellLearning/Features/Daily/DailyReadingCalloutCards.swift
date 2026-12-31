@@ -24,21 +24,19 @@ struct DailyReadingPitfallCard: View {
         let hasCodeContrast = !wrongCode.isEmpty || !rightCode.isEmpty
 
         VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.vermilion)
                     .accessibilityHidden(true)
 
-                Text("避坑提醒")
-                    .font(MicroLessonTypography.meta(scale: fontScale))
-                    .foregroundStyle(palette.vermilion)
+                Text(pitfall.title)
+                    .font(MicroLessonTypography.subheading(scale: fontScale))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-
-            Text(pitfall.title)
-                .font(MicroLessonTypography.subheading(scale: fontScale))
-                .foregroundStyle(palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("避坑提醒：\(pitfall.title)")
 
             if !explanation.isEmpty {
                 Button {
@@ -48,7 +46,7 @@ struct DailyReadingPitfallCard: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Text(showExplanation ? "收起避坑说明" : "为什么？展开避坑说明")
+                        Text("为什么？")
                             .font(MicroLessonTypography.meta(scale: fontScale))
                             .foregroundStyle(palette.vermilion)
                         EditorialDisclosureChevron(isExpanded: showExplanation, tint: palette.vermilion)
@@ -58,6 +56,7 @@ struct DailyReadingPitfallCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(showExplanation ? "收起避坑说明" : "为什么？展开避坑说明")
 
                 if showExplanation {
                     EditorialInlineText(
@@ -86,7 +85,7 @@ struct DailyReadingPitfallCard: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(palette.vermilion)
                             .accessibilityHidden(true)
-                        Text(showPitfallCodeContrast ? "收起反例与正解对照" : "展开反例 vs 正解代码对照")
+                        Text("反例 vs 正解")
                             .font(MicroLessonTypography.meta(scale: fontScale))
                             .foregroundStyle(palette.ink)
                         Spacer(minLength: 4)
@@ -96,12 +95,14 @@ struct DailyReadingPitfallCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(showPitfallCodeContrast ? "收起反例与正解对照" : "展开反例 vs 正解代码对照")
 
                 if showPitfallCodeContrast {
                     VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
                         if !wrongCode.isEmpty {
                             flatContrastSnippet(
-                                label: "常见误写（反例）",
+                                symbol: "✕",
+                                accessibleRole: "常见误写（反例）",
                                 code: wrongCode,
                                 accent: palette.vermilion,
                                 fill: palette.faultTint
@@ -109,7 +110,8 @@ struct DailyReadingPitfallCard: View {
                         }
                         if !rightCode.isEmpty {
                             flatContrastSnippet(
-                                label: "推荐写法（正解）",
+                                symbol: "✓",
+                                accessibleRole: "推荐写法（正解）",
                                 code: rightCode,
                                 accent: palette.jade,
                                 fill: palette.verifiedTint
@@ -131,15 +133,19 @@ struct DailyReadingPitfallCard: View {
 
     @ViewBuilder
     private func flatContrastSnippet(
-        label: String,
+        symbol: String,
+        accessibleRole: String,
         code: String,
         accent: Color,
         fill: Color
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(MicroLessonTypography.meta(scale: fontScale))
-                .foregroundStyle(accent)
+            Text(symbol)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(accent))
+                .accessibilityHidden(true)
 
             Text(HaskellSyntaxHighlighter.highlight(code))
                 .font(MicroLessonTypography.code(scale: fontScale))
@@ -153,6 +159,12 @@ struct DailyReadingPitfallCard: View {
             RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                 .fill(fill)
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                .strokeBorder(accent.opacity(palette.isDark ? 0.28 : 0.18), lineWidth: 0.85)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(accessibleRole)：\(code)")
     }
 }
 
@@ -189,7 +201,7 @@ struct DailyReadingDerivationCard: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(showDerivation ? "收起等式推导" : "展开等式推导")
+                            Text("等式推导")
                                 .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                                 .foregroundStyle(palette.ink)
 
@@ -213,44 +225,69 @@ struct DailyReadingDerivationCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(showDerivation ? "收起等式推导" : "展开等式推导，共 \(derivation.steps.count) 步")
 
             if showDerivation {
-                VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(derivation.steps.enumerated()), id: \.offset) { idx, step in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(idx == 0 ? "起" : "=")
-                                    .font(MicroLessonTypography.metaCode(scale: fontScale))
-                                    .foregroundStyle(idx == 0 ? palette.mutedInk : palette.accent)
-                                    .frame(width: 18, alignment: .center)
+                        let isLast = idx == derivation.steps.count - 1
+                        let isTerminal = isLast && derivation.steps.count > 1
+                        let note = step.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let railInk: Color = isTerminal ? palette.jade : (idx == 0 ? palette.mutedInk : palette.accent)
+                        let railFill: Color = isTerminal ? palette.verifiedTint : (idx == 0 ? palette.folio : palette.accentTint)
 
+                        HStack(alignment: .top, spacing: 10) {
+                            VStack(spacing: 3) {
+                                Text(idx == 0 ? "•" : "=")
+                                    .font(EditorialFonts.scaledCode(11.5, weight: .bold, scale: fontScale))
+                                    .foregroundStyle(railInk)
+                                    .frame(width: 20, height: 20)
+                                    .background(Circle().fill(railFill))
+                                    .padding(.top, 9)
+                                    .accessibilityHidden(true)
+
+                                if !isLast {
+                                    Rectangle()
+                                        .fill(palette.hairline)
+                                        .frame(width: 1.5)
+                                        .frame(maxHeight: .infinity)
+                                }
+                            }
+                            .frame(width: 20)
+
+                            VStack(alignment: .leading, spacing: 6) {
                                 Text(HaskellSyntaxHighlighter.highlight(step.expression))
                                     .font(MicroLessonTypography.code(scale: fontScale))
                                     .lineSpacing(4)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .microLessonTintedSurface(
-                                palette: palette,
-                                tint: palette.codeWell,
-                                cornerRadius: StudioRadius.sm
-                            )
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .microLessonTintedSurface(
+                                        palette: palette,
+                                        tint: palette.codeWell,
+                                        cornerRadius: StudioRadius.sm
+                                    )
 
-                            let note = step.note.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !note.isEmpty {
-                                EditorialInlineText(
-                                    note,
-                                    font: MicroLessonTypography.compactBody(scale: fontScale),
-                                    color: palette.secondaryInk,
-                                    codePointSize: fontScale.scaledCodePoints(13.5),
-                                    lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
-                                    scalesWithEnvironment: false
-                                )
-                                .padding(.leading, 4)
+                                if !note.isEmpty {
+                                    EditorialInlineText(
+                                        note,
+                                        font: MicroLessonTypography.compactBody(scale: fontScale),
+                                        color: palette.secondaryInk,
+                                        codePointSize: fontScale.scaledCodePoints(13.5),
+                                        lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                                        scalesWithEnvironment: false
+                                    )
+                                    .padding(.leading, 2)
+                                }
                             }
+                            .padding(.bottom, isLast ? 0 : MicroLessonRhythm.blockSpacing)
                         }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(
+                            "\(idx == 0 ? "起始式" : "等于")：\(step.expression)\(note.isEmpty ? "" : "，\(note)")"
+                        )
                     }
                 }
                 .padding(.bottom, 4)
@@ -295,7 +332,7 @@ struct DailyReadingImperativeContrastCard: View {
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(showImperativeContrast ? "收起命令式 vs Haskell 对照" : "展开命令式 vs Haskell 对照")
+                        Text("命令式 ↔ Haskell")
                             .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                             .foregroundStyle(palette.ink)
 
@@ -314,6 +351,7 @@ struct DailyReadingImperativeContrastCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(showImperativeContrast ? "收起命令式与 Haskell 对照" : "展开命令式与 Haskell 对照")
 
             if showImperativeContrast {
                 VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {

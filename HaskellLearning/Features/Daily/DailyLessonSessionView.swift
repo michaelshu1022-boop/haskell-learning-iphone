@@ -8,7 +8,6 @@ public struct DailyLessonSessionView: View {
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public let plan: DailyLessonPlan
@@ -48,21 +47,10 @@ public struct DailyLessonSessionView: View {
         horizontalSizeClass == .regular
     }
 
-    private var compactSessionReviewPresented: Binding<Bool> {
+    private func reviewBinding(forRegular: Bool) -> Binding<Bool> {
         Binding(
-            get: { showReviewInSession && !isRegularWidth },
-            set: { presented in
-                if !presented { showReviewInSession = false }
-            }
-        )
-    }
-
-    private var regularSessionReviewPresented: Binding<Bool> {
-        Binding(
-            get: { showReviewInSession && isRegularWidth },
-            set: { presented in
-                if !presented { showReviewInSession = false }
-            }
+            get: { showReviewInSession && (isRegularWidth == forRegular) },
+            set: { if !$0 { showReviewInSession = false } }
         )
     }
 
@@ -172,10 +160,10 @@ public struct DailyLessonSessionView: View {
             title: celebrationTitle,
             subtitle: celebrationSubtitle
         )
-        .fullScreenCover(isPresented: compactSessionReviewPresented) {
+        .fullScreenCover(isPresented: reviewBinding(forRegular: false)) {
             sessionReviewPresentationContent
         }
-        .sheet(isPresented: regularSessionReviewPresented) {
+        .sheet(isPresented: reviewBinding(forRegular: true)) {
             sessionReviewPresentationContent
                 .presentationDragIndicator(.visible)
         }
@@ -212,20 +200,7 @@ public struct DailyLessonSessionView: View {
         )
         if autoCompletedChapter {
             showChapterCompletionPrompt = false
-            let completeToast = CompanionVoice.chapterCompleteToast(
-                chapterNumber: plan.targetChapter.formattedNumber
-            )
-            triggerCelebration(
-                kind: .chapterComplete,
-                title: "第 \(plan.targetChapter.formattedNumber) 章通关！",
-                subtitle: plan.targetChapter.title
-            )
-            store.showHud(
-                icon: "checkmark.seal.fill",
-                message: completeToast,
-                badge: "通关",
-                tone: .jade
-            )
+            celebrateChapterCompletion()
         } else {
             if areAllChapterSectionsCompleted && !store.isChapterCompleted(plan.targetChapter.id) {
                 showChapterCompletionPrompt = true
@@ -321,33 +296,30 @@ public struct DailyLessonSessionView: View {
         store.recordStudyActivity()
         showChapterCompletionPrompt = false
         StudioHaptics.success()
+        celebrateChapterCompletion()
+    }
+
+    private func celebrateChapterCompletion() {
         let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: plan.targetChapter.formattedNumber)
         triggerCelebration(
             kind: .chapterComplete,
             title: "第 \(plan.targetChapter.formattedNumber) 章通关！",
             subtitle: plan.targetChapter.title
         )
-        store.showHud(
-            icon: "checkmark.seal.fill",
-            message: completeToast,
-            badge: "通关",
-            tone: .jade
-        )
+        store.showHud(icon: "checkmark.seal.fill", message: completeToast, badge: "通关", tone: .jade)
     }
 
     private var sessionTopBar: some View {
         let completedCount = store.todayCompletedCount(among: plan.allTaskIds)
-        let isAllDone = completedCount >= 3 || currentStep == .result
-        let progressValue: CGFloat = {
-            if isAllDone { return 1.0 }
-            let stepBasis = max(CGFloat(completedCount), CGFloat(currentStep.stepNumber) - 0.35)
-            return min(max(stepBasis / 3.0, 0.12), 1.0)
-        }()
-        let stepIndicator = currentStep == .result ? "已完成" : "步骤 \(currentStep.stepNumber) / 3"
-        let indicatorAnimation = EditorialMotion.resolve(
-            .spring(response: 0.38, dampingFraction: 0.82),
-            reduceMotion: reduceMotion
-        )
+        let activeIndex = min(currentStep.rawValue, 2)
+        let completedIndices: Set<Int> = currentStep == .result
+            ? [0, 1, 2]
+            : Set(plan.allTaskIds.prefix(3).enumerated().compactMap { idx, id in
+                idx != activeIndex && store.isDailyTaskCompleted(id) ? idx : nil
+            })
+        let trackAccessibility = currentStep == .result
+            ? "步骤 3 / 3，今日日课已完成"
+            : "步骤 \(currentStep.stepNumber) / 3，已完成 \(completedCount) 步"
 
         return HStack(spacing: MicroLessonRhythm.blockSpacing) {
             Button {
@@ -364,20 +336,24 @@ public struct DailyLessonSessionView: View {
             .accessibilityLabel("退出今日日课")
             .accessibilityIdentifier("dailySessionCloseButton")
 
-            DailyProgressPillBar(progress: progressValue, isComplete: isAllDone)
-                .frame(maxWidth: .infinity)
+            SegmentedStepTrack(
+                totalSteps: 3,
+                currentIndex: activeIndex,
+                completedIndices: completedIndices,
+                barHeight: 6.5,
+                spacing: 6,
+                accessibilityText: trackAccessibility
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.trailing, isRegularWidth ? 0 : 8)
 
-            Text(stepIndicator)
-                .font(MicroLessonTypography.metaCode(scale: fontScale))
-                .foregroundStyle(isAllDone ? palette.jade : palette.mutedInk)
-                .contentTransition(.numericText())
-                .animation(indicatorAnimation, value: stepIndicator)
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel(
-                    currentStep == .result
-                        ? "今日日课已完成"
-                        : "当前步骤 \(currentStep.stepNumber) / 3，已完成 \(completedCount) 步"
-                )
+            if isRegularWidth {
+                Text(currentStep == .result ? "已完成" : "步骤 \(currentStep.stepNumber) / 3")
+                    .font(MicroLessonTypography.metaCode(scale: fontScale))
+                    .foregroundStyle((completedCount >= 3 || currentStep == .result) ? palette.jade : palette.mutedInk)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityHidden(true)
+            }
         }
         .dailyAdaptiveColumn(isRegular: isRegularWidth)
         .padding(.horizontal, 12)

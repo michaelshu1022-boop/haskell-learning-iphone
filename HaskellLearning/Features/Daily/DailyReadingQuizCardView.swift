@@ -51,21 +51,17 @@ struct DailyReadingTakeawayCheckCard: View {
         }
     }
 
+    private func cardBorderColor(passed: Bool) -> Color? {
+        if gateNudgeActive { return palette.accent.opacity(palette.isDark ? 0.85 : 0.72) }
+        if passed { return palette.verified.opacity(palette.isDark ? 0.52 : 0.38) }
+        return nil
+    }
+
     @ViewBuilder
     private func quizCard(for quiz: QuizQuestion) -> some View {
-        let cardBorder: Color? = {
-            if gateNudgeActive {
-                return palette.accent.opacity(palette.isDark ? 0.85 : 0.72)
-            }
-            if isQuizPassed {
-                return palette.verified.opacity(palette.isDark ? 0.52 : 0.38)
-            }
-            return nil
-        }()
-
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             HStack(spacing: 6) {
-                Image(systemName: isQuizPassed ? "checkmark.seal.fill" : "checkmark.bubble.fill")
+                Image(systemName: "checkmark.bubble.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isQuizPassed ? palette.verified : palette.accent)
                     .accessibilityHidden(true)
@@ -76,14 +72,10 @@ struct DailyReadingTakeawayCheckCard: View {
 
                 Spacer(minLength: 4)
 
-                HStack(spacing: 4) {
-                    Image(systemName: isQuizPassed ? "checkmark" : "lock.fill")
-                        .font(.caption2.weight(.semibold))
-                        .accessibilityHidden(true)
-                    Text(isQuizPassed ? "已解锁下一步" : "必过检查点")
-                        .font(MicroLessonTypography.meta(scale: fontScale))
-                }
-                .foregroundStyle(isQuizPassed ? palette.verified : palette.mutedInk)
+                Image(systemName: isQuizPassed ? "checkmark.circle.fill" : "lock.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isQuizPassed ? palette.verified : palette.mutedInk.opacity(0.78))
+                    .accessibilityLabel(isQuizPassed ? "已解锁下一步" : "必过检查点")
             }
 
             EditorialInlineText(
@@ -105,7 +97,7 @@ struct DailyReadingTakeawayCheckCard: View {
         .padding(MicroLessonRhythm.surfacePadding)
         .microLessonTintedSurface(
             palette: palette,
-            border: cardBorder,
+            border: cardBorderColor(passed: isQuizPassed),
             cornerRadius: StudioRadius.md
         )
         .id(masteryGateAnchorId)
@@ -208,27 +200,20 @@ struct DailyReadingTakeawayCheckCard: View {
     }
 
     private var takeawayNotesCard: some View {
-        let cardBorder: Color? = {
-            if gateNudgeActive {
-                return palette.accent.opacity(palette.isDark ? 0.85 : 0.72)
-            }
-            if takeawayConfirmed {
-                return palette.verified.opacity(palette.isDark ? 0.52 : 0.38)
-            }
-            return nil
-        }()
-
-        return VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
             HStack(spacing: 6) {
-                Text("本节核心要点")
+                Text("核心要点")
                     .font(MicroLessonTypography.sectionLabel(scale: fontScale))
-                    .foregroundStyle(palette.ink)
+                    .foregroundStyle(takeawayConfirmed ? palette.verified : palette.ink)
 
                 Spacer(minLength: 4)
 
-                Text(takeawayConfirmed ? "已确认" : "确认要点后继续")
-                    .font(MicroLessonTypography.meta(scale: fontScale))
-                    .foregroundStyle(takeawayConfirmed ? palette.verified : palette.mutedInk)
+                if takeawayConfirmed {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.verified)
+                        .accessibilityLabel("已确认要点")
+                }
             }
 
             VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
@@ -260,7 +245,8 @@ struct DailyReadingTakeawayCheckCard: View {
                     Image(systemName: takeawayConfirmed ? "checkmark.circle.fill" : "circle")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(takeawayConfirmed ? palette.verified : palette.secondaryInk)
-                    Text(takeawayConfirmed ? "已确认掌握本节要点" : "我已理解上述要点")
+                        .accessibilityHidden(true)
+                    Text(takeawayConfirmed ? "已确认" : "已读懂")
                         .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                         .foregroundStyle(takeawayConfirmed ? palette.verified : palette.ink)
                     Spacer(minLength: 0)
@@ -282,11 +268,12 @@ struct DailyReadingTakeawayCheckCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(takeawayConfirmed ? "已确认掌握本节要点" : "我已理解上述要点")
         }
         .padding(MicroLessonRhythm.surfacePadding)
         .microLessonTintedSurface(
             palette: palette,
-            border: cardBorder,
+            border: cardBorderColor(passed: takeawayConfirmed),
             cornerRadius: StudioRadius.md
         )
         .id(masteryGateAnchorId)
