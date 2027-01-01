@@ -6,6 +6,10 @@ public enum ProgressCloudSyncEngine {
     /// When true (UITest `-uiTestResetProgress`), skip cloud apply/push so wiped local stays empty.
     public static var suppressCloudApply: Bool = false
 
+    /// Conservative presence time for legacy ids that lack per-id metadata.
+    /// Never use "sync now" here — that would beat earlier remote deletion tombstones.
+    public static let legacyPresenceFallback: TimeInterval = 1
+
     public static func now() -> TimeInterval {
         Date().timeIntervalSince1970
     }
@@ -17,7 +21,7 @@ public enum ProgressCloudSyncEngine {
         }
         // Legacy local value without a stamp: treat as present so empty cloud never wipes it.
         if defaults.object(forKey: localKey) != nil {
-            return 1
+            return legacyPresenceFallback
         }
         return 0
     }
@@ -239,10 +243,11 @@ public enum ProgressCloudSyncEngine {
                 continue
             }
 
-            if defaults.object(forKey: entry.localKey) != nil,
-               defaults.object(forKey: ProgressCloudSyncCatalog.stampKey(for: entry.localKey)) == nil {
-                bumpLocalStamp(defaults: defaults, localKey: entry.localKey, at: timestamp)
-            }
+            prepareMissingLocalStamp(
+                entry: entry,
+                defaults: defaults,
+                syncNow: timestamp
+            )
 
             let cloudKey = ProgressCloudSyncCatalog.cloudKey(for: entry.localKey)
             let result = mergeKey(
@@ -302,6 +307,43 @@ public enum ProgressCloudSyncEngine {
             defaults.set(value, forKey: key)
         case .identifierSet, .dictionaryEntries:
             break
+        }
+    }
+
+    /// First sync of a legacy local value with no key stamp.
+    /// Whole-value prefs may take `syncNow` so empty cloud cannot clear them.
+    /// Identifier sets / dictionaries must NOT — mark present ids with a
+    /// conservative old time and persist per-id presence immediately.
+    private static func prepareMissingLocalStamp(
+        entry: ProgressCloudSyncCatalog.Entry,
+        defaults: UserDefaults,
+        syncNow: TimeInterval
+    ) {
+        guard defaults.object(forKey: entry.localKey) != nil,
+              defaults.object(forKey: ProgressCloudSyncCatalog.stampKey(for: entry.localKey)) == nil else {
+            return
+        }
+
+        switch entry.mergeStyle {
+        case .wholeValue:
+            bumpLocalStamp(defaults: defaults, localKey: entry.localKey, at: syncNow)
+        case .identifierSet:
+            bumpLocalStamp(defaults: defaults, localKey: entry.localKey, at: legacyPresenceFallback)
+            let ids = Set(ProgressCloudSyncCodec.decodeStringArray(defaults: defaults, key: entry.localKey) ?? [])
+            ProgressCloudTombstoneStore.seedMissingPresence(
+                defaults: defaults,
+                localKey: entry.localKey,
+                ids: ids,
+                fallback: legacyPresenceFallback
+            )
+        case .dictionaryEntries:
+            bumpLocalStamp(defaults: defaults, localKey: entry.localKey, at: legacyPresenceFallback)
+            ProgressCloudTombstoneStore.seedMissingPresence(
+                defaults: defaults,
+                localKey: entry.localKey,
+                ids: ProgressCloudSyncCodec.dictionaryKeys(defaults: defaults, key: entry.localKey),
+                fallback: legacyPresenceFallback
+            )
         }
     }
 }

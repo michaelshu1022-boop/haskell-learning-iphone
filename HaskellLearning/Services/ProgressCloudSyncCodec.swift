@@ -19,16 +19,18 @@ enum ProgressCloudSyncCodec {
     }
 
     /// Present ids from the business key (per-id presence times) + local tombstones.
-    /// Legacy ids without per-id presence fall back to the key-level `stamp`.
+    /// Legacy ids without per-id presence use a conservative old time — never a
+    /// freshly assigned sync-now key stamp, so remote deletion tombstones can win.
     static func localIdentifierMemberships(
         defaults: UserDefaults,
         key: String,
         stamp: TimeInterval
     ) -> [String: ProgressCloudMembership] {
+        _ = stamp
         let presenceTimes = ProgressCloudTombstoneStore.loadPresence(defaults: defaults, localKey: key)
         var map: [String: ProgressCloudMembership] = [:]
         for id in decodeStringArray(defaults: defaults, key: key) ?? [] {
-            let presentAt = presenceTimes[id] ?? stamp
+            let presentAt = presenceTimes[id] ?? ProgressCloudSyncEngine.legacyPresenceFallback
             map[id] = .present(at: presentAt)
         }
         for (id, deletedAt) in ProgressCloudTombstoneStore.load(defaults: defaults, localKey: key) {
@@ -95,17 +97,28 @@ enum ProgressCloudSyncCodec {
         return changed
     }
 
+    /// Keys currently stored in a dictionary-style business payload.
+    static func dictionaryKeys(defaults: UserDefaults, key: String) -> Set<String> {
+        guard let raw = defaults.data(forKey: key),
+              let object = try? JSONSerialization.jsonObject(with: raw),
+              let dict = object as? [String: Any] else {
+            return []
+        }
+        return Set(dict.keys)
+    }
+
     static func localDictionaryEntries(
         defaults: UserDefaults,
         key: String,
         stamp: TimeInterval
     ) -> [String: ProgressCloudEntry] {
+        _ = stamp
         let presenceTimes = ProgressCloudTombstoneStore.loadPresence(defaults: defaults, localKey: key)
         var entries: [String: ProgressCloudEntry] = [:]
 
         func presentEntry(id: String, json: Data) -> ProgressCloudEntry {
             ProgressCloudEntry(
-                updatedAt: presenceTimes[id] ?? stamp,
+                updatedAt: presenceTimes[id] ?? ProgressCloudSyncEngine.legacyPresenceFallback,
                 json: json,
                 present: true
             )

@@ -511,4 +511,69 @@ final class ProgressCloudSyncTests: XCTestCase {
         XCTAssertEqual(Set(bRemaining), Set(["h1", "h3"]))
         XCTAssertFalse(bRemaining.contains("h2"))
     }
+
+    /// Legacy devices with no stamp / per-id presence: a late first sync must not
+    /// mark stale present ids as "now" and resurrect an earlier remote tombstone.
+    func testLateFirstSyncDoesNotResurrectDeletedBookmark() throws {
+        let key = "haskell.bookmarkedChapterIds"
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+
+        // Device A: legacy [1, 2], no stamp/presence. Deletes 2, then syncs.
+        let deviceAName = "icloud-late-a-\(UUID().uuidString)"
+        let deviceA = try XCTUnwrap(UserDefaults(suiteName: deviceAName))
+        defer { deviceA.removePersistentDomain(forName: deviceAName) }
+        deviceA.set(try JSONEncoder().encode([1, 2]), forKey: key)
+        let aDeleted = try JSONEncoder().encode([1])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: deviceA,
+            localKey: key,
+            newEncoded: aDeleted,
+            at: 20
+        )
+        deviceA.set(aDeleted, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceA, localKey: key, at: 20)
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceA, cloud: cloud, clock: { 25 })
+
+        // Device B: same legacy [1, 2], still no stamp/presence, no local writes.
+        // First sync happens only after A's tombstone is already in the cloud.
+        let deviceBName = "icloud-late-b-\(UUID().uuidString)"
+        let deviceB = try XCTUnwrap(UserDefaults(suiteName: deviceBName))
+        defer { deviceB.removePersistentDomain(forName: deviceBName) }
+        deviceB.set(try JSONEncoder().encode([1, 2]), forKey: key)
+        XCTAssertNil(deviceB.object(forKey: ProgressCloudSyncCatalog.stampKey(for: key)))
+        XCTAssertTrue(
+            ProgressCloudTombstoneStore.loadPresence(defaults: deviceB, localKey: key).isEmpty
+        )
+
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceB, cloud: cloud, clock: { 100 })
+
+        let bRemaining = try JSONDecoder().decode(
+            [Int].self,
+            from: try XCTUnwrap(deviceB.data(forKey: key))
+        )
+        XCTAssertEqual(Set(bRemaining), Set([1]))
+        XCTAssertFalse(bRemaining.contains(2), "late first sync must not resurrect tombstoned bookmark 2")
+
+        let bPresence = ProgressCloudTombstoneStore.loadPresence(defaults: deviceB, localKey: key)
+        XCTAssertEqual(
+            bPresence["1"],
+            ProgressCloudSyncEngine.legacyPresenceFallback,
+            "first sync must persist conservative presence, not sync-now"
+        )
+        XCTAssertNil(bPresence["2"])
+        XCTAssertNotEqual(
+            ProgressCloudSyncEngine.localStamp(defaults: deviceB, localKey: key),
+            100,
+            "identifier-set first sync must not adopt sync-now as the key stamp"
+        )
+
+        // Round-trip: A must not see bookmark 2 come back from B's push.
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceA, cloud: cloud, clock: { 110 })
+        let aRemaining = try JSONDecoder().decode(
+            [Int].self,
+            from: try XCTUnwrap(deviceA.data(forKey: key))
+        )
+        XCTAssertEqual(Set(aRemaining), Set([1]))
+        XCTAssertFalse(aRemaining.contains(2))
+    }
 }
