@@ -113,6 +113,7 @@
 		774A2DFB0C4EF6E4ECDDA16D /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E91A1EF5FAE8666A7E8423CE /* SwiftUI.framework */; };
 		781E596E5E3B827F7EB7F13F /* ReductionLabDebugStress.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2218110EBBB8EB86F359861 /* ReductionLabDebugStress.swift */; };
 		7987CD0BD136F264614D54B0 /* TypeclassGPUGraphHostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0BA7662962F25CE818D6C21 /* TypeclassGPUGraphHostView.swift */; };
+		7C4B8534F85B7658F08BCF04 /* FontScaleAndAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8BFC232B698C6158A51A9A7 /* FontScaleAndAppearanceTests.swift */; };
 		7E31AA82CCA8814FBE951D26 /* PixelWinterDioramaSpritesHockeyIndigo.swift in Sources */ = {isa = PBXBuildFile; fileRef = F57D9C3FA41C3791B8FE4CB9 /* PixelWinterDioramaSpritesHockeyIndigo.swift */; };
 		7EA06E0ACB147A7D0E8B7268 /* ReductVisualEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0B4CB4D8A7B3EAD5173EC7 /* ReductVisualEngine.swift */; };
 		7FE9F0D679818C106A820319 /* TypeclassDraftingTileCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D859382FFABFDAFEBBB8871 /* TypeclassDraftingTileCache.swift */; };
@@ -136,6 +137,7 @@
 		9BAEFC7079AEFFFF128163A5 /* HackageSidebarSelectionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB97338E892D5DE2A9D4D39 /* HackageSidebarSelectionStore.swift */; };
 		9C2FA3B7AE2ED36E10C5D8C8 /* MonographAppendixLeaves.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88E76571C3EE9A1257405120 /* MonographAppendixLeaves.swift */; };
 		9CE60C21A5D15970649D85D6 /* DuolingoTactileIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF53F255B458CA42C4E00C73 /* DuolingoTactileIcons.swift */; };
+		9E1C5887E33FE852476A8582 /* SystemAppearanceMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CBBC4FDBC299513E7043DCA /* SystemAppearanceMonitor.swift */; };
 		A136B6E06F8A62E301591CC2 /* CompactRootWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00A4851DD170FED8FF2312 /* CompactRootWorkspaceView.swift */; };
 		A1DE502419076EFD6FECC37C /* TypeclassGraphStageLayoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE5A96C743E52BEB75BFE179 /* TypeclassGraphStageLayoutView.swift */; };
 		A223F911557C09CCD5F394E4 /* TypeclassCanvasEdgeRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C9DE19ED6D6587B69159B6D /* TypeclassCanvasEdgeRouter.swift */; };
@@ -206,6 +208,7 @@
 		E6314BEDABE289F2C95FE6CE /* HackageExplorerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DADCEF52A04DC946D651AD /* HackageExplorerView.swift */; };
 		E76596846DE54A6DA99A0764 /* DailyLessonResultCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B4CA3F765023B9B6EEAF2A3 /* DailyLessonResultCards.swift */; };
 		E7749313C4BD98AB914EE545 /* MicroLessonTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65C2BE106E457D37015FCE8E /* MicroLessonTypography.swift */; };
+		E871FBCDA1C8746C63C5C1DE /* ReaderFontScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC65A143F898D40242EF3B56 /* ReaderFontScale.swift */; };
 		E983CA021978DE6D3F2183F7 /* PixelWinterDioramaSpritesSkiing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0807AB349A4EA3F8B0D6F37C /* PixelWinterDioramaSpritesSkiing.swift */; };
 		E99D3DFA22B42B141BA0EE64 /* HackageDetailSlotsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D925CFB19AB6140983F4F6BE /* HackageDetailSlotsView.swift */; };
 		E9B881B11C93FCB95727535D /* PixelWinterDioramaSpritesSnowmanBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2FC847F71B6F28A8ABDE66D /* PixelWinterDioramaSpritesSnowmanBuild.swift */; };
@@ -395,6 +398,7 @@
 		9A693123225493B9FA9A3B88 /* TypeclassGPUGraphHostLayers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassGPUGraphHostLayers.swift; sourceTree = "<group>"; };
 		9B76838FB9D81D2837CD68E8 /* DailyCourseProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyCourseProgress.swift; sourceTree = "<group>"; };
 		9C3F25C44092BBF32F49298C /* ReductionLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionLabView.swift; sourceTree = "<group>"; };
+		9CBBC4FDBC299513E7043DCA /* SystemAppearanceMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAppearanceMonitor.swift; sourceTree = "<group>"; };
 		9D4EA102D528AA78D05C3800 /* DailyReviewCompletionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewCompletionView.swift; sourceTree = "<group>"; };
 		9D766D33DDB9871688F7CA89 /* EditorialTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorialTheme.swift; sourceTree = "<group>"; };
 		A0C156B690A635DB64A4375D /* StrudelSongEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSongEvaluator.swift; sourceTree = "<group>"; };
@@ -444,6 +448,7 @@
 		D6DD43913D2DD01B3F58B0FE /* DailyReviewHeaderAndTrackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReviewHeaderAndTrackView.swift; sourceTree = "<group>"; };
 		D712069BE7058F03456428F6 /* Lottie */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Lottie; sourceTree = "<group>"; };
 		D809B14159F273DFFB9B72AE /* StudySessionAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudySessionAttributes.swift; sourceTree = "<group>"; };
+		D8BFC232B698C6158A51A9A7 /* FontScaleAndAppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FontScaleAndAppearanceTests.swift; sourceTree = "<group>"; };
 		D925CFB19AB6140983F4F6BE /* HackageDetailSlotsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HackageDetailSlotsView.swift; sourceTree = "<group>"; };
 		D92A39F5C97C5B1D14446485 /* DailyReadingExerciseCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReadingExerciseCardView.swift; sourceTree = "<group>"; };
 		D96F9362104DCAA6BAA15343 /* DailyHomeHeroCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyHomeHeroCardView.swift; sourceTree = "<group>"; };
@@ -477,6 +482,7 @@
 		F8959008FBEC11925AFD6120 /* LottiePlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LottiePlayerView.swift; sourceTree = "<group>"; };
 		FA3BBF9D6CE0FEB5B20628D8 /* TypeclassClusterMiniMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassClusterMiniMapView.swift; sourceTree = "<group>"; };
 		FB5FC9EB6D5DED19B3F1BAB3 /* RootHudAndOverlayViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootHudAndOverlayViews.swift; sourceTree = "<group>"; };
+		FC65A143F898D40242EF3B56 /* ReaderFontScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderFontScale.swift; sourceTree = "<group>"; };
 		FE5A96C743E52BEB75BFE179 /* TypeclassGraphStageLayoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassGraphStageLayoutView.swift; sourceTree = "<group>"; };
 		FF53F255B458CA42C4E00C73 /* DuolingoTactileIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuolingoTactileIcons.swift; sourceTree = "<group>"; };
 		FF9244EB5C3E42D6BD1E1511 /* TypeclassDockAndSheetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassDockAndSheetViews.swift; sourceTree = "<group>"; };
@@ -620,6 +626,7 @@
 				0807AB349A4EA3F8B0D6F37C /* PixelWinterDioramaSpritesSkiing.swift */,
 				D2FC847F71B6F28A8ABDE66D /* PixelWinterDioramaSpritesSnowmanBuild.swift */,
 				1361F7015CC53192EA57993E /* PixelWinterDioramaSpritesSnowmanTraveler.swift */,
+				FC65A143F898D40242EF3B56 /* ReaderFontScale.swift */,
 				6B2918806EEB7F50DC5A7BF1 /* SegmentedStepTrack.swift */,
 				AE39E1293DD66111E09B1FF4 /* StudioAppearanceControls.swift */,
 				85FE0E26EC441D646623073C /* StudioAppearancePopover.swift */,
@@ -631,6 +638,7 @@
 				909C6F614CE78475E062073C /* StudioSidebarMotionAndBookmarks.swift */,
 				A6893E379FF6A42705B7B224 /* StudioSidebarRowsAndEmptyState.swift */,
 				B795898553B9FB9769160825 /* StudioSidebarSearchField.swift */,
+				9CBBC4FDBC299513E7043DCA /* SystemAppearanceMonitor.swift */,
 			);
 			path = Theme;
 			sourceTree = "<group>";
@@ -677,6 +685,7 @@
 				801FE3B7DE8BC7A1DCFF67DE /* CurriculumFixture.swift */,
 				5569004CD9B8D17387791A49 /* DailyCourseProgressTests.swift */,
 				A29271B7D0743BD91E38AB6B /* DailyPracticeSelectorTests.swift */,
+				D8BFC232B698C6158A51A9A7 /* FontScaleAndAppearanceTests.swift */,
 				B47D37B44EE58CE5E980F4F8 /* QuizMissReasonTests.swift */,
 				15991EA4ED4FC3C12E6FA169 /* StableOptionOrderTests.swift */,
 			);
@@ -1214,6 +1223,7 @@
 				E983CA021978DE6D3F2183F7 /* PixelWinterDioramaSpritesSkiing.swift in Sources */,
 				E9B881B11C93FCB95727535D /* PixelWinterDioramaSpritesSnowmanBuild.swift in Sources */,
 				0F81B9A517218365971F6A06 /* PixelWinterDioramaSpritesSnowmanTraveler.swift in Sources */,
+				E871FBCDA1C8746C63C5C1DE /* ReaderFontScale.swift in Sources */,
 				98197EDBFA32D8360D59B0D4 /* SegmentedStepTrack.swift in Sources */,
 				1FCB542C800EB67C7EA72C77 /* StudioAppearanceControls.swift in Sources */,
 				1E97985CC2152FE9981D7593 /* StudioAppearancePopover.swift in Sources */,
@@ -1225,6 +1235,7 @@
 				BC0C718DB9374688BCC779BD /* StudioSidebarMotionAndBookmarks.swift in Sources */,
 				1EF54839F1ABC1FE991A68B9 /* StudioSidebarRowsAndEmptyState.swift in Sources */,
 				AF27968BCACB92916A4C2FBB /* StudioSidebarSearchField.swift in Sources */,
+				9E1C5887E33FE852476A8582 /* SystemAppearanceMonitor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1247,6 +1258,7 @@
 				735FA3402E99948837F1D3C7 /* CurriculumFixture.swift in Sources */,
 				73BF45A2FF1C989DEEF40075 /* DailyCourseProgressTests.swift in Sources */,
 				BE629142D4403AE1BFB077DF /* DailyPracticeSelectorTests.swift in Sources */,
+				7C4B8534F85B7658F08BCF04 /* FontScaleAndAppearanceTests.swift in Sources */,
 				0A8BD437FD7D1B92EEE430E0 /* QuizMissReasonTests.swift in Sources */,
 				8BF1E658715CFAFCEF0EA2E5 /* StableOptionOrderTests.swift in Sources */,
 			);

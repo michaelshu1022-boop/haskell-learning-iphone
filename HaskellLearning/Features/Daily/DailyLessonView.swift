@@ -155,7 +155,7 @@ public struct DailyLessonHomeView: View {
                 .environment(repository)
                 .environment(\.editorialPalette, palette)
                 .environment(\.studioFontScale, fontScale)
-                .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+                .preferredColorScheme(store.resolvedColorScheme)
                 .tint(palette.accent)
             }
         }
@@ -186,7 +186,7 @@ public struct DailyLessonHomeView: View {
         .environment(repository)
         .environment(\.editorialPalette, palette)
         .environment(\.studioFontScale, fontScale)
-        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        .preferredColorScheme(store.resolvedColorScheme)
         .tint(palette.accent)
     }
 

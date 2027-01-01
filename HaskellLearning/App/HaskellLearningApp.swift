@@ -359,6 +359,9 @@ private struct EditorialSceneContainer<Content: View>: View {
             .environment(store)
             .environment(repository)
             .tint(EditorialAdaptiveColors.accent)
+            // Text scales through `studioFontScale`, which covers every system size. Icons and labels on native
+            // text styles stop here so they never outgrow their fixed-size buttons.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .modifier(ScenePreferredColorSchemeModifier(store: store))
             .task {
                 StudySessionActivityController.shared.cleanupStaleOrExpiredActivities()
@@ -431,13 +434,13 @@ private struct EditorialSceneContainer<Content: View>: View {
     #endif
 }
 
-/// Isolated single-pass preferredColorScheme synchronizer: observes ONLY `store.readerAppearance`
-/// (never `readerFontScale`) so font-size toggles never touch the root window's colorScheme.
+/// Isolated single-pass preferredColorScheme synchronizer: observes ONLY the resolved theme
+/// (never the font scale) so font-size toggles never touch the root window's colorScheme.
 private struct ScenePreferredColorSchemeModifier: ViewModifier {
     let store: AppStateStore
 
     func body(content: Content) -> some View {
-        content.preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        content.preferredColorScheme(store.resolvedColorScheme)
     }
 }
 
@@ -456,7 +459,7 @@ struct StandaloneChapterWindowView: View {
 
     private var palette: EditorialPalette {
         EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: colorSchemeContrast == .increased
         )
     }
@@ -512,7 +515,7 @@ struct StandaloneChapterWindowView: View {
             }
         }
         .environment(\.editorialPalette, activePalette)
-        .environment(\.studioFontScale, store.readerFontScale)
+        .environment(\.studioFontScale, store.effectiveFontScale)
     }
 }
 

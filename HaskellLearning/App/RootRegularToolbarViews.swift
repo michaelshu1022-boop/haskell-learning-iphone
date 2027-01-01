@@ -348,6 +348,6 @@ struct RegularDailyWorkspaceOverlay: View {
                 .modifier(LiveStudioPaletteProvider())
         }
         .background(palette.canvas.ignoresSafeArea())
-        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        .preferredColorScheme(store.resolvedColorScheme)
     }
 }

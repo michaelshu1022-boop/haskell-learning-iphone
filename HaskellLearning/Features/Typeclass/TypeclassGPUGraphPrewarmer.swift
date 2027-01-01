@@ -86,10 +86,10 @@ final class TypeclassGPUGraphPrewarmer {
         TypeclassWorldBitmapCache.shared.configureBudget(isCompact: true)
 
         let concretePalette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: isHighContrast
         )
-        let fontScale = store.readerFontScale
+        let fontScale = store.effectiveFontScale
         let maxW = max(280, (stageWidth > 0 ? stageWidth : 390) - 24)
         let mode: TypeclassCanvasPresentationMode = {
             switch target {
@@ -179,10 +179,10 @@ final class TypeclassGPUGraphPrewarmer {
         }
 
         let concretePalette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: isHighContrast
         )
-        let fontScale = store.readerFontScale
+        let fontScale = store.effectiveFontScale
         let rasterScale: CGFloat = (displayScale.isFinite && displayScale >= 1.0) ? max(displayScale, 2.0) : 2.0
         let selectedPreviewId = store.selectedTypeclassId ?? "Monad"
         let scaleTag = Int((rasterScale * 100).rounded())

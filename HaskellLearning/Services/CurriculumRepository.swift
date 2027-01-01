@@ -269,10 +269,11 @@ public final class CurriculumRepository {
         guard isCoreLoaded, isCoreSecondaryLoaded, !didScheduleFirstLaunchPrewarm else { return }
         didScheduleFirstLaunchPrewarm = true
 
-        let resolvedFontScale = activeFontScale
+        let storedFontScale = activeFontScale
             ?? preferredPrewarmFontScale
             ?? UserDefaults.standard.string(forKey: "haskell.readerFontScale").map(ReaderFontScale.fromStored)
             ?? .standard
+        let resolvedFontScale = storedFontScale.applying(UIApplication.shared.preferredContentSizeCategory)
 
         scheduleBackgroundTypeclassPrewarm(activeFontScale: resolvedFontScale)
         // On iPhone, keep the 2.7 MB `hackage_index.json` + 13,336-entry search index strictly

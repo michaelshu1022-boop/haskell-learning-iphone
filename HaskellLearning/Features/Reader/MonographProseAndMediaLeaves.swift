@@ -40,7 +40,7 @@ struct MonographEpigraphBlockView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(quote)
-                        .font(.system(size: round((isWideDetail ? 16.5 : 16) * fontScale.scaleFactor), weight: .regular, design: .serif).italic())
+                        .font(.system(size: fontScale.readerPoints(isWideDetail ? 16.5 : 16), weight: .regular, design: .serif).italic())
                         .foregroundStyle(isHighlighted ? palette.ink : palette.secondaryInk)
                         .lineSpacing(MicroLessonTypography.bodyLineSpacing(for: fontScale))
                 }
@@ -76,7 +76,7 @@ struct MonographEpigraphBlockView: View {
             if isWideDetail {
                 HStack(alignment: .top, spacing: 24) {
                     Text("“")
-                        .font(.system(size: round(32 * fontScale.scaleFactor), weight: .light, design: .serif))
+                        .font(.system(size: fontScale.readerPoints(32), weight: .light, design: .serif))
                         .foregroundStyle(isHighlighted ? archival.rail : palette.accent.opacity(0.62))
                         .offset(y: -6)
                         .frame(width: 82, alignment: .trailing)

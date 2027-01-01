@@ -11,7 +11,7 @@ struct LiveStudioPaletteProvider: ViewModifier {
 
     func body(content: Content) -> some View {
         let palette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: colorSchemeContrast == .increased
         )
         content
@@ -28,12 +28,12 @@ struct LiveStudioAppearanceProvider: ViewModifier {
 
     func body(content: Content) -> some View {
         let palette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: colorSchemeContrast == .increased
         )
         content
             .environment(\.editorialPalette, palette)
-            .environment(\.studioFontScale, store.readerFontScale)
+            .environment(\.studioFontScale, store.effectiveFontScale)
             .tint(palette.accent)
     }
 }

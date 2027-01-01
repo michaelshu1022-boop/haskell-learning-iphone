@@ -719,7 +719,7 @@ public final class AppStateStore {
     public var selectedPatternId: String? = nil
 
     // MARK: Reader Typography & Surface Preferences (Persisted)
-    public var readerAppearance: ReaderAppearance = .light {
+    public var readerAppearance: ReaderAppearance = .system {
         didSet {
             if oldValue != readerAppearance {
                 scheduleSaveOptionalString(

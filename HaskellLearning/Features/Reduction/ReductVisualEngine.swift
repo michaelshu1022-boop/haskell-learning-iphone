@@ -1363,15 +1363,7 @@ private struct ReductVisualRenderContext {
         ReductionSyntaxColors.resolved(isDark: palette.isDark)
     }
 
-    var codeSize: CGFloat {
-        switch fontScale {
-        case .compact: return isHybrid ? 16.5 : 15.5
-        case .standard: return isHybrid ? 18.0 : 17.0
-        case .comfortable: return isHybrid ? 19.2 : 18.2
-        case .large: return isHybrid ? 20.5 : 19.5
-        case .extraLarge: return isHybrid ? 22.0 : 21.0
-        }
-    }
+    var codeSize: CGFloat { fontScale.scaledCodePoints(isHybrid ? 18 : 17) }
 
     var microTagSize: CGFloat {
         fontScale.scaledCodePoints(10.5)

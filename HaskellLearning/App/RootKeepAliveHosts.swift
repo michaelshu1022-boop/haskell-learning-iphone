@@ -150,7 +150,7 @@ private struct KeepAliveSlotView<Content: View>: View {
     }
 }
 
-/// Zero-layout observer forwarding `store.readerFontScale` changes into `SidebarDeferredFontScaleHost`
+/// Zero-layout observer forwarding `store.effectiveFontScale` changes into `SidebarDeferredFontScaleHost`
 /// (+210ms after detail cross-dissolve) without invalidating `RootShellView.body`.
 struct SidebarFontScaleDelayObserver: View {
     @Environment(AppStateStore.self) private var store
@@ -166,9 +166,9 @@ struct SidebarFontScaleDelayObserver: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onAppear {
-                host.syncImmediatelyIfUnset(store.readerFontScale)
+                host.syncImmediatelyIfUnset(store.effectiveFontScale)
             }
-            .onChange(of: store.readerFontScale) { _, newScale in
+            .onChange(of: store.effectiveFontScale) { _, newScale in
                 host.scheduleCatchUp(to: newScale)
             }
     }
@@ -191,7 +191,7 @@ struct TypeclassIdlePrewarmObserver: View {
 
     private var prewarmTriggerKey: String {
         let isMounted = coordinator.isFullyMounted(.typeclass)
-        return "\(repository.isCoreLoaded)|\(store.activeMode.rawValue)|\(isMounted)|\(store.isReaderActivelyScrolling)|\(store.isAppearancePopoverPresented)|\(store.readerAppearance.theme.rawValue)|\(store.readerFontScale.rawValue)|\(colorSchemeContrast == .increased)|\(reduceMotion)"
+        return "\(repository.isCoreLoaded)|\(store.activeMode.rawValue)|\(isMounted)|\(store.isReaderActivelyScrolling)|\(store.isAppearancePopoverPresented)|\(store.resolvedTheme.rawValue)|\(store.effectiveFontScale.rawValue)|\(colorSchemeContrast == .increased)|\(reduceMotion)"
     }
 
     var body: some View {
@@ -249,10 +249,10 @@ private struct KeepAliveSlotAppearanceProvider: ViewModifier {
             let isHC = (colorSchemeContrast == .increased)
             let livePalette: EditorialPalette = (mode == .reader)
                 ? EditorialPalette.adaptive(highContrast: isHC)
-                : EditorialPalette.forTheme(store.readerAppearance.theme, highContrast: isHC)
+                : EditorialPalette.forTheme(store.resolvedTheme, highContrast: isHC)
             let liveFontScale: ReaderFontScale = isSidebar
                 ? sidebarFontScaleHost.appliedFontScale
-                : store.readerFontScale
+                : store.effectiveFontScale
             latch.palette = livePalette
             latch.fontScale = liveFontScale
             effectivePalette = livePalette

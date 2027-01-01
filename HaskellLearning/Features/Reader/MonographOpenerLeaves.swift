@@ -84,7 +84,7 @@ struct MonographOpenerView: View {
                 // Dedicated Left Editorial Margin Lane
                 VStack(alignment: .leading, spacing: 10) {
                     Text(opener.formattedNumber)
-                        .font(.system(size: round(58 * fontScale.scaleFactor), weight: .light, design: .serif).monospacedDigit())
+                        .font(.system(size: fontScale.readerPoints(58), weight: .light, design: .serif).monospacedDigit())
                         .foregroundStyle(palette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -113,7 +113,7 @@ struct MonographOpenerView: View {
                 // Dedicated Top Margin Lane on narrow / compact layouts
                 HStack(alignment: .center, spacing: 12) {
                     Text(opener.formattedNumber)
-                        .font(.system(size: round((isCompactLandscape ? 30 : 38) * fontScale.scaleFactor), weight: .light, design: .serif).monospacedDigit())
+                        .font(.system(size: fontScale.readerPoints(isCompactLandscape ? 30 : 38), weight: .light, design: .serif).monospacedDigit())
                         .foregroundStyle(palette.ink)
                         .lineLimit(1)
 

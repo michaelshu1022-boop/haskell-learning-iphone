@@ -6,7 +6,7 @@ import UIKit
 
 extension TypeclassCanvasRenderCache {
     static func baseTitleFontSize(for fontScale: ReaderFontScale) -> CGFloat {
-        switch fontScale {
+        switch fontScale.step {
         case .compact: return 13.0
         case .standard: return 13.8
         case .comfortable: return 14.2
@@ -16,7 +16,7 @@ extension TypeclassCanvasRenderCache {
     }
 
     static func baseKindFontSize(for fontScale: ReaderFontScale) -> CGFloat {
-        switch fontScale {
+        switch fontScale.step {
         case .compact: return 10.8
         case .standard: return 11.5
         case .comfortable: return 11.8

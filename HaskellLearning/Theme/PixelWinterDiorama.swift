@@ -53,7 +53,7 @@ struct StudioPixelSearchEasterEgg: View {
     }
 
     private var resolvedIsDark: Bool {
-        store.map { $0.readerAppearance == .dark } ?? isDark
+        store.map { $0.resolvedTheme == .dark } ?? isDark
     }
 
     var body: some View {

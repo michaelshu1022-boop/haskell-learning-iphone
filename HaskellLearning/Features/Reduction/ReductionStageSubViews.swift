@@ -97,26 +97,7 @@ struct ReductionHeroStage: View, Equatable {
             && lhs.reduceMotion == rhs.reduceMotion
     }
 
-    /// Calibrated 5-step studio monospace progression (`19 -> 21 -> 22.5 -> 24 -> 25.5`, compact: `15 -> 16.5 -> 18 -> 19 -> 20.5`).
-    private var expressionPointSize: CGFloat {
-        if compact {
-            switch fontScale {
-            case .compact: return 15.0
-            case .standard: return 16.5
-            case .comfortable: return 18.0
-            case .large: return 19.0
-            case .extraLarge: return 20.5
-            }
-        } else {
-            switch fontScale {
-            case .compact: return 19.0
-            case .standard: return 21.0
-            case .comfortable: return 22.5
-            case .large: return 24.0
-            case .extraLarge: return 25.5
-            }
-        }
-    }
+    private var expressionPointSize: CGFloat { fontScale.scaledCodePoints(compact ? 16.5 : 21) }
 
     private var expressionFont: Font {
         .system(size: expressionPointSize, weight: .regular, design: .monospaced)
@@ -827,15 +808,7 @@ private struct ReductFadingMicroPill: View, Equatable {
             && lhs.fillAvailableWidth == rhs.fillAvailableWidth
     }
 
-    private var controlWidth: CGFloat {
-        switch fontScale {
-        case .compact: return 188
-        case .standard: return 202
-        case .comfortable: return 214
-        case .large: return 226
-        case .extraLarge: return 238
-        }
-    }
+    private var controlWidth: CGFloat { (202 * fontScale.codeScaleMultiplier).rounded() }
 
     var body: some View {
         StudioLiquidSegmentedControl(

@@ -128,7 +128,7 @@ private enum ChapterSidebarPreparedIndexCache {
         isHighContrast: Bool
     ) {
         guard !stageGroups.isEmpty else { return }
-        for scale in ReaderFontScale.allCases where scale != activeFontScale {
+        for scale in ReaderFontScale.allCases.map(activeFontScale.withStep) where scale != activeFontScale {
             let key = ChapterSidebarIndexKey(
                 chapterCount: chapterCount,
                 fontScale: scale,

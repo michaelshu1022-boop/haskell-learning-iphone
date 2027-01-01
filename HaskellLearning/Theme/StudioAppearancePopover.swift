@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Minimal, cohesive Apple Books × Craft/Duolingo Settings sheet & popover (`阅读外观`):
 ///   1. Top header bar with `"阅读外观"` title & explicit `44×44` close button (`完成` / `xmark`).
-///   2. Two sculpted studio surface swatches (`柔白` | `墨夜`) paired with a non-blocking 220ms
+///   2. Three sculpted studio surface swatches (`跟随系统` | `柔白` | `墨夜`) paired with a non-blocking 220ms
 ///      GPU IOSurface snapshot cross-dissolve around a single atomic root commit.
 ///   3. 5-step global font-scale selector (`小 / 标准 / 偏大 / 大 / 特大`) + tactile `A-` / `A+`
 ///      steppers with live `pt` readout and pure-GPU `Animatable` sliding thumb.
@@ -14,8 +14,14 @@ public struct StudioAppearancePopover: View {
         showsFocusToggle ? 444 : 382
     }
 
+    /// Height that fits the whole panel on a phone at `fontScale`; the panel scrolls when the screen is shorter.
+    public static func sheetHeight(for fontScale: ReaderFontScale) -> CGFloat {
+        (410 * max(1, 1 + (fontScale.scaleMultiplier - 1) * 0.7)).rounded()
+    }
+
     @Environment(AppStateStore.self) private var store
     @Environment(\.editorialPalette) private var palette
+    @Environment(\.studioFontScale) private var fontScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -79,18 +85,28 @@ public struct StudioAppearancePopover: View {
     }
 
     public var body: some View {
+        if usesCardChrome {
+            panel
+        } else {
+            ScrollView { panel }
+                .scrollBounceBehavior(.basedOnSize)
+                .background { popoverBackgroundSurface }
+        }
+    }
+
+    private var panel: some View {
         let currentAppearance = store.readerAppearance
         let currentFontScale = store.readerFontScale
         let thumbFill = palette.segmentedThumb
         let thumbBorder = palette.segmentedThumbBorder
 
-        VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 14) {
             // 0. Top header bar with title & explicit 44×44 close button
             appearanceHeaderBar
 
-            // 1. Two calm sculpted studio swatches (柔白 | 墨夜) — Craft/Duolingo 2-surface selector
+            // 1. Three calm sculpted studio swatches (跟随系统 | 柔白 | 墨夜)
             HStack(spacing: 12) {
-                ForEach(ReaderAppearance.studioSwatches) { swatch in
+                ForEach(ReaderAppearance.allCases) { swatch in
                     surfaceSwatchButton(swatch, isSelected: currentAppearance == swatch)
                 }
             }
@@ -147,7 +163,7 @@ public struct StudioAppearancePopover: View {
             )
 
             Text("阅读外观")
-                .font(.system(size: 16, weight: .semibold, design: .default))
+                .font(EditorialFonts.scaled(16, weight: .semibold, scale: fontScale))
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
 
@@ -159,7 +175,7 @@ public struct StudioAppearancePopover: View {
                 Group {
                     if isCompactSheetPresentation {
                         Text("完成")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(EditorialFonts.scaled(14, weight: .semibold, scale: fontScale))
                             .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
@@ -196,17 +212,25 @@ public struct StudioAppearancePopover: View {
                 thumbFill: thumbFill,
                 thumbBorder: thumbBorder
             )
+            if store.effectiveFontScale.systemPercent != 100 {
+                Text("已叠加系统的文字大小设置")
+                    .font(EditorialFonts.scaled(12, weight: .regular, scale: fontScale))
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
     private func fontScaleHeaderRow(for currentFontScale: ReaderFontScale) -> some View {
         HStack(spacing: 8) {
             Text("字号")
-                .font(.system(size: 13, weight: .semibold))
+                .font(EditorialFonts.scaled(13, weight: .semibold, scale: fontScale))
                 .foregroundStyle(palette.secondaryInk)
 
-            Text("\(Int(currentFontScale.bodyPointSize))pt · \(currentFontScale.displayName)")
-                .font(.system(size: 12, weight: .semibold, design: .monospaced).monospacedDigit())
+            Text("\(Int(store.effectiveFontScale.bodyPointSize))pt · \(currentFontScale.displayName)")
+                .font(EditorialFonts.scaledCode(12, weight: .semibold, scale: fontScale).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(DuolingoTactileIconKind.reader.foregroundAccent(isDark: palette.isDark))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -265,8 +289,7 @@ public struct StudioAppearancePopover: View {
                         targetScale: scaleOption,
                         isSelected: currentFontScale == scaleOption,
                         fontSize: 12.5,
-                        fontDesign: .default,
-                        accessibilityHintText: "切换为\(scaleOption.displayName)字号（\(Int(scaleOption.bodyPointSize))pt）"
+                        accessibilityHintText: "切换为\(scaleOption.displayName)字号"
                     )
                 }
             }
@@ -284,14 +307,21 @@ public struct StudioAppearancePopover: View {
         )
     }
 
+    private var toggleTitleFont: Font {
+        EditorialFonts.scaled(
+            15,
+            weight: EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold),
+            scale: fontScale
+        )
+    }
+
     @ViewBuilder
     private var focusReadingToggleSection: some View {
         HairlineDivider()
 
         Toggle(isOn: focusReadingBinding) {
             Text("专注阅读")
-                .font(.subheadline)
-                .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold))
+                .font(toggleTitleFont)
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
         }
@@ -306,17 +336,14 @@ public struct StudioAppearancePopover: View {
         Toggle(isOn: liveActivitiesBinding) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("灵动岛 / 锁屏显示进度")
-                    .font(.subheadline)
-                    .fontWeight(EditorialFonts.weight(for: legibilityWeight, regular: .medium, bold: .semibold))
+                    .font(toggleTitleFont)
                     .foregroundStyle(palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Text("学习日课或复习时实时显示进度")
-                    .font(.caption)
+                    .font(EditorialFonts.scaled(12, weight: .regular, scale: fontScale))
                     .foregroundStyle(palette.secondaryInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.88)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .tint(palette.accent)
@@ -385,14 +412,13 @@ public struct StudioAppearancePopover: View {
         targetScale: ReaderFontScale,
         isSelected: Bool,
         fontSize: CGFloat,
-        fontDesign: Font.Design,
         accessibilityHintText: String
     ) -> some View {
         Button {
             commitFontScale(targetScale)
         } label: {
             Text(title)
-                .font(.system(size: fontSize, weight: isSelected ? .semibold : .medium, design: fontDesign))
+                .font(EditorialFonts.scaled(fontSize, weight: isSelected ? .semibold : .medium, scale: fontScale))
                 .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.84)
@@ -428,7 +454,7 @@ public struct StudioAppearancePopover: View {
                             .offset(y: 2)
 
                         RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
-                            .fill(spec.bg)
+                            .fill(spec.fill)
                             .frame(height: 54)
                             .overlay(
                                 RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
@@ -457,7 +483,7 @@ public struct StudioAppearancePopover: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(palette.accent)
-                            .background(Circle().fill(spec.bg).padding(1))
+                            .background(Circle().fill(palette.elevatedSurface).padding(1))
                             .padding(6)
                             .accessibilityHidden(true)
                     }
@@ -470,10 +496,11 @@ public struct StudioAppearancePopover: View {
                         .accessibilityHidden(true)
 
                     Text(appearance.displayName)
-                        .font(EditorialFonts.footnote)
+                        .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
                         .fontWeight(isSelected ? .semibold : .medium)
                         .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: EditorialMetrics.minTapTarget)
@@ -486,8 +513,26 @@ public struct StudioAppearancePopover: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func swatchVisuals(for appearance: ReaderAppearance) -> (bg: Color, fg: Color, accent: Color, border: Color) {
-        let swatchPalette = EditorialPalette.forTheme(appearance.theme)
-        return (swatchPalette.canvas, swatchPalette.ink, swatchPalette.accent, swatchPalette.structuralRule)
+    private func swatchVisuals(
+        for appearance: ReaderAppearance
+    ) -> (fill: LinearGradient, fg: Color, accent: Color, border: Color) {
+        let light = EditorialPalette.forTheme(.light)
+        let dark = EditorialPalette.forTheme(.dark)
+        func split(_ leading: Color, _ trailing: Color) -> LinearGradient {
+            LinearGradient(
+                stops: [.init(color: leading, location: 0.5), .init(color: trailing, location: 0.5)],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        }
+        switch appearance {
+        case .system:
+            // Mid-tone glyph: it straddles both halves, so neither theme's ink would stay readable.
+            return (split(light.canvas, dark.canvas), light.accent, light.accent, light.structuralRule)
+        case .light:
+            return (split(light.canvas, light.canvas), light.ink, light.accent, light.structuralRule)
+        case .dark:
+            return (split(dark.canvas, dark.canvas), dark.ink, dark.accent, dark.structuralRule)
+        }
     }
 }

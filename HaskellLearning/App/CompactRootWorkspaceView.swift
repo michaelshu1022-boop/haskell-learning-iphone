@@ -111,7 +111,7 @@ struct CompactRootWorkspaceView: View {
             })
             .presentationDetents(verticalSizeClass == .compact ? [.large] : [.medium, .large])
             .presentationBackground(palette.sidebarBackground)
-            .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+            .preferredColorScheme(store.resolvedColorScheme)
             .tint(palette.accent)
             .onChange(of: store.activeChapterId) { _, _ in
                 if mode == .reader, compactSidebarMode != nil { compactSidebarMode = nil }

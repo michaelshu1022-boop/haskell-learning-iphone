@@ -285,7 +285,7 @@ public struct EnsoDataflowLabView: View {
     }
 
     private var ensoNodeHeight: CGFloat {
-        (fontScale == .large || fontScale == .extraLarge) ? 286 : 262
+        fontScale.isLargeText ? 286 : 262
     }
 
     /// Crisp single-column vertical Craft × Duolingo monadic pipeline for iPhone (< 600pt / `.compact`):

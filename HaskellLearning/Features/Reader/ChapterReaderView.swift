@@ -287,7 +287,6 @@ public struct ChapterReaderView: View {
     @Environment(CurriculumRepository.self) private var repository
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var studioFontScale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -355,8 +354,7 @@ public struct ChapterReaderView: View {
         PreparedChapterCacheKey(
             chapterId: effectiveChapterId,
             isHighContrast: palette.isHighContrast,
-            fontScale: studioFontScale,
-            dynamicTypeBucket: ReaderFontScale.dynamicTypeBucket(for: dynamicTypeSize)
+            fontScale: studioFontScale
         )
     }
 
@@ -754,8 +752,7 @@ public struct ChapterReaderView: View {
     private func makeSnapshot(
         for chapter: Chapter,
         isHighContrast: Bool,
-        fontScale targetScale: ReaderFontScale,
-        dynamicTypeSize targetDynamicTypeSize: DynamicTypeSize
+        fontScale targetScale: ReaderFontScale
     ) -> PreparedChapterBuilder.Snapshot {
         let knowledge = repository.knowledge(forChapter: chapter.id)
         let prevChapter = repository.chapter(id: chapter.id - 1).map { ($0.id, $0.formattedNumber, $0.title) }
@@ -802,8 +799,7 @@ public struct ChapterReaderView: View {
             reductionsById: reductionsById,
             hackageItems: hackageItems,
             isHighContrast: isHighContrast,
-            fontScale: targetScale,
-            dynamicTypeSize: targetDynamicTypeSize
+            fontScale: targetScale
         )
     }
 
@@ -854,8 +850,7 @@ public struct ChapterReaderView: View {
         let snapshot = makeSnapshot(
             for: chapter,
             isHighContrast: key.isHighContrast,
-            fontScale: key.fontScale,
-            dynamicTypeSize: dynamicTypeSize
+            fontScale: key.fontScale
         )
         let built = await Task.detached(priority: .userInitiated) {
             PreparedChapterBuilder.build(from: snapshot)
@@ -1010,7 +1005,7 @@ public struct ChapterReaderView: View {
         // Phase 1: Other 2 font scales for active chapter
         var workQueue: [(chapterId: Int, fontScale: ReaderFontScale)] = []
         workQueue.reserveCapacity(allChapterIds.count + 2)
-        for otherScale in ReaderFontScale.allCases where otherScale != targetScale {
+        for otherScale in ReaderFontScale.allCases.map(targetScale.withStep) where otherScale != targetScale {
             workQueue.append((chapterId: chapterId, fontScale: otherScale))
         }
 
@@ -1044,8 +1039,7 @@ public struct ChapterReaderView: View {
                 let itemKey = PreparedChapterCacheKey(
                     chapterId: item.chapterId,
                     isHighContrast: isHighContrast,
-                    fontScale: item.fontScale,
-                    dynamicTypeBucket: ReaderFontScale.dynamicTypeBucket(for: dynamicTypeSize)
+                    fontScale: item.fontScale
                 )
                 if ReaderChapterPreparationCache.shared.contains(itemKey) {
                     continue
@@ -1057,8 +1051,7 @@ public struct ChapterReaderView: View {
                 let snapshot = makeSnapshot(
                     for: targetChapter,
                     isHighContrast: isHighContrast,
-                    fontScale: item.fontScale,
-                    dynamicTypeSize: dynamicTypeSize
+                    fontScale: item.fontScale
                 )
                 let built = await Task.detached(priority: .utility) {
                     PreparedChapterBuilder.build(from: snapshot)

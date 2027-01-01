@@ -27,9 +27,10 @@ public struct StudioAppearanceButton: View {
     }
 
     private var localPopoverHeight: CGFloat {
-        StudioAppearancePopover.fixedHeight(
+        let base = StudioAppearancePopover.fixedHeight(
             showsFocusToggle: store.activeMode == .reader && horizontalSizeClass == .regular
         )
+        return (base * max(1, store.effectiveFontScale.scaleMultiplier)).rounded()
     }
 
     public var body: some View {
@@ -71,8 +72,8 @@ public struct StudioAppearanceButton: View {
         .tint(palette.ink)
         .hoverEffect(.highlight)
         .accessibilityLabel("设置")
-        .accessibilityValue("\(palette.theme.displayName)，字号\(store.readerFontScale.displayName)")
-        .accessibilityHint("切换柔白或墨夜外观、调节全局字号、开启专注阅读或管理灵动岛进度显示")
+        .accessibilityValue("\(store.readerAppearance.displayName)，字号\(store.readerFontScale.displayName)")
+        .accessibilityHint("选择跟随系统、柔白或墨夜外观，调节全局字号、开启专注阅读或管理灵动岛进度显示")
 
         if usesRootOverlay {
             triggerButton
@@ -84,10 +85,10 @@ public struct StudioAppearanceButton: View {
                     })
                     .environment(store)
                     .environment(\.editorialPalette, palette)
-                    .environment(\.studioFontScale, store.readerFontScale)
+                    .environment(\.studioFontScale, store.effectiveFontScale)
                     .environment(\.horizontalSizeClass, horizontalSizeClass)
-                    .preferredColorScheme(store.readerAppearance.preferredColorScheme)
-                    .presentationDetents([.height(410)])
+                    .preferredColorScheme(store.resolvedColorScheme)
+                    .presentationDetents([.height(StudioAppearancePopover.sheetHeight(for: store.effectiveFontScale))])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(palette.folio)
                 }
@@ -115,9 +116,9 @@ public struct StudioAppearanceButton: View {
                     .frame(width: StudioAppearancePopover.fixedWidth, height: localPopoverHeight)
                     .environment(store)
                     .environment(\.editorialPalette, palette)
-                    .environment(\.studioFontScale, store.readerFontScale)
+                    .environment(\.studioFontScale, store.effectiveFontScale)
                     .environment(\.horizontalSizeClass, horizontalSizeClass)
-                    .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+                    .preferredColorScheme(store.resolvedColorScheme)
                     .presentationBackground(palette.elevatedSurface)
                     .presentationCompactAdaptation(.popover)
                 }

@@ -264,9 +264,8 @@ public struct ReductionStepperView: View {
     }
 
     private var showTransportButtonTitles: Bool {
-        let isLargeText = (fontScale == .large || fontScale == .extraLarge)
         return !compact && !isCompactPhoneLayout && !isPhoneLandscapeWorkbench
-            && (isLargeText ? stageColumnWidth >= 500 : stageColumnWidth >= 440)
+            && (fontScale.isLargeText ? stageColumnWidth >= 500 : stageColumnWidth >= 440)
     }
 
     // MARK: - Body
@@ -1631,15 +1630,7 @@ public struct ReductionStepperView: View {
         }
     }
 
-    private var modeToggleWidth: CGFloat {
-        switch fontScale {
-        case .compact: return 176
-        case .standard: return 188
-        case .comfortable: return 198
-        case .large: return 208
-        case .extraLarge: return 218
-        }
-    }
+    private var modeToggleWidth: CGFloat { (188 * fontScale.codeScaleMultiplier).rounded() }
 
     private var modeTogglePicker: some View {
         StudioLiquidSegmentedControl(

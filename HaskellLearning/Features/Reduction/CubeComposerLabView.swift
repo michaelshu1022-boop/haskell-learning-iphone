@@ -1357,7 +1357,7 @@ private struct CubeGeometricTile: View {
     }
 
     var body: some View {
-        let tileSize: CGFloat = fontScale == .large ? 42 : 37
+        let tileSize: CGFloat = fontScale.isLargeText ? 42 : 37
         ZStack {
             tileShape(inset: 0)
                 .fill(fillColor)

@@ -197,7 +197,7 @@ struct IndexPackageDocView: View {
             Text(label)
                 .font(EditorialFonts.scaledFootnote(fontScale))
                 .foregroundStyle(palette.mutedInk)
-                .frame(width: fontScale == .large ? 104 : 88, alignment: .leading)
+                .frame(width: fontScale.isLargeText ? 104 : 88, alignment: .leading)
 
             Text(value)
                 .font(EditorialFonts.scaledCode(14, weight: .medium, scale: fontScale).monospacedDigit())
