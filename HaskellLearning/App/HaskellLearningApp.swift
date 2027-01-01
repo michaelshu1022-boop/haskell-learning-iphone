@@ -281,6 +281,8 @@ struct HaskellLearningApp: App {
         guard let bundleId = Bundle.main.bundleIdentifier else { return }
         UserDefaults.standard.removePersistentDomain(forName: bundleId)
         UserDefaults.standard.synchronize()
+        // Prevent startup/external iCloud merge from restoring wiped UITest state.
+        ProgressCloudSyncEngine.suppressCloudApply = true
     }
 
     @MainActor

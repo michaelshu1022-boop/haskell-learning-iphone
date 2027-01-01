@@ -16,6 +16,7 @@
 		044F76B86B0949CA9F116AA9 /* TypedHolesWorkbenchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C59906DBB5EA3E1A543B00 /* TypedHolesWorkbenchView.swift */; };
 		07CC6BA4BD122DEB846DDC60 /* StrudelSongTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662338BFB12BB98A7AFE3AA0 /* StrudelSongTemplates.swift */; };
 		0A8BD437FD7D1B92EEE430E0 /* QuizMissReasonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B47D37B44EE58CE5E980F4F8 /* QuizMissReasonTests.swift */; };
+		0B2BBF1CE1A17A42A19D9DE1 /* ProgressCloudTombstoneStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3776594D514F740E9EBA18D7 /* ProgressCloudTombstoneStore.swift */; };
 		0BD2013B61403BBF511D1189 /* HackageSidebarRowsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69B6BDFD7E1320AC73507E81 /* HackageSidebarRowsView.swift */; };
 		0C8FF6D0F0358E0EAC734A4E /* CurriculumRepositorySymbolLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99C202B52A74CDE631A5CFD8 /* CurriculumRepositorySymbolLookup.swift */; };
 		0CB353F30D37F9FE9A4967F6 /* ReaderSurfaceEngines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 339C459ECD3D2114C6202BFF /* ReaderSurfaceEngines.swift */; };
@@ -381,6 +382,7 @@
 		3376AA0E3B7C15F84087B4AE /* AppStateStore+ProgressCloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppStateStore+ProgressCloudSync.swift"; sourceTree = "<group>"; };
 		339C459ECD3D2114C6202BFF /* ReaderSurfaceEngines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSurfaceEngines.swift; sourceTree = "<group>"; };
 		360DFA208E6613CC2DB10CD1 /* HackageCuratedDocView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HackageCuratedDocView.swift; sourceTree = "<group>"; };
+		3776594D514F740E9EBA18D7 /* ProgressCloudTombstoneStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressCloudTombstoneStore.swift; sourceTree = "<group>"; };
 		3815AAF6E84C6A842824672A /* ProgressCloudSyncEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressCloudSyncEngine.swift; sourceTree = "<group>"; };
 		393022A6B649934496EDBF87 /* RootKeepAliveHosts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootKeepAliveHosts.swift; sourceTree = "<group>"; };
 		3B79B54D85F15C16A0E9D3E2 /* DailyReadingStepView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReadingStepView.swift; sourceTree = "<group>"; };
@@ -963,6 +965,7 @@
 				EDCBE1590E5F413F4EA24E96 /* ProgressCloudSyncCoordinator.swift */,
 				3815AAF6E84C6A842824672A /* ProgressCloudSyncEngine.swift */,
 				E51F20EF6E0D8EEA0C523142 /* ProgressCloudSyncModels.swift */,
+				3776594D514F740E9EBA18D7 /* ProgressCloudTombstoneStore.swift */,
 				1BCBF8895E5E4A669E9A8BB2 /* SeasonProjectLoader.swift */,
 				F693836E6249EEC424D14538 /* StudySessionActivityController.swift */,
 				A4E8593FC0F443123D877183 /* TypeclassLayoutCache.swift */,
@@ -1401,6 +1404,7 @@
 				487A5AE3D08E544C4FD73E4D /* ProgressCloudSyncCoordinator.swift in Sources */,
 				77E396E9E30DBAB4FCA3683E /* ProgressCloudSyncEngine.swift in Sources */,
 				B93AD0A491528A114759E584 /* ProgressCloudSyncModels.swift in Sources */,
+				0B2BBF1CE1A17A42A19D9DE1 /* ProgressCloudTombstoneStore.swift in Sources */,
 				A961384A1A371686A46BB2EB /* SeasonProjectLoader.swift in Sources */,
 				5D12954E420C3CA6E369AFE6 /* StudySessionActivityController.swift in Sources */,
 				B07AE704DE89AEC54F6A5300 /* TypeclassLayoutCache.swift in Sources */,

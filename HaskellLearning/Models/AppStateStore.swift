@@ -2505,6 +2505,11 @@ public final class AppStateStore {
         let userDefaults = defaults
         pendingSaveCommits[key] = {
             if let encoded = try? JSONEncoder().encode(value) {
+                Self.noteCloudMembershipDiffBeforeWrite(
+                    defaults: userDefaults,
+                    key: key,
+                    newEncoded: encoded
+                )
                 userDefaults.set(encoded, forKey: key)
             }
         }
@@ -2521,6 +2526,11 @@ public final class AppStateStore {
                   let self,
                   self.saveGenerationByKey[key] == generation,
                   let encoded else { return }
+            Self.noteCloudMembershipDiffBeforeWrite(
+                defaults: userDefaults,
+                key: key,
+                newEncoded: encoded
+            )
             userDefaults.set(encoded, forKey: key)
             self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
@@ -2531,6 +2541,29 @@ public final class AppStateStore {
     private func noteSyncedKeyWritten(_ key: String) {
         guard ProgressCloudSyncCatalog.syncableLocalKeys.contains(key) else { return }
         ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key)
+    }
+
+    private static func noteCloudMembershipDiffBeforeWrite(
+        defaults: UserDefaults,
+        key: String,
+        newEncoded: Data
+    ) {
+        switch ProgressCloudSyncCatalog.mergeStyle(for: key) {
+        case .identifierSet:
+            ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+                defaults: defaults,
+                localKey: key,
+                newEncoded: newEncoded
+            )
+        case .dictionaryEntries:
+            ProgressCloudTombstoneStore.noteDictionaryWrite(
+                defaults: defaults,
+                localKey: key,
+                newEncoded: newEncoded
+            )
+        default:
+            break
+        }
     }
 
     private static func loadJSON<T: Decodable>(_ type: T.Type, from defaults: UserDefaults, forKey key: String) -> T? {

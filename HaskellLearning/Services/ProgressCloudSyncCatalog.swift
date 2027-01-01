@@ -41,6 +41,18 @@ public enum ProgressCloudSyncCatalog: Sendable {
         "hl.progress.v1.\(localKey)"
     }
 
+    public static func mergeStyle(for localKey: String) -> MergeStyle? {
+        entries.first(where: { $0.localKey == localKey })?.mergeStyle
+    }
+
+    public static func isIdentifierSetKey(_ localKey: String) -> Bool {
+        mergeStyle(for: localKey) == .identifierSet
+    }
+
+    public static func isDictionaryEntriesKey(_ localKey: String) -> Bool {
+        mergeStyle(for: localKey) == .dictionaryEntries
+    }
+
     /// Chapter / course position and free-text — never synced.
     public static let excludedLocalKeys: Set<String> = [
         "haskell.activeChapterId",

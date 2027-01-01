@@ -129,4 +129,252 @@ final class ProgressCloudSyncTests: XCTestCase {
             XCTAssertFalse(ProgressCloudSyncCatalog.syncableLocalKeys.contains(key), key)
         }
     }
+
+    func testLocalBookmarkDeletionBeatsOlderCloudPresence() throws {
+        let key = "haskell.bookmarkedChapterIds"
+        defaults.set(try JSONEncoder().encode([1, 2]), forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 10)
+
+        // Simulate prior cloud presence of both ids.
+        let cloudMemberships: [String: ProgressCloudMembership] = [
+            "1": .present(at: 5),
+            "2": .present(at: 5),
+        ]
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+        cloud.setData(
+            try JSONEncoder().encode(
+                ProgressCloudEnvelope(
+                    kind: .preference,
+                    updatedAt: 5,
+                    payload: .identifierSet(cloudMemberships)
+                )
+            ),
+            forKey: ProgressCloudSyncCatalog.cloudKey(for: key)
+        )
+
+        // Local un-bookmark 2 at write time (tombstone required).
+        let newEncoded = try JSONEncoder().encode([1])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: defaults,
+            localKey: key,
+            newEncoded: newEncoded,
+            at: 20
+        )
+        defaults.set(newEncoded, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 20)
+
+        _ = ProgressCloudSyncEngine.sync(defaults: defaults, cloud: cloud)
+
+        let remaining = try JSONDecoder().decode(
+            [Int].self,
+            from: try XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertEqual(remaining, [1])
+        XCTAssertFalse(remaining.contains(2), "deleted bookmark must not resurrect from older cloud")
+    }
+
+    func testLocalHighlightDeletionBeatsOlderCloudPresence() throws {
+        let key = "haskell.savedHighlightKeys"
+        defaults.set(try JSONEncoder().encode(["h1", "h2"]), forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 10)
+
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+        cloud.setData(
+            try JSONEncoder().encode(
+                ProgressCloudEnvelope(
+                    kind: .completion,
+                    updatedAt: 8,
+                    payload: .identifierSet([
+                        "h1": .present(at: 8),
+                        "h2": .present(at: 8),
+                    ])
+                )
+            ),
+            forKey: ProgressCloudSyncCatalog.cloudKey(for: key)
+        )
+
+        let newEncoded = try JSONEncoder().encode(["h1"])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: defaults,
+            localKey: key,
+            newEncoded: newEncoded,
+            at: 30
+        )
+        defaults.set(newEncoded, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 30)
+
+        _ = ProgressCloudSyncEngine.sync(defaults: defaults, cloud: cloud)
+        let remaining = try JSONDecoder().decode(
+            [String].self,
+            from: try XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertEqual(remaining, ["h1"])
+    }
+
+    func testUnmasteredRemovalBeatsOlderCloudPresence() throws {
+        let key = "haskell.unmasteredCheckpointIds"
+        defaults.set(try JSONEncoder().encode(["q1", "q2"]), forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 10)
+
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+        cloud.setData(
+            try JSONEncoder().encode(
+                ProgressCloudEnvelope(
+                    kind: .completion,
+                    updatedAt: 9,
+                    payload: .identifierSet([
+                        "q1": .present(at: 9),
+                        "q2": .present(at: 9),
+                    ])
+                )
+            ),
+            forKey: ProgressCloudSyncCatalog.cloudKey(for: key)
+        )
+
+        let newEncoded = try JSONEncoder().encode(["q1"])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: defaults,
+            localKey: key,
+            newEncoded: newEncoded,
+            at: 40
+        )
+        defaults.set(newEncoded, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 40)
+
+        _ = ProgressCloudSyncEngine.sync(defaults: defaults, cloud: cloud)
+        let remaining = try JSONDecoder().decode(
+            [String].self,
+            from: try XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertEqual(remaining, ["q1"])
+    }
+
+    func testNewerCloudReaddBeatsOlderLocalTombstone() throws {
+        let key = "haskell.bookmarkedHackageIds"
+        defaults.set(try JSONEncoder().encode(["pkg.a"]), forKey: key)
+        ProgressCloudTombstoneStore.noteMembershipChanges(
+            defaults: defaults,
+            localKey: key,
+            removedIds: ["pkg.b"],
+            addedIds: [],
+            at: 10
+        )
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 10)
+
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+        cloud.setData(
+            try JSONEncoder().encode(
+                ProgressCloudEnvelope(
+                    kind: .preference,
+                    updatedAt: 50,
+                    payload: .identifierSet([
+                        "pkg.a": .present(at: 5),
+                        "pkg.b": .present(at: 50),
+                    ])
+                )
+            ),
+            forKey: ProgressCloudSyncCatalog.cloudKey(for: key)
+        )
+
+        _ = ProgressCloudSyncEngine.sync(defaults: defaults, cloud: cloud)
+        let remaining = try JSONDecoder().decode(
+            [String].self,
+            from: try XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertEqual(Set(remaining), Set(["pkg.a", "pkg.b"]))
+    }
+
+    func testDictionaryDeletionBeatsOlderCloudValue() throws {
+        let key = "haskell.quizAnswers"
+        defaults.set(try JSONEncoder().encode(["a": 1, "b": 2]), forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 10)
+
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+        cloud.setData(
+            try JSONEncoder().encode(
+                ProgressCloudEnvelope(
+                    kind: .answer,
+                    updatedAt: 8,
+                    payload: .dictionaryEntries([
+                        "a": ProgressCloudEntry(updatedAt: 8, json: try JSONEncoder().encode(1)),
+                        "b": ProgressCloudEntry(updatedAt: 8, json: try JSONEncoder().encode(2)),
+                    ])
+                )
+            ),
+            forKey: ProgressCloudSyncCatalog.cloudKey(for: key)
+        )
+
+        let newEncoded = try JSONEncoder().encode(["a": 1])
+        ProgressCloudTombstoneStore.noteDictionaryWrite(
+            defaults: defaults,
+            localKey: key,
+            newEncoded: newEncoded,
+            at: 25
+        )
+        defaults.set(newEncoded, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 25)
+
+        _ = ProgressCloudSyncEngine.sync(defaults: defaults, cloud: cloud)
+        let merged = try JSONDecoder().decode(
+            [String: Int].self,
+            from: try XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertEqual(merged, ["a": 1])
+        XCTAssertNil(merged["b"])
+    }
+
+    func testSuppressedCloudApplyDoesNotRestoreAfterReset() throws {
+        ProgressCloudSyncEngine.suppressCloudApply = true
+        defer { ProgressCloudSyncEngine.suppressCloudApply = false }
+
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+        cloud.setData(
+            try JSONEncoder().encode(
+                ProgressCloudEnvelope(
+                    kind: .completion,
+                    updatedAt: 99,
+                    payload: .identifierSet(["1": .present(at: 99), "2": .present(at: 99)])
+                )
+            ),
+            forKey: ProgressCloudSyncCatalog.cloudKey(for: "haskell.completedChapterIds")
+        )
+
+        let report = ProgressCloudSyncEngine.sync(defaults: defaults, cloud: cloud)
+        XCTAssertTrue(report.skippedBecauseSuppressed)
+        XCTAssertNil(defaults.data(forKey: "haskell.completedChapterIds"))
+    }
+
+    func testStoreRemoveBookmarkLeavesTombstoneThroughFlush() async throws {
+        let store = AppStateStore(defaults: defaults)
+        store.bookmarkedChapterIds = [3, 4]
+        store.flushPendingSaves()
+
+        store.bookmarkedChapterIds = [3]
+        store.flushPendingSaves()
+
+        let tombstones = ProgressCloudTombstoneStore.load(
+            defaults: defaults,
+            localKey: "haskell.bookmarkedChapterIds"
+        )
+        XCTAssertNotNil(tombstones["4"])
+
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+        cloud.setData(
+            try JSONEncoder().encode(
+                ProgressCloudEnvelope(
+                    kind: .preference,
+                    updatedAt: 1,
+                    payload: .identifierSet([
+                        "3": .present(at: 1),
+                        "4": .present(at: 1),
+                    ])
+                )
+            ),
+            forKey: ProgressCloudSyncCatalog.cloudKey(for: "haskell.bookmarkedChapterIds")
+        )
+
+        let coordinator = ProgressCloudSyncCoordinator(cloud: cloud)
+        _ = store.syncProgressWithiCloud(coordinator: coordinator)
+        XCTAssertEqual(store.bookmarkedChapterIds, [3])
+    }
 }

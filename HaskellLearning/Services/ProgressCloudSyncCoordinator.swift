@@ -45,6 +45,15 @@ public final class ProgressCloudSyncCoordinator {
 
     @discardableResult
     public func syncNow(defaults: UserDefaults) -> ProgressCloudSyncReport {
+        if ProgressCloudSyncEngine.suppressCloudApply {
+            let report = ProgressCloudSyncReport(
+                cloudAvailable: cloud.isAccountAvailable,
+                skippedBecauseSuppressed: true
+            )
+            lastReport = report
+            lastSyncedAt = Date()
+            return report
+        }
         let report = ProgressCloudSyncEngine.sync(defaults: defaults, cloud: cloud)
         lastReport = report
         lastSyncedAt = Date()

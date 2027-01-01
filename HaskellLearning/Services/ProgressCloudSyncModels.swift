@@ -20,12 +20,31 @@ public struct ProgressCloudEnvelope: Codable, Equatable, Sendable {
     }
 }
 
+/// Per-id presence for identifier-set sync. `present == false` is a deletion tombstone.
+public struct ProgressCloudMembership: Codable, Equatable, Sendable {
+    public var updatedAt: TimeInterval
+    public var present: Bool
+
+    public init(updatedAt: TimeInterval, present: Bool) {
+        self.updatedAt = updatedAt
+        self.present = present
+    }
+
+    public static func present(at updatedAt: TimeInterval) -> ProgressCloudMembership {
+        ProgressCloudMembership(updatedAt: updatedAt, present: true)
+    }
+
+    public static func absent(at updatedAt: TimeInterval) -> ProgressCloudMembership {
+        ProgressCloudMembership(updatedAt: updatedAt, present: false)
+    }
+}
+
 public enum ProgressCloudPayload: Codable, Equatable, Sendable {
     case data(Data)
     case bool(Bool)
     case string(String)
     case int(Int)
-    case identifierSet([String: TimeInterval])
+    case identifierSet([String: ProgressCloudMembership])
     case dictionaryEntries([String: ProgressCloudEntry])
 
     private enum CodingKeys: String, CodingKey {
@@ -60,7 +79,18 @@ public enum ProgressCloudPayload: Codable, Equatable, Sendable {
         case .int:
             self = .int(try container.decode(Int.self, forKey: .int))
         case .identifierSet:
-            self = .identifierSet(try container.decode([String: TimeInterval].self, forKey: .identifierSet))
+            if let memberships = try? container.decode(
+                [String: ProgressCloudMembership].self,
+                forKey: .identifierSet
+            ) {
+                self = .identifierSet(memberships)
+            } else {
+                // Legacy v1 payloads stored bare timestamps (always present).
+                let legacy = try container.decode([String: TimeInterval].self, forKey: .identifierSet)
+                self = .identifierSet(
+                    legacy.mapValues { ProgressCloudMembership.present(at: $0) }
+                )
+            }
         case .dictionaryEntries:
             self = .dictionaryEntries(try container.decode([String: ProgressCloudEntry].self, forKey: .dictionaryEntries))
         }
@@ -94,10 +124,37 @@ public enum ProgressCloudPayload: Codable, Equatable, Sendable {
 public struct ProgressCloudEntry: Codable, Equatable, Sendable {
     public var updatedAt: TimeInterval
     public var json: Data
+    /// `false` marks a deletion tombstone; `json` may be empty.
+    public var present: Bool
 
-    public init(updatedAt: TimeInterval, json: Data) {
+    public init(updatedAt: TimeInterval, json: Data, present: Bool = true) {
         self.updatedAt = updatedAt
         self.json = json
+        self.present = present
+    }
+
+    public static func tombstone(updatedAt: TimeInterval) -> ProgressCloudEntry {
+        ProgressCloudEntry(updatedAt: updatedAt, json: Data(), present: false)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case updatedAt
+        case json
+        case present
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        updatedAt = try container.decode(TimeInterval.self, forKey: .updatedAt)
+        json = try container.decode(Data.self, forKey: .json)
+        present = try container.decodeIfPresent(Bool.self, forKey: .present) ?? true
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encode(json, forKey: .json)
+        try container.encode(present, forKey: .present)
     }
 }
 
@@ -126,6 +183,7 @@ public struct ProgressCloudSyncReport: Equatable, Sendable {
     public var localKeysChanged: [String]
     public var keysPushed: [String]
     public var skippedBecauseUnavailable: Bool
+    public var skippedBecauseSuppressed: Bool
     public var failureMessage: String?
 
     public init(
@@ -134,6 +192,7 @@ public struct ProgressCloudSyncReport: Equatable, Sendable {
         localKeysChanged: [String] = [],
         keysPushed: [String] = [],
         skippedBecauseUnavailable: Bool = false,
+        skippedBecauseSuppressed: Bool = false,
         failureMessage: String? = nil
     ) {
         self.cloudAvailable = cloudAvailable
@@ -141,6 +200,7 @@ public struct ProgressCloudSyncReport: Equatable, Sendable {
         self.localKeysChanged = localKeysChanged
         self.keysPushed = keysPushed
         self.skippedBecauseUnavailable = skippedBecauseUnavailable
+        self.skippedBecauseSuppressed = skippedBecauseSuppressed
         self.failureMessage = failureMessage
     }
 }

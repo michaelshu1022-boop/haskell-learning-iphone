@@ -3,6 +3,9 @@ import Foundation
 /// Pure merge/push helper for progress sync.
 /// Local UserDefaults remains the source of truth when cloud is unavailable or fails.
 public enum ProgressCloudSyncEngine {
+    /// When true (UITest `-uiTestResetProgress`), skip cloud apply/push so wiped local stays empty.
+    public static var suppressCloudApply: Bool = false
+
     public static func now() -> TimeInterval {
         Date().timeIntervalSince1970
     }
@@ -43,23 +46,20 @@ public enum ProgressCloudSyncEngine {
             }
             return ProgressCloudEnvelope(kind: entry.kind, updatedAt: updatedAt, payload: payload)
         case .identifierSet:
-            let ids = ProgressCloudSyncCodec.decodeStringArray(defaults: defaults, key: entry.localKey) ?? []
-            var map: [String: TimeInterval] = [:]
-            for id in ids {
-                map[id] = updatedAt
-            }
-            if map.isEmpty,
-               let ints = ProgressCloudSyncCodec.decodeIntArray(defaults: defaults, key: entry.localKey) {
-                for value in ints {
-                    map[String(value)] = updatedAt
-                }
-            }
-            guard !map.isEmpty || defaults.object(forKey: entry.localKey) != nil else {
+            let map = ProgressCloudSyncCodec.localIdentifierMemberships(
+                defaults: defaults,
+                key: entry.localKey,
+                stamp: updatedAt
+            )
+            guard !map.isEmpty
+                    || defaults.object(forKey: entry.localKey) != nil
+                    || !ProgressCloudTombstoneStore.load(defaults: defaults, localKey: entry.localKey).isEmpty else {
                 return nil
             }
+            let envelopeStamp = map.values.map(\.updatedAt).max() ?? updatedAt
             return ProgressCloudEnvelope(
                 kind: entry.kind,
-                updatedAt: updatedAt,
+                updatedAt: envelopeStamp,
                 payload: .identifierSet(map)
             )
         case .dictionaryEntries:
@@ -71,9 +71,10 @@ public enum ProgressCloudSyncEngine {
             guard !entries.isEmpty || defaults.object(forKey: entry.localKey) != nil else {
                 return nil
             }
+            let envelopeStamp = entries.values.map(\.updatedAt).max() ?? updatedAt
             return ProgressCloudEnvelope(
                 kind: entry.kind,
-                updatedAt: updatedAt,
+                updatedAt: envelopeStamp,
                 payload: .dictionaryEntries(entries)
             )
         }
@@ -146,7 +147,7 @@ public enum ProgressCloudSyncEngine {
 
         case .identifierSet:
             let merged = ProgressCloudSyncCodec.mergeIdentifierSets(
-                local: ProgressCloudSyncCodec.localIdentifierMap(
+                local: ProgressCloudSyncCodec.localIdentifierMemberships(
                     defaults: defaults,
                     key: localKey,
                     stamp: localStamp
@@ -157,7 +158,8 @@ public enum ProgressCloudSyncEngine {
                 }()
             )
             let changed = ProgressCloudSyncCodec.writeIdentifierSet(merged, to: defaults, key: localKey)
-            let envelopeStamp = merged.values.max() ?? max(localStamp, cloudEnvelope.updatedAt)
+            let envelopeStamp = merged.values.map(\.updatedAt).max()
+                ?? max(localStamp, cloudEnvelope.updatedAt)
             if changed {
                 bumpLocalStamp(defaults: defaults, localKey: localKey, at: envelopeStamp)
             }
@@ -169,7 +171,7 @@ public enum ProgressCloudSyncEngine {
             return ProgressCloudKeyMergeResult(
                 localKey: localKey,
                 didChangeLocal: changed,
-                shouldPush: changed || localStamp >= cloudEnvelope.updatedAt,
+                shouldPush: true,
                 envelope: out
             )
 
@@ -198,7 +200,7 @@ public enum ProgressCloudSyncEngine {
             return ProgressCloudKeyMergeResult(
                 localKey: localKey,
                 didChangeLocal: changed,
-                shouldPush: changed || localStamp >= cloudEnvelope.updatedAt,
+                shouldPush: true,
                 envelope: out
             )
         }
@@ -212,6 +214,13 @@ public enum ProgressCloudSyncEngine {
         entries: [ProgressCloudSyncCatalog.Entry] = ProgressCloudSyncCatalog.entries,
         clock: () -> TimeInterval = { now() }
     ) -> ProgressCloudSyncReport {
+        if suppressCloudApply {
+            return ProgressCloudSyncReport(
+                cloudAvailable: cloud.isAccountAvailable,
+                skippedBecauseSuppressed: true
+            )
+        }
+
         guard cloud.isAccountAvailable else {
             return ProgressCloudSyncReport(
                 cloudAvailable: false,
