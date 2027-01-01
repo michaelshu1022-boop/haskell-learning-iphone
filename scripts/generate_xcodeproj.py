@@ -242,6 +242,7 @@ class XcodeProjectBuilder:
         self.activitykit_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::ActivityKit.framework")
         self.appintents_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::AppIntents.framework")
         self.app_activitykit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{PROJECT_NAME}::ActivityKit.framework")
+        self.app_appintents_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{PROJECT_NAME}::AppIntents.framework")
         self.widgetkit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::WidgetKit.framework")
         self.swiftui_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::SwiftUI.framework")
         self.widget_activitykit_fw_bf_uuid = self.uuids.get(f"PBXBuildFile::Frameworks::{WIDGET_TARGET_NAME}::ActivityKit.framework")
@@ -370,7 +371,7 @@ class XcodeProjectBuilder:
             )
             self.widget_framework_build_files.append((bf_uuid, f"{fw_name} in Frameworks"))
 
-        # Link ActivityKit.framework into main App target as well
+        # Link ActivityKit + AppIntents into main App target (Live Activities + system entry intents)
         self.build_files.append(
             BuildFileEntry(
                 uuid=self.app_activitykit_fw_bf_uuid,
@@ -381,6 +382,17 @@ class XcodeProjectBuilder:
         )
         self.app_framework_build_files.append(
             (self.app_activitykit_fw_bf_uuid, "ActivityKit.framework in Frameworks")
+        )
+        self.build_files.append(
+            BuildFileEntry(
+                uuid=self.app_appintents_fw_bf_uuid,
+                file_ref_uuid=self.appintents_fw_ref_uuid,
+                file_name="AppIntents.framework",
+                phase="Frameworks",
+            )
+        )
+        self.app_framework_build_files.append(
+            (self.app_appintents_fw_bf_uuid, "AppIntents.framework in Frameworks")
         )
 
         # Build recursive group tree for HaskellLearning/

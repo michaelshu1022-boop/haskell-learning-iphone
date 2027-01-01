@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 #if DEBUG
 import Foundation
@@ -32,6 +33,16 @@ struct HaskellLearningApp: App {
             }
             .onOpenURL { url in
                 handleIncomingURL(url)
+            }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                _ = SystemEntrySpotlightIndexer.handleUserActivity(activity, store: store)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .systemEntryPendingLaunchChanged)) { _ in
+                SystemEntryPendingLaunch.consumeIfNeeded(into: store)
+            }
+            .task {
+                SystemEntrySpotlightIndexer.reindex()
+                SystemEntryPendingLaunch.consumeIfNeeded(into: store)
             }
         }
 
@@ -190,19 +201,28 @@ struct HaskellLearningApp: App {
 
         case "hackage":
             let rawTarget = args.isEmpty ? queryValue("id", "q", "query") : args.joined(separator: "/")
-            guard let target = rawTarget?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !target.isEmpty else { return }
+            let target = rawTarget?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             Task { @MainActor in
                 await repository.loadCoreDatasetsIfNeeded()
-                let curatedMatch = repository.hackageSignature(id: target)
-                    ?? repository.hackageSignatures.first(where: { $0.id.caseInsensitiveCompare(target) == .orderedSame })
                 performInstant {
+                    if target.isEmpty {
+                        store.openHackageFunctionSearch(query: "", source: SystemEntryLaunchSource.hackageSearch)
+                        return
+                    }
+                    let curatedMatch = repository.hackageSignature(id: target)
+                        ?? repository.hackageSignatures.first(where: { $0.id.caseInsensitiveCompare(target) == .orderedSame })
                     if let curatedMatch {
                         store.jumpToHackageCurated(id: curatedMatch.id)
                     } else {
                         store.jumpToHackage(query: target)
                     }
                 }
+            }
+
+        case "pocket", "today-pocket", "unpack":
+            // System entry「今天拆一个」: no chapter query → learning chapter stays put.
+            performInstant {
+                store.openTodayPocketUnpack(source: SystemEntryLaunchSource.todayPocket)
             }
 
         case "pattern", "patterns":

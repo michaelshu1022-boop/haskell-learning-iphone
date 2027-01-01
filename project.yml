@@ -52,6 +52,7 @@ targets:
       - target: HaskellLearningWidgetExtension
         embed: true
       - sdk: ActivityKit.framework
+      - sdk: AppIntents.framework
     info:
       path: HaskellLearning/Info.plist
     settings:
