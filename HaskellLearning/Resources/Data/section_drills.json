@@ -30,18 +30,18 @@
       "code": "( [2,4..12]\n, [10,8..2]\n, ['a'..'f']\n, take 7 (cycle [1,2,3])\n, replicate 4 'H'\n)",
       "options": [
         "([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1,2,3,1],\"HHHH\")",
-        "(\"HHHH\", [1,2,3,1,2,3,1], \"abcdef\", [10,8,6,4,2], [2,4,6,8,10,12])",
-        "([2,4,6,8,10,12], [10,8,6,4,2], \"abcdef\", [1,2,3,1,2,3,1], \"HHHH\")",
-        "([2,4,6,8,10,12], [10,8,6,4,2], \"abcdef\", [1,2,3,1,2,3,1])"
+        "(\"HHHH\",[1,2,3,1,2,3,1],\"abcdef\",[10,8,6,4,2],[2,4,6,8,10,12])",
+        "([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1,2,3],\"HHHH\")",
+        "([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1,2,3,1])"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "元组字段顺序对调。第一格应是 `[2,4,6,8,10,12]`。",
-        "第一格算错：应是 `[2,4,6,8,10,12]`，不是 `[2,4,6,8,10,12]`。",
-        "少了最后一格 `\"HHHH\"`。"
+        "五个子结果的顺序整体对调了。第一个应是偶数升序区间 `[2,4..12]` 的结果。",
+        "`take 7 (cycle [1,2,3])` 少取了一项，应得到 7 个数而不是 6 个。",
+        "漏了最后一项 `replicate 4 'H'` 得到的 `\"HHHH\"`。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1…`。",
+      "explanation": "对照本节代码求值，正确结果是 `([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1,`。",
       "title": "先猜输出"
     },
     {
@@ -232,18 +232,18 @@
       "code": "let repeat' x = x : repeat' x\n\n    zip' _ []          = []\n    zip' [] _          = []\n    zip' (x:xs) (y:ys) = (x, y) : zip' xs ys\n\n    elem' _ [] = False\n    elem' a (x:xs)\n      | a == x    = True\n      | otherwise = elem' a xs\nin ( take 5 (repeat' 7)\n   , zip' [1,2,3] (repeat' \"hi\")\n   , elem' 5 [1..]\n   , elem' 9 [1,3,5,7]\n   )",
       "options": [
         "([7,7,7,7,7],[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],True,False)",
-        "(False, True, [(1,\"hi\"),(2,\"hi\"),(3,\"hi\")], [7,7,7,7,7])",
-        "([7,7,7,7,7], [(1,\"hi\"),(2,\"hi\"),(3,\"hi\")], True, False)",
-        "([7,7,7,7,7], [(1,\"hi\"),(2,\"hi\"),(3,\"hi\")], True)"
+        "(False,True,[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],[7,7,7,7,7])",
+        "([7,7,7,7],[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],True,False)",
+        "([7,7,7,7,7],[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],True)"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "元组字段顺序对调。第一格应是 `[7,7,7,7,7]`。",
-        "第一格算错：应是 `[7,7,7,7,7]`，不是 `[7,7,7,7,7]`。",
-        "少了最后一格 `False`。"
+        "四个结果的排放顺序反了。第一格应是 `take`/`repeat` 得到的五个 7。",
+        "`repeat` 后少取了一个 7；应是五个 `7`，不是四个。",
+        "漏了最后的 `False`（第二个布尔结果）。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `([7,7,7,7,7],[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],True,…`。",
+      "explanation": "对照本节代码求值，正确结果是 `([7,7,7,7,7],[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],True,F`。",
       "title": "先猜输出"
     },
     {
@@ -253,19 +253,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "quicksort :: Ord a => [a] -> [a]\nquicksort [] = []\nquicksort (x:xs) =\n  let smallerSorted = quicksort [a | a <- xs, a <= x]\n      biggerSorted  = quicksort [a | a <- xs, a > x]\n  in  smallerSorted ++ [x] ++ biggerSorted\n\n( quicksort [10,2,5,3,1,6,7,4,2,3,4,8,9]\n, quicksort \"the quick brown fox\"\n)",
       "options": [
-        "(\"   bcefhiknooqrtuwx\", [1,2,2,3,3,4,4,5,6,7,8,9,10])",
-        "([1,2,2,3,3,4,4,5,6,7,8,9,10], \"   bcefhiknooqrtuwx\")",
+        "(\"   bcefhiknooqrtuwx\",[1,2,2,3,3,4,4,5,6,7,8,9,10])",
+        "([1,2,3,4,5,6,7,8,9,10],\"   bcefhiknooqrtuwx\")",
         "([1,2,2,3,3,4,4,5,6,7,8,9,10])",
         "([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrtuwx\")"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `[1,2,2,3,3,4,4,5,6,7,8,9,10]`。",
-        "第一格算错：应是 `[1,2,2,3,3,4,4,5,6,7,8,9,10]`，不是 `[1,2,2,3,3,4,4,5,6,7,8,9,10]`。",
-        "少了最后一格 `\"   bcefhiknooqrtuwx\"`。",
+        "把排序后的数字列表和排序后的字符串对调了位置。",
+        "数字排序时丢掉了重复的 `2/3/4`；`quicksort` 应保留重复元素。",
+        "少了第二项：排序后的字符串 `\"   bcefhiknooqrtuwx\"`。",
         ""
       ],
-      "explanation": "对照本节代码求值，正确结果是 `([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrt…`。",
+      "explanation": "对照本节代码求值，正确结果是 `([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrtu`。",
       "title": "先猜输出"
     },
     {
@@ -419,16 +419,16 @@
       "prompt": "这段代码会得到什么？",
       "code": "let toSet = nub . sort\n    a = toSet [3, 1, 4, 1, 5, 3]\n    b = toSet [4, 5, 6, 7]\nin (a, filter (`elem` b) a, filter (`notElem` b) a)",
       "options": [
-        "([1,3], [4,5], [1,3,4,5])",
-        "([1,3,4,5], [4,5], [1,3])",
-        "([1,3,4,5], [4,5])",
+        "([1,3],[4,5],[1,3,4,5])",
+        "([1,3,4,5],[4,5,6,7],[1,3])",
+        "([1,3,4,5],[4,5])",
         "([1,3,4,5],[4,5],[1,3])"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `[1,3,4,5]`。",
-        "第一格算错：应是 `[1,3,4,5]`，不是 `[1,3,4,5]`。",
-        "少了最后一格 `[1,3]`。",
+        "把并集/差集的结果格弄反了。第一格应是去重后的集合 `a`。",
+        "第二格混进了只属于 `b` 的 `6,7`；这里应是交集 `[4,5]`。",
+        "漏了差集那一格 `[1,3]`。",
         ""
       ],
       "explanation": "对照本节代码求值，正确结果是 `([1,3,4,5],[4,5],[1,3])`。",
@@ -507,17 +507,17 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Vector a = Vector a a a deriving (Show)\n\nvplus (Vector i j k) (Vector l m n) = Vector (i+l) (j+m) (k+n)\nvectMult (Vector i j k) m           = Vector (i*m) (j*m) (k*m)\nscalarMult (Vector i j k) (Vector l m n) = i*l + j*m + k*n\n\n( vplus (Vector 3 5 8) (Vector 9 2 8)\n, vectMult (Vector 3 9 7) 10\n, scalarMult (Vector 4 9 5) (Vector 9 2 4)\n)",
       "options": [
-        "(74, Vector 30 90 70, Vector 12 7 16)",
-        "(Vector 12 7 16, Vector 30 90 70, 74)",
+        "(74,Vector 30 90 70,Vector 12 7 16)",
+        "(Vector 12 7 16,Vector 30 90 70,12)",
         "(Vector 12 7 16,Vector 30 90 70,74)",
-        "(Vector 12 7 16, Vector 30 90 70)"
+        "(Vector 12 7 16,Vector 30 90 70)"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `Vector 12 7 16`。",
-        "第一格算错：应是 `Vector 12 7 16`，不是 `Vector 12 7 16`。",
+        "三格顺序反了。第一格应是向量加法 `vplus` 的结果 `Vector 12 7 16`。",
+        "标量积/点积那一格算错了：应是 `74`，不是某个分量 `12`。",
         "",
-        "少了最后一格 `74`。"
+        "少了最后的数值结果 `74`。"
       ],
       "explanation": "对照本节代码求值，正确结果是 `(Vector 12 7 16,Vector 30 90 70,74)`。",
       "title": "先猜输出"
@@ -731,19 +731,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "let nextRand seed =\n      let s' = (1103515245 * seed + 12345) `mod` 2147483648\n      in (s' `mod` 6 + 1, s')\n    (d1, g1) = nextRand 42\n    (d2, g2) = nextRand g1\n    (d3, _)  = nextRand g2\n    tasks    = [\"Learn Monad\", \"Write BST\", \"Ship App\"]\n    numbered = zipWith (\\n t -> show n ++ \" - \" ++ t) [0..] tasks\nin ((d1, d2, d3), numbered)",
       "options": [
-        "([\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"], (4,3,6))",
-        "((4,3,6), [\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])",
+        "([\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"],(4,3,6))",
+        "((4,3,5),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])",
         "((4,3,6))",
         "((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `(4,3,6)`。",
-        "第一格算错：应是 `(4,3,6)`，不是 `(4,3,6)`。",
-        "少了最后一格 `[\"0 - Learn Monad\",\"1 - Wri…`。",
+        "随机三元组与待办列表两格对调了。",
+        "伪随机序列最后一项算错：应是 `6`，不是 `5`。",
+        "漏了格式化后的待办列表那一格。",
         ""
       ],
-      "explanation": "对照本节代码求值，正确结果是 `((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 …`。",
+      "explanation": "对照本节代码求值，正确结果是 `((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 -`。",
       "title": "先猜输出"
     },
     {
@@ -832,18 +832,18 @@
       "code": "data Section = Section Int Int Int deriving (Show)\ngroupsOf 0 _ = []\ngroupsOf _ [] = []\ngroupsOf n xs = take n xs : groupsOf n (drop n xs)\nrawNums = [50, 10, 30, 5, 90, 20, 40, 2, 25, 10, 8, 0]\ntoSection (a:b:c:_) = Section a b c\nmap toSection (groupsOf 3 rawNums)",
       "options": [
         "[Section 50 10 30,Section 5 90 20,Section 40 2 25,Section 10 8 0]",
-        "[Section 10 8 0, Section 40 2 25, Section 5 90 20, Section 50 10 30]",
-        "[Section 50 10 30, Section 5 90 20, Section 40 2 25]",
-        "[Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]"
+        "[Section 10 8 0,Section 40 2 25,Section 5 90 20,Section 50 10 30]",
+        "[Section 50 10 30,Section 5 90 20,Section 40 2 25]",
+        "[Section 50 30 10,Section 5 90 20,Section 40 2 25,Section 10 8 0]"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "元素顺序反了。正确结果以 `Section 50 10 30` 开头，不是 reverse。",
-        "少了一个元素。完整有 4 项，最后一项是 `Section 10 8 0`。",
-        "某一项值错了。第一项应是 `Section 50 10 30`，却写成了 `Section 50 10 30`。"
+        "路段顺序整体反了。输入分组后第一段应是 `Section 50 10 30`。",
+        "少了最后一段 `Section 10 8 0`。",
+        "第一段的 `a/c` 道路值对调了：应是 `50 10 30`，不是 `50 30 10`。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `[Section 50 10 30,Section 5 90 20,Section 40 2 …`。",
+      "explanation": "对照本节代码求值，正确结果是 `[Section 50 10 30,Section 5 90 20,Section 40 2 2`。",
       "title": "先猜输出"
     },
     {
@@ -879,19 +879,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Section = Section Int Int Int\ndata Label = A | B | C deriving (Show)\n\nroadStep (pathA, pathB) (Section a b c) =\n  let priceA   = sum (map snd pathA)\n      priceB   = sum (map snd pathB)\n      forwardA = priceA + a\n      crossA   = priceB + b + c\n      forwardB = priceB + b\n      crossB   = priceA + a + c\n      newA = if forwardA <= crossA\n               then (A, a) : pathA\n               else (C, c) : (B, b) : pathB\n      newB = if forwardB <= crossB\n               then (B, b) : pathB\n               else (C, c) : (A, a) : pathA\n  in (newA, newB)\n\noptimalPath roadSystem =\n  let (bestA, bestB) = foldl roadStep ([], []) roadSystem\n  in if sum (map snd bestA) <= sum (map snd bestB)\n       then reverse bestA\n       else reverse bestB\n\nheathrowToLondon =\n  [ Section 50 10 30\n  , Section 5 90 20\n  , Section 40 2 25\n  , Section 10 8 0\n  ]\nbest = optimalPath heathrowToLondon\n(best, sum (map snd best))",
       "options": [
-        "(75, [(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)])",
-        "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)], 75)",
+        "(75,[(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)])",
+        "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)],85)",
         "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)])",
         "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)],75)"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `[(B,10),(C,30),(A,5),(C,20)…`。",
-        "第一格算错：应是 `[(B,10),(C,30),(A,5),(C,20)…`，不是 `[(B,10),(C,30),(A,5),(C,20)…`。",
-        "少了最后一格 `75`。",
+        "路径列表和总代价两格对调了。第一格应是标签路径。",
+        "总代价多算了：正确合计是 `75`，不是 `85`。",
+        "漏了最后的总代价 `75`。",
         ""
       ],
-      "explanation": "对照本节代码求值，正确结果是 `([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)]…`。",
+      "explanation": "对照本节代码求值，正确结果是 `([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)],`。",
       "title": "先猜输出"
     },
     {
@@ -928,16 +928,16 @@
       "code": "data CMaybe a = CNothing | CJust Int a deriving (Show)\nlet badFmap _ CNothing = CNothing\n    badFmap f (CJust c x) = CJust (c + 1) (f x)\n    v = CJust 0 \"haha\"\nin (v, badFmap id v)",
       "options": [
         "(CJust 0 \"haha\",CJust 1 \"haha\")",
-        "(CJust 1 \"haha\", CJust 0 \"haha\")",
-        "(CJust 0 \"haha\", CJust 1 \"haha\")",
+        "(CJust 1 \"haha\",CJust 0 \"haha\")",
+        "(CJust 0 \"haha\",CJust 0 \"haha\")",
         "(CJust 0 \"haha\")"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "元组字段顺序对调。第一格应是 `CJust 0 \"haha\"`。",
-        "第一格算错：应是 `CJust 0 \"haha\"`，不是 `CJust 0 \"haha\"`。",
-        "少了最后一格 `CJust 1 \"haha\"`。"
+        "两次 `fmap` 前后的计数器结果对调了。第一次应仍是计数 `0`。",
+        "第二次 `fmap` 后计数器没有加一；`badFmap` 演示的是计数会变成 `1`。",
+        "少了第二次 `fmap` 后的 `CJust 1 \"haha\"`。"
       ],
       "explanation": "对照本节代码求值，正确结果是 `(CJust 0 \"haha\",CJust 1 \"haha\")`。",
       "title": "先猜输出"
@@ -1101,19 +1101,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "let moveKnight (c, r) = do\n      (c', r') <-\n        [ (c + 2, r - 1), (c + 2, r + 1)\n        , (c - 2, r - 1), (c - 2, r + 1)\n        , (c + 1, r - 2), (c + 1, r + 2)\n        , (c - 1, r - 2), (c - 1, r + 2)\n        ]\n      guard (c' `elem` [1..8] && r' `elem` [1..8])\n      return (c', r')\n    in3 start =\n      return start >>= moveKnight >>= moveKnight >>= moveKnight\n    canReachIn3 start end = end `elem` in3 start\nin ( moveKnight (6, 2)\n   , canReachIn3 (6, 2) (6, 1)\n   , canReachIn3 (6, 2) (7, 3)\n   )",
       "options": [
-        "(False, True, [(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)])",
-        "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)], True, False)",
+        "(False,True,[(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)])",
+        "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],False,True)",
         "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],True,False)",
-        "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)], True)"
+        "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],True)"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `[(8,1),(8,3),(4,1),(4,3),(7…`。",
-        "第一格算错：应是 `[(8,1),(8,3),(4,1),(4,3),(7…`，不是 `[(8,1),(8,3),(4,1),(4,3),(7…`。",
+        "三格顺序乱了。第一格应是一步可达的格子列表。",
+        "两个可达性布尔反了：应是 `(True,False)`，不是 `(False,True)`。",
         "",
-        "少了最后一格 `False`。"
+        "漏了最后一个 `False`。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],True,Fal…`。",
+      "explanation": "对照本节代码求值，正确结果是 `([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],True,Fals`。",
       "title": "先猜输出"
     },
     {
@@ -1123,17 +1123,17 @@
       "prompt": "这段代码会得到什么？",
       "code": "let f x = Just (x + 1)\n    g x = Just (x * 2)\n    m   = Just 4\n    leftLaw  = (return 4 >>= f) == f 4\n    rightLaw = (m >>= return) == m\n    assocLaw = ((m >>= f) >>= g) == (m >>= (\\x -> f x >>= g))\nin (leftLaw, rightLaw, assocLaw)",
       "options": [
-        "(True, True, True)",
+        "(False,True,True)",
         "(True,True,True)",
-        "(False, True, True)",
-        "(True, True)"
+        "(True,False,True)",
+        "(True,True)"
       ],
       "correctIndex": 1,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `True`。",
+        "左单位律那一项失败了；三条定律在本题示例里都应是 `True`。",
         "",
-        "第一格算错：应是 `True`，不是 `False`。",
-        "少了最后一格 `True`。"
+        "右单位律被判失败；对照 `m >>= return` 应仍等于 `m`。",
+        "少了结合律那一格，完整结果是三个 `True`。"
       ],
       "explanation": "对照本节代码求值，正确结果是 `(True,True,True)`。",
       "title": "先猜输出"
@@ -1237,19 +1237,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "let powerset = filterM (\\_ -> [True, False]) [1, 2, 3]\n    binSmalls acc x = if x > 9 then Nothing else Just (acc + x)\n    sumOk   = foldM binSmalls 0 [2, 8, 3, 1]\n    sumFail = foldM binSmalls 0 [2, 11, 3, 1]\n    flatRes = join (Just (Just \"flattened\"))\n    inc x   = Just (x + 1)\n    dbl x   = Just (x * 2)\n    composed = (dbl <=< inc <=< inc) 5\nin (powerset, sumOk, sumFail, flatRes, composed)",
       "options": [
-        "(Just 14, Just \"flattened\", Nothing, Just 14, [[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]])",
-        "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]], Just 14, Nothing, Just \"flattened\", Just 14)",
+        "(Just 14,Just \"flattened\",Nothing,Just 14,[[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]])",
+        "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Just 14,Just 0,Just \"flattened\",Just 14)",
         "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Just 14,Nothing,Just \"flattened\",Just 14)",
-        "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]], Just 14, Nothing, Just \"flattened\")"
+        "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Just 14,Nothing,Just \"flattened\")"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "元组字段顺序对调。第一格应是 `[[1,2,3],[1,2],[1,3],[1],[2…`。",
-        "第一格算错：应是 `[[1,2,3],[1,2],[1,3],[1],[2…`，不是 `[[1,2,3],[1,2],[1,3],[1],[2…`。",
+        "五格整体顺序反了。第一格应是 `powerset`/`filterM` 的列表。",
+        "`binSmalls` 遇到过大输入时应是 `Nothing`，不是 `Just 0`。",
         "",
-        "少了最后一格 `Just 14`。"
+        "漏了最后一次折叠得到的 `Just 14`。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Jus…`。",
+      "explanation": "对照本节代码求值，正确结果是 `([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Just`。",
       "title": "先猜输出"
     },
     {

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import defaultdict, deque
 from pathlib import Path
@@ -491,6 +492,14 @@ def run_contracts(repo_root: Path) -> ContractReport:
                         f"section_drills.json [{did}]: every wrong option needs a note and the correct one needs none"
                     )
                 else:
+                    def ws_norm(text: str) -> str:
+                        return re.sub(r"\s+", "", str(text))
+
+                    normalized = [ws_norm(option) for option in options]
+                    if len(set(normalized)) != len(normalized):
+                        report.error(
+                            f"section_drills.json [{did}]: options must stay distinct after removing whitespace"
+                        )
                     wrong_notes = [
                         str(notes[i]).strip()
                         for i in range(len(options))
@@ -509,6 +518,16 @@ def run_contracts(repo_root: Path) -> ContractReport:
                         if any(frag in note for frag in banned_note_frags):
                             report.error(
                                 f"section_drills.json [{did}]: optionNotes still uses a generic template"
+                            )
+                            break
+                        same_claim = re.search(
+                            r"应是\s*`([^`]+)`，不是\s*`([^`]+)`", note
+                        )
+                        if same_claim and ws_norm(same_claim.group(1)) == ws_norm(
+                            same_claim.group(2)
+                        ):
+                            report.error(
+                                f"section_drills.json [{did}]: optionNotes claims identical values differ"
                             )
                             break
                     banned_distractors = {
