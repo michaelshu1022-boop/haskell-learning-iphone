@@ -1393,7 +1393,12 @@ struct ReductionProgressScrubber: View, Equatable {
                 }
             }
         }
-        .reductionStepVoiceOverRotor(steps: steps, currentIndex: currentIndex, onJump: onJump)
+        .reductionStepVoiceOverRotor(
+            steps: steps,
+            currentIndex: currentIndex,
+            hideRuleSpoiler: hideRuleSpoiler,
+            onJump: onJump
+        )
     }
 }
 

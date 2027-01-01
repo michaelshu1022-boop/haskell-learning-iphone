@@ -60,10 +60,13 @@ extension View {
     }
 }
 
-/// VoiceOver rotor that jumps among reduction steps by index + short rule label.
+/// VoiceOver rotor that jumps among reduction steps.
+/// When `hideRuleSpoiler` is true (predict-mode anti-spoiler), current and later
+/// steps omit `step.rule` — matching the scrubber accessibility labels.
 struct ReductionStepVoiceOverRotorModifier: ViewModifier {
     let steps: [PreparedReductionStep]
     let currentIndex: Int
+    let hideRuleSpoiler: Bool
     let onJump: (Int) -> Void
 
     func body(content: Content) -> some View {
@@ -78,8 +81,13 @@ struct ReductionStepVoiceOverRotorModifier: ViewModifier {
     }
 
     private func stepRotorLabel(index: Int, step: PreparedReductionStep) -> String {
-        let rule = step.rule.trimmingCharacters(in: .whitespacesAndNewlines)
         let marker = index == currentIndex ? "当前，" : ""
+        // Mirror ReductionProgressScrubber: spoilers hide rule text for current+future steps.
+        let spoilerHidesRule = hideRuleSpoiler && index >= currentIndex
+        if spoilerHidesRule {
+            return "\(marker)第 \(index + 1) 个状态"
+        }
+        let rule = step.rule.trimmingCharacters(in: .whitespacesAndNewlines)
         if rule.isEmpty {
             return "\(marker)第 \(index + 1) 步"
         }
@@ -91,12 +99,14 @@ extension View {
     func reductionStepVoiceOverRotor(
         steps: [PreparedReductionStep],
         currentIndex: Int,
+        hideRuleSpoiler: Bool = false,
         onJump: @escaping (Int) -> Void
     ) -> some View {
         modifier(
             ReductionStepVoiceOverRotorModifier(
                 steps: steps,
                 currentIndex: currentIndex,
+                hideRuleSpoiler: hideRuleSpoiler,
                 onJump: onJump
             )
         )

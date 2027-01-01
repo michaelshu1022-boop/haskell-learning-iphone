@@ -103,7 +103,9 @@ struct CompactDuolingoTabBar: View {
                         }
                     }
                     .padding(.horizontal, 6)
+                    // Visual chrome stays 34pt tall; hit expands to ≥44 without growing the bar layout.
                     .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                    .editorialMinTapTarget()
                 } else {
                     VStack(spacing: 2.5) {
                         DuolingoTactileIconView(

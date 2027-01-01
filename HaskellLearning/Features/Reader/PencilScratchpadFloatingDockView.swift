@@ -84,8 +84,7 @@ public struct ReaderDoodleFloatingDock: View {
                                             : Color.clear
                                     )
                             )
-                            .frame(minHeight: EditorialMetrics.minTapTarget)
-                            .contentShape(Capsule())
+                            .editorialMinTapTarget()
                     }
                     .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                     .hoverEffect(.highlight)
@@ -123,7 +122,7 @@ public struct ReaderDoodleFloatingDock: View {
                                 )
                         }
                         .frame(width: 30, height: EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
+                        .editorialMinTapTarget()
                     }
                     .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                     .hoverEffect(.highlight)
@@ -180,7 +179,7 @@ public struct ReaderDoodleFloatingDock: View {
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(doodleStore.canUndo ? palette.ink : palette.mutedInk.opacity(0.38))
                         .frame(width: 34, height: EditorialMetrics.minTapTarget)
-                        .contentShape(Circle())
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .disabled(!doodleStore.canUndo)
@@ -195,7 +194,7 @@ public struct ReaderDoodleFloatingDock: View {
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(doodleStore.canRedo ? palette.ink : palette.mutedInk.opacity(0.38))
                         .frame(width: 34, height: EditorialMetrics.minTapTarget)
-                        .contentShape(Circle())
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .disabled(!doodleStore.canRedo)
@@ -210,7 +209,7 @@ public struct ReaderDoodleFloatingDock: View {
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(doodleStore.hasStrokes ? palette.vermilion : palette.mutedInk.opacity(0.38))
                         .frame(width: 34, height: EditorialMetrics.minTapTarget)
-                        .contentShape(Circle())
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .disabled(!doodleStore.hasStrokes)
@@ -320,6 +319,7 @@ public struct ReaderDoodleFloatingDock: View {
                 .accessibilityAddTraits(isCustomSelected ? .isSelected : [])
         }
         .frame(width: isCompactWidth ? 30 : 32, height: 34)
+        .editorialMinTapTarget()
         .opacity(doodleStore.selectedTool == .eraser ? 0.45 : 1.0)
     }
 

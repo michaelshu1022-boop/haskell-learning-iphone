@@ -869,7 +869,7 @@ struct AppleBooksSectionScrubberPopover: View {
                         .frame(height: 6)
                         .scaleEffect(x: 1.0, y: isCurrent ? 1.32 : 1.0, anchor: .center)
                         .frame(minHeight: 28)
-                        .contentShape(Rectangle())
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.85))
                 .hoverEffect(.highlight)

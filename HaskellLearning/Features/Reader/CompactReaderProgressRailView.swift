@@ -164,7 +164,7 @@ struct CompactReaderProgressRailView: View {
             )
         }
         .padding(.horizontal, 16)
-        .frame(height: 34)
+        .frame(minHeight: EditorialMetrics.minTapTarget)
         .background(palette.canvas)
     }
 
@@ -187,8 +187,8 @@ struct CompactReaderProgressRailView: View {
                         .fill(fillColor)
                         .frame(maxWidth: .infinity)
                         .frame(height: isCurrent ? 6.5 : 4.5)
-                        .frame(height: 34)
-                        .contentShape(Rectangle())
+                        .frame(minHeight: 34)
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(
