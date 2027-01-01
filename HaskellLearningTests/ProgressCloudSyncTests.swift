@@ -377,4 +377,138 @@ final class ProgressCloudSyncTests: XCTestCase {
         _ = store.syncProgressWithiCloud(coordinator: coordinator)
         XCTAssertEqual(store.bookmarkedChapterIds, [3])
     }
+
+    func testUnrelatedLocalAddDoesNotRefreshOtherPresenceTimes() throws {
+        let key = "haskell.bookmarkedChapterIds"
+        defaults.set(try JSONEncoder().encode([1, 2]), forKey: key)
+        ProgressCloudTombstoneStore.savePresence(
+            ["1": 5, "2": 5],
+            defaults: defaults,
+            localKey: key
+        )
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 5)
+
+        let newEncoded = try JSONEncoder().encode([1, 2, 3])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: defaults,
+            localKey: key,
+            newEncoded: newEncoded,
+            at: 30
+        )
+        defaults.set(newEncoded, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: 30)
+
+        let presence = ProgressCloudTombstoneStore.loadPresence(defaults: defaults, localKey: key)
+        XCTAssertEqual(presence["1"], 5)
+        XCTAssertEqual(presence["2"], 5)
+        XCTAssertEqual(presence["3"], 30)
+    }
+
+    func testRemoteUnrelatedAddDoesNotResurrectDeletedBookmark() throws {
+        let key = "haskell.bookmarkedChapterIds"
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+
+        // Device A: had [1,2], deletes 2, syncs first.
+        let deviceAName = "icloud-a-\(UUID().uuidString)"
+        let deviceA = try XCTUnwrap(UserDefaults(suiteName: deviceAName))
+        defer { deviceA.removePersistentDomain(forName: deviceAName) }
+        deviceA.set(try JSONEncoder().encode([1, 2]), forKey: key)
+        ProgressCloudTombstoneStore.savePresence(["1": 5, "2": 5], defaults: deviceA, localKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceA, localKey: key, at: 5)
+        let aDeleted = try JSONEncoder().encode([1])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: deviceA,
+            localKey: key,
+            newEncoded: aDeleted,
+            at: 20
+        )
+        deviceA.set(aDeleted, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceA, localKey: key, at: 20)
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceA, cloud: cloud)
+
+        // Device B: still has [1,2], adds 3 before pulling A's deletion.
+        let deviceBName = "icloud-b-\(UUID().uuidString)"
+        let deviceB = try XCTUnwrap(UserDefaults(suiteName: deviceBName))
+        defer { deviceB.removePersistentDomain(forName: deviceBName) }
+        deviceB.set(try JSONEncoder().encode([1, 2]), forKey: key)
+        ProgressCloudTombstoneStore.savePresence(["1": 5, "2": 5], defaults: deviceB, localKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceB, localKey: key, at: 5)
+        let bAdded = try JSONEncoder().encode([1, 2, 3])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: deviceB,
+            localKey: key,
+            newEncoded: bAdded,
+            at: 30
+        )
+        deviceB.set(bAdded, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceB, localKey: key, at: 30)
+        XCTAssertEqual(
+            ProgressCloudTombstoneStore.loadPresence(defaults: deviceB, localKey: key)["2"],
+            5,
+            "unrelated add must not refresh bookmark 2's presence time"
+        )
+
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceB, cloud: cloud)
+        let bRemaining = try JSONDecoder().decode(
+            [Int].self,
+            from: try XCTUnwrap(deviceB.data(forKey: key))
+        )
+        XCTAssertEqual(Set(bRemaining), Set([1, 3]))
+        XCTAssertFalse(bRemaining.contains(2))
+
+        // Device A pulls B's new bookmark 3; 2 stays deleted.
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceA, cloud: cloud)
+        let aRemaining = try JSONDecoder().decode(
+            [Int].self,
+            from: try XCTUnwrap(deviceA.data(forKey: key))
+        )
+        XCTAssertEqual(Set(aRemaining), Set([1, 3]))
+        XCTAssertFalse(aRemaining.contains(2))
+    }
+
+    func testRemoteUnrelatedAddDoesNotResurrectDeletedHighlight() throws {
+        let key = "haskell.savedHighlightKeys"
+        let cloud = InMemoryProgressCloudStore(isAccountAvailable: true)
+
+        let deviceAName = "icloud-ha-\(UUID().uuidString)"
+        let deviceA = try XCTUnwrap(UserDefaults(suiteName: deviceAName))
+        defer { deviceA.removePersistentDomain(forName: deviceAName) }
+        deviceA.set(try JSONEncoder().encode(["h1", "h2"]), forKey: key)
+        ProgressCloudTombstoneStore.savePresence(["h1": 5, "h2": 5], defaults: deviceA, localKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceA, localKey: key, at: 5)
+        let aDeleted = try JSONEncoder().encode(["h1"])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: deviceA,
+            localKey: key,
+            newEncoded: aDeleted,
+            at: 20
+        )
+        deviceA.set(aDeleted, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceA, localKey: key, at: 20)
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceA, cloud: cloud)
+
+        let deviceBName = "icloud-hb-\(UUID().uuidString)"
+        let deviceB = try XCTUnwrap(UserDefaults(suiteName: deviceBName))
+        defer { deviceB.removePersistentDomain(forName: deviceBName) }
+        deviceB.set(try JSONEncoder().encode(["h1", "h2"]), forKey: key)
+        ProgressCloudTombstoneStore.savePresence(["h1": 5, "h2": 5], defaults: deviceB, localKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceB, localKey: key, at: 5)
+        let bAdded = try JSONEncoder().encode(["h1", "h2", "h3"])
+        ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+            defaults: deviceB,
+            localKey: key,
+            newEncoded: bAdded,
+            at: 30
+        )
+        deviceB.set(bAdded, forKey: key)
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: deviceB, localKey: key, at: 30)
+
+        _ = ProgressCloudSyncEngine.sync(defaults: deviceB, cloud: cloud)
+        let bRemaining = try JSONDecoder().decode(
+            [String].self,
+            from: try XCTUnwrap(deviceB.data(forKey: key))
+        )
+        XCTAssertEqual(Set(bRemaining), Set(["h1", "h3"]))
+        XCTAssertFalse(bRemaining.contains("h2"))
+    }
 }

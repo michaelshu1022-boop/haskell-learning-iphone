@@ -18,19 +18,22 @@ enum ProgressCloudSyncCodec {
         return try? JSONDecoder().decode([Int].self, from: data)
     }
 
-    /// Present ids from the business key + local tombstones (absent).
+    /// Present ids from the business key (per-id presence times) + local tombstones.
+    /// Legacy ids without per-id presence fall back to the key-level `stamp`.
     static func localIdentifierMemberships(
         defaults: UserDefaults,
         key: String,
         stamp: TimeInterval
     ) -> [String: ProgressCloudMembership] {
+        let presenceTimes = ProgressCloudTombstoneStore.loadPresence(defaults: defaults, localKey: key)
         var map: [String: ProgressCloudMembership] = [:]
         for id in decodeStringArray(defaults: defaults, key: key) ?? [] {
-            map[id] = .present(at: stamp)
+            let presentAt = presenceTimes[id] ?? stamp
+            map[id] = .present(at: presentAt)
         }
         for (id, deletedAt) in ProgressCloudTombstoneStore.load(defaults: defaults, localKey: key) {
             if let existing = map[id] {
-                // Tombstone newer than presence stamp → treat as absent.
+                // Tombstone newer than that id's presence → treat as absent.
                 if deletedAt > existing.updatedAt {
                     map[id] = .absent(at: deletedAt)
                 }
@@ -97,28 +100,38 @@ enum ProgressCloudSyncCodec {
         key: String,
         stamp: TimeInterval
     ) -> [String: ProgressCloudEntry] {
+        let presenceTimes = ProgressCloudTombstoneStore.loadPresence(defaults: defaults, localKey: key)
         var entries: [String: ProgressCloudEntry] = [:]
+
+        func presentEntry(id: String, json: Data) -> ProgressCloudEntry {
+            ProgressCloudEntry(
+                updatedAt: presenceTimes[id] ?? stamp,
+                json: json,
+                present: true
+            )
+        }
+
         if let raw = defaults.data(forKey: key) {
             if let ints = try? JSONDecoder().decode([String: Int].self, from: raw) {
                 for (entryKey, value) in ints {
                     guard let json = try? JSONEncoder().encode(value) else { continue }
-                    entries[entryKey] = ProgressCloudEntry(updatedAt: stamp, json: json, present: true)
+                    entries[entryKey] = presentEntry(id: entryKey, json: json)
                 }
             } else if let strings = try? JSONDecoder().decode([String: String].self, from: raw) {
                 for (entryKey, value) in strings {
                     guard let json = try? JSONEncoder().encode(value) else { continue }
-                    entries[entryKey] = ProgressCloudEntry(updatedAt: stamp, json: json, present: true)
+                    entries[entryKey] = presentEntry(id: entryKey, json: json)
                 }
             } else if let records = try? JSONDecoder().decode([String: FlashcardReviewRecord].self, from: raw) {
                 for (entryKey, value) in records {
                     guard let json = try? JSONEncoder().encode(value) else { continue }
-                    entries[entryKey] = ProgressCloudEntry(updatedAt: stamp, json: json, present: true)
+                    entries[entryKey] = presentEntry(id: entryKey, json: json)
                 }
             } else if let object = try? JSONSerialization.jsonObject(with: raw),
                       let dict = object as? [String: Any] {
                 for (entryKey, value) in dict {
                     guard let valueJSON = encodeJSONValue(value) else { continue }
-                    entries[entryKey] = ProgressCloudEntry(updatedAt: stamp, json: valueJSON, present: true)
+                    entries[entryKey] = presentEntry(id: entryKey, json: valueJSON)
                 }
             }
         }
