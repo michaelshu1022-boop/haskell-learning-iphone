@@ -675,6 +675,10 @@ public final class AppStateStore {
     public var debugShowHudDemo: Bool = false
     /// DEBUG only: force today's practice variant id (e.g. "let-sharing").
     public var debugForceDailyPracticeVariantId: String? = nil
+    /// DEBUG only: present the first-pocket cover even after completion.
+    public var debugForceFirstPocketExperience: Bool = false
+    /// DEBUG only: never present the first-pocket cover (regression launches).
+    public var debugSkipFirstPocketExperience: Bool = false
     #if DEBUG
     public var debugShowPixelEasterEgg: Bool = false
     public var debugPixelEasterEggScene: String? = nil
@@ -756,6 +760,31 @@ public final class AppStateStore {
                 if !liveActivitiesEnabled {
                     StudySessionActivityController.shared.endAllActivities(immediate: true)
                 }
+            }
+        }
+    }
+
+    /// Phase 1.3 first-pocket beat. True after finish, skip, or upgrade migration.
+    public var firstPocketExperienceCompleted: Bool = false {
+        didSet {
+            if oldValue != firstPocketExperienceCompleted {
+                scheduleSaveBool(
+                    firstPocketExperienceCompleted,
+                    forKey: FirstPocketExperienceGate.completedStorageKey,
+                    debounceMs: 80
+                )
+            }
+        }
+    }
+
+    public var firstPocketExperienceChoiceRaw: String = "" {
+        didSet {
+            if oldValue != firstPocketExperienceChoiceRaw {
+                scheduleSaveOptionalString(
+                    firstPocketExperienceChoiceRaw.isEmpty ? nil : firstPocketExperienceChoiceRaw,
+                    forKey: FirstPocketExperienceGate.choiceStorageKey,
+                    debounceMs: 80
+                )
             }
         }
     }
@@ -1096,6 +1125,8 @@ public final class AppStateStore {
         if !combinedStudyDays.isEmpty {
             self.studyActiveDateKeys = Self.normalizedStudyActiveDateKeys(combinedStudyDays, maxDays: 365)
         }
+
+        loadFirstPocketExperienceState(from: defaults)
 
         #if DEBUG
         let launchArguments = ProcessInfo.processInfo.arguments

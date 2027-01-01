@@ -241,6 +241,8 @@ struct HaskellLearningApp: App {
     ///   -showHudDemo
     ///   -forceDailyPracticeVariant <variantId>  (e.g. let-sharing)
     ///   -openDailyPractice
+    ///   -forceFirstPocketExperience
+    ///   -skipFirstPocketExperience
     @MainActor
     private static func applyDebugLaunchArguments(to store: AppStateStore) {
         let args = ProcessInfo.processInfo.arguments
@@ -332,7 +334,19 @@ struct HaskellLearningApp: App {
             }
         }
 
-        if args.contains("-openDailyPractice") {
+        if args.contains("-forceFirstPocketExperience") {
+            store.debugForceFirstPocketExperience = true
+            store.debugSkipFirstPocketExperience = false
+        } else if args.contains("-skipFirstPocketExperience") {
+            store.debugSkipFirstPocketExperience = true
+            store.debugForceFirstPocketExperience = false
+            if !store.firstPocketExperienceCompleted {
+                store.markFirstPocketExperienceCompleted(choice: .skipped)
+            }
+        }
+
+        // Avoid stacking the daily practice sheet under the first-pocket cover.
+        if args.contains("-openDailyPractice"), !store.debugForceFirstPocketExperience {
             store.triggerDailyLesson(
                 preferredChapterId: store.activeChapterId,
                 preferredStep: "practice",

@@ -37,6 +37,7 @@ struct RootShellView: View {
                 .modifier(LiveStudioAppearanceProvider())
             }
         }
+        .firstPocketExperiencePresenter()
         .background {
             // Isolated zero-layout observer: keeps `store.activeMode` out of `RootShellView.body`
             // so switching modes NEVER invalidates `NavigationSplitView` or the toolbar.
