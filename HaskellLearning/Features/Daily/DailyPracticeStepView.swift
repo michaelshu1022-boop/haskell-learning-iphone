@@ -13,6 +13,7 @@ struct DailyPracticeStepView: View {
 
     let task: DailyPracticeTask
     let onOpenFullStudio: (AppMode) -> Void
+    let onSolved: (DailyPracticeKind, String) -> Void
     let onCelebration: (StudioCelebrationKind, String, String?) -> Void
     let onComplete: () -> Void
 
@@ -29,11 +30,13 @@ struct DailyPracticeStepView: View {
     init(
         task: DailyPracticeTask,
         onOpenFullStudio: @escaping (AppMode) -> Void,
+        onSolved: @escaping (DailyPracticeKind, String) -> Void,
         onCelebration: @escaping (StudioCelebrationKind, String, String?) -> Void,
         onComplete: @escaping () -> Void
     ) {
         self.task = task
         self.onOpenFullStudio = onOpenFullStudio
+        self.onSolved = onSolved
         self.onCelebration = onCelebration
         self.onComplete = onComplete
         self._selectedKind = State(initialValue: task.effectiveKind(preferred: nil))
@@ -192,7 +195,7 @@ struct DailyPracticeStepView: View {
 
     private var fallbackEmptyPractice: some View {
         VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-            Text("正在载入本章微练习…")
+            Text("今天没有配套练习")
                 .font(MicroLessonTypography.subheading(scale: fontScale))
                 .foregroundStyle(palette.ink)
             Text("你也可以直接继续下一步速查对照卡。")
@@ -252,6 +255,7 @@ struct DailyPracticeStepView: View {
                     }
                     if nextIdx >= lastIdx {
                         reductionSolved = true
+                        onSolved(.reduction, variant.id)
                         StudioHaptics.success()
                         let nfFeedback = CompanionVoice.reductionNormalForm(
                             key: task.reductionScenario?.id ?? task.taskId
@@ -323,6 +327,7 @@ struct DailyPracticeStepView: View {
                     )
                     if candidate.isValid {
                         holeSolved = true
+                        onSolved(.typedHole, hole.id)
                         StudioHaptics.success()
                         let feedback = CompanionVoice.typedHoleSuccess(
                             key: hole.id,

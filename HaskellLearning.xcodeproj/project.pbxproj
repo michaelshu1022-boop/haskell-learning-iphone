@@ -33,6 +33,7 @@
 		1A467661FA03F464EB382728 /* PencilScratchpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67BB09D46A76AC157E25EBA /* PencilScratchpadView.swift */; };
 		1CCC0858CE24D972B387B504 /* PencilScratchpadCanvasBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF176092DEA224D09CD009CB /* PencilScratchpadCanvasBridge.swift */; };
 		1D1A242CE0B7A3038FB324FD /* StudioLiquidControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB2048F79C550DF8C255C13 /* StudioLiquidControls.swift */; };
+		1D84D036A15B495A0FF29252 /* DailyPracticeSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A22D9AA8F6B64DC547F313C /* DailyPracticeSelector.swift */; };
 		1E97985CC2152FE9981D7593 /* StudioAppearancePopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85FE0E26EC441D646623073C /* StudioAppearancePopover.swift */; };
 		1EB4967BB0ADF2575E04CA6F /* ChapterPreparationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC6A3DFD210874956AA6208 /* ChapterPreparationEngine.swift */; };
 		1EE4F49428636A02293D3FD6 /* HaskellLearningWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1D008C555D762ED281ECBBFF /* HaskellLearningWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -173,6 +174,7 @@
 		BCA5F3E59BA1FA91A1C7B54C /* TypeclassGraphStageActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEE84A7C87C8E62B79C95071 /* TypeclassGraphStageActions.swift */; };
 		BD7639DBC1E8F4BD225F7CD6 /* HaskellLearningApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DA8A1276A1FBA8686A9522D /* HaskellLearningApp.swift */; };
 		BDA41A8E53FF71BBAB34FFDE /* CompactDuolingoTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F254EF56F1A3606E1089C96C /* CompactDuolingoTabBar.swift */; };
+		BE629142D4403AE1BFB077DF /* DailyPracticeSelectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29271B7D0743BD91E38AB6B /* DailyPracticeSelectorTests.swift */; };
 		C0463D9D1D6DF6FFF9B44E07 /* PixelWinterDioramaScenePoses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B89AAB303C1893F2634EB19 /* PixelWinterDioramaScenePoses.swift */; };
 		C072D634A0E4593516A87664 /* StudioLiquidSegmentedScrubPhysics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485EEEFF03333FDEFA353CA9 /* StudioLiquidSegmentedScrubPhysics.swift */; };
 		C2210BFF69297573424A26B2 /* PencilScratchpadLiveCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAEFF1A76DDC0BAFEE9C4836 /* PencilScratchpadLiveCanvasView.swift */; };
@@ -363,6 +365,7 @@
 		7444E44C7E5ADFC6277ACD30 /* DailyCardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyCardStore.swift; sourceTree = "<group>"; };
 		756B71D353556C509340C0FB /* EnsoDataflowLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnsoDataflowLabView.swift; sourceTree = "<group>"; };
 		79D37305239A646FA4F36396 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7A22D9AA8F6B64DC547F313C /* DailyPracticeSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPracticeSelector.swift; sourceTree = "<group>"; };
 		7C13A3246692C821BDA1D28D /* DailyPracticeControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPracticeControls.swift; sourceTree = "<group>"; };
 		7D28CB6931BB38E96AD8FA4F /* StrudelSongModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSongModels.swift; sourceTree = "<group>"; };
 		7E1C7E68CF1C5187BA0FE58D /* TypeclassGPUGraphHostCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassGPUGraphHostCamera.swift; sourceTree = "<group>"; };
@@ -395,6 +398,7 @@
 		9D766D33DDB9871688F7CA89 /* EditorialTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorialTheme.swift; sourceTree = "<group>"; };
 		A0C156B690A635DB64A4375D /* StrudelSongEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSongEvaluator.swift; sourceTree = "<group>"; };
 		A1579A401DC2BAD1F1DF2293 /* InteractivePlaygroundsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractivePlaygroundsView.swift; sourceTree = "<group>"; };
+		A29271B7D0743BD91E38AB6B /* DailyPracticeSelectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPracticeSelectorTests.swift; sourceTree = "<group>"; };
 		A2C77897FEBD1221C80C82E5 /* CompanionVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionVoice.swift; sourceTree = "<group>"; };
 		A4E8593FC0F443123D877183 /* TypeclassLayoutCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassLayoutCache.swift; sourceTree = "<group>"; };
 		A56CD956253F70A7EF0E3F90 /* StrudelSequencerCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrudelSequencerCanvasView.swift; sourceTree = "<group>"; };
@@ -570,6 +574,7 @@
 				062E31A3B5F928033F40947C /* DailyLessonView.swift */,
 				8FA4698937370F4D1E6780A4 /* DailyMasteryWidgets.swift */,
 				7C13A3246692C821BDA1D28D /* DailyPracticeControls.swift */,
+				7A22D9AA8F6B64DC547F313C /* DailyPracticeSelector.swift */,
 				0242ED264CE1A98FFB720422 /* DailyPracticeStepView.swift */,
 				C0254CBDE0EFBC50B904AC53 /* DailyReadingCalloutCards.swift */,
 				D92A39F5C97C5B1D14446485 /* DailyReadingExerciseCardView.swift */,
@@ -669,6 +674,7 @@
 			children = (
 				801FE3B7DE8BC7A1DCFF67DE /* CurriculumFixture.swift */,
 				5569004CD9B8D17387791A49 /* DailyCourseProgressTests.swift */,
+				A29271B7D0743BD91E38AB6B /* DailyPracticeSelectorTests.swift */,
 				15991EA4ED4FC3C12E6FA169 /* StableOptionOrderTests.swift */,
 			);
 			path = HaskellLearningTests;
@@ -1042,6 +1048,7 @@
 				34B7B76D23301736D3C2A43E /* DailyLessonView.swift in Sources */,
 				D984007CF3A46230359E7851 /* DailyMasteryWidgets.swift in Sources */,
 				9B9DF09FCDC882B573BEE0AD /* DailyPracticeControls.swift in Sources */,
+				1D84D036A15B495A0FF29252 /* DailyPracticeSelector.swift in Sources */,
 				B2B462095B048677794CF14D /* DailyPracticeStepView.swift in Sources */,
 				02A40CBB388B441E00664CF1 /* DailyReadingCalloutCards.swift in Sources */,
 				89BEA0B45B0ED617ADA8DA0F /* DailyReadingExerciseCardView.swift in Sources */,
@@ -1236,6 +1243,7 @@
 			files = (
 				735FA3402E99948837F1D3C7 /* CurriculumFixture.swift in Sources */,
 				73BF45A2FF1C989DEEF40075 /* DailyCourseProgressTests.swift in Sources */,
+				BE629142D4403AE1BFB077DF /* DailyPracticeSelectorTests.swift in Sources */,
 				8BF1E658715CFAFCEF0EA2E5 /* StableOptionOrderTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

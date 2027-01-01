@@ -35,17 +35,23 @@ extension DailyLessonPlan {
             daySeed: daySeed
         )
 
-        // 3. Task 2: Interactive practice (alternates short 3–5 step Reduction & Typed Hole)
-        let practiceTask = buildPracticeTask(
-            chapter: chapter,
+        // 3. Steps 2 and 3 only use material up to today's section
+        let scope = learnedScope(
             repository: repository,
             store: store,
+            todaySectionId: readingTask.section.id
+        )
+        let practiceTask = buildPracticeTask(
+            chapter: chapter,
+            scope: scope,
+            repository: repository,
+            store: store,
+            dateKey: dateKey,
             daySeed: daySeed
         )
-
-        // 4. Task 3: Optional inline quick reference card (Hackage signature or FP Pattern contrast)
         let referenceTask = buildReferenceTask(
             chapter: chapter,
+            scope: scope,
             repository: repository,
             daySeed: daySeed
         )
@@ -286,165 +292,6 @@ extension DailyLessonPlan {
             exercise: selectedExercisePair?.exercise,
             exerciseIndex: selectedExercisePair?.index,
             takeawayNotes: notes
-        )
-    }
-
-    @MainActor
-    private static func buildPracticeTask(
-        chapter: Chapter,
-        repository: CurriculumRepository,
-        store: AppStateStore,
-        daySeed: Int
-    ) -> DailyPracticeTask {
-        let scenario = resolveReductionScenario(for: chapter, repository: repository, daySeed: daySeed)
-        let variant = scenario.flatMap { selectShortReductionVariant(from: $0) }
-        let hole = resolveTypedHole(for: chapter, repository: repository, store: store, daySeed: daySeed)
-
-        let preferredAlternate: DailyPracticeKind = ((chapter.id + daySeed) % 2 == 0) ? .reduction : .typedHole
-        let defaultKind: DailyPracticeKind = {
-            switch preferredAlternate {
-            case .reduction:
-                return (scenario != nil && variant != nil) ? .reduction : (hole != nil ? .typedHole : .reduction)
-            case .typedHole:
-                return hole != nil ? .typedHole : .reduction
-            }
-        }()
-
-        return DailyPracticeTask(
-            taskId: "daily::practice::ch\(chapter.id)",
-            defaultKind: defaultKind,
-            reductionScenario: scenario,
-            reductionVariant: variant,
-            typedHole: hole
-        )
-    }
-
-    @MainActor
-    private static func resolveReductionScenario(
-        for chapter: Chapter,
-        repository: CurriculumRepository,
-        daySeed: Int
-    ) -> ReductionScenario? {
-        if let explicitId = chapter.relatedReduction,
-           let direct = repository.reductionScenario(id: explicitId),
-           !direct.variants.isEmpty {
-            return direct
-        }
-
-        if let knowledge = repository.knowledge(forChapter: chapter.id) {
-            for candidateId in knowledge.relatedReductionIds {
-                if let hit = repository.reductionScenario(id: candidateId), !hit.variants.isEmpty {
-                    return hit
-                }
-            }
-        }
-
-        let sameChapter = repository.reductionScenarios.filter {
-            $0.relatedChapterId == chapter.id && !$0.variants.isEmpty
-        }
-        if !sameChapter.isEmpty {
-            return sameChapter[abs(daySeed) % sameChapter.count]
-        }
-
-        // Nearest chapter fallback sorted deterministically
-        let validScenarios = repository.reductionScenarios.filter { !$0.variants.isEmpty }
-        if let nearest = validScenarios.min(by: { lhs, rhs in
-            let dl = abs(lhs.relatedChapterId - chapter.id)
-            let dr = abs(rhs.relatedChapterId - chapter.id)
-            if dl != dr { return dl < dr }
-            return lhs.id < rhs.id
-        }) {
-            return nearest
-        }
-        return nil
-    }
-
-    /// Selects the shortest valid reduction variant (>= 2 states, preferring 2–5 states)
-    /// so Daily Step 2 stays a punchy ~2-minute interactive drill.
-    private static func selectShortReductionVariant(from scenario: ReductionScenario) -> ReductionVariant? {
-        let nonEmpty = scenario.variants.filter { $0.steps.count >= 2 }
-        guard !nonEmpty.isEmpty else { return scenario.variants.first }
-
-        let compactBand = nonEmpty.filter { (2...5).contains($0.steps.count) }
-        if let shortestCompact = compactBand.min(by: { $0.steps.count < $1.steps.count }) {
-            return shortestCompact
-        }
-        return nonEmpty.min(by: { $0.steps.count < $1.steps.count })
-    }
-
-    @MainActor
-    private static func resolveTypedHole(
-        for chapter: Chapter,
-        repository: CurriculumRepository,
-        store: AppStateStore,
-        daySeed: Int
-    ) -> TypedHoleChallenge? {
-        let allHoles = repository.typeclassGraph.typedHoles
-        guard !allHoles.isEmpty else { return nil }
-
-        var relatedTypeclasses: Set<String> = []
-        if let knowledge = repository.knowledge(forChapter: chapter.id) {
-            relatedTypeclasses.formUnion(knowledge.relatedTypeclassIds)
-        }
-        for node in repository.typeclassGraph.nodes where node.chapterId == chapter.id {
-            relatedTypeclasses.insert(node.id)
-        }
-
-        let chapterMatched = allHoles.filter { hole in
-            guard let tc = hole.relatedTypeclass else { return false }
-            return relatedTypeclasses.contains(tc)
-        }
-
-        if !chapterMatched.isEmpty {
-            let unsolved = chapterMatched.filter { !store.solvedTypedHoleIds.contains($0.id) }
-            let pool = unsolved.isEmpty ? chapterMatched : unsolved
-            return pool[abs(daySeed + chapter.id) % pool.count]
-        }
-
-        let unsolvedAll = allHoles.filter { !store.solvedTypedHoleIds.contains($0.id) }
-        let pool = unsolvedAll.isEmpty ? allHoles : unsolvedAll
-        return pool[abs(daySeed + chapter.id) % pool.count]
-    }
-
-    @MainActor
-    private static func buildReferenceTask(
-        chapter: Chapter,
-        repository: CurriculumRepository,
-        daySeed: Int
-    ) -> DailyReferenceTask {
-        let matchedSignatures = repository.hackageSignatures(for: chapter.hackageRefs)
-        let signature: HackageSignature? = {
-            if !matchedSignatures.isEmpty {
-                return matchedSignatures[abs(daySeed) % matchedSignatures.count]
-            }
-            guard !repository.hackageSignatures.isEmpty else { return nil }
-            return repository.hackageSignatures[abs(chapter.id + daySeed) % repository.hackageSignatures.count]
-        }()
-
-        let matchedPatterns = repository.fpPatterns.filter { $0.relatedChapterIds.contains(chapter.id) }
-        let pattern: FPPatternItem? = {
-            if !matchedPatterns.isEmpty {
-                return matchedPatterns[abs(daySeed) % matchedPatterns.count]
-            }
-            guard !repository.fpPatterns.isEmpty else { return nil }
-            return repository.fpPatterns[abs(chapter.id + daySeed) % repository.fpPatterns.count]
-        }()
-
-        let preferred: DailyReferenceKind = ((chapter.id + daySeed) % 2 == 0) ? .hackage : .pattern
-        let defaultKind: DailyReferenceKind = {
-            switch preferred {
-            case .hackage:
-                return signature != nil ? .hackage : (pattern != nil ? .pattern : .hackage)
-            case .pattern:
-                return pattern != nil ? .pattern : .hackage
-            }
-        }()
-
-        return DailyReferenceTask(
-            taskId: "daily::reference::ch\(chapter.id)",
-            defaultKind: defaultKind,
-            hackageSignature: signature,
-            fpPattern: pattern
         )
     }
 }

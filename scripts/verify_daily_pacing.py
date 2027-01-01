@@ -17,9 +17,9 @@ matches Swift's `ChapterSection.dailyRawReadingMinutes` formula in
      (0.8m checkpoint quiz + 1.5m short practice + 0.5m quick reference card)
      and checks 4.5 <= daily_min <= 8.0 for every single daily slice, printing
      per-chapter slice counts plus global min / median / max durations.
-  4. Verifies every reduction scenario has >= 1 valid variant (>= 2 states) and
-     reports the shortest variant step count cleanly (flagging any scenario
-     without a <= 6-state variant).
+  4. Verifies every reduction variant has 2..8 states, because any of them can be
+     picked for a lesson, and that the longest section plus a long reduction stays
+     within 9 minutes.
 """
 
 from __future__ import annotations
@@ -29,13 +29,16 @@ import json
 import statistics
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
 
 MIN_SECTIONS_PER_CHAPTER: int = 4
 MIN_DAILY_MINUTES: float = 4.5
 MAX_DAILY_MINUTES: float = 8.0
-SHORT_REDUCTION_MAX_STATES: int = 6
+MAX_REDUCTION_STATES: int = 8
+# Swift budgets 2.5 instead of 1.5 minutes for a reduction with more than 5 states.
+LONG_PRACTICE_EXTRA_MINUTES: float = 1.0
+MAX_DAILY_MINUTES_WITH_LONG_PRACTICE: float = 9.0
 
 
 class PacingReport:
@@ -102,32 +105,9 @@ def section_pacing(sec: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def select_shortest_variant(scenario: Dict[str, Any]) -> Tuple[Dict[str, Any] | None, int]:
-    """Mirror DailyLessonPlan.selectShortReductionVariant(from:) in Swift."""
-    variants = scenario.get("variants")
-    if not isinstance(variants, list) or not variants:
-        return None, 0
-
-    valid = [
-        v for v in variants
-        if isinstance(v, dict) and isinstance(v.get("steps"), list) and len(v["steps"]) >= 2
-    ]
-    if not valid:
-        first = variants[0] if isinstance(variants[0], dict) else None
-        steps = first.get("steps") if first else []
-        return first, len(steps) if isinstance(steps, list) else 0
-
-    compact = [v for v in valid if 2 <= len(v["steps"]) <= 5]
-    pool = compact if compact else valid
-    chosen = min(pool, key=lambda v: len(v["steps"]))
-    return chosen, len(chosen["steps"])
-
-
 def run_pacing_checks(
     chapters_path: Path,
     reductions_path: Path,
-    *,
-    strict_reductions: bool = False,
 ) -> PacingReport:
     report = PacingReport()
 
@@ -269,44 +249,26 @@ def run_pacing_checks(
                 f"{len(undersized_entries)} undersized <{MIN_DAILY_MINUTES:.1f}m)"
             )
 
-    # 3. Reduction scenario short-variant pacing check
-    red_err_before = len(report.errors)
-    shortest_counts: List[int] = []
-    short_ok_count = 0
-    long_only_scenarios: List[str] = []
-
+    # 3. Reduction length check. Any variant can appear in a lesson.
+    counts: List[int] = []
     for sc in reductions:
-        sid = str(sc.get("id") or "<unknown>")
-        chosen, state_count = select_shortest_variant(sc)
-        if chosen is None or state_count < 2:
-            report.error(
-                f"reduction_scenarios.json [{sid}]: missing valid variant with >= 2 states (got {state_count})"
-            )
-            continue
-
-        shortest_counts.append(state_count)
-        vid = str(chosen.get("id") or "<variant>")
-        transitions = max(state_count - 1, 1)
-        if state_count <= SHORT_REDUCTION_MAX_STATES:
-            short_ok_count += 1
+        for variant in sc.get("variants") or []:
+            states = len(variant.get("steps") or [])
+            counts.append(states)
+            if not 2 <= states <= MAX_REDUCTION_STATES:
+                report.error(
+                    f"reduction_scenarios.json [{sc.get('id')}/{variant.get('id')}]: {states} states "
+                    f"(expected 2..{MAX_REDUCTION_STATES})"
+                )
+    if counts and all_daily_mins:
+        longest_day = max(all_daily_mins) + LONG_PRACTICE_EXTRA_MINUTES
+        if longest_day > MAX_DAILY_MINUTES_WITH_LONG_PRACTICE:
+            report.error(f"Longest section plus a long reduction takes {longest_day:.2f}m")
         else:
-            msg = (
-                f"reduction_scenarios.json [{sid}]: shortest variant '{vid}' has "
-                f"{state_count} states ({transitions} transitions > {SHORT_REDUCTION_MAX_STATES} states)"
+            report.ok(
+                f"{len(counts)} reduction variants have {min(counts)}..{max(counts)} states; "
+                f"the longest day with a long reduction is {longest_day:.2f}m"
             )
-            long_only_scenarios.append(msg)
-            if strict_reductions:
-                report.error(msg)
-            else:
-                report.warn(msg)
-
-    if len(report.errors) == red_err_before and shortest_counts:
-        med_states = round(statistics.median(shortest_counts), 1)
-        report.ok(
-            f"Reduction scenarios checked ({len(reductions)} total): "
-            f"{short_ok_count}/{len(reductions)} have a <= {SHORT_REDUCTION_MAX_STATES}-state variant; "
-            f"shortest variant range = {min(shortest_counts)}..{max(shortest_counts)} states (median {med_states})"
-        )
 
     return report
 
@@ -333,11 +295,6 @@ def main() -> int:
         default=None,
         help="Optional override path to reduction_scenarios.json",
     )
-    parser.add_argument(
-        "--strict-reductions",
-        action="store_true",
-        help="Treat reduction scenarios whose shortest variant exceeds 6 states as errors instead of warnings.",
-    )
     args = parser.parse_args()
 
     repo_root = args.root.resolve()
@@ -348,7 +305,6 @@ def main() -> int:
     report = run_pacing_checks(
         chapters_path,
         reductions_path,
-        strict_reductions=args.strict_reductions,
     )
 
     print("=== HaskellLearning Daily Micro-Lesson Pacing Report ===")

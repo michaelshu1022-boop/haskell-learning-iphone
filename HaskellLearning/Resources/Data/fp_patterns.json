@@ -16,6 +16,7 @@
       11,
       18
     ],
+    "unlockSectionId": "ch11-newtype",
     "keyTakeaways": [
       "`type` 只是给人看的外号，挡不住传参写反；想要编译器当保安，直接用 `newtype`。",
       "`newtype` 规定只能包 1 个构造子、1 个字段，正因如此程序跑起来时外壳会被彻底抹掉，零内存开销。",
@@ -41,6 +42,7 @@
       12,
       18
     ],
+    "unlockSectionId": "deriving-and-either-part2",
     "keyTakeaways": [
       "校验（返回 `Bool`）查完就把证据扔了；解析（返回新类型）把“已查合格”的证明直接刻进类型里带到终点。",
       "模块导出列表只写 `Email` 而不写 `Email(..)`，外部就绝对绕不开你的安检口。",
@@ -64,6 +66,7 @@
       8,
       11
     ],
+    "unlockSectionId": "ch11-newtype",
     "keyTakeaways": [
       "幽灵类型参数只活在编译器的类型检查里，不占任何运行内存，却能把流程规则锁死。",
       "这套招数特别适合区分“已消毒/未消毒的 SQL”、“已登录/未登录请求”，以及米、秒这类不能乱加的物理单位。",
@@ -87,6 +90,7 @@
       13,
       15
     ],
+    "unlockSectionId": "ch15-why-transformers-part2",
     "keyTakeaways": [
       "套娃顺序不可随便互换：`StateT` 在外出错自动回滚状态；`ExceptT` 在外出错仍保留改过的状态。",
       "做正式后端服务时，别把套娃叠太深，通常外层用扁平的 `ReaderT Env IO`（搭配 `TVar`/`IORef` 放共享状态）更稳更快。",
@@ -112,6 +116,7 @@
       8,
       16
     ],
+    "unlockSectionId": "ch16-strictness-toolkit",
     "keyTakeaways": [
       "`foldl'` 和 `seq` 只会把最外面那一层剥开（WHNF）；如果累加器是普通元组 `(a, b)`，里面的 `a` 和 `b` 还是会偷偷攒草稿纸，要改用带 `!` 字段的自定义记录。",
       "实际项目里常给放数据模型的模块开启 `StrictData` 扩展，让结构体字段默认严格，同时列表和函数逻辑依然享受惰性好处。",
@@ -135,6 +140,7 @@
       11,
       13
     ],
+    "unlockSectionId": "ch13-state-part2",
     "keyTakeaways": [
       "`(*>)` 和 `(<*)` 就像顺手剥快递包装：把括号、逗号、空格吃掉扔了，只留下里面真正有用的值。",
       "能用 `Applicative` 拼静态语法就别急着上 `Monad`（`>>=`），只有“后面怎么解析取决于前面读到了啥”时才需要升级。",
@@ -161,6 +167,7 @@
       18,
       19
     ],
+    "unlockSectionId": "ch19-tagless-final",
     "keyTakeaways": [
       "在 Tagless Final 里，函数签名上的类型约束就是最小权限清单：没写 `MonadUserRepo`，函数就绝对碰不到数据库。",
       "写 DSL 时它相当于跳过“先建树再遍历”的中间步骤，边构造边直接把结果算出来，省下整棵中间语法树的内存。",
@@ -187,6 +194,7 @@
       14,
       18
     ],
+    "unlockSectionId": "ch18-optics-and-production",
     "keyTakeaways": [
       "记住三剑客分工：`Lens` 对准记录里一定存在的某个字段，`Prism` 对准“多选一”枚举里的某个分支，`Traversal` 可以一次瞄准 0 个或多个目标。",
       "和 Zipper 不一样，Lens 不必把当前光标存进数据里，而是把“导航路径”本身做成可以复用、自由拼接的纯函数。",
@@ -210,6 +218,7 @@
       15,
       17
     ],
+    "unlockSectionId": "ch15-readert-design-pattern",
     "keyTakeaways": [
       "应用最外层的执行栈越扁越好：`ReaderT AppEnv IO` 几乎零额外开销，而且天然支持 `MonadUnliftIO` 和异常安全清理。",
       "需要跨线程共享、或者不能因异常丢失的可变状态，别用 `StateT`，放进 `AppEnv` 里的 `TVar` 或 `IORef`。",
@@ -233,6 +242,7 @@
       11,
       16
     ],
+    "unlockSectionId": "ch13-writer-dlist-part2",
     "keyTakeaways": [
       "单链表 `(++)` 的耗时跟左边列表长度成正比，千万别在循环或递归里往左边反复追加。",
       "`DList`、`ShowS`、`ByteString.Builder` 背后的套路一模一样：先用函数组合 O(1) 挂起，最后单趟线性吐出结果。",
@@ -255,6 +265,7 @@
       12,
       14
     ],
+    "unlockSectionId": "ch14-tree-zipper",
     "keyTakeaways": [
       "Zipper 本质上是把数据结构挖出一个“单洞焦点”：手头抓着当前节点，身后挂着剩下的外壳面包屑。",
       "未触碰的子树 100% 共享旧内存，留着历史 Zipper 引用就能零成本实现无限步撤销和重做。",
@@ -276,6 +287,7 @@
     "relatedChapterIds": [
       17
     ],
+    "unlockSectionId": "ch17-stm-composable",
     "keyTakeaways": [
       "STM 事务里不准做 `IO`（发网络请求、写文件），正是为了确保发生并发冲突时可以安全重跑而不会多扣两次款。",
       "更新 `TVar` 记得用严格版 `modifyTVar'` 或 `writeTVar tv $! val`，别把未算完的草稿纸塞进共享状态里。",
@@ -298,6 +310,7 @@
       8,
       18
     ],
+    "unlockSectionId": "ch18-gadts-type-families",
     "keyTakeaways": [
       "对 GADT 做模式匹配时会触发局部类型细化，所以处理 GADT 的函数通常需要显式写上顶层类型签名。",
       "配合 `DataKinds`（比如 `'Disconnected` / `'Authenticated`），还能用 GADT 造出绝对不会乱序调用的网络协议状态机。",
@@ -321,6 +334,7 @@
       14,
       16
     ],
+    "unlockSectionId": "ch16-space-leaks",
     "keyTakeaways": [
       "CPS 与去函数化把“高阶函数套娃”（如 DList、ContT）和“一阶显式数据”（如 Zipper、显式待办栈）打通了。",
       "`transformers` 里的 `Writer.CPS` 和 `Codensity` 正是靠 CPS 治好了左结合越拼越慢的老毛病。",
@@ -345,6 +359,7 @@
       17,
       19
     ],
+    "unlockSectionId": "ch17-structured-async",
     "keyTakeaways": [
       "写正式代码千万别裸写“先打开、最后手动关”，一定要包成 `bracket` 或 `withFile` 这种成对托管的写法。",
       "`bracket` 不只兜住普通异常，更靠 `mask` 堵死了“刚借到资源一微秒就被取消导致没人还”的隐蔽漏洞。",
@@ -368,6 +383,7 @@
       16,
       20
     ],
+    "unlockSectionId": "ch20-list-fusion",
     "keyTakeaways": [
       "列表 `[a]` 适合当控制流和惰性数据生成器，但绝不是用来扛百万级数值计算的；算大数组首选 `Data.Vector.Unboxed`。",
       "Stream Fusion 把每一步都转成无堆分配的小状态机，连普通列表搞不定的 `zipWith` 双输入也能一并融掉。",
@@ -391,6 +407,7 @@
       11,
       18
     ],
+    "unlockSectionId": "ch18-gadts-type-families",
     "keyTakeaways": [
       "HKD 是“用解析代替校验”在复杂配置与表单上的升级玩法：草稿态和成品态共享同一份定义，绝不跑偏。",
       "`HKD Identity a = a` 这行类型族是点睛之笔，省掉了读取最终配置时反复拆 `Identity` 盒子的啰嗦。",
@@ -415,6 +432,7 @@
       17,
       19
     ],
+    "unlockSectionId": "ch17-structured-async",
     "keyTakeaways": [
       "正式项目千万别用 `readFile` 或 `hGetContents` 读大文件或处理高并发请求，惰性 IO 管不住句柄和内存。",
       "`Conduit` 配上 `ResourceT`，不管是正常跑完、提前截断还是中途抛异常，都会确定性地立刻关掉文件句柄。",
@@ -439,6 +457,7 @@
       18,
       20
     ],
+    "unlockSectionId": "ch18-optics-and-production",
     "keyTakeaways": [
       "多用 `(===)` 代替 `(==)`，测试挂掉时 QuickCheck 会清清楚楚印出左右两边算出来的值以及瘦身后的最小反例。",
       "最值钱的四类规律模板：编码解码往返律、重复执行结果不变（幂等性）、快算法对照慢笨参考算法，以及 Typeclass 定律。",
@@ -462,6 +481,7 @@
       18,
       20
     ],
+    "unlockSectionId": "ch18-gadts-type-families",
     "keyTakeaways": [
       "只要一个类型参数完全由另一个决定（比如容器决定元素类型），果断用关联类型族 `type Elem c` 替代裸多参数类型类。",
       "闭类型族（`type family ... where`）像普通模式匹配一样从上往下试，不允许外部乱加规则，适合写编译期计算。",

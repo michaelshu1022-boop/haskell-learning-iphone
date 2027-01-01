@@ -1921,13 +1921,12 @@ public final class AppStateStore {
         }
 
         let focusChapterId = preferredChapterId ?? course.chapterId
-        let learnedChapterIds = relevantFlashcardChapterIds(preferredChapterId: preferredChapterId)
         var unseenOther: [(card: FlashcardItem, index: Int)] = []
         var reviewedOther: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
         for (idx, card) in cards.enumerated() {
             if let record = flashcardReviewRecords[card.id] {
                 reviewedOther.append((card, record.dueDateKey, idx))
-            } else if card.chapterId <= focusChapterId || learnedChapterIds.contains(card.chapterId) {
+            } else if card.chapterId < focusChapterId {
                 unseenOther.append((card, idx))
             }
         }
@@ -2001,7 +2000,7 @@ public final class AppStateStore {
                 ?? cards.first(where: { $0.id.caseInsensitiveCompare(preferredId) == .orderedSame })
         }
 
-        let priorityChapterIds = relevantFlashcardChapterIds(preferredChapterId: preferredChapterId)
+        let learnedSectionIds = completedSectionIds
         let focusChapterId = preferredChapterId ?? course.chapterId
 
         var failedDue: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
@@ -2021,10 +2020,13 @@ public final class AppStateStore {
                 } else {
                     scheduledDue.append((card, record.dueDateKey, idx))
                 }
-            } else if card.chapterId == focusChapterId {
-                unseenFocus.append((card, idx))
-            } else if priorityChapterIds.contains(card.chapterId) {
-                unseenRelevant.append((card, idx))
+            } else if completedChapterIds.contains(card.chapterId)
+                        || learnedSectionIds.contains(card.unlockSectionId ?? "") {
+                if card.chapterId == focusChapterId {
+                    unseenFocus.append((card, idx))
+                } else {
+                    unseenRelevant.append((card, idx))
+                }
             }
         }
 
@@ -2107,21 +2109,11 @@ public final class AppStateStore {
         return entries
     }
 
-    private func relevantFlashcardChapterIds(preferredChapterId: Int?) -> Set<Int> {
-        var ids: Set<Int> = [course.chapterId]
-        if let preferredChapterId, preferredChapterId >= 1 {
-            ids.insert(preferredChapterId)
-        }
-        ids.formUnion(completedChapterIds)
-        ids.formUnion(bookmarkedChapterIds)
-        for sectionKey in completedSectionKeys {
-            if let sepIdx = sectionKey.range(of: "::")?.lowerBound,
-               let chId = Int(sectionKey[..<sepIdx]),
-               chId >= 1 {
-                ids.insert(chId)
-            }
-        }
-        return ids
+    /// Section ids are unique across the course, so the chapter prefix of the stored keys can be dropped.
+    public var completedSectionIds: Set<String> {
+        Set(completedSectionKeys.compactMap { key in
+            key.range(of: "::").map { String(key[$0.upperBound...]) }
+        })
     }
 
     // MARK: - Minimal Continuous Study Continuity (Date-Key Only; Zero XP / Zero Leagues)

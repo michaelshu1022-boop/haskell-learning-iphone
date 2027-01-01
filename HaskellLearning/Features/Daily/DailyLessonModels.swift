@@ -76,12 +76,7 @@ public enum DailyLessonStep: Int, CaseIterable, Identifiable, Hashable, Sendable
 }
 
 /// Interactive practice modality for Step 2 (alternates cleanly by chapter/day and supports quick toggle).
-public enum DailyPracticeKind: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case reduction
-    case typedHole
-
-    public var id: String { rawValue }
-
+extension DailyPracticeKind {
     public var title: String {
         switch self {
         case .reduction: return "短归约"
@@ -443,14 +438,14 @@ public struct DailyLessonPlan: Equatable, Sendable {
         readingTask.rawEstimatedMinutes + practiceTask.rawEstimatedMinutes + referenceTask.rawEstimatedMinutes
     }
 
-    /// Honest rounded 5–8 minute total daily session estimate derived from the three active steps.
+    /// Rounded total for the three active steps. Nine minutes only when a long reduction meets a long section.
     public var estimatedTotalMinutes: Int {
         min(
             max(
                 readingTask.estimatedMinutes + practiceTask.estimatedMinutes + referenceTask.estimatedMinutes,
                 5
             ),
-            8
+            9
         )
     }
 

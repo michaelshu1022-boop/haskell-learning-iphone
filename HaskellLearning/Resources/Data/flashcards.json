@@ -2,6 +2,7 @@
   {
     "id": "fc-01",
     "chapterId": 1,
+    "unlockSectionId": "ch01-pure-functional-part2",
     "stageLabel": "第一阶段 · 纯函数基石",
     "category": "核心概念",
     "frontTitle": "引用透明（Referential Transparency）",
@@ -14,6 +15,7 @@
   {
     "id": "fc-02",
     "chapterId": 1,
+    "unlockSectionId": "ch01-lazy-evaluation",
     "stageLabel": "第一阶段 · 纯函数基石",
     "category": "求值机制",
     "frontTitle": "按需计算（Call-by-Need）与 WHNF",
@@ -26,6 +28,7 @@
   {
     "id": "fc-03",
     "chapterId": 2,
+    "unlockSectionId": "ch02-lists-intro",
     "stageLabel": "第一阶段 · 纯函数基石",
     "category": "类型签名",
     "frontTitle": "列表头插 (:) 与拼接 (++)",
@@ -38,6 +41,7 @@
   {
     "id": "fc-04",
     "chapterId": 2,
+    "unlockSectionId": "ch02-tuples-and-zip",
     "stageLabel": "第一阶段 · 纯函数基石",
     "category": "核心概念",
     "frontTitle": "列表（List）与元组（Tuple）的区别",
@@ -50,6 +54,7 @@
   {
     "id": "fc-05",
     "chapterId": 3,
+    "unlockSectionId": "ch03-typeclasses-core",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "核心概念",
     "frontTitle": "通用多态 vs 能力协议多态（Typeclass）",
@@ -62,6 +67,7 @@
   {
     "id": "fc-06",
     "chapterId": 3,
+    "unlockSectionId": "ch03-typeclasses-core",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "代数定律",
     "frontTitle": "Eq 与 Ord 的核心数学约定",
@@ -73,8 +79,9 @@
   },
   {
     "id": "fc-07",
-    "chapterId": 3,
-    "stageLabel": "第二阶段 · 类型与函数构造",
+    "chapterId": 8,
+    "unlockSectionId": "typeclasses-functor-kinds-part2",
+    "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "Kind：给“类型”再分个类",
     "frontPrompt": "在 GHCi 里用 :k 查 Int、Maybe、Either 和 Functor，各自看到的“类型的类型（Kind）”是什么？",
@@ -86,6 +93,7 @@
   {
     "id": "fc-08",
     "chapterId": 4,
+    "unlockSectionId": "ch04-guards",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "核心概念",
     "frontTitle": "模式匹配（Pattern Matching）与守卫（Guards）",
@@ -98,6 +106,7 @@
   {
     "id": "fc-09",
     "chapterId": 4,
+    "unlockSectionId": "ch04-let-expressions",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "核心概念",
     "frontTitle": "let ... in 与 where 怎么选？",
@@ -109,7 +118,8 @@
   },
   {
     "id": "fc-10",
-    "chapterId": 5,
+    "chapterId": 6,
+    "unlockSectionId": "higher-order-toolbox",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "核心概念",
     "frontTitle": "递归 vs 共递归（为什么无限数列不死循环）",
@@ -121,7 +131,8 @@
   },
   {
     "id": "fc-11",
-    "chapterId": 5,
+    "chapterId": 6,
+    "unlockSectionId": "fold-thunk-and-scans",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "实战陷阱",
     "frontTitle": "惰性尾递归的“内存爆炸”陷阱",
@@ -134,6 +145,7 @@
   {
     "id": "fc-12",
     "chapterId": 6,
+    "unlockSectionId": "currying-and-sections",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "核心概念",
     "frontTitle": "柯里化（Currying）与右结合箭头 (->)",
@@ -146,6 +158,7 @@
   {
     "id": "fc-13",
     "chapterId": 6,
+    "unlockSectionId": "apply-and-composition",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "类型签名",
     "frontTitle": "函数组合 (.) 与去括号神器 ($)",
@@ -158,6 +171,7 @@
   {
     "id": "fc-14",
     "chapterId": 6,
+    "unlockSectionId": "fold-thunk-and-scans",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "类型签名",
     "frontTitle": "foldr 与 foldl' 怎么选、参数怎么记？",
@@ -170,6 +184,7 @@
   {
     "id": "fc-15",
     "chapterId": 6,
+    "unlockSectionId": "fold-family-anatomy-part2",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "核心概念",
     "frontTitle": "一眼看透 foldr：列表构造子的“查找与替换”",
@@ -182,6 +197,7 @@
   {
     "id": "fc-16",
     "chapterId": 7,
+    "unlockSectionId": "data-map-and-set-part2",
     "stageLabel": "第二阶段 · 类型与函数构造",
     "category": "核心概念",
     "frontTitle": "限定导入（import qualified）与严格字典",
@@ -194,6 +210,7 @@
   {
     "id": "fc-17",
     "chapterId": 8,
+    "unlockSectionId": "deriving-and-either-part2",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "代数数据类型（ADT）：加法与乘法的直觉",
@@ -205,7 +222,8 @@
   },
   {
     "id": "fc-18",
-    "chapterId": 8,
+    "chapterId": 11,
+    "unlockSectionId": "ch11-newtype",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "type、data 与 newtype 三兄弟辨析",
@@ -218,6 +236,7 @@
   {
     "id": "fc-19",
     "chapterId": 8,
+    "unlockSectionId": "record-syntax",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "实战陷阱",
     "frontTitle": "多分支记录类型（Record）的隐蔽地雷",
@@ -230,6 +249,7 @@
   {
     "id": "fc-20",
     "chapterId": 9,
+    "unlockSectionId": "pure-world-and-io",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "IO a 为啥还是纯的？“菜谱”和“炒好的菜”",
@@ -242,6 +262,7 @@
   {
     "id": "fc-21",
     "chapterId": 9,
+    "unlockSectionId": "pure-world-and-io",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "do 块里的 <- 和 let 别再混用！",
@@ -254,6 +275,7 @@
   {
     "id": "fc-22",
     "chapterId": 10,
+    "unlockSectionId": "rpn-calculator-design",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "用一次折叠（foldl）秒杀逆波兰计算器",
@@ -266,6 +288,7 @@
   {
     "id": "fc-23",
     "chapterId": 10,
+    "unlockSectionId": "heathrow-to-london-dp",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "核心概念",
     "frontTitle": "纯函数做动态规划：最短路径怎么不改数组？",
@@ -278,6 +301,7 @@
   {
     "id": "fc-24",
     "chapterId": 11,
+    "unlockSectionId": "ch11-functor-advanced-part2",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "代数定律",
     "frontTitle": "Functor（函子）签名与两条保形铁律",
@@ -290,6 +314,7 @@
   {
     "id": "fc-25",
     "chapterId": 11,
+    "unlockSectionId": "ch11-applicative",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "类型签名",
     "frontTitle": "Applicative：pure、(<*>) 与 liftA2",
@@ -302,6 +327,7 @@
   {
     "id": "fc-26",
     "chapterId": 11,
+    "unlockSectionId": "ch11-semigroup-monoid",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "代数定律",
     "frontTitle": "Semigroup（半群）与 Monoid（幺半群）",
@@ -314,6 +340,7 @@
   {
     "id": "fc-27",
     "chapterId": 11,
+    "unlockSectionId": "ch11-foldable",
     "stageLabel": "第三阶段 · 类型抽象与代数结构",
     "category": "类型签名",
     "frontTitle": "Traversable：带效应的遍历 + 翻转内外盒子",
@@ -326,6 +353,7 @@
   {
     "id": "fc-28",
     "chapterId": 12,
+    "unlockSectionId": "ch12-why-monad",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "类型签名",
     "frontTitle": "Monad 的灵魂：接力绑定 (>>=) 与拍平 join",
@@ -338,6 +366,7 @@
   {
     "id": "fc-29",
     "chapterId": 12,
+    "unlockSectionId": "ch12-monad-laws-part2",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "代数定律",
     "frontTitle": "Monad 三定律与鱼形接力符 (>=>)",
@@ -350,6 +379,7 @@
   {
     "id": "fc-30",
     "chapterId": 12,
+    "unlockSectionId": "ch12-why-monad-part2",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "核心概念",
     "frontTitle": "Applicative vs Monad：为什么有时要“克制”？",
@@ -362,6 +392,7 @@
   {
     "id": "fc-31",
     "chapterId": 12,
+    "unlockSectionId": "ch12-list-knight",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "核心概念",
     "frontTitle": "List Monad：用列表模拟“所有可能分支”",
@@ -374,6 +405,7 @@
   {
     "id": "fc-32",
     "chapterId": 13,
+    "unlockSectionId": "ch13-reader",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "核心概念",
     "frontTitle": "Reader Monad：让整条管道共用一份只读配置",
@@ -386,6 +418,7 @@
   {
     "id": "fc-33",
     "chapterId": 13,
+    "unlockSectionId": "ch13-state-part2",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "核心概念",
     "frontTitle": "State 与 Writer：纯函数如何“记状态”和“写日志”？",
@@ -397,8 +430,9 @@
   },
   {
     "id": "fc-34",
-    "chapterId": 13,
-    "stageLabel": "第四阶段 · Monad 家族与不可变结构",
+    "chapterId": 15,
+    "unlockSectionId": "ch15-why-transformers-part2",
+    "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "类型签名",
     "frontTitle": "跨层传话：lift 与 liftIO 的分工",
     "frontPrompt": "写出 lift 和 liftIO 的类型签名。在叠了多层的 Monad Transformer 洋葱里，它俩怎么配合？",
@@ -410,6 +444,7 @@
   {
     "id": "fc-35",
     "chapterId": 14,
+    "unlockSectionId": "ch14-tree-zipper",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "核心概念",
     "frontTitle": "Zipper：当前焦点 + 面包屑栈",
@@ -422,6 +457,7 @@
   {
     "id": "fc-36",
     "chapterId": 14,
+    "unlockSectionId": "ch14-filesystem-and-safe-zipper-part2",
     "stageLabel": "第四阶段 · Monad 家族与不可变结构",
     "category": "核心概念",
     "frontTitle": "给 Zipper 系上 Maybe 安全带",
@@ -434,6 +470,7 @@
   {
     "id": "fc-37",
     "chapterId": 15,
+    "unlockSectionId": "ch15-stacking-order",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "叠洋葱的顺序坑：ExceptT 与 StateT 互换",
@@ -446,6 +483,7 @@
   {
     "id": "fc-38",
     "chapterId": 15,
+    "unlockSectionId": "ch15-readert-design-pattern",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "后端服务为啥选 ReaderT AppEnv IO 而不是 StateT IO？",
@@ -458,6 +496,7 @@
   {
     "id": "fc-39",
     "chapterId": 15,
+    "unlockSectionId": "ch15-stacking-order",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "传统 WriterT 为什么连 Strict 版都会漏内存？",
@@ -470,6 +509,7 @@
   {
     "id": "fc-40",
     "chapterId": 15,
+    "unlockSectionId": "ch15-readert-design-pattern",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "MonadUnliftIO：为什么 ReaderT 能安全用 bracket？",
@@ -482,6 +522,7 @@
   {
     "id": "fc-41",
     "chapterId": 16,
+    "unlockSectionId": "ch16-whnf-vs-nf",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "求值机制",
     "frontTitle": "WHNF（最外层成形）vs NF（彻头彻尾算清）",
@@ -494,6 +535,7 @@
   {
     "id": "fc-42",
     "chapterId": 16,
+    "unlockSectionId": "ch16-space-leaks",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "明明用了 foldl'，配普通元组咋还爆内存？",
@@ -506,6 +548,7 @@
   {
     "id": "fc-43",
     "chapterId": 16,
+    "unlockSectionId": "ch16-amortized-and-fusion",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "文本选型铁律：String vs Text vs ByteString",
@@ -518,6 +561,7 @@
   {
     "id": "fc-44",
     "chapterId": 16,
+    "unlockSectionId": "ch16-space-leaks",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "字典防漏坑：Data.Map.Strict vs Lazy",
@@ -530,6 +574,7 @@
   {
     "id": "fc-45",
     "chapterId": 16,
+    "unlockSectionId": "ch16-amortized-and-fusion",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "求值机制",
     "frontTitle": "差异列表（DList）：如何把 O(n²) 拼接变 O(n)？",
@@ -542,6 +587,7 @@
   {
     "id": "fc-46",
     "chapterId": 17,
+    "unlockSectionId": "ch17-stm-composable",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "STM 并发事务：为何天然无死锁又能自由拼装？",
@@ -554,6 +600,7 @@
   {
     "id": "fc-47",
     "chapterId": 17,
+    "unlockSectionId": "ch17-stm-composable",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "STM 的 retry 与 orElse：零耗电睡觉等通知",
@@ -566,6 +613,7 @@
   {
     "id": "fc-48",
     "chapterId": 17,
+    "unlockSectionId": "ch17-structured-async",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "结构化并发：为何用 async 家族代替裸 forkIO？",
@@ -578,6 +626,7 @@
   {
     "id": "fc-49",
     "chapterId": 17,
+    "unlockSectionId": "ch17-parallel-eval",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "跨线程传值的惰性暗坑：谁算谁 force！",
@@ -590,6 +639,7 @@
   {
     "id": "fc-50",
     "chapterId": 18,
+    "unlockSectionId": "ch18-parse-dont-validate",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "Parse, Don't Validate（解析而非校验）",
@@ -602,6 +652,7 @@
   {
     "id": "fc-51",
     "chapterId": 18,
+    "unlockSectionId": "ch18-gadts-type-families",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "GADTs：给每个分支发一张精准类型通行证",
@@ -614,6 +665,7 @@
   {
     "id": "fc-52",
     "chapterId": 18,
+    "unlockSectionId": "ch18-deriving-via-coerce",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "类型签名",
     "frontTitle": "coerce 与 DerivingVia：零拷贝、零样板",
@@ -626,6 +678,7 @@
   {
     "id": "fc-53",
     "chapterId": 18,
+    "unlockSectionId": "ch18-optics-and-production",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "代数定律",
     "frontTitle": "Contravariant（逆变函子）：改“入口”而不是“出口”",
@@ -638,6 +691,7 @@
   {
     "id": "fc-54",
     "chapterId": 18,
+    "unlockSectionId": "ch18-optics-and-production",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "Optics 光学三件套：Lens、Prism、Traversal",
@@ -650,6 +704,7 @@
   {
     "id": "fc-55",
     "chapterId": 19,
+    "unlockSectionId": "ch19-tagless-final",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "Free Monad vs Tagless Final 核心取舍",
@@ -662,6 +717,7 @@
   {
     "id": "fc-56",
     "chapterId": 19,
+    "unlockSectionId": "ch19-effectful-bluefin",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "现代效应库 effectful / Bluefin 解决了什么痛点？",
@@ -674,6 +730,7 @@
   {
     "id": "fc-57",
     "chapterId": 20,
+    "unlockSectionId": "ch20-stg-closures",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "求值机制",
     "frontTitle": "GHC 编译流水线：Core 与 STG 各自管什么？",
@@ -686,6 +743,7 @@
   {
     "id": "fc-58",
     "chapterId": 20,
+    "unlockSectionId": "ch20-list-fusion",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "代数定律",
     "frontTitle": "build / foldr 列表融合：为何连串管道零中间列表？",
@@ -698,6 +756,7 @@
   {
     "id": "fc-59",
     "chapterId": 20,
+    "unlockSectionId": "ch20-stg-closures-part2",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "{-# UNPACK #-} 与严格字段：消灭指针追逐",
@@ -710,6 +769,7 @@
   {
     "id": "fc-60",
     "chapterId": 20,
+    "unlockSectionId": "ch20-pipeline-core-part2",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "类型签名",
     "frontTitle": "GHC 类型角色（Roles）：安全零成本强转的防线",
@@ -722,6 +782,7 @@
   {
     "id": "fc-61",
     "chapterId": 18,
+    "unlockSectionId": "ch18-gadts-type-families",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "核心概念",
     "frontTitle": "HKD（高阶数据模式）：一套定义兼顾草稿与成品",
@@ -734,6 +795,7 @@
   {
     "id": "fc-62",
     "chapterId": 19,
+    "unlockSectionId": "ch19-mtl-quadratic-part2",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "bracket 与 mask：防住半路杀出的异步异常",
@@ -746,6 +808,7 @@
   {
     "id": "fc-63",
     "chapterId": 20,
+    "unlockSectionId": "ch20-profiling-rts",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "求值机制",
     "frontTitle": "看懂 +RTS -s 性能体检单的三大指标",
@@ -758,6 +821,7 @@
   {
     "id": "fc-64",
     "chapterId": 20,
+    "unlockSectionId": "ch20-profiling-rts-part2",
     "stageLabel": "第五阶段 · 性能、并发与类型级工程",
     "category": "实战陷阱",
     "frontTitle": "高频文本/二进制拼接：为什么一定要用 Builder？",

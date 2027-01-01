@@ -18,6 +18,9 @@ datasets and referenced Lottie / MP4 assets:
      node references (all edges also resolve to existing node IDs).
   6. Every reduction scenario has >= 1 variant and every variant has >= 2 steps
      with non-empty expressions (variant.expression, step.before, step.after).
+  7. Every exercise, signature, pattern and flashcard names the section that
+     unlocks it, and the very first section already unlocks an exercise. The app
+     skips items without one, so a missing value would silently hide content.
 """
 
 from __future__ import annotations
@@ -385,6 +388,32 @@ def run_contracts(repo_root: Path) -> ContractReport:
         report.ok(
             f"reduction_scenarios.json verified ({len(reductions)} scenarios, {total_variants} variants, {total_steps} steps)"
         )
+
+    # 7. unlockSectionId contract
+    err_before = len(report.errors)
+    section_chapter = {
+        sec["id"]: ch["id"] for ch in chapters for sec in ch.get("sections", []) if sec.get("id")
+    }
+    exercises = [v for sc in reductions for v in sc.get("variants", [])] + tc_graph.get("typedHoles", [])
+    unlockable = {
+        "practice": exercises,
+        "hackage_signatures.json": hackage_curated,
+        "fp_patterns.json": patterns,
+        "flashcards.json": flashcards,
+    }
+    for source, items in unlockable.items():
+        for item in items:
+            if item.get("unlockSectionId") not in section_chapter:
+                report.error(f"{source} [{item.get('id')}]: unlockSectionId {item.get('unlockSectionId')!r} is not a section")
+    for card in flashcards:
+        unlock_chapter = section_chapter.get(card.get("unlockSectionId"))
+        if unlock_chapter is not None and unlock_chapter != card.get("chapterId"):
+            report.error(f"flashcards.json [{card['id']}]: unlocked in chapter {unlock_chapter} but filed under {card['chapterId']}")
+    first_section = next(iter(section_chapter), None)
+    if not any(e.get("unlockSectionId") == first_section for e in exercises):
+        report.error(f"no exercise is unlocked by the first section {first_section!r}")
+    if len(report.errors) == err_before:
+        report.ok(f"every one of {sum(map(len, unlockable.values()))} practice and reference items has a valid unlock section")
 
     # Bonus sanity check on hackage_index.json
     if not isinstance(hackage_index.get("signatures"), list) or len(hackage_index["signatures"]) < 1000:

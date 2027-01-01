@@ -5,7 +5,6 @@ import XCTest
 final class DailyCourseProgressTests: XCTestCase {
     private var suiteName = ""
     private var defaults: UserDefaults!
-    private static var loadedRepository: CurriculumRepository?
 
     override func setUp() async throws {
         suiteName = "course-tests-\(UUID().uuidString)"
@@ -14,15 +13,6 @@ final class DailyCourseProgressTests: XCTestCase {
 
     override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
-    }
-
-    private func repository() async -> CurriculumRepository {
-        if let loaded = Self.loadedRepository { return loaded }
-        let repository = CurriculumRepository(bundle: .main, autoLoad: false)
-        await repository.loadCoreDatasetsIfNeeded()
-        await repository.ensureCoreSecondaryLoaded()
-        Self.loadedRepository = repository
-        return repository
     }
 
     private func completeChapter(_ chapter: Chapter, in store: AppStateStore) {
@@ -60,7 +50,7 @@ final class DailyCourseProgressTests: XCTestCase {
     // MARK: Browsing leaves the course alone
 
     func testBrowsingAnyChapterKeepsTodaysLesson() async throws {
-        let repository = await repository()
+        let repository = await CurriculumFixture.repository()
         let store = AppStateStore(defaults: defaults)
         let before = try XCTUnwrap(DailyLessonPlan.build(repository: repository, store: store))
         before.allTaskIds.forEach { store.markDailyTaskCompleted($0) }
@@ -77,16 +67,18 @@ final class DailyCourseProgressTests: XCTestCase {
     }
 
     func testReviewScopeFollowsTheCourseNotTheReader() async {
-        let repository = await repository()
+        let repository = await CurriculumFixture.repository()
         let store = AppStateStore(defaults: defaults)
         store.jumpToChapter(18)
+        XCTAssertTrue(store.dueFlashcards(from: repository.flashcards, limit: 100).isEmpty)
+
+        store.markSectionCompleted(chapterId: 1, sectionId: "ch01-lazy-evaluation")
         let due = store.dueFlashcards(from: repository.flashcards, limit: 100)
-        XCTAssertFalse(due.isEmpty)
-        XCTAssertTrue(due.allSatisfy { $0.chapterId == 1 })
+        XCTAssertEqual(due.map(\.id), ["fc-02"])
     }
 
     func testBonusRoundNeverDealsCardsFromLaterChapters() async {
-        let repository = await repository()
+        let repository = await CurriculumFixture.repository()
         let store = AppStateStore(defaults: defaults)
         store.course.selectChapter(5, dateKey: "2026-01-01")
         for card in repository.flashcards where card.chapterId == 5 {
@@ -100,7 +92,7 @@ final class DailyCourseProgressTests: XCTestCase {
     // MARK: Advancing
 
     func testPickingAChapterSurvivesRelaunchAndContinuesFromThere() async throws {
-        let repository = await repository()
+        let repository = await CurriculumFixture.repository()
         var store = AppStateStore(defaults: defaults)
         store.course.selectChapter(7, dateKey: AppStateStore.todayDateKey())
         store = AppStateStore(defaults: defaults)
@@ -113,7 +105,7 @@ final class DailyCourseProgressTests: XCTestCase {
     }
 
     func testFinishedChapterCanStillBePickedForToday() async {
-        let repository = await repository()
+        let repository = await CurriculumFixture.repository()
         let store = AppStateStore(defaults: defaults)
         completeChapter(repository.chapters[0], in: store)
         XCTAssertEqual(DailyLessonPlan.build(repository: repository, store: store)?.targetChapter.id, 2)
@@ -123,7 +115,7 @@ final class DailyCourseProgressTests: XCTestCase {
 
     /// The result screen promises a section for tomorrow; the next day's plan has to keep that promise.
     func testTomorrowPreviewMatchesTheNextDaysPlanThroughTheWholeCourse() async throws {
-        let repository = await repository()
+        let repository = await CurriculumFixture.repository()
         let store = AppStateStore(defaults: defaults)
         store.course.selectChapter(18, dateKey: "2000-01-01")
         var day = Date(timeIntervalSince1970: 1_767_243_600)

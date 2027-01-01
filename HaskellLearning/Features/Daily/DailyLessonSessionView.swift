@@ -97,6 +97,14 @@ public struct DailyLessonSessionView: View {
                             }
                             onOpenStudioTab(mode)
                         },
+                        onSolved: { kind, exerciseId in
+                            store.course.recordPractice(
+                                kind,
+                                id: exerciseId,
+                                chapterId: plan.targetChapter.id,
+                                dateKey: plan.dateKey
+                            )
+                        },
                         onCelebration: { kind, title, subtitle in
                             triggerCelebration(kind: kind, title: title, subtitle: subtitle)
                         },

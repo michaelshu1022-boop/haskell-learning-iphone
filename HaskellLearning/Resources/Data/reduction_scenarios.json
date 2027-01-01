@@ -1,7 +1,160 @@
 [
   {
-    "id": "lazy-sharing",
+    "id": "substitution-basics",
     "num": "01",
+    "title": "把等号当成代换",
+    "shortTitle": "等号代换",
+    "enTitle": "Equational Substitution",
+    "tagline": "读 Haskell 代码最基本的动作只有一个：看到等号左边，就换成右边。不用想“先执行哪一行”，像化简算式一样一步步替换。",
+    "relatedChapterId": 1,
+    "relatedChapterLabel": "第 01 章 · 纯函数、惰性与类型思维",
+    "variants": [
+      {
+        "id": "discount-substitution",
+        "label": "函数就是代换 · let discount x = x - 20 in (discount 100, 100)",
+        "shortLabel": "打折函数",
+        "expression": "let discount x = x - 20 in (discount 100, 100)",
+        "summary": "`discount x = x - 20` 是一条替换规则。跟着它换一次，再看看原价有没有被改掉。",
+        "relatedChapterId": 1,
+        "unlockSectionId": "ch01-pure-functional",
+        "steps": [
+          {
+            "before": "let discount x = x - 20 in (",
+            "redex": "discount 100",
+            "after": ", 100)",
+            "rule": "对上等号左边",
+            "ruleKind": "beta",
+            "explanation": "定义说：看到 `discount 某个数`，就能换成 `某个数 - 20`。这里 `x` 对上的是 `100`。",
+            "heapNote": "规则：discount x = x - 20 · x = 100"
+          },
+          {
+            "before": "(",
+            "redex": "100 - 20",
+            "after": ", 100)",
+            "rule": "换成等号右边",
+            "ruleKind": "whnf",
+            "explanation": "把 `x` 换成 `100`，得到 `100 - 20`。函数只负责算出新值，没有去改那个 `100`。",
+            "heapNote": "正在计算：100 - 20"
+          },
+          {
+            "before": "",
+            "redex": "(80, 100)",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "左边是折后价 `80`，右边的原价还是 `100`。换成会改变量的语言，你得先确认 `discount` 有没有动过原价；这里不用担心。",
+            "heapNote": "最终答案：(80, 100)"
+          }
+        ]
+      },
+      {
+        "id": "double-twice",
+        "label": "先换哪里都一样 · let double x = x + x in double (double 3)",
+        "shortLabel": "两次翻倍",
+        "expression": "let double x = x + x in double (double 3)",
+        "summary": "同一个式子里有两处能换。先换里面还是先换外面，答案都一样，这就是引用透明带来的自由。",
+        "relatedChapterId": 1,
+        "unlockSectionId": "ch01-pure-functional-part2",
+        "steps": [
+          {
+            "before": "let double x = x + x in double (",
+            "redex": "double 3",
+            "after": ")",
+            "rule": "先换里面这处",
+            "ruleKind": "beta",
+            "explanation": "里外两个 `double` 都能换，我们挑里面的：`double 3` 换成 `3 + 3`。GHC 实际会从外面开始，但纯函数保证结果相同。",
+            "heapNote": "规则：double x = x + x"
+          },
+          {
+            "before": "double (",
+            "redex": "3 + 3",
+            "after": ")",
+            "rule": "算出里面的值",
+            "ruleKind": "whnf",
+            "explanation": "`3 + 3` 就是 `6`。任何出现它的地方，都可以放心写成 `6`。",
+            "heapNote": "3 + 3 = 6"
+          },
+          {
+            "before": "",
+            "redex": "double 6",
+            "after": "",
+            "rule": "再换外面这处",
+            "ruleKind": "beta",
+            "explanation": "规则没变，这次 `x` 对上 `6`，换成 `6 + 6`。",
+            "heapNote": "x = 6"
+          },
+          {
+            "before": "",
+            "redex": "6 + 6",
+            "after": "",
+            "rule": "最后一次加法",
+            "ruleKind": "whnf",
+            "explanation": "只剩普通算术了。",
+            "heapNote": "6 + 6 = 12"
+          },
+          {
+            "before": "",
+            "redex": "12",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "试着先换外面：`double 3 + double 3`，再变成 `6 + 6`，还是 `12`。替换顺序影响快慢，不影响答案。",
+            "heapNote": "最终答案：12"
+          }
+        ]
+      },
+      {
+        "id": "length-pipeline",
+        "label": "从里往外读流水线 · filter (> 3) (map length [\"Haskell\", \"is\", \"pure\"])",
+        "shortLabel": "量长度再筛选",
+        "expression": "filter (> 3) (map length [\"Haskell\", \"is\", \"pure\"])",
+        "summary": "不写循环，也不准备空列表。数据先过 `map`，再过 `filter`，每道工序都交出一条新列表。",
+        "relatedChapterId": 1,
+        "unlockSectionId": "ch01-thinking-in-pipelines",
+        "steps": [
+          {
+            "before": "filter (> 3) (",
+            "redex": "map length [\"Haskell\", \"is\", \"pure\"]",
+            "after": ")",
+            "rule": "先看里面这道工序",
+            "ruleKind": "pattern",
+            "explanation": "嵌套的调用从里往外读：`map length` 给每个单词量一次长度。",
+            "heapNote": "原列表：3 个单词"
+          },
+          {
+            "before": "filter (> 3) ",
+            "redex": "[length \"Haskell\", length \"is\", length \"pure\"]",
+            "after": "",
+            "rule": "每项各算一次",
+            "ruleKind": "beta",
+            "explanation": "`map` 把 `length` 套到每个元素上，项数不变，内容从单词变成长度。",
+            "heapNote": "3 项 → 3 项"
+          },
+          {
+            "before": "",
+            "redex": "filter (> 3) [7, 2, 4]",
+            "after": "",
+            "rule": "逐个过条件",
+            "ruleKind": "pattern",
+            "explanation": "对每个数问一次“大于 3 吗”：`7` 留下，`2` 丢掉，`4` 留下。实际运行时是量一个筛一个，这里按工序拆开看。",
+            "heapNote": "7 留 · 2 丢 · 4 留"
+          },
+          {
+            "before": "",
+            "redex": "[7, 4]",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "结果是 `[7, 4]`。原来那三个单词一个都没动，顺序也保持不变。",
+            "heapNote": "最终答案：[7, 4]"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lazy-sharing",
+    "num": "02",
     "title": "惰性求值与共享",
     "shortTitle": "惰性求值与共享",
     "enTitle": "Call-by-Need · Thunks & Sharing",
@@ -16,6 +169,7 @@
         "expression": "let x = 1 + 2 in x * x",
         "summary": "看看 Haskell 的“按需算 + 记答案”是怎么省力的：`x = 1 + 2` 一开始先打包成待算小包，等乘法真要用到左边 `x` 时才拆开算出 `3` 并记下来，右边再遇到 `x` 直接抄现成的 `3`！",
         "relatedChapterId": 1,
+        "unlockSectionId": "ch01-lazy-evaluation",
         "steps": [
           {
             "before": "",
@@ -80,6 +234,7 @@
         "expression": "take 3 [1..]",
         "summary": "外面只要前 3 个数（`take 3`），里面的无限序列 `[1..]` 就只老老实实吐 3 个数出来，剩下的 `[4..]` 一直乖乖睡在待算小包里，无限列表照样稳稳停下！",
         "relatedChapterId": 2,
+        "unlockSectionId": "ch01-lazy-evaluation",
         "steps": [
           {
             "before": "take 3 ",
@@ -149,8 +304,886 @@
     ]
   },
   {
+    "id": "first-expressions",
+    "num": "03",
+    "title": "表达式、列表与元组",
+    "shortTitle": "列表与元组",
+    "enTitle": "Expressions, Lists & Tuples",
+    "tagline": "刚学会的运算、列表和元组，逐步拆给你看：谁先算、列表怎么接起来、两条列表对不齐时会怎样。",
+    "relatedChapterId": 2,
+    "relatedChapterLabel": "第 02 章 · 表达式、函数与列表",
+    "variants": [
+      {
+        "id": "call-binds-tighter",
+        "label": "函数调用优先 · succ 9 + max 5 4 + 1",
+        "shortLabel": "调用优先级",
+        "expression": "succ 9 + max 5 4 + 1",
+        "summary": "没有括号时，Haskell 先把参数交给函数，再做加减乘除。",
+        "relatedChapterId": 2,
+        "unlockSectionId": "ch02-ghci-basics",
+        "steps": [
+          {
+            "before": "",
+            "redex": "succ 9",
+            "after": " + max 5 4 + 1",
+            "rule": "函数先拿走参数",
+            "ruleKind": "beta",
+            "explanation": "空格调用比 `+` 抓得紧，所以这里是 `(succ 9) + …`，不是 `succ (9 + …)`。",
+            "heapNote": "读作：(succ 9) + (max 5 4) + 1"
+          },
+          {
+            "before": "10 + ",
+            "redex": "max 5 4",
+            "after": " + 1",
+            "rule": "另一个调用同理",
+            "ruleKind": "beta",
+            "explanation": "`max` 拿走后面的两个参数 `5` 和 `4`，留下较大的 `5`。",
+            "heapNote": "max 5 4 = 5"
+          },
+          {
+            "before": "",
+            "redex": "10 + 5",
+            "after": " + 1",
+            "rule": "加法从左往右",
+            "ruleKind": "whnf",
+            "explanation": "函数都算完了，剩下的 `+` 从左往右合并。",
+            "heapNote": "10 + 5 = 15"
+          },
+          {
+            "before": "",
+            "redex": "15 + 1",
+            "after": "",
+            "rule": "最后一次加法",
+            "ruleKind": "whnf",
+            "explanation": "只剩一步。",
+            "heapNote": "15 + 1 = 16"
+          },
+          {
+            "before": "",
+            "redex": "16",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "想让 `succ` 作用在整个和上，就得自己加括号：`succ (9 + max 5 4 + 1)`，结果同样是 `16`，含义却不同。",
+            "heapNote": "最终答案：16"
+          }
+        ]
+      },
+      {
+        "id": "if-is-a-value",
+        "label": "if 也是一个值 · let small x = (if x > 100 then x else x * 2) + 1 in small 50",
+        "shortLabel": "if 算出一个值",
+        "expression": "let small x = (if x > 100 then x else x * 2) + 1 in small 50",
+        "summary": "`if` 整个就是一个值，所以后面可以直接 `+ 1`，也所以它不能没有 `else`。",
+        "relatedChapterId": 2,
+        "unlockSectionId": "ch02-first-functions",
+        "steps": [
+          {
+            "before": "let small x = (if x > 100 then x else x * 2) + 1 in ",
+            "redex": "small 50",
+            "after": "",
+            "rule": "代入参数",
+            "ruleKind": "beta",
+            "explanation": "把定义里的 `x` 全换成 `50`。",
+            "heapNote": "x = 50"
+          },
+          {
+            "before": "(if ",
+            "redex": "50 > 100",
+            "after": " then 50 else 50 * 2) + 1",
+            "rule": "先算条件",
+            "ruleKind": "whnf",
+            "explanation": "要选哪一支，得先知道条件是真是假：`50 > 100` 是 `False`。",
+            "heapNote": "条件：False"
+          },
+          {
+            "before": "(",
+            "redex": "if False then 50 else 50 * 2",
+            "after": ") + 1",
+            "rule": "留下 else 这支",
+            "ruleKind": "pattern",
+            "explanation": "条件为假，整个 `if` 换成 `else` 后面的式子。`then` 那支不会再算。",
+            "heapNote": "选中：50 * 2"
+          },
+          {
+            "before": "(",
+            "redex": "50 * 2",
+            "after": ") + 1",
+            "rule": "算选中的那支",
+            "ruleKind": "whnf",
+            "explanation": "`if` 交出来的值是 `100`。",
+            "heapNote": "50 * 2 = 100"
+          },
+          {
+            "before": "",
+            "redex": "100 + 1",
+            "after": "",
+            "rule": "接着加 1",
+            "ruleKind": "whnf",
+            "explanation": "括号里已经是普通数字，直接加。",
+            "heapNote": "100 + 1 = 101"
+          },
+          {
+            "before": "",
+            "redex": "101",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "要是没写 `else`，条件为假时括号里就没有值可用，`+ 1` 也就无从谈起，所以编译器不让你省。",
+            "heapNote": "最终答案：101"
+          }
+        ]
+      },
+      {
+        "id": "cons-then-append",
+        "label": "把两条列表接起来 · (1 : [2]) ++ [3]",
+        "shortLabel": "列表拼接",
+        "expression": "(1 : [2]) ++ [3]",
+        "summary": "`++` 会把左边的元素一个个搬过来，再接上右边。左边越长，搬得越多。",
+        "relatedChapterId": 2,
+        "unlockSectionId": "ch02-lists-intro",
+        "steps": [
+          {
+            "before": "",
+            "redex": "(1 : [2]) ++ [3]",
+            "after": "",
+            "rule": "搬出左边第一个",
+            "ruleKind": "pattern",
+            "explanation": "规则是 `(x:xs) ++ ys = x : (xs ++ ys)`：把 `1` 放到最前面，剩下的继续接。",
+            "heapNote": "已搬：1"
+          },
+          {
+            "before": "1 : (",
+            "redex": "[2] ++ [3]",
+            "after": ")",
+            "rule": "再搬一个",
+            "ruleKind": "pattern",
+            "explanation": "`[2]` 就是 `2 : []`，用同一条规则把 `2` 搬出来。",
+            "heapNote": "已搬：1, 2"
+          },
+          {
+            "before": "1 : 2 : (",
+            "redex": "[] ++ [3]",
+            "after": ")",
+            "rule": "左边搬空了",
+            "ruleKind": "pattern",
+            "explanation": "左边是空列表时直接用右边：`[] ++ ys = ys`。右边的 `[3]` 不用复制。",
+            "heapNote": "右边原样接上"
+          },
+          {
+            "before": "",
+            "redex": "1 : 2 : [3]",
+            "after": "",
+            "rule": "换回方括号写法",
+            "ruleKind": "law",
+            "explanation": "`1 : 2 : [3]` 和 `[1, 2, 3]` 是同一条列表的两种写法。",
+            "heapNote": "1 : 2 : 3 : []"
+          },
+          {
+            "before": "",
+            "redex": "[1, 2, 3]",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "左边有 2 个元素，就搬了 2 次。只想在开头加一个元素时，用 `:` 一步就够。",
+            "heapNote": "最终答案：[1, 2, 3]"
+          }
+        ]
+      },
+      {
+        "id": "head-of-tail",
+        "label": "剥掉前几个再取头 · head (tail (tail [5, 6, 7]))",
+        "shortLabel": "取第三个元素",
+        "expression": "head (tail (tail [5, 6, 7]))",
+        "summary": "`tail` 每次去掉第一个元素，`head` 取第一个。组合起来就能取到后面的元素。",
+        "relatedChapterId": 2,
+        "unlockSectionId": "ch02-lists-intro-part2",
+        "steps": [
+          {
+            "before": "head (tail (",
+            "redex": "tail [5, 6, 7]",
+            "after": "))",
+            "rule": "去掉第一个",
+            "ruleKind": "pattern",
+            "explanation": "`tail` 留下除第一个以外的所有元素，`5` 不在了。",
+            "heapNote": "剩 2 个"
+          },
+          {
+            "before": "head (",
+            "redex": "tail [6, 7]",
+            "after": ")",
+            "rule": "再去掉一个",
+            "ruleKind": "pattern",
+            "explanation": "同样的动作再做一次，`6` 也不在了。",
+            "heapNote": "剩 1 个"
+          },
+          {
+            "before": "",
+            "redex": "head [7]",
+            "after": "",
+            "rule": "取出第一个",
+            "ruleKind": "pattern",
+            "explanation": "`head` 交出的是元素本身，不是列表。",
+            "heapNote": "7 :: 元素，不是 [7]"
+          },
+          {
+            "before": "",
+            "redex": "7",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "这和 `[5, 6, 7] !! 2` 结果一样。两种写法在列表太短时都会报错。",
+            "heapNote": "最终答案：7"
+          }
+        ]
+      },
+      {
+        "id": "odd-times-ten",
+        "label": "列表推导逐步展开 · [x * 10 | x <- [1, 2, 3], odd x]",
+        "shortLabel": "先筛再算",
+        "expression": "[x * 10 | x <- [1, 2, 3], odd x]",
+        "summary": "竖线右边决定有哪些 `x`，左边决定每个 `x` 变成什么。",
+        "relatedChapterId": 2,
+        "unlockSectionId": "ch02-list-comprehensions",
+        "steps": [
+          {
+            "before": "[x * 10 | x <- [1, 2, 3], ",
+            "redex": "odd x",
+            "after": "]",
+            "rule": "逐个检查条件",
+            "ruleKind": "pattern",
+            "explanation": "`x` 依次取 `1`、`2`、`3`，每次问 `odd x`。只有 `2` 没通过。",
+            "heapNote": "1 通过 · 2 丢掉 · 3 通过"
+          },
+          {
+            "before": "[x * 10 | x <- ",
+            "redex": "[1, 3]",
+            "after": "]",
+            "rule": "留下通过的",
+            "ruleKind": "pattern",
+            "explanation": "剩下的 `1` 和 `3` 会被送到竖线左边。",
+            "heapNote": "x 取 1 和 3"
+          },
+          {
+            "before": "",
+            "redex": "[1 * 10, 3 * 10]",
+            "after": "",
+            "rule": "套进左边的式子",
+            "ruleKind": "beta",
+            "explanation": "每个留下来的 `x` 都算一次 `x * 10`。",
+            "heapNote": "2 个元素各算一次"
+          },
+          {
+            "before": "",
+            "redex": "[10, 30]",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "没通过条件的元素不会留下空位，所以结果比原列表短。",
+            "heapNote": "最终答案：[10, 30]"
+          }
+        ]
+      },
+      {
+        "id": "zip-stops-short",
+        "label": "两条列表逐个配对 · zip [1, 2, 3] [\"a\", \"b\"]",
+        "shortLabel": "长短不齐的 zip",
+        "expression": "zip [1, 2, 3] [\"a\", \"b\"]",
+        "summary": "`zip` 把两条列表按位置配成一对一对，哪边先用完就停。",
+        "relatedChapterId": 2,
+        "unlockSectionId": "ch02-tuples-and-zip",
+        "steps": [
+          {
+            "before": "",
+            "redex": "zip [1, 2, 3] [\"a\", \"b\"]",
+            "after": "",
+            "rule": "配好第一对",
+            "ruleKind": "pattern",
+            "explanation": "两边各取第一个，组成元组 `(1, \"a\")`。",
+            "heapNote": "已配：1 对"
+          },
+          {
+            "before": "(1, \"a\") : ",
+            "redex": "zip [2, 3] [\"b\"]",
+            "after": "",
+            "rule": "配好第二对",
+            "ruleKind": "pattern",
+            "explanation": "再各取一个，组成 `(2, \"b\")`。",
+            "heapNote": "已配：2 对"
+          },
+          {
+            "before": "(1, \"a\") : (2, \"b\") : ",
+            "redex": "zip [3] []",
+            "after": "",
+            "rule": "一边空了就停",
+            "ruleKind": "shortcircuit",
+            "explanation": "右边没有元素了，`zip` 直接交出空列表。左边剩下的 `3` 被丢掉，不会报错。",
+            "heapNote": "3 没有配上"
+          },
+          {
+            "before": "",
+            "redex": "[(1, \"a\"), (2, \"b\")]",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "结果长度等于较短的那条。给列表编号时常写 `zip [1..] xs`，靠的就是这一点。",
+            "heapNote": "最终答案：2 对"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "types-in-motion",
+    "num": "04",
+    "title": "类型跟着参数走",
+    "shortTitle": "类型与参数",
+    "enTitle": "Types in Motion",
+    "tagline": "签名不是写给编译器看的说明文字。跟着参数走一遍，看看每一步的类型是什么、资格证又用在哪里。",
+    "relatedChapterId": 3,
+    "relatedChapterLabel": "第 03 章 · 类型与类型类",
+    "variants": [
+      {
+        "id": "three-arrows",
+        "label": "三个箭头三个参数 · let addThree x y z = x + y + z in addThree 1 2 3",
+        "shortLabel": "签名里的箭头",
+        "expression": "let addThree x y z = x + y + z in addThree 1 2 3",
+        "summary": "`addThree :: Int -> Int -> Int -> Int` 有三个箭头。每交出一个参数，就少一段。",
+        "relatedChapterId": 3,
+        "unlockSectionId": "ch03-explicit-types",
+        "steps": [
+          {
+            "before": "let addThree x y z = x + y + z in ",
+            "redex": "addThree 1 2 3",
+            "after": "",
+            "rule": "三个参数依次对上",
+            "ruleKind": "beta",
+            "explanation": "前三个 `Int` 是参数，最后一个 `Int` 是结果。`1`、`2`、`3` 依次对上 `x`、`y`、`z`。",
+            "heapNote": "addThree 1 :: Int -> Int -> Int"
+          },
+          {
+            "before": "",
+            "redex": "1 + 2",
+            "after": " + 3",
+            "rule": "从左往右加",
+            "ruleKind": "whnf",
+            "explanation": "参数给齐了，函数体里只剩普通加法，每个值都是 `Int`。",
+            "heapNote": "addThree 1 2 :: Int -> Int"
+          },
+          {
+            "before": "",
+            "redex": "3 + 3",
+            "after": "",
+            "rule": "最后一次加法",
+            "ruleKind": "whnf",
+            "explanation": "两个 `Int` 相加还是 `Int`，和签名末尾的承诺一致。",
+            "heapNote": "addThree 1 2 3 :: Int"
+          },
+          {
+            "before": "",
+            "redex": "6",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "少给一个参数也不会报错，`addThree 1 2` 本身就是一个等着收最后一个 `Int` 的函数。",
+            "heapNote": "最终答案：6 :: Int"
+          }
+        ]
+      },
+      {
+        "id": "same-ends",
+        "label": "Eq 用在哪一步 · let sameEnds xs = head xs == last xs in sameEnds \"radar\"",
+        "shortLabel": "Eq 派上用场",
+        "expression": "let sameEnds xs = head xs == last xs in sameEnds \"radar\"",
+        "summary": "签名里的 `Eq a =>` 不是摆设。看看是哪一步真正需要它。",
+        "relatedChapterId": 3,
+        "unlockSectionId": "ch03-typeclasses-core-part2",
+        "steps": [
+          {
+            "before": "let sameEnds xs = head xs == last xs in ",
+            "redex": "sameEnds \"radar\"",
+            "after": "",
+            "rule": "代入参数",
+            "ruleKind": "beta",
+            "explanation": "`\"radar\"` 是 `[Char]`，所以签名 `Eq a => [a] -> Bool` 里的 `a` 是 `Char`。",
+            "heapNote": "a = Char"
+          },
+          {
+            "before": "",
+            "redex": "head \"radar\"",
+            "after": " == last \"radar\"",
+            "rule": "取第一个字符",
+            "ruleKind": "pattern",
+            "explanation": "`head` 对任何类型的列表都一样用，这一步不需要资格证。",
+            "heapNote": "head :: [a] -> a"
+          },
+          {
+            "before": "'r' == ",
+            "redex": "last \"radar\"",
+            "after": "",
+            "rule": "取最后一个字符",
+            "ruleKind": "pattern",
+            "explanation": "`last` 也不挑类型。",
+            "heapNote": "last :: [a] -> a"
+          },
+          {
+            "before": "",
+            "redex": "'r' == 'r'",
+            "after": "",
+            "rule": "比较两个字符",
+            "ruleKind": "law",
+            "explanation": "要用 `==`，`Char` 就得有 `Eq` 实例。签名里的门槛来自这一步。",
+            "heapNote": "用到：Eq Char"
+          },
+          {
+            "before": "",
+            "redex": "True",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "换成一条函数组成的列表，前两步都没问题，但函数没有 `Eq` 实例，编译时就会被拦下。",
+            "heapNote": "最终答案：True"
+          }
+        ]
+      },
+      {
+        "id": "int-meets-decimal",
+        "label": "先换类型再相加 · fromIntegral (length [1, 2, 3, 4]) + 3.2",
+        "shortLabel": "整数遇上小数",
+        "expression": "fromIntegral (length [1, 2, 3, 4]) + 3.2",
+        "summary": "`length` 交出的是 `Int`，不能直接加小数。`fromIntegral` 在中间换一次类型。",
+        "relatedChapterId": 3,
+        "unlockSectionId": "ch03-numeric-enum-bounded-part2",
+        "steps": [
+          {
+            "before": "fromIntegral (",
+            "redex": "length [1, 2, 3, 4]",
+            "after": ") + 3.2",
+            "rule": "先数长度",
+            "ruleKind": "pattern",
+            "explanation": "`length` 的结果类型固定是 `Int`，不会因为后面要加小数而改变。",
+            "heapNote": "4 :: Int"
+          },
+          {
+            "before": "",
+            "redex": "fromIntegral 4",
+            "after": " + 3.2",
+            "rule": "换成需要的类型",
+            "ruleKind": "law",
+            "explanation": "`+` 要求两边类型相同。右边是 `Double`，`fromIntegral` 就把 `4` 变成 `Double`。",
+            "heapNote": "Int → Double"
+          },
+          {
+            "before": "",
+            "redex": "4.0 + 3.2",
+            "after": "",
+            "rule": "同类型相加",
+            "ruleKind": "whnf",
+            "explanation": "现在两边都是 `Double`，可以加了。",
+            "heapNote": "Double + Double"
+          },
+          {
+            "before": "",
+            "redex": "7.2",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "去掉 `fromIntegral` 就会编译失败。Haskell 不会偷偷转换数字类型，要你写明白。",
+            "heapNote": "最终答案：7.2 :: Double"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "branches-and-recursion",
+    "num": "05",
+    "title": "选哪条分支，什么时候停",
+    "shortTitle": "分支与递归",
+    "enTitle": "Branches & First Recursion",
+    "tagline": "模式匹配、守卫和 `case` 都在回答“走哪条路”，递归则要回答“什么时候停”。一步步走，看清每次选择。",
+    "relatedChapterId": 4,
+    "relatedChapterLabel": "第 04 章 · 模式匹配与分支",
+    "variants": [
+      {
+        "id": "tuple-pattern",
+        "label": "直接拆开元组 · let addPair (a, b) (c, d) = (a + c, b + d) in addPair (1, 2) (3, 4)",
+        "shortLabel": "拆元组相加",
+        "expression": "let addPair (a, b) (c, d) = (a + c, b + d) in addPair (1, 2) (3, 4)",
+        "summary": "参数位置可以直接写出数据的形状，四个名字一次到位，不用再写 `fst` 和 `snd`。",
+        "relatedChapterId": 4,
+        "unlockSectionId": "ch04-pattern-matching",
+        "steps": [
+          {
+            "before": "let addPair (a, b) (c, d) = (a + c, b + d) in ",
+            "redex": "addPair (1, 2) (3, 4)",
+            "after": "",
+            "rule": "按形状对上名字",
+            "ruleKind": "pattern",
+            "explanation": "两个元组和 `(a, b)`、`(c, d)` 形状一致，四个名字同时有了值。",
+            "heapNote": "a = 1, b = 2, c = 3, d = 4"
+          },
+          {
+            "before": "(",
+            "redex": "1 + 3",
+            "after": ", 2 + 4)",
+            "rule": "算第一格",
+            "ruleKind": "whnf",
+            "explanation": "第一格是 `a + c`。",
+            "heapNote": "1 + 3 = 4"
+          },
+          {
+            "before": "(4, ",
+            "redex": "2 + 4",
+            "after": ")",
+            "rule": "算第二格",
+            "ruleKind": "whnf",
+            "explanation": "第二格是 `b + d`，和第一格互不影响。",
+            "heapNote": "2 + 4 = 6"
+          },
+          {
+            "before": "",
+            "redex": "(4, 6)",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "结果是一个新元组，传进来的两个元组都没变。",
+            "heapNote": "最终答案：(4, 6)"
+          }
+        ]
+      },
+      {
+        "id": "guards-top-down",
+        "label": "守卫从上往下试 · let { sign n | n < 0 = \"neg\" | n == 0 = \"zero\" | otherwise = \"pos\" } in sign 5",
+        "shortLabel": "守卫选分支",
+        "expression": "let { sign n | n < 0 = \"neg\" | n == 0 = \"zero\" | otherwise = \"pos\" } in sign 5",
+        "summary": "守卫按书写顺序逐条检查，第一条为真的就用它。为了看清过程，这里把守卫写成等价的 `if`。",
+        "relatedChapterId": 4,
+        "unlockSectionId": "ch04-guards",
+        "steps": [
+          {
+            "before": "let { sign n | n < 0 = \"neg\" | n == 0 = \"zero\" | otherwise = \"pos\" } in ",
+            "redex": "sign 5",
+            "after": "",
+            "rule": "代入参数",
+            "ruleKind": "beta",
+            "explanation": "`n` 换成 `5`，从第一条守卫开始看。",
+            "heapNote": "n = 5"
+          },
+          {
+            "before": "if ",
+            "redex": "5 < 0",
+            "after": " then \"neg\" else if 5 == 0 then \"zero\" else \"pos\"",
+            "rule": "第一条不成立",
+            "ruleKind": "whnf",
+            "explanation": "`5 < 0` 是 `False`，跳到下一条。",
+            "heapNote": "第 1 条：False"
+          },
+          {
+            "before": "if ",
+            "redex": "5 == 0",
+            "after": " then \"zero\" else \"pos\"",
+            "rule": "第二条也不成立",
+            "ruleKind": "whnf",
+            "explanation": "`5 == 0` 也是 `False`，只剩最后一条。",
+            "heapNote": "第 2 条：False"
+          },
+          {
+            "before": "",
+            "redex": "\"pos\"",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "`otherwise` 就是 `True`，所以放在最后兜底。要是把它放在第一条，后面的守卫就永远轮不到了。",
+            "heapNote": "最终答案：\"pos\""
+          }
+        ]
+      },
+      {
+        "id": "let-in-the-middle",
+        "label": "let 嵌在算式里 · 4 * (let a = 9 in a + 1) + 2",
+        "shortLabel": "局部名字",
+        "expression": "4 * (let a = 9 in a + 1) + 2",
+        "summary": "`let … in …` 整个是一个值，所以能直接放进算式中间。",
+        "relatedChapterId": 4,
+        "unlockSectionId": "ch04-let-expressions",
+        "steps": [
+          {
+            "before": "4 * (",
+            "redex": "let a = 9 in a + 1",
+            "after": ") + 2",
+            "rule": "把名字换成值",
+            "ruleKind": "beta",
+            "explanation": "`a` 只在 `in` 后面这一小段里有效，把它换成 `9`。",
+            "heapNote": "a = 9，只在括号里有效"
+          },
+          {
+            "before": "4 * (",
+            "redex": "9 + 1",
+            "after": ") + 2",
+            "rule": "算出括号里的值",
+            "ruleKind": "whnf",
+            "explanation": "整个 `let` 表达式的值是 `10`。",
+            "heapNote": "括号里：10"
+          },
+          {
+            "before": "",
+            "redex": "4 * 10",
+            "after": " + 2",
+            "rule": "先乘",
+            "ruleKind": "whnf",
+            "explanation": "回到普通算式，乘法优先。",
+            "heapNote": "4 * 10 = 40"
+          },
+          {
+            "before": "",
+            "redex": "40 + 2",
+            "after": "",
+            "rule": "再加",
+            "ruleKind": "whnf",
+            "explanation": "最后一步加法。",
+            "heapNote": "40 + 2 = 42"
+          },
+          {
+            "before": "",
+            "redex": "42",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "括号外面看不到 `a`。同一个算式里再写一个 `let a = …`，两边也不会打架。",
+            "heapNote": "最终答案：42"
+          }
+        ]
+      },
+      {
+        "id": "case-picks-one",
+        "label": "case 在表达式中间匹配 · \"The list is \" ++ case [42] of { [] -> \"empty.\"; [_] -> \"a singleton.\"; _ -> \"longer.\" }",
+        "shortLabel": "case 选分支",
+        "expression": "\"The list is \" ++ case [42] of { [] -> \"empty.\"; [_] -> \"a singleton.\"; _ -> \"longer.\" }",
+        "summary": "`case` 能在任何需要值的地方做模式匹配。",
+        "relatedChapterId": 4,
+        "unlockSectionId": "ch04-case-expressions",
+        "steps": [
+          {
+            "before": "\"The list is \" ++ ",
+            "redex": "case [42] of { [] -> \"empty.\"; [_] -> \"a singleton.\"; _ -> \"longer.\" }",
+            "after": "",
+            "rule": "从上往下比对形状",
+            "ruleKind": "pattern",
+            "explanation": "`[42]` 不是空列表，第一条不匹配；第二条 `[_]` 表示恰好一个元素，匹配上了。",
+            "heapNote": "选中第 2 条"
+          },
+          {
+            "before": "",
+            "redex": "\"The list is \" ++ \"a singleton.\"",
+            "after": "",
+            "rule": "接上字符串",
+            "ruleKind": "whnf",
+            "explanation": "`case` 交出的是一个字符串，直接用 `++` 接在后面。",
+            "heapNote": "String ++ String"
+          },
+          {
+            "before": "",
+            "redex": "\"The list is a singleton.\"",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "第三条 `_` 也能匹配 `[42]`，但前面已经选好了。把宽松的模式放在后面，就是这个原因。",
+            "heapNote": "最终答案：一句话"
+          }
+        ]
+      },
+      {
+        "id": "factorial-unfold",
+        "label": "递归先展开再合拢 · let { fact 0 = 1; fact n = n * fact (n - 1) } in fact 3",
+        "shortLabel": "阶乘 fact 3",
+        "expression": "let { fact 0 = 1; fact n = n * fact (n - 1) } in fact 3",
+        "summary": "递归先一路展开到停手条件，再把等着的乘法一个个算完。",
+        "relatedChapterId": 5,
+        "unlockSectionId": "ch05-recursive-mindset",
+        "steps": [
+          {
+            "before": "let { fact 0 = 1; fact n = n * fact (n - 1) } in ",
+            "redex": "fact 3",
+            "after": "",
+            "rule": "问题变小一号",
+            "ruleKind": "pattern",
+            "explanation": "`3` 不是 `0`，用第二条规则：`3 * fact 2`。",
+            "heapNote": "等着的乘法：3 *"
+          },
+          {
+            "before": "3 * ",
+            "redex": "fact 2",
+            "after": "",
+            "rule": "再小一号",
+            "ruleKind": "pattern",
+            "explanation": "同一条规则，换成 `2 * fact 1`。外面的 `3 *` 先等着。",
+            "heapNote": "等着的乘法：3 *, 2 *"
+          },
+          {
+            "before": "3 * (2 * ",
+            "redex": "fact 1",
+            "after": ")",
+            "rule": "继续变小",
+            "ruleKind": "pattern",
+            "explanation": "换成 `1 * fact 0`，马上到底了。",
+            "heapNote": "等着的乘法：3 *, 2 *, 1 *"
+          },
+          {
+            "before": "3 * (2 * (1 * ",
+            "redex": "fact 0",
+            "after": "))",
+            "rule": "碰到停手条件",
+            "ruleKind": "pattern",
+            "explanation": "`fact 0 = 1` 里没有再调用自己，展开到此为止。",
+            "heapNote": "停手：fact 0 = 1"
+          },
+          {
+            "before": "",
+            "redex": "3 * (2 * (1 * 1))",
+            "after": "",
+            "rule": "从里往外合拢",
+            "ruleKind": "whnf",
+            "explanation": "等着的乘法现在都有了右边的数，从最里面开始算。",
+            "heapNote": "1 → 2 → 6"
+          },
+          {
+            "before": "",
+            "redex": "6",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "如果忘了写 `fact 0 = 1`，就会继续算 `fact (-1)`、`fact (-2)`，永远停不下来。",
+            "heapNote": "最终答案：6"
+          }
+        ]
+      },
+      {
+        "id": "reverse-unfold",
+        "label": "递归翻转列表 · let { rev [] = []; rev (x:xs) = rev xs ++ [x] } in rev [1, 2, 3]",
+        "shortLabel": "翻转 reverse'",
+        "expression": "let { rev [] = []; rev (x:xs) = rev xs ++ [x] } in rev [1, 2, 3]",
+        "summary": "每次把第一个元素挪到最后，剩下的交给同一个函数。",
+        "relatedChapterId": 5,
+        "unlockSectionId": "ch05-classic-recursions-part2",
+        "steps": [
+          {
+            "before": "let { rev [] = []; rev (x:xs) = rev xs ++ [x] } in ",
+            "redex": "rev [1, 2, 3]",
+            "after": "",
+            "rule": "把 1 放到最后",
+            "ruleKind": "pattern",
+            "explanation": "`x` 是 `1`，`xs` 是 `[2, 3]`，换成 `rev [2, 3] ++ [1]`。",
+            "heapNote": "等着接上：[1]"
+          },
+          {
+            "before": "",
+            "redex": "rev [2, 3]",
+            "after": " ++ [1]",
+            "rule": "把 2 放到最后",
+            "ruleKind": "pattern",
+            "explanation": "同样的规则，`2` 排到 `[3]` 翻转结果的后面。",
+            "heapNote": "等着接上：[2], [1]"
+          },
+          {
+            "before": "(",
+            "redex": "rev [3]",
+            "after": " ++ [2]) ++ [1]",
+            "rule": "把 3 放到最后",
+            "ruleKind": "pattern",
+            "explanation": "只剩一个元素，规则照旧。",
+            "heapNote": "等着接上：[3], [2], [1]"
+          },
+          {
+            "before": "((",
+            "redex": "rev []",
+            "after": " ++ [3]) ++ [2]) ++ [1]",
+            "rule": "空列表，停手",
+            "ruleKind": "pattern",
+            "explanation": "空列表翻转还是空列表，不再调用自己。",
+            "heapNote": "停手：rev [] = []"
+          },
+          {
+            "before": "",
+            "redex": "(([] ++ [3]) ++ [2]) ++ [1]",
+            "after": "",
+            "rule": "依次接起来",
+            "ruleKind": "whnf",
+            "explanation": "从最里面开始拼，先得到 `[3]`，再 `[3, 2]`。",
+            "heapNote": "[3] → [3, 2] → [3, 2, 1]"
+          },
+          {
+            "before": "",
+            "redex": "[3, 2, 1]",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "每次 `++` 都要重走左边的列表，所以列表很长时会变慢。以后会学到更快的写法。",
+            "heapNote": "最终答案：[3, 2, 1]"
+          }
+        ]
+      },
+      {
+        "id": "quicksort-split",
+        "label": "按标杆分成两队 · let { qs [] = []; qs (x:xs) = qs [a | a <- xs, a <= x] ++ [x] ++ qs [a | a <- xs, a > x] } in qs [2, 3, 1]",
+        "shortLabel": "快速排序",
+        "expression": "let { qs [] = []; qs (x:xs) = qs [a | a <- xs, a <= x] ++ [x] ++ qs [a | a <- xs, a > x] } in qs [2, 3, 1]",
+        "summary": "挑第一个数当标杆，小的排左边，大的排右边，两边再各排各的。",
+        "relatedChapterId": 5,
+        "unlockSectionId": "ch05-quicksort",
+        "steps": [
+          {
+            "before": "let { qs [] = []; qs (x:xs) = qs [a | a <- xs, a <= x] ++ [x] ++ qs [a | a <- xs, a > x] } in ",
+            "redex": "qs [2, 3, 1]",
+            "after": "",
+            "rule": "用 2 分队",
+            "ruleKind": "pattern",
+            "explanation": "标杆是 `2`。剩下的 `3` 和 `1` 里，不大于它的去左边，大于它的去右边。",
+            "heapNote": "左：[1] · 标杆：2 · 右：[3]"
+          },
+          {
+            "before": "",
+            "redex": "qs [1]",
+            "after": " ++ [2] ++ qs [3]",
+            "rule": "排左边",
+            "ruleKind": "pattern",
+            "explanation": "只有一个元素，分出来的两队都是空的，结果就是 `[1]`。",
+            "heapNote": "左边排好：[1]"
+          },
+          {
+            "before": "[1] ++ [2] ++ ",
+            "redex": "qs [3]",
+            "after": "",
+            "rule": "排右边",
+            "ruleKind": "pattern",
+            "explanation": "右边同理，结果是 `[3]`。",
+            "heapNote": "右边排好：[3]"
+          },
+          {
+            "before": "",
+            "redex": "[1] ++ [2] ++ [3]",
+            "after": "",
+            "rule": "按顺序接起来",
+            "ruleKind": "whnf",
+            "explanation": "左边都不大于标杆，右边都大于标杆，直接接起来就是有序的。",
+            "heapNote": "左 ++ 标杆 ++ 右"
+          },
+          {
+            "before": "",
+            "redex": "[1, 2, 3]",
+            "after": "",
+            "rule": "算完收工！",
+            "ruleKind": "share",
+            "explanation": "标杆不会再参与后面的排序，所以每次递归列表至少短一个，一定会停。",
+            "heapNote": "最终答案：[1, 2, 3]"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "fold-comparison",
-    "num": "02",
+    "num": "06",
     "title": "foldr vs foldl vs foldl' 归约对比",
     "shortTitle": "Fold 归约对比",
     "enTitle": "Right Fold · Lazy Left Fold · Strict Left Fold",
@@ -165,6 +1198,7 @@
         "expression": "foldl (+) 0 [1, 2, 3]",
         "summary": "偷懒版 `foldl` 看着像一路累加，其实每步只把加法写成新纸条叠成高楼 `(((0 + 1) + 2) + 3)`，走到列表尽头才被迫从里往外拆楼！",
         "relatedChapterId": 6,
+        "unlockSectionId": "fold-thunk-and-scans",
         "steps": [
           {
             "before": "",
@@ -238,6 +1272,7 @@
         "expression": "foldl' (+) 0 [1, 2, 3]",
         "summary": "勤快版 `foldl'` 每步都拿 `seq` 催着把新累加器当场算成实在数字：`0 → 1 → 3 → 6`，内存里永远只留这一个数，稳如泰山 O(1)！",
         "relatedChapterId": 6,
+        "unlockSectionId": "fold-thunk-and-scans",
         "steps": [
           {
             "before": "",
@@ -311,6 +1346,7 @@
         "expression": "foldr (&&) True (True : False : undefined)",
         "summary": "右折叠 `foldr` 会把运算符 `(&&)` 提到最外头先问话：只要碰到第一个 `False`，后面埋着的报错炸弹 `undefined` 连看都不看，直接安全跳过！",
         "relatedChapterId": 6,
+        "unlockSectionId": "fold-family-anatomy-part2",
         "steps": [
           {
             "before": "",
@@ -363,7 +1399,7 @@
   },
   {
     "id": "monad-desugar",
-    "num": "03",
+    "num": "07",
     "title": "Monad >>= 与 do 语法去糖",
     "shortTitle": "Monad 与 do 去糖",
     "enTitle": "do-Notation Desugaring & Short-Circuit Bind",
@@ -378,6 +1414,7 @@
         "expression": "do { x <- Just 4; y <- safeDiv 12 x; return (y + 1) }",
         "summary": "先看编译器怎么把三行舒服的 `do` 块剥成两层接力棒 `(>>=)`，再看 `Maybe` 怎么一步步开盒取值、算完稳稳产出 `Just 4`！",
         "relatedChapterId": 12,
+        "unlockSectionId": "ch12-do-desugaring",
         "steps": [
           {
             "before": "do { ",
@@ -451,6 +1488,7 @@
         "expression": "Just 4 >>= safeDiv 12 >>= const Nothing >>= (\\z -> Just (z + 1))",
         "summary": "接力流水线上只要有一棒交出空盒 `Nothing`，后面不管排着多少步骤都会当场免检跳过，一行都白跑不了！",
         "relatedChapterId": 12,
+        "unlockSectionId": "ch12-pierre-tightrope",
         "steps": [
           {
             "before": "",
@@ -503,7 +1541,7 @@
   },
   {
     "id": "adt-zipper",
-    "num": "04",
+    "num": "08",
     "title": "模式匹配、ADT 与 Zipper 结构共享",
     "shortTitle": "ADT 与 Zipper",
     "enTitle": "Algebraic Data Types & Persistent Structural Sharing",
@@ -518,6 +1556,7 @@
         "expression": "map (*2) (1 : 2 : [])",
         "summary": "列表其实就长两种样子：空表 `[]` 或“头元素 : 尾巴”。一步步看 `map (*2)` 怎么边拆旧列表、边按需拼出新列表。",
         "relatedChapterId": 4,
+        "unlockSectionId": "ch04-pattern-matching-part2",
         "steps": [
           {
             "before": "",
@@ -582,6 +1621,7 @@
         "expression": "goUp (modify (+10) (goLeft (Node 8 (Node 3 (Leaf 1) (Leaf 6)) R, [])))",
         "summary": "给不可变二叉树打一束“带面包屑足迹的聚光灯（Zipper）”：向左走、改焦点、再走回树根，沿途没动到的整棵右子树 `R` 和两个叶子一字节都没拷贝！",
         "relatedChapterId": 14,
+        "unlockSectionId": "ch14-tree-zipper-part2",
         "steps": [
           {
             "before": "goUp (modify (+10) (",
@@ -634,7 +1674,7 @@
   },
   {
     "id": "currying-compose",
-    "num": "05",
+    "num": "09",
     "title": "柯里化、部分应用与函数组合 (.)",
     "shortTitle": "柯里化与组合",
     "enTitle": "Currying · Partial Application & Composition",
@@ -649,6 +1689,7 @@
         "expression": "((+1) . (*2)) 5",
         "summary": "展开公式 `(f . g) x = f (g x)`，亲眼看数字 `5` 怎么先钻进右边的 `(*2)` 翻倍，再钻进左边的 `(+1)` 加一，彻底记牢组合的流向！",
         "relatedChapterId": 6,
+        "unlockSectionId": "apply-and-composition",
         "steps": [
           {
             "before": "",
@@ -713,6 +1754,7 @@
         "expression": "map (+1) [1, 2, 3]",
         "summary": "多参数调用其实是“一个一个喂”：`map (+1) [1, 2, 3]` 先喂进 `(+1)` 造出一台专属机器“给整张列表全加 1”，再把列表送进去！",
         "relatedChapterId": 6,
+        "unlockSectionId": "higher-order-toolbox-part2",
         "steps": [
           {
             "before": "",
@@ -774,7 +1816,7 @@
   },
   {
     "id": "infinite-fibs",
-    "num": "06",
+    "num": "10",
     "title": "无穷流与共递归 fibs",
     "shortTitle": "共递归无穷流",
     "enTitle": "Corecursion · Self-Referential Streams",
@@ -789,6 +1831,7 @@
         "expression": "let fibs = 0 : 1 : zipWith (+) fibs (tail fibs) in take 5 fibs",
         "summary": "`fibs` 和 `tail fibs` 不是笨笨地各自重算两遍，而是指着同一条慢慢变长的小纸带上的相邻两格！每往前挪一格，只需做 1 次加法、写下新数字！",
         "relatedChapterId": 5,
+        "unlockSectionId": "higher-order-toolbox",
         "steps": [
           {
             "before": "let fibs = ",
@@ -868,7 +1911,7 @@
   },
   {
     "id": "state-monad-threading",
-    "num": "07",
+    "num": "11",
     "title": "State Monad 状态线程展开",
     "shortTitle": "State 状态线程",
     "enTitle": "State Monad Threading & runState",
@@ -883,6 +1926,7 @@
         "expression": "runState (push 3 >> pop) [1, 2]",
         "summary": "亲眼看看 `State` 怎么帮栈操作穿针引线：把初始栈 `[1, 2]` 递给 `push 3` 造出新栈 `[3, 1, 2]`，再自动递给 `pop` 弹出 `3`，全程零变量修改！",
         "relatedChapterId": 13,
+        "unlockSectionId": "ch13-state",
         "steps": [
           {
             "before": "runState (",
@@ -947,6 +1991,7 @@
         "expression": "runState (modify (*2) >> gets (+1)) 5",
         "summary": "认识最常用的两个状态小助手：`modify` 按规则更新存档但不产出返回值，`gets` 只偷看存档并做个加工返回，绝不改动存档本身！",
         "relatedChapterId": 13,
+        "unlockSectionId": "ch13-state-part2",
         "steps": [
           {
             "before": "runState (",
@@ -1008,7 +2053,7 @@
   },
   {
     "id": "applicative-validation",
-    "num": "08",
+    "num": "12",
     "title": "Applicative 并行校验 vs Monad 短路",
     "shortTitle": "Applicative 并行校验",
     "enTitle": "Applicative Validation vs Monadic Short-Circuit",
@@ -1023,6 +2068,7 @@
         "expression": "Left [\"邮箱无效\"] >>= (\\e -> Left [\"密码过短\"] >>= (\\p -> Right (e, p)))",
         "summary": "用 `Either` 的 `Monad` 接力检查邮箱和密码：邮箱一报错变成 `Left`，后面的密码校验直接跳过，用户改完邮箱才发现密码也有错，体验很憋屈！",
         "relatedChapterId": 11,
+        "unlockSectionId": "ch13-either-error",
         "steps": [
           {
             "before": "",
@@ -1060,6 +2106,7 @@
         "expression": "(,) <$> Failure [\"邮箱无效\"] <*> Failure [\"密码过短\"]",
         "summary": "换成专为 `Applicative` 打造的 `Validation`：左右字段互不依赖，两边都报错时用 `<>` 把错误列表拼在一起，一次把所有问题全告诉用户！",
         "relatedChapterId": 11,
+        "unlockSectionId": "ch11-semigroup-monoid",
         "steps": [
           {
             "before": "(",
@@ -1121,7 +2168,7 @@
   },
   {
     "id": "list-comprehension-desugar",
-    "num": "09",
+    "num": "13",
     "title": "列表推导式与 Monad 去糖",
     "shortTitle": "列表推导式去糖",
     "enTitle": "List Comprehension · concatMap & guard",
@@ -1136,6 +2183,7 @@
         "expression": "[(x, y) | x <- [1,2], y <- [1,2], x < y]",
         "summary": "看看带条件过滤的列表推导式怎么脱掉糖衣：条件过关时 `guard` 吐出 `[()]` 放行，不过关时吐出空表 `[]` 瞬间把该分支剪掉！",
         "relatedChapterId": 12,
+        "unlockSectionId": "ch12-list-knight",
         "steps": [
           {
             "before": "",
@@ -1209,6 +2257,7 @@
         "expression": "[x * 10 + y | x <- [1,2], y <- [3,4]]",
         "summary": "没有过滤条件的多重列表推导式更直白：直接翻译成“外层 `concatMap` 套内层 `map`”，按顺序一个个惰性吐出组合！",
         "relatedChapterId": 12,
+        "unlockSectionId": "ch12-list-knight",
         "steps": [
           {
             "before": "",
@@ -1261,7 +2310,7 @@
   },
   {
     "id": "fix-combinator",
-    "num": "10",
+    "num": "14",
     "title": "不动点组合子 fix 与打结",
     "shortTitle": "fix 不动点与打结",
     "enTitle": "Data.Function.fix · Tying the Knot",
@@ -1276,6 +2325,7 @@
         "expression": "fix (\\rec n -> if n == 0 then 1 else n * rec (n - 1)) 3",
         "summary": "把“自己调用自己”的权力当成普通参数 `rec` 递进来，看看 `fix` 怎么像魔术一样算出 `3! = 6`，碰到 `n == 0` 稳稳刹住！",
         "relatedChapterId": 16,
+        "unlockSectionId": "ch16-whnf-vs-nf",
         "steps": [
           {
             "before": "",
@@ -1349,6 +2399,7 @@
         "expression": "take 3 (fix (1 :))",
         "summary": "`fix (1 :)` 就像把一条铁链的首尾焊在一起：内存里只造 1 个装着 `1` 的节点，尾巴直接指回自己！`take 3` 顺着这个小圆环走三圈就完事。",
         "relatedChapterId": 16,
+        "unlockSectionId": "ch16-whnf-vs-nf",
         "steps": [
           {
             "before": "take 3 (",
@@ -1410,7 +2461,7 @@
   },
   {
     "id": "whnf-seq-deepseq",
-    "num": "11",
+    "num": "15",
     "title": "WHNF、seq 与 deepseq 强制深度",
     "shortTitle": "WHNF vs NF 强制",
     "enTitle": "WHNF vs Normal Form · seq & rnf",
@@ -1425,6 +2476,7 @@
         "expression": "let p = (1 + 2, 3 + 4) in p `seq` fst p",
         "summary": "`seq` 只催着把最外面的包装盒拆开露出形状（WHNF）。可二元组 `(1+2, 3+4)` 的最外层括号 `(,)` 早就现成了，所以 `seq` 看一眼就放行，里面两个加法纹丝不动！",
         "relatedChapterId": 16,
+        "unlockSectionId": "ch16-whnf-vs-nf",
         "steps": [
           {
             "before": "",
@@ -1480,6 +2532,7 @@
         "expression": "let p = (1 + 2, 3 + 4) in p `deepseq` fst p",
         "summary": "`deepseq` 是个彻底的大扫除管家：它会钻进数据结构里的每一个角落，把所有藏着的待算小包全算成实在值（范式 NF），一颗草稿纸都不留！",
         "relatedChapterId": 16,
+        "unlockSectionId": "ch16-whnf-vs-nf",
         "steps": [
           {
             "before": "let p = (1 + 2, 3 + 4) in ",
@@ -1532,7 +2585,7 @@
   },
   {
     "id": "foldr-infinite-any",
-    "num": "12",
+    "num": "16",
     "title": "foldr 无穷流提前短路退出",
     "shortTitle": "foldr 无穷流短路",
     "enTitle": "foldr Early Exit · Lazy Operators (||) & (&&)",
@@ -1547,6 +2600,7 @@
         "expression": "any (> 2) [1..]",
         "summary": "`any (> 2)` 底层就是 `foldr` 搭配逻辑或 `(||)`。只要第 3 个数算出 `True`，`True || 后面` 瞬间刹车，无限列表剩下的 `[4..]` 压根不用生！",
         "relatedChapterId": 6,
+        "unlockSectionId": "fold-family-anatomy-part2",
         "steps": [
           {
             "before": "",
@@ -1611,6 +2665,7 @@
         "expression": "and [True, False, undefined]",
         "summary": "`and` 底层是 `foldr (&&) True`。撞上第一个 `False` 立刻拉手刹，后面列表里埋着的报错炸弹 `undefined` 连碰都不会碰！",
         "relatedChapterId": 6,
+        "unlockSectionId": "fold-family-anatomy-part2",
         "steps": [
           {
             "before": "",
@@ -1654,7 +2709,7 @@
   },
   {
     "id": "applicative-lift",
-    "num": "13",
+    "num": "17",
     "title": "Applicative 提升 (<$>) 与 (<*>)",
     "shortTitle": "Applicative (<*>)",
     "enTitle": "Applicative Lifting · (<$>) & (<*>)",
@@ -1669,6 +2724,7 @@
         "expression": "(+) <$> Just 10 <*> Just 32",
         "summary": "亲眼看 `(+)` 怎么先靠 `(<$>)` 钻进 `Just 10` 变成“等着加 10 的函数盒子” `Just (10 +)`，再靠 `(<*>)` 套到 `Just 32` 上算出 `Just 42`！",
         "relatedChapterId": 11,
+        "unlockSectionId": "ch11-applicative",
         "steps": [
           {
             "before": "(",
@@ -1724,6 +2780,7 @@
         "expression": "[(*2), (+10)] <*> [1, 2, 3]",
         "summary": "列表的 `(<*>)` 像个全排列配对机：把左边的每个小函数，挨个套到右边列表里的每个数上，一口气拼出全部组合结果！",
         "relatedChapterId": 11,
+        "unlockSectionId": "ch11-applicative-part3",
         "steps": [
           {
             "before": "",
@@ -1767,7 +2824,7 @@
   },
   {
     "id": "dlist-append",
-    "num": "14",
+    "num": "18",
     "title": "差异列表 DList O(1) 拼接 vs 左结合 (++)",
     "shortTitle": "DList vs (++) 复杂度",
     "enTitle": "Difference Lists · O(1) Append via (.)",
@@ -1782,6 +2839,7 @@
         "expression": "(([1] ++ [2]) ++ [3]) ++ [4]",
         "summary": "列表拼接 `(++)` 必须把左边那条列表从头走到尾复制一遍。括号往左叠成 `((([1] ++ [2]) ++ [3]) ++ [4])`，结果元素 `1` 被反复折腾重建了 3 遍！",
         "relatedChapterId": 16,
+        "unlockSectionId": "ch13-writer-dlist-part2",
         "steps": [
           {
             "before": "((",
@@ -1828,6 +2886,7 @@
         "expression": "((([1] ++) . ([2] ++)) . ([3] ++)) [4]",
         "summary": "差异列表 `DList` 不急着拼列表，而是先用函数组合 `(.)` 把每段“怎么接尾巴”串起来；最后喂入 `[4]` 一口气展开，括号自动翻成右结合，每个元素只搬 1 次！",
         "relatedChapterId": 16,
+        "unlockSectionId": "ch13-writer-dlist-part2",
         "steps": [
           {
             "before": "",
@@ -1880,7 +2939,7 @@
   },
   {
     "id": "foldr-build-fusion",
-    "num": "15",
+    "num": "19",
     "title": "列表融合：两趟 map 分配 vs foldr/build 单趟融合",
     "shortTitle": "foldr/build 融合",
     "enTitle": "List Fusion",
@@ -1895,6 +2954,7 @@
         "expression": "map (+1) (map (*2) [1,2,3])",
         "summary": "不做优化时，里层 `map (*2)` 先辛辛苦苦造出临时列表 `[2, 4, 6]`，外层 `map (+1)` 刚拿到就拆了扔掉、再重新造出 `[3, 5, 7]`，白造了一倍垃圾节点！",
         "relatedChapterId": 20,
+        "unlockSectionId": "ch20-list-fusion",
         "steps": [
           {
             "before": "map (+1) (",
@@ -1950,6 +3010,7 @@
         "expression": "map (+1) (map (*2) [1,2,3])",
         "summary": "开启 `-O2` 优化后，编译器用重写规则把两层 `map` 改写成 `foldr` 和 `build`；两者一碰面按定律彻底抵消，两步合成一趟循环，临时列表压根没出生过！",
         "relatedChapterId": 20,
+        "unlockSectionId": "ch20-list-fusion",
         "steps": [
           {
             "before": "",
@@ -2002,7 +3063,7 @@
   },
   {
     "id": "either-railway-bind",
-    "num": "16",
+    "num": "20",
     "title": "Either 铁路绑定：Left 短路熔断 vs Right 顺畅透传",
     "shortTitle": "Either 铁路短路",
     "enTitle": "Either Railway",
@@ -2017,6 +3078,7 @@
         "expression": "Right 12 >>= safeDiv 0 >>= pure . (+1)",
         "summary": "第一站 `safeDiv 0` 发现除数是 0，不崩程序而是切轨变成 `Left \"DivByZero\"`；后面那个 `(+1)` 站在正常轨上，列车直接从报错轨呼啸跳过！",
         "relatedChapterId": 13,
+        "unlockSectionId": "ch13-either-error",
         "steps": [
           {
             "before": "",
@@ -2063,6 +3125,7 @@
         "expression": "Right 12 >>= safeDiv 3 >>= pure . (+1)",
         "summary": "这一回每站检查都绿灯放行！数字 `12` 顺顺当当沿着 `Right` 轨道开过 `safeDiv 3` 和 `(+1)`，稳稳拿到 `Right 5`。",
         "relatedChapterId": 13,
+        "unlockSectionId": "ch13-either-error",
         "steps": [
           {
             "before": "",
@@ -2115,7 +3178,7 @@
   },
   {
     "id": "reader-env-threading",
-    "num": "17",
+    "num": "21",
     "title": "Reader 环境隐式传递与 local 词法作用域",
     "shortTitle": "Reader 环境传递",
     "enTitle": "Reader Scoping",
@@ -2130,6 +3193,7 @@
         "expression": "runReader (do a <- asks port; b <- local (+10) (asks port); pure (a, b)) cfg",
         "summary": "假设原始配置里的端口是 `8080`。`Reader` 把同一份配置袋悄悄递给每一步，而 `local (+10)` 只在第二步里临时把端口看成 `8090`，绝不改动原配置！",
         "relatedChapterId": 19,
+        "unlockSectionId": "ch13-reader",
         "steps": [
           {
             "before": "runReader (",
@@ -2194,6 +3258,7 @@
         "expression": "runReader (do a <- local (+10) (asks port); b <- asks port; pure (a, b)) cfg",
         "summary": "故意把 `local (+10)` 放前面先读出 `8090`，走出 `local` 范围后再读一次端口——眼见为实，外层配置安然无恙，读出来的依然是原始的 `8080`！",
         "relatedChapterId": 19,
+        "unlockSectionId": "ch13-reader",
         "steps": [
           {
             "before": "runReader (",
@@ -2237,7 +3302,7 @@
   },
   {
     "id": "cps-tree-sum",
-    "num": "18",
+    "num": "22",
     "title": "二叉树求和：直接递归栈帧 vs CPS 尾递归续延",
     "shortTitle": "CPS 续延树求和",
     "enTitle": "CPS Tree Sum",
@@ -2252,6 +3317,7 @@
         "expression": "sumT (Node 1 (Leaf 2) (Leaf 3))",
         "summary": "普通递归先钻进左子树、再钻进右子树，在子树回来之前，调用栈上不得不一直挂着没算完的 `(1 + □ + sumT 右)` 账单！",
         "relatedChapterId": 20,
+        "unlockSectionId": "recursive-data-structures",
         "steps": [
           {
             "before": "",
@@ -2307,6 +3373,7 @@
         "expression": "sumCPS (Node 1 (Leaf 2) (Leaf 3)) id",
         "summary": "CPS（续延传递风格）里，每次递归都是最后一步动作（尾调用）！剩下的活全写进接力函数 `k` 交出去，系统调用栈深度永远停在 O(1)！",
         "relatedChapterId": 20,
+        "unlockSectionId": "ch20-stg-closures",
         "steps": [
           {
             "before": "",

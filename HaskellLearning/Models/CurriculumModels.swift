@@ -364,10 +364,12 @@ public struct ReductionVariant: Codable, Hashable, Sendable, Identifiable {
     public let expression: String
     public let summary: String
     public let relatedChapterId: Int
+    /// Section after which this exercise only uses material the learner has met.
+    public let unlockSectionId: String?
     public let steps: [ReductionStep]
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, shortLabel, expression, summary, relatedChapterId, steps
+        case id, label, shortLabel, expression, summary, relatedChapterId, unlockSectionId, steps
     }
 
     public init(from decoder: Decoder) throws {
@@ -378,6 +380,7 @@ public struct ReductionVariant: Codable, Hashable, Sendable, Identifiable {
         self.expression = try c.decode(String.self, forKey: .expression)
         self.summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
         self.relatedChapterId = try c.decodeIfPresent(Int.self, forKey: .relatedChapterId) ?? 1
+        self.unlockSectionId = try c.decodeIfPresent(String.self, forKey: .unlockSectionId)
         self.steps = try c.decodeIfPresent([ReductionStep].self, forKey: .steps) ?? []
     }
 }
@@ -612,6 +615,7 @@ public struct TypedHoleChallenge: Codable, Hashable, Sendable, Identifiable {
     public let title: String
     public let conceptTag: String
     public let relatedTypeclass: String?
+    public let unlockSectionId: String?
     public let exprBefore: String
     public let exprAfter: String
     public let holeDisplay: String
@@ -622,7 +626,7 @@ public struct TypedHoleChallenge: Codable, Hashable, Sendable, Identifiable {
     public let candidates: [TypedHoleCandidate]
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, conceptTag, relatedTypeclass, exprBefore, exprAfter
+        case id, title, conceptTag, relatedTypeclass, unlockSectionId, exprBefore, exprAfter
         case holeDisplay, fullTemplate, inferredHoleType, ghcHoleDiagnostic
         case unificationSteps, candidates
     }
@@ -2004,6 +2008,7 @@ public struct HackageSignature: Codable, Hashable, Sendable, Identifiable {
     public let signature: String
     public let hackageUrl: String
     public let category: String
+    public let unlockSectionId: String?
     public let summary: String
     public let laws: [TypeclassLaw]?
     public let complexity: String?
@@ -2143,12 +2148,13 @@ public struct FPPatternItem: Codable, Hashable, Sendable, Identifiable {
     public let antiPatternCode: String
     public let idiomaticCode: String
     public let relatedChapterIds: [Int]
+    public let unlockSectionId: String?
     public let keyTakeaways: [String]
 
     private enum CodingKeys: String, CodingKey {
         case id, num, title, enTitle, category, difficulty, summary
         case problemStatement, solutionExplanation, antiPatternCode, idiomaticCode
-        case relatedChapterIds, keyTakeaways
+        case relatedChapterIds, unlockSectionId, keyTakeaways
     }
 
     public init(from decoder: Decoder) throws {
@@ -2165,6 +2171,7 @@ public struct FPPatternItem: Codable, Hashable, Sendable, Identifiable {
         self.antiPatternCode = try c.decodeIfPresent(String.self, forKey: .antiPatternCode) ?? ""
         self.idiomaticCode = try c.decodeIfPresent(String.self, forKey: .idiomaticCode) ?? ""
         self.relatedChapterIds = try c.decodeIfPresent([Int].self, forKey: .relatedChapterIds) ?? []
+        self.unlockSectionId = try c.decodeIfPresent(String.self, forKey: .unlockSectionId)
         self.keyTakeaways = try c.decodeIfPresent([String].self, forKey: .keyTakeaways) ?? []
     }
 }
@@ -2174,6 +2181,7 @@ public struct FPPatternItem: Codable, Hashable, Sendable, Identifiable {
 public struct FlashcardItem: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let chapterId: Int
+    public let unlockSectionId: String?
     public let stageLabel: String
     public let category: String
     public let frontTitle: String
@@ -2184,7 +2192,7 @@ public struct FlashcardItem: Codable, Hashable, Sendable, Identifiable {
     public let intuitionNote: String
 
     private enum CodingKeys: String, CodingKey {
-        case id, chapterId, stageLabel, category, frontTitle, frontPrompt
+        case id, chapterId, unlockSectionId, stageLabel, category, frontTitle, frontPrompt
         case frontCode, backAnswer, backCode, intuitionNote
     }
 }

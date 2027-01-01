@@ -387,7 +387,13 @@
     "hackageRefs": [
       "prelude-map",
       "prelude-filter",
-      "prelude-apply"
+      "prelude-apply",
+      "prelude-div-mod",
+      "list-cons-append",
+      "list-head-tail",
+      "list-take-drop",
+      "list-replicate-cycle",
+      "list-zip"
     ],
     "sections": [
       {
@@ -762,7 +768,8 @@
         "solution": "[c | (i, c) <- zip [1..] \"Haskell\", even i]"
       }
     ],
-    "relatedLab": "cubeComposer"
+    "relatedLab": "cubeComposer",
+    "relatedReduction": "first-expressions"
   },
   {
     "id": 3,
@@ -789,7 +796,10 @@
     "hackageRefs": [
       "prelude-map",
       "prelude-filter",
-      "prelude-apply"
+      "prelude-apply",
+      "prelude-eq-ord",
+      "prelude-show-read",
+      "prelude-from-integral"
     ],
     "sections": [
       {
@@ -1207,7 +1217,8 @@
         "solution": "(pred 'm', succ 'm')"
       }
     ],
-    "relatedLab": "ensoDataflow"
+    "relatedLab": "ensoDataflow",
+    "relatedReduction": "types-in-motion"
   },
   {
     "id": 4,
@@ -1235,7 +1246,8 @@
     "hackageRefs": [
       "maybe-combinators",
       "either-combinator",
-      "prelude-apply"
+      "prelude-apply",
+      "list-head-tail"
     ],
     "sections": [
       {
@@ -1551,7 +1563,8 @@
         "solution": "[area | (w, h) <- [(3,4), (5,6), (2,5), (7,4)], let area = w * h, area > 20]"
       }
     ],
-    "relatedLab": "strudelRhythm"
+    "relatedLab": "strudelRhythm",
+    "relatedReduction": "branches-and-recursion"
   },
   {
     "id": 5,
@@ -1579,7 +1592,10 @@
     "hackageRefs": [
       "prelude-map",
       "prelude-filter",
-      "foldable-foldr"
+      "foldable-foldr",
+      "list-cons-append",
+      "list-take-drop",
+      "list-zip"
     ],
     "sections": [
       {

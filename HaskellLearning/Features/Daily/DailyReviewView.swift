@@ -268,7 +268,11 @@ public struct DailyReviewView: View {
             hasOtherUnfinishedTab: hasOtherUnfinishedTab,
             otherTabRemainingCount: otherRemaining,
             remainingDueCards: remainingSnapshot.totalDueFlashcardsInScope,
-            hasFlashcardsAvailable: !repository.flashcards.isEmpty,
+            hasFlashcardsAvailable: !store.voluntaryRefresherFlashcards(
+                from: repository.flashcards,
+                preferredChapterId: preferredChapterId,
+                limit: 1
+            ).isEmpty,
             onSwitchToOtherTab: { selectTab(completedTab == .flashcards ? .checkpoints : .flashcards) },
             onReloadFlashcards: { reloadFlashcardDeck(voluntaryBonus: $0) },
             onFinish: handleDismiss
