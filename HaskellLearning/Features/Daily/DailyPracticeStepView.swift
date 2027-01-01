@@ -371,10 +371,13 @@ struct DailyPracticeStepView: View {
             return
         }
         StudioHaptics.selection()
-        // Move off the sealed thunk state so the shared rewrite trail is visible.
-        if reductionStepIndex == 0, let variant = task.reductionVariant, variant.steps.count > 1 {
-            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                reductionStepIndex = 1
+        // Skip sealed / mid-unpack narration so the lower step copy matches the opened capsule.
+        if let variant = task.reductionVariant, variant.steps.count > 1 {
+            let openedIndex = DailyLazySharingPocketCatalog.stepIndexAfterUnpack(stepCount: variant.steps.count)
+            if reductionStepIndex < openedIndex {
+                EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                    reductionStepIndex = openedIndex
+                }
             }
         }
     }

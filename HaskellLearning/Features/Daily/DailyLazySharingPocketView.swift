@@ -17,7 +17,9 @@ struct DailyLazySharingPocketView: View {
     @State private var capsuleOpenedOpacity: Double = 1
 
     private var isRegularWidth: Bool { horizontalSizeClass == .regular }
-    private var options: [DailyLazySharingJudgmentOption] { DailyLazySharingPocketCatalog.judgmentOptions }
+    private var displayedOptions: [DisplayedLazySharingJudgmentOption] {
+        DailyLazySharingPocketCatalog.displayJudgmentOptions
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
@@ -86,15 +88,27 @@ struct DailyLazySharingPocketView: View {
         }
         .buttonStyle(.plain)
         .disabled(!progress.canUnpack || progress.hasUnpacked)
+        // Signature “hold and pull outward” without replacing the button or VoiceOver「拆开」.
+        .simultaneousGesture(pullToUnpackGesture(isSealed: isSealed))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isSealed ? "待算小包 THUNK 1 + 2，已封口" : "小包已拆开，x 等于 3")
-        .accessibilityHint(isSealed ? (progress.judgmentPassed ? "拆开后查看共享结果" : "先完成上方判断") : "")
+        .accessibilityHint(isSealed ? (progress.judgmentPassed ? "拆开后查看共享结果，也可按住向外拉" : "先完成上方判断") : "")
         .accessibilityAddTraits(isSealed ? .isButton : [.isStaticText])
         .accessibilityAction(named: "拆开") {
             guard progress.canUnpack, !progress.hasUnpacked else { return }
             unpackAnimated()
         }
         .accessibilityIdentifier("dailyLazySharingPocketCapsule")
+    }
+
+    private func pullToUnpackGesture(isSealed: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 28)
+            .onEnded { value in
+                guard isSealed, progress.canUnpack, !progress.hasUnpacked else { return }
+                let pulledOut = abs(value.translation.width) >= 56 || value.translation.height >= 48
+                guard pulledOut else { return }
+                unpackAnimated()
+            }
     }
 
     private func unpackAnimated() {
@@ -128,8 +142,8 @@ struct DailyLazySharingPocketView: View {
             )
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
-                    judgmentRow(option: option, badge: ["A", "B", "C"][index])
+                ForEach(displayedOptions) { displayed in
+                    judgmentRow(option: displayed.option, badge: displayed.label)
                 }
             }
             .editorialShake(trigger: Int(wrongShake), amplitude: 6)

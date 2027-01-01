@@ -44,7 +44,18 @@ public struct DailyLazySharingJudgmentOption: Identifiable, Equatable, Sendable 
     }
 }
 
+public struct DisplayedLazySharingJudgmentOption: Identifiable, Equatable, Sendable {
+    public let option: DailyLazySharingJudgmentOption
+    /// On-screen letter (A/B/C…); not tied to catalog declaration order.
+    public let label: String
+
+    public var id: String { option.id }
+}
+
 public enum DailyLazySharingPocketCatalog {
+    /// Stable shuffle key — same question always reopens with the same display order.
+    public static let judgmentQuestionId = "daily-lazy-sharing-let-sharing-judgment"
+
     /// One key prediction for this lesson: Call-by-Need shares the thunk, so addition runs once.
     public static let judgmentPrompt = "小本本还没拆开。`1 + 2` 全程会算几次？"
 
@@ -73,6 +84,43 @@ public enum DailyLazySharingPocketCatalog {
 
     public static var correctOptionId: String {
         judgmentOptions.first(where: \.isCorrect)?.id ?? "once-shared"
+    }
+
+    /// Display order only. Scoring still matches by option id against `judgmentOptions`.
+    public static var displayJudgmentOptions: [DisplayedLazySharingJudgmentOption] {
+        StableOptionOrder.indices(count: judgmentOptions.count, key: judgmentQuestionId)
+            .enumerated()
+            .map { position, index in
+                DisplayedLazySharingJudgmentOption(
+                    option: judgmentOptions[index],
+                    label: StableOptionOrder.label(forDisplayPosition: position)
+                )
+            }
+    }
+
+    /// After the pocket UI shows `x = 3`, mid-unpack narration must not still say “正在拆开”.
+    /// JSON for other reduction variants is untouched; only this daily display path remaps copy.
+    public static func displayStepCopy(
+        rule: String,
+        explanation: String,
+        heapNote: String?,
+        hasUnpacked: Bool
+    ) -> (rule: String, explanation: String, heapNote: String?) {
+        guard hasUnpacked, let heapNote, heapNote.contains("正在拆开") else {
+            return (rule, explanation, heapNote)
+        }
+        return (
+            "小包已经拆开",
+            "待算小包已经拆开，得到 3。接下来看两个 `x` 怎样共用这份答案。",
+            "小本本：x = 3 · 加法次数：1"
+        )
+    }
+
+    /// Skip the sealed/mid-unpack beat once the capsule itself has opened.
+    public static func stepIndexAfterUnpack(stepCount: Int) -> Int {
+        guard stepCount > 0 else { return 0 }
+        // Steps: 0 sealed thunk · 1 mid-unpack · 2+ already hold the shared value.
+        return min(2, stepCount - 1)
     }
 }
 

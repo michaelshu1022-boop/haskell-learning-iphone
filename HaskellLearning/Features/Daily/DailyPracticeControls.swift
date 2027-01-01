@@ -89,9 +89,18 @@ struct DailyInlineReductionCardView: View {
 
             if steps.indices.contains(safeIndex) {
                 let step = steps[safeIndex]
+                let pocketUnpacked = lazySharingPocket?.wrappedValue.hasUnpacked == true
                 let hideSealedExpression = usesLazySharingPocket
-                    && (lazySharingPocket?.wrappedValue.hasUnpacked != true)
+                    && !pocketUnpacked
                     && safeIndex == 0
+                let displayedCopy = usesLazySharingPocket
+                    ? DailyLazySharingPocketCatalog.displayStepCopy(
+                        rule: step.rule,
+                        explanation: step.explanation,
+                        heapNote: step.heapNote,
+                        hasUnpacked: pocketUnpacked
+                    )
+                    : (rule: step.rule, explanation: step.explanation, heapNote: step.heapNote)
 
                 // Stage 2: Interactive Reduction Track + Single-Layer Expression Plate
                 VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
@@ -132,7 +141,7 @@ struct DailyInlineReductionCardView: View {
                                     .accessibilityHidden(true)
                             }
 
-                            Text(step.rule)
+                            Text(displayedCopy.rule)
                                 .font(MicroLessonTypography.metaCode(scale: fontScale))
                                 .foregroundStyle(isNormalForm ? palette.mutedInk : palette.secondaryInk)
                                 .lineLimit(1)
@@ -141,7 +150,7 @@ struct DailyInlineReductionCardView: View {
                             Spacer(minLength: 4)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel(isNormalForm ? "已达最简范式，\(step.rule)" : "第 \(safeIndex + 1) 态，共 \(steps.count) 态，\(step.rule)")
+                        .accessibilityLabel(isNormalForm ? "已达最简范式，\(displayedCopy.rule)" : "第 \(safeIndex + 1) 态，共 \(steps.count) 态，\(displayedCopy.rule)")
 
                         HairlineDivider()
 
@@ -168,7 +177,7 @@ struct DailyInlineReductionCardView: View {
 
                     if !hideSealedExpression {
                         EditorialInlineText(
-                            step.explanation,
+                            displayedCopy.explanation,
                             font: MicroLessonTypography.compactBody(scale: fontScale),
                             color: palette.ink,
                             codePointSize: fontScale.scaledCodePoints(13.5),
@@ -176,7 +185,7 @@ struct DailyInlineReductionCardView: View {
                             scalesWithEnvironment: false
                         )
 
-                        if let heap = step.heapNote, !heap.isEmpty {
+                        if let heap = displayedCopy.heapNote, !heap.isEmpty {
                             heapStatusCallout(step: step, heapNote: heap, isNormalForm: isNormalForm)
                         }
                     }
