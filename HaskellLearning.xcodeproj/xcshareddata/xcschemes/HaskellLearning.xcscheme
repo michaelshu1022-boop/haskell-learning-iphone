@@ -40,6 +40,16 @@
                ReferencedContainer = "container:HaskellLearning.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "0F647AF03CF40346F7E8FCBE"
+               BuildableName = "HaskellLearningUITests.xctest"
+               BlueprintName = "HaskellLearningUITests"
+               ReferencedContainer = "container:HaskellLearning.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
