@@ -7,19 +7,20 @@
       "prompt": "这段代码会得到什么？",
       "code": ":t map",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
         "map :: (a -> b) -> [a] -> [b]",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "map :: [b] -> [a] -> (a -> b)",
+        "map :: (a -> b) -> [a] -> Int",
+        "map :: (a -> b) -> [a]"
       ],
-      "correctIndex": 2,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "把 `map` 的输入/输出方向看反了。要从左读到右：最后一段才是 `[b]`。",
+        "结果类型被换成了 `Int`。本题最后一段应是 `[b]`。",
+        "少写了一层 `->`。`map` 实际是 3 段类型，被截成了 2 段。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `map :: (a -> b) -> [a] -> [b]`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch02-ranges-output",
@@ -28,19 +29,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "( [2,4..12]\n, [10,8..2]\n, ['a'..'f']\n, take 7 (cycle [1,2,3])\n, replicate 4 'H'\n)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1,2,3,1],\"HHHH\")"
+        "([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1,2,3,1],\"HHHH\")",
+        "(\"HHHH\", [1,2,3,1,2,3,1], \"abcdef\", [10,8,6,4,2], [2,4,6,8,10,12])",
+        "([2,4,6,8,10,12], [10,8,6,4,2], \"abcdef\", [1,2,3,1,2,3,1], \"HHHH\")",
+        "([2,4,6,8,10,12], [10,8,6,4,2], \"abcdef\", [1,2,3,1,2,3,1])"
       ],
-      "correctIndex": 3,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        ""
+        "",
+        "元组字段顺序对调。第一格应是 `[2,4,6,8,10,12]`。",
+        "第一格算错：应是 `[2,4,6,8,10,12]`，不是 `[2,4,6,8,10,12]`。",
+        "少了最后一格 `\"HHHH\"`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `([2,4,6,8,10,12],[10,8,6,4,2],\"abcdef\",[1,2,3,1…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch03-explicit-types-part2-output",
@@ -49,19 +51,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let addThree x y z = x + y + z\n    fact :: Integer -> Integer\n    fact n = product [1..n]\nin (addThree 10 20 30, fact 30, \"Hello\" == ['H','e','l','l','o'])",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+        "(True, 265252859812191058636308480000000, 60)",
+        "(61, 265252859812191058636308480000000, True)",
         "(60,265252859812191058636308480000000,True)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(60, 265252859812191058636308480000000)"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
+        "元组字段顺序对调。第一格应是 `60`。",
+        "第一格算错：应是 `60`，不是 `61`。",
         "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "少了最后一格 `True`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(60,265252859812191058636308480000000,True)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch03-type-variables-output",
@@ -70,19 +73,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "( fst (42, \"Haskell\")\n, fst (True, False)\n, head [\"pure\", \"lazy\"]\n, head [(1, 'a'), (2, 'b')]\n)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "(42,True,\"pure\",(1,'a'))"
+        "(42,True,\"pure\",(1,'a'))",
+        "((1,'a'), \"pure\", True, 42)",
+        "(43, True, \"pure\", (1,'a'))",
+        "(42, True, \"pure\")"
       ],
-      "correctIndex": 3,
+      "correctIndex": 0,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        ""
+        "",
+        "元组字段顺序对调。第一格应是 `42`。",
+        "第一格算错：应是 `42`，不是 `43`。",
+        "少了最后一格 `(1,'a')`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(42,True,\"pure\",(1,'a'))`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch03-typeclasses-core-output",
@@ -91,19 +95,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "(5 == 5, 5 /= 3, compare 3 7, compare \"cat\" \"cat\")",
       "options": [
+        "(EQ, LT, True, True)",
         "(True,True,LT,EQ)",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(False, True, LT, EQ)",
+        "(True, True, LT)"
       ],
-      "correctIndex": 0,
+      "correctIndex": 1,
       "optionNotes": [
+        "元组字段顺序对调。第一格应是 `True`。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "第一格算错：应是 `True`，不是 `False`。",
+        "少了最后一格 `EQ`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(True,True,LT,EQ)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch03-typeclasses-core-part3-output",
@@ -112,19 +117,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "( compare 5 3\n, compare \"Abrakadabra\" \"Zebra\"\n, \"show: \" ++ show (10 + 20)\n, show [True, False]\n)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
         "(GT,LT,\"show: 30\",\"[True,False]\")",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(\"[True,False]\", \"show: 30\", LT, GT)",
+        "(LT, LT, \"show: 30\", \"[True,False]\")",
+        "(GT, LT, \"show: 30\")  （误作交换）·····"
       ],
-      "correctIndex": 2,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `GT`。",
+        "第一格算错：应是 `GT`，不是 `LT`。",
+        "少了最后一格 `\"[True,False]\"`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(GT,LT,\"show: 30\",\"[True,False]\")`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch03-numeric-enum-bounded-output",
@@ -133,19 +139,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "(succ 'a', pred 'z', succ False, div 17 5, mod 17 5, sqrt 16)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "('b','y',True,3,2,4.0)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(4.0, 2, 3, True, 'y', 'b')",
+        "('B', 'y', True, 3, 2, 4.0)",
+        "('b', 'y', True, 3, 2)",
+        "('b','y',True,3,2,4.0)"
       ],
-      "correctIndex": 2,
+      "correctIndex": 3,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "元组字段顺序对调。第一格应是 `'b'`。",
+        "第一格算错：应是 `'b'`，不是 `'B'`。",
+        "少了最后一格 `4.0`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `('b','y',True,3,2,4.0)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch04-where-bindings-output",
@@ -154,19 +161,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "bmiTell weight height\n  | bmi <= skinny = \"Underweight\"\n  | bmi <= normal = \"Normal\"\n  | bmi <= fat    = \"Overweight\"\n  | otherwise     = \"Obese\"\n  where\n    bmi = weight / height ^ 2\n    (skinny, normal, fat) = (18.5, 25.0, 30.0)\n\ncalcBmis xs = [bmi w h | (w, h) <- xs]\n  where bmi w h = w / h ^ 2\n\n( bmiTell 70 1.75\n, bmiTell 52 1.75\n, calcBmis [(60, 1.5), (80, 2.0)]\n)",
       "options": [
-        "(80,80,100)",
+        "([26.666666666666668,20.0], \"Underweight\", \"Normal\")",
+        "(\"nORMAL\", \"Underweight\", [26.666666666666668,20.0])",
         "(\"Normal\",\"Underweight\",[26.666666666666668,20.0])",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(\"Normal\", \"Underweight\")  （误作交换）·················"
       ],
-      "correctIndex": 1,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
+        "元组字段顺序对调。第一格应是 `\"Normal\"`。",
+        "第一格算错：应是 `\"Normal\"`，不是 `\"nORMAL\"`。",
         "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "少了最后一格 `[26.666666666666668,20.0]`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(\"Normal\",\"Underweight\",[26.666666666666668,20.…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch05-recursive-mindset-part2-output",
@@ -175,19 +183,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let sum' [] = 0\n    sum' (x:xs) = x + sum' xs\n    length' [] = 0\n    length' (_:xs) = 1 + length' xs\n    fib 0 = 0\n    fib 1 = 1\n    fib n = fib (n - 1) + fib (n - 2)\nin (sum' [1..10], length' \"Haskell\", map fib [0..8])",
       "options": [
-        "(80,80,100)",
         "(55,7,[0,1,1,2,3,5,8,13,21])",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "([0,1,1,2,3,5,8,13,21], 7, 55)",
+        "(56, 7, [0,1,1,2,3,5,8,13,21])",
+        "(55, 7)  （误作交换）·············"
       ],
-      "correctIndex": 1,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
         "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `55`。",
+        "第一格算错：应是 `55`，不是 `56`。",
+        "少了最后一格 `[0,1,1,2,3,5,8,13,21]`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(55,7,[0,1,1,2,3,5,8,13,21])`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch05-classic-recursions-order",
@@ -213,7 +222,7 @@
           "note": "从最里层一路往回单挑：5 赢了 1，5 又赢了 2，最终冠军是 5"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `maximum' [2, 5, 1]` 到 `max 2 (max 5 1)  ==>  max 2 5  ==> …`。第二步应体现「先挂着 2 等结果，继续去算剩下 [5, 1]…」，别把收束提前。"
     },
     {
       "id": "drill-ch05-infinite-and-dual-output",
@@ -222,19 +231,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let repeat' x = x : repeat' x\n\n    zip' _ []          = []\n    zip' [] _          = []\n    zip' (x:xs) (y:ys) = (x, y) : zip' xs ys\n\n    elem' _ [] = False\n    elem' a (x:xs)\n      | a == x    = True\n      | otherwise = elem' a xs\nin ( take 5 (repeat' 7)\n   , zip' [1,2,3] (repeat' \"hi\")\n   , elem' 5 [1..]\n   , elem' 9 [1,3,5,7]\n   )",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
         "([7,7,7,7,7],[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],True,False)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(False, True, [(1,\"hi\"),(2,\"hi\"),(3,\"hi\")], [7,7,7,7,7])",
+        "([7,7,7,7,7], [(1,\"hi\"),(2,\"hi\"),(3,\"hi\")], True, False)",
+        "([7,7,7,7,7], [(1,\"hi\"),(2,\"hi\"),(3,\"hi\")], True)"
       ],
-      "correctIndex": 2,
+      "correctIndex": 0,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
         "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "元组字段顺序对调。第一格应是 `[7,7,7,7,7]`。",
+        "第一格算错：应是 `[7,7,7,7,7]`，不是 `[7,7,7,7,7]`。",
+        "少了最后一格 `False`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `([7,7,7,7,7],[(1,\"hi\"),(2,\"hi\"),(3,\"hi\")],True,…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch05-quicksort-part2-output",
@@ -243,19 +253,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "quicksort :: Ord a => [a] -> [a]\nquicksort [] = []\nquicksort (x:xs) =\n  let smallerSorted = quicksort [a | a <- xs, a <= x]\n      biggerSorted  = quicksort [a | a <- xs, a > x]\n  in  smallerSorted ++ [x] ++ biggerSorted\n\n( quicksort [10,2,5,3,1,6,7,4,2,3,4,8,9]\n, quicksort \"the quick brown fox\"\n)",
       "options": [
-        "(80,80,100)",
-        "([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrtuwx\")",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(\"   bcefhiknooqrtuwx\", [1,2,2,3,3,4,4,5,6,7,8,9,10])",
+        "([1,2,2,3,3,4,4,5,6,7,8,9,10], \"   bcefhiknooqrtuwx\")",
+        "([1,2,2,3,3,4,4,5,6,7,8,9,10])  （误作偏置）··············",
+        "([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrtuwx\")"
       ],
-      "correctIndex": 1,
+      "correctIndex": 3,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "元组字段顺序对调。第一格应是 `[1,2,2,3,3,4,4,5,6,7,8,9,10]`。",
+        "第一格算错：应是 `[1,2,2,3,3,4,4,5,6,7,8,9,10]`，不是 `[1,2,2,3,3,4,4,5,6,7,8,9,10]`。",
+        "少了最后一格 `\"   bcefhiknooqrtuwx\"`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrt…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-currying-and-sections-order",
@@ -281,7 +292,7 @@
           "note": "喂入最后的 9，三数相乘，一口气算出 135"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `multThree 3 5 9` 到 `3 * 5 * 9  ==>  135`。第二步应体现「先喂入 3，吐出一台记住了 3、正等着 y 和…」，别把收束提前。"
     },
     {
       "id": "drill-module-imports-output",
@@ -290,19 +301,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let numUniques = length . nub in (numUniques [1,2,2,3,4,4,4,5], numUniques \"mississippi\")",
       "options": [
-        "(80,80,100)",
+        "(4, 5)",
+        "(6, 4)",
         "(5,4)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(5)"
       ],
-      "correctIndex": 1,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
+        "元组字段顺序对调。第一格应是 `5`。",
+        "第一格算错：应是 `5`，不是 `6`。",
         "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "少了最后一格 `4`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(5,4)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-data-list-arsenal-order",
@@ -328,7 +340,7 @@
           "note": "触发落刀的那个 4 不会丢掉，而是留在右边列表的开头"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `span (/= ' ') \"This is a sentence\"` 到 `([1,2,3], [4,5,6])`。第二步应体现「左边拿到第一个单词，右边从那个空格开始原样保留…」，别把收束提前。"
     },
     {
       "id": "drill-data-list-arsenal-part2-output",
@@ -337,19 +349,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let uniqueSortedWords = nub . sort . words\nin uniqueSortedWords \"wa wa wee wa haskell rocks haskell\"",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "[\"haskell\",\"rocks\",\"wa\",\"wee\"]"
+        "[\"wee\", \"wa\", \"rocks\", \"haskell\"]",
+        "[\"haskell\", \"rocks\", \"wa\"]",
+        "[\"haskell\",\"rocks\",\"wa\",\"wee\"]",
+        "[\"HASKELL\", \"rocks\", \"wa\", \"wee\"]"
       ],
-      "correctIndex": 3,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        ""
+        "元素顺序反了。正确结果以 `\"haskell\"` 开头，不是 reverse。",
+        "少了一个元素。完整有 4 项，最后一项是 `\"wee\"`。",
+        "",
+        "某一项值错了。第一项应是 `\"haskell\"`，却写成了 `\"HASKELL\"`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `[\"haskell\",\"rocks\",\"wa\",\"wee\"]`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-data-char-caesar-order",
@@ -375,7 +388,7 @@
           "note": "往左挪 3 格（偏移 -3），稳稳还原出原来的明文"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `map ord \"Heeeey\"` 到 `encode (-3) \"Khhhh|\"  ==>  \"Heeeey\"`。第二步应体现「大家统一往右挪 3 个座位：[75, 104,…」，别把收束提前。"
     },
     {
       "id": "drill-data-map-and-set-output",
@@ -384,19 +397,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let phoneBook =\n      [ (\"betty\",   \"555-2938\")\n      , (\"bonnie\",  \"452-2928\")\n      , (\"patsy\",   \"493-2928\")\n      , (\"lucille\", \"205-2928\")\n      ]\n    findKey k = fromMaybe \"Not Found\" . lookup k\nin ( lookup \"patsy\" phoneBook\n   , lookup \"grace\" phoneBook\n   , findKey \"betty\" phoneBook\n   , findKey \"unknown\" phoneBook\n   )",
       "options": [
+        "(\"Not Found\", \"555-2938\", Nothing, Just \"493-2928\")",
+        "(Nothing, Nothing, \"555-2938\", \"Not Found\")",
         "(Just \"493-2928\",Nothing,\"555-2938\",\"Not Found\")",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(Just \"493-2928\", Nothing, \"555-2938\")"
       ],
-      "correctIndex": 0,
+      "correctIndex": 2,
       "optionNotes": [
+        "元组字段顺序对调。第一格应是 `Just \"493-2928\"`。",
+        "第一格算错：应是 `Just \"493-2928\"`，不是 `Nothing`。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "少了最后一格 `\"Not Found\"`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Just \"493-2928\",Nothing,\"555-2938\",\"Not Found\")`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-data-map-and-set-part2-output",
@@ -405,19 +419,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let toSet = nub . sort\n    a = toSet [3, 1, 4, 1, 5, 3]\n    b = toSet [4, 5, 6, 7]\nin (a, filter (`elem` b) a, filter (`notElem` b) a)",
       "options": [
-        "([1,3,4,5],[4,5],[1,3])",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "([1,3], [4,5], [1,3,4,5])",
+        "([1,3,4,5], [4,5], [1,3])",
+        "([1,3,4,5], [4,5])",
+        "([1,3,4,5],[4,5],[1,3])"
       ],
-      "correctIndex": 0,
+      "correctIndex": 3,
       "optionNotes": [
-        "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `[1,3,4,5]`。",
+        "第一格算错：应是 `[1,3,4,5]`，不是 `[1,3,4,5]`。",
+        "少了最后一格 `[1,3]`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `([1,3,4,5],[4,5],[1,3])`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-custom-modules-geometry-output",
@@ -427,18 +442,19 @@
       "code": "let sphereVolume r = (4.0 / 3.0) * pi * (r ^ 3)\n    rectArea a b = a * b\n    cuboidVolume a b c = rectArea a b * c\n    cuboidArea a b c =\n      rectArea a b * 2 + rectArea a c * 2 + rectArea c b * 2\n    cubeVolume s = cuboidVolume s s s\nin (cuboidVolume 3 4 5, cuboidArea 3 4 5, cubeVolume 4, sphereVolume 1)",
       "options": [
         "(60,94,64,4.1887902047863905)",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(4.1887902047863905, 64, 94, 60)",
+        "(61, 94, 64, 4.1887902047863905)",
+        "(60, 94, 64)  （误作交换）·········"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `60`。",
+        "第一格算错：应是 `60`，不是 `61`。",
+        "少了最后一格 `4.1887902047863905`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(60,94,64,4.1887902047863905)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-algebraic-data-types-output",
@@ -447,19 +463,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Point = Point Float Float\ndata Shape = Circle Point Float | Rectangle Point Point\n\nsurface (Circle _ r) = pi * r ^ 2\nsurface (Rectangle (Point x1 y1) (Point x2 y2)) =\n  abs (x2 - x1) * abs (y2 - y1)\n\n( surface (Circle (Point 0 0) 10)\n, surface (Rectangle (Point 0 0) (Point 10 15))\n, map (surface . Circle (Point 0 0)) [1, 2, 3]\n)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "(314.15927,150.0,[3.1415927,12.566371,28.274334])",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "([3.1415927,12.566371,28.274334], 150.0, 314.15927)",
+        "(628.31854, 150.0, [3.1415927,12.566371,28.274334])",
+        "(314.15927, 150.0)  （误作偏置）·······················",
+        "(314.15927,150.0,[3.1415927,12.566371,28.274334])"
       ],
-      "correctIndex": 2,
+      "correctIndex": 3,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "元组字段顺序对调。第一格应是 `314.15927`。",
+        "第一格算错：应是 `314.15927`，不是 `628.31854`。",
+        "少了最后一格 `[3.1415927,12.566371,28.274…`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(314.15927,150.0,[3.1415927,12.566371,28.274334…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-record-syntax-output",
@@ -468,19 +485,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Person = Person String String Int\nfirstName (Person fn _ _) = fn\nage (Person _ _ a) = a\nbirthday (Person fn ln a) = Person fn ln (a + 1)\np1 = Person \"Ada\" \"Lovelace\" 36\np2 = birthday p1\n(firstName p1, age p1, age p2)",
       "options": [
-        "(\"Ada\",36,37)",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(37, 36, \"Ada\")",
+        "(\"aDA\", 36, 37)",
+        "(\"Ada\", 36)",
+        "(\"Ada\",36,37)"
       ],
-      "correctIndex": 0,
+      "correctIndex": 3,
       "optionNotes": [
-        "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "元组字段顺序对调。第一格应是 `\"Ada\"`。",
+        "第一格算错：应是 `\"Ada\"`，不是 `\"aDA\"`。",
+        "少了最后一格 `37`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(\"Ada\",36,37)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-type-parameters-output",
@@ -489,19 +507,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Vector a = Vector a a a deriving (Show)\n\nvplus (Vector i j k) (Vector l m n) = Vector (i+l) (j+m) (k+n)\nvectMult (Vector i j k) m           = Vector (i*m) (j*m) (k*m)\nscalarMult (Vector i j k) (Vector l m n) = i*l + j*m + k*n\n\n( vplus (Vector 3 5 8) (Vector 9 2 8)\n, vectMult (Vector 3 9 7) 10\n, scalarMult (Vector 4 9 5) (Vector 9 2 4)\n)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "(Vector 12 7 16,Vector 30 90 70,74)"
+        "(74, Vector 30 90 70, Vector 12 7 16)",
+        "(Vector 12 7 16, Vector 30 90 70, 74)",
+        "(Vector 12 7 16,Vector 30 90 70,74)",
+        "(Vector 12 7 16, Vector 30 90 70)"
       ],
-      "correctIndex": 3,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        ""
+        "元组字段顺序对调。第一格应是 `Vector 12 7 16`。",
+        "第一格算错：应是 `Vector 12 7 16`，不是 `Vector 12 7 16`。",
+        "",
+        "少了最后一格 `74`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Vector 12 7 16,Vector 30 90 70,74)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-deriving-and-either-output",
@@ -510,19 +529,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Day = Mon | Tue | Wed deriving (Eq, Ord, Show)\nlet today = Mon\n    meeting = Wed\nin (today == Mon, today < meeting, show meeting)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
         "(True,True,\"Wed\")",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(\"Wed\", True, True)",
+        "(False, True, \"Wed\")",
+        "(True, True)"
       ],
-      "correctIndex": 2,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `True`。",
+        "第一格算错：应是 `True`，不是 `False`。",
+        "少了最后一格 `\"Wed\"`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(True,True,\"Wed\")`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-deriving-and-either-part2-order",
@@ -544,7 +564,7 @@
           "note": "表里压根没 102 号柜（lookup 返回 Nothing）-> 左栏回报原因：Left \"Locker 102 doesn't exist!\""
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `lockerLookup 101 lockers` 到 `lockerLookup 102 lockers`。第二步应体现「查到 100 号柜已被占 (Taken, \"Z…」，别把收束提前。"
     },
     {
       "id": "drill-typeclasses-functor-kinds-part2-order",
@@ -570,7 +590,7 @@
           "note": "Functor 这张协议专收规格为 * -> * 的单槽模具，签完协议后成为一条约束"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `:k Int  ==>  Int :: *` 到 `:k Functor  ==>  Functor :: (* -> *…`。第二步应体现「单槽空白模具：喂进一个成品类型（如 Int），…」，别把收束提前。"
     },
     {
       "id": "drill-pure-world-and-io-output",
@@ -579,19 +599,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "do\n  name <- return \"haskell\"\n  let loud = map toUpper name\n  putStrLn (\"Hi, \" ++ loud ++ \"!\")",
       "options": [
-        "(80,80,100)",
-        "Hi, HASKELL!",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "Hi, HASKELL!·",
+        "Hi, HASKELL!··",
+        "Hi, HASKELL!···",
+        "Hi, HASKELL!"
       ],
-      "correctIndex": 1,
+      "correctIndex": 3,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "多了噪声后缀。正确答案是 `Hi, HASKELL!`。相对正确项，这里错在 `Hi, HASKELL!·`。",
+        "多了噪声后缀。正确答案是 `Hi, HASKELL!`。相对正确项，这里错在 `Hi, HASKELL!··`。",
+        "多了噪声后缀。正确答案是 `Hi, HASKELL!`。相对正确项，这里错在 `Hi, HASKELL!···`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `Hi, HASKELL!`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-pure-world-and-io-part2-output",
@@ -600,19 +621,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "formatGreeting name = \"Hello, \" ++ map toUpper name ++ \"!\"\n\ndo\n  putStrLn \"=== Pure Core + IO Shell ===\"\n  putStrLn (formatGreeting \"haskell\")\n  putStrLn (formatGreeting \"world\")",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "=== Pure Core + IO Shell ===\nHello, HASKELL!\nHello, WORLD!"
+        "=== pURE cORE + io sHELL ===\nHello, HASKELL!\nHello, WORLD!",
+        "=== Pure Core + IO Shell ===\nHello, HASKELL!  （误作截断）······",
+        "=== Pure Core + IO Shell ===\nHello, HASKELL!\nHello, WORLD!",
+        "Hello, WORLD!\nHello, HASKELL!\n=== Pure Core + IO Shell ==="
       ],
-      "correctIndex": 3,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        ""
+        "第一行细节错了。应是「=== Pure Core + IO Shell ===」。",
+        "少了最后一行「Hello, WORLD!」。`do` 会执行到末尾。",
+        "",
+        "多行顺序反了。先出现的应是「=== Pure Core + IO Shell ===」。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `=== Pure Core + IO Shell === Hello, HASKELL! He…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-io-combinators-and-return-output",
@@ -621,19 +643,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "when' cond act = if cond then act else return ()\ndo { return \"ignored\"; when' True (putStrLn \"ran!\"); when' False (putStrLn \"skipped\") }",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+        "ran!0",
         "ran!",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "ran",
+        "RAN!"
       ],
-      "correctIndex": 2,
+      "correctIndex": 1,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
+        "局部真假或数值被改。完整正确结果是 `ran!`。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "截断/少了末尾。完整写法是 `ran!`。",
+        "大小写或符号细节错了。应是 `ran!`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `ran!`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-io-combinators-and-return-part2-output",
@@ -642,19 +665,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "do\n  a <- return \"Haskell\"\n  b <- return \"IO\"\n  putStrLn (a ++ \" \" ++ b)\n  foldr (>>) (putStrLn \"Done!\") (map print [1, 2, 3])",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+        "hASKELL io\n1\n2\n3\nDone!",
+        "Haskell IO\n1\n2\n3",
         "Haskell IO\n1\n2\n3\nDone!",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "Done!\n3\n2\n1\nHaskell IO"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
+        "第一行细节错了。应是「Haskell IO」。",
+        "少了最后一行「Done!」。`do` 会执行到末尾。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "多行顺序反了。先出现的应是「Haskell IO」。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `Haskell IO 1 2 3 Done!`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-files-and-lazy-streams-order",
@@ -676,7 +700,7 @@
           "note": "把处理完的每一行重新加上换行符拼回整段文字，交回给 `interact` 打印出去"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `lines input` 到 `unlines`。第二步应体现「用纯函数逐行检查：正着读和反着读是不是一样（回…」，别把收束提前。"
     },
     {
       "id": "drill-files-and-lazy-streams-part2-output",
@@ -685,19 +709,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "withMockFile path use = do { putStrLn (\"open \" ++ path); use \"hello\\nhaskell\"; putStrLn (\"close \" ++ path) }\nwithMockFile \"demo.txt\" (\\txt -> putStrLn (\"lines: \" ++ show (length (lines txt))))",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "open demo.txt\nlines: 2\nclose demo.txt"
+        "OPEN DEMO.TXT\nlines: 2\nclose demo.txt",
+        "open demo.txt\nlines: 2\nclose demo.txt",
+        "open demo.txt\nlines: 2  （误作偏置）·······",
+        "close demo.txt\nlines: 2\nopen demo.txt"
       ],
-      "correctIndex": 3,
+      "correctIndex": 1,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        ""
+        "第一行细节错了。应是「open demo.txt」。",
+        "",
+        "少了最后一行「close demo.txt」。`do` 会执行到末尾。",
+        "多行顺序反了。先出现的应是「open demo.txt」。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `open demo.txt lines: 2 close demo.txt`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-cli-todo-and-randomness-output",
@@ -706,19 +731,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let nextRand seed =\n      let s' = (1103515245 * seed + 12345) `mod` 2147483648\n      in (s' `mod` 6 + 1, s')\n    (d1, g1) = nextRand 42\n    (d2, g2) = nextRand g1\n    (d3, _)  = nextRand g2\n    tasks    = [\"Learn Monad\", \"Write BST\", \"Ship App\"]\n    numbered = zipWith (\\n t -> show n ++ \" - \" ++ t) [0..] tasks\nin ((d1, d2, d3), numbered)",
       "options": [
-        "((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "([\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"], (4,3,6))",
+        "((4,3,6), [\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])",
+        "((4,3,6))  （误作偏置）···········································",
+        "((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])"
       ],
-      "correctIndex": 0,
+      "correctIndex": 3,
       "optionNotes": [
-        "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `(4,3,6)`。",
+        "第一格算错：应是 `(4,3,6)`，不是 `(4,3,6)`。",
+        "少了最后一格 `[\"0 - Learn Monad\",\"1 - Wri…`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 …`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-rpn-calculator-design-order",
@@ -752,7 +778,7 @@
           "note": "注意顺序！下面那张 `y=10` 减顶上那张 `x=14` 得到 `-4`，最后 `head` 取出答案 `-4`"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `初始栈：[]` 到 `读入 \"-\"  ==>  (10 - 14) : []  ==>  […`。第二步应体现「三个数字依次放到纸叠最顶上（列表最左边），最新…」，别把收束提前。"
     },
     {
       "id": "drill-rpn-calculator-design-part2-output",
@@ -761,19 +787,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let step (x:y:ys) \"*\" = (x * y) : ys\n    step (x:y:ys) \"+\" = (x + y) : ys\n    step (x:y:ys) \"-\" = (y - x) : ys\n    step xs numStr    = read numStr : xs\n    solveRPN = head . foldl step [] . words\nin ( solveRPN \"10 4 3 + 2 * -\"\n   , solveRPN \"2 3 + 5 *\"\n   , scanl step [] (words \"10 4 3 + 2 * -\")\n   )",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+        "([[],[10],[4,10],[3,4,10],[7,10],[2,7,10],[14,10],[-4]], 25, -4)",
+        "(-3, 25, [[],[10],[4,10],[3,4,10],[7,10],[2,7,10],[14,10],[-4]])",
         "(-4,25,[[],[10],[4,10],[3,4,10],[7,10],[2,7,10],[14,10],[-4]])",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(-4, 25)  （误作交换）··············································"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
+        "元组字段顺序对调。第一格应是 `-4`。",
+        "第一格算错：应是 `-4`，不是 `-3`。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "少了最后一格 `[[],[10],[4,10],[3,4,10],[7…`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(-4,25,[[],[10],[4,10],[3,4,10],[7,10],[2,7,10]…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-rpn-extensions-and-dsl-output",
@@ -782,19 +809,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let step (x:y:ys) \"*\" = (x * y) : ys\n    step (x:y:ys) \"+\" = (x + y) : ys\n    step (x:y:ys) \"-\" = (y - x) : ys\n    step (x:y:ys) \"/\" = (y / x) : ys\n    step (x:y:ys) \"^\" = (y ** x) : ys\n    step (x:xs) \"ln\"  = log x : xs\n    step (x:xs) \"sqrt\"= sqrt x : xs\n    step xs \"sum\"     = [sum xs]\n    step xs numStr    = read numStr : xs\n    solveRPN = head . foldl step [] . words\nin ( solveRPN \"2.7 ln\"\n   , solveRPN \"10 10 10 10 sum 4 /\"\n   , solveRPN \"10 2 ^\"\n   , solveRPN \"9 sqrt 4 +\"\n   )",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "(0.9932517730102834,10.0,100.0,7.0)"
+        "(7.0, 100.0, 10.0, 0.9932517730102834)",
+        "(0.9932517730102834,10.0,100.0,7.0)",
+        "(1.986503546020567, 10.0, 100.0, 7.0)",
+        "(0.9932517730102834, 10.0, 100.0)"
       ],
-      "correctIndex": 3,
+      "correctIndex": 1,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        ""
+        "元组字段顺序对调。第一格应是 `0.9932517730102834`。",
+        "",
+        "第一格算错：应是 `0.9932517730102834`，不是 `1.986503546020567`。",
+        "少了最后一格 `7.0`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(0.9932517730102834,10.0,100.0,7.0)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-heathrow-to-london-modeling-output",
@@ -803,19 +831,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Section = Section Int Int Int deriving (Show)\ngroupsOf 0 _ = []\ngroupsOf _ [] = []\ngroupsOf n xs = take n xs : groupsOf n (drop n xs)\nrawNums = [50, 10, 30, 5, 90, 20, 40, 2, 25, 10, 8, 0]\ntoSection (a:b:c:_) = Section a b c\nmap toSection (groupsOf 3 rawNums)",
       "options": [
-        "(80,80,100)",
         "[Section 50 10 30,Section 5 90 20,Section 40 2 25,Section 10 8 0]",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "[Section 10 8 0, Section 40 2 25, Section 5 90 20, Section 50 10 30]",
+        "[Section 50 10 30, Section 5 90 20, Section 40 2 25]  （误作偏置）·····",
+        "[Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]"
       ],
-      "correctIndex": 1,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "元素顺序反了。正确结果以 `Section 50 10 30` 开头，不是 reverse。",
+        "少了一个元素。完整有 4 项，最后一项是 `Section 10 8 0`。",
+        "某一项值错了。第一项应是 `Section 50 10 30`，却写成了 `Section 50 10 30`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `[Section 50 10 30,Section 5 90 20,Section 40 2 …`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-heathrow-to-london-dp-order",
@@ -841,7 +870,7 @@
           "note": "到 A 侧：直走 85+10=95 vs 拐过来 67+8+0=75（选 75）；到 B 侧：直走 67+8=75（最终最快路线 B10->C30->A5->C20->B2->B8，总耗时 75）"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `第 1 段 Section 50 10 30` 到 `第 4 段 Section 10 8 0`。第二步应体现「到 A 侧：40+5=45（沿用 B10->C…」，别把收束提前。"
     },
     {
       "id": "drill-heathrow-to-london-dp-part2-output",
@@ -850,19 +879,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Section = Section Int Int Int\ndata Label = A | B | C deriving (Show)\n\nroadStep (pathA, pathB) (Section a b c) =\n  let priceA   = sum (map snd pathA)\n      priceB   = sum (map snd pathB)\n      forwardA = priceA + a\n      crossA   = priceB + b + c\n      forwardB = priceB + b\n      crossB   = priceA + a + c\n      newA = if forwardA <= crossA\n               then (A, a) : pathA\n               else (C, c) : (B, b) : pathB\n      newB = if forwardB <= crossB\n               then (B, b) : pathB\n               else (C, c) : (A, a) : pathA\n  in (newA, newB)\n\noptimalPath roadSystem =\n  let (bestA, bestB) = foldl roadStep ([], []) roadSystem\n  in if sum (map snd bestA) <= sum (map snd bestB)\n       then reverse bestA\n       else reverse bestB\n\nheathrowToLondon =\n  [ Section 50 10 30\n  , Section 5 90 20\n  , Section 40 2 25\n  , Section 10 8 0\n  ]\nbest = optimalPath heathrowToLondon\n(best, sum (map snd best))",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)],75)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(75, [(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)])",
+        "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)], 75)",
+        "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)])",
+        "([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)],75)"
       ],
-      "correctIndex": 2,
+      "correctIndex": 3,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `[(B,10),(C,30),(A,5),(C,20)…`。",
+        "第一格算错：应是 `[(B,10),(C,30),(A,5),(C,20)…`，不是 `[(B,10),(C,30),(A,5),(C,20)…`。",
+        "少了最后一格 `75`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `([(B,10),(C,30),(A,5),(C,20),(B,2),(B,8),(C,0)]…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch11-functor-advanced-order",
@@ -888,7 +918,7 @@
           "note": "输入 1 先经过 (+100) 变成 101，再经过 (*3) 加工得到 303。"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `fmap :: Functor f => (a -> b) -> f …` 到 `((*3) <$> (+100)) 1  ==>  ((*3) . (…`。第二步应体现「把“盒子” f 替换成“等待输入 r 的函数”…」，别把收束提前。"
     },
     {
       "id": "drill-ch11-functor-advanced-part2-output",
@@ -897,19 +927,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data CMaybe a = CNothing | CJust Int a deriving (Show)\nlet badFmap _ CNothing = CNothing\n    badFmap f (CJust c x) = CJust (c + 1) (f x)\n    v = CJust 0 \"haha\"\nin (v, badFmap id v)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "(CJust 0 \"haha\",CJust 1 \"haha\")"
+        "(CJust 0 \"haha\",CJust 1 \"haha\")",
+        "(CJust 1 \"haha\", CJust 0 \"haha\")",
+        "(CJust 0 \"haha\", CJust 1 \"haha\")",
+        "(CJust 0 \"haha\")  （误作交换）·······"
       ],
-      "correctIndex": 3,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        ""
+        "",
+        "元组字段顺序对调。第一格应是 `CJust 0 \"haha\"`。",
+        "第一格算错：应是 `CJust 0 \"haha\"`，不是 `CJust 0 \"haha\"`。",
+        "少了最后一格 `CJust 1 \"haha\"`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(CJust 0 \"haha\",CJust 1 \"haha\")`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch11-applicative-part2-order",
@@ -939,7 +970,7 @@
           "note": "预告第 12 章：(>>=) 能拆出 30 递给 safeDiv 并把双层盒子拍平；而像 ((+) <$> (+3) <*> (*100)) 5 这种互不依赖的分发，用 Applicative 就够了（得 508）。"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `阶段 1（Functor）：fmap (+ 5) (Just 10) …` 到 `阶段 3（第 12 章 Monad 预告）：Just 30 >>= (…`。第二步应体现「想算双参乘法时，乘法工具 (10 *) 自己被…」，别把收束提前。"
     },
     {
       "id": "drill-ch11-newtype-output",
@@ -948,19 +979,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "newtype UserId  = UserId Int\nnewtype OrderId = OrderId Int\nlet greetUser (UserId uid) = \"User #\" ++ show uid\n    getOrder (OrderId oid) = oid\nin (greetUser (UserId 42), getOrder (OrderId 9001))",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
         "(\"User #42\",9001)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(9001, \"User #42\")",
+        "(\"uSER #42\", 9001)",
+        "(\"User #42\")"
       ],
-      "correctIndex": 2,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "元组字段顺序对调。第一格应是 `\"User #42\"`。",
+        "第一格算错：应是 `\"User #42\"`，不是 `\"uSER #42\"`。",
+        "少了最后一格 `9001`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(\"User #42\",9001)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch11-semigroup-monoid-part2-order",
@@ -986,7 +1018,7 @@
           "note": "第三局字典序分出胜负得到 GT；反过来，如果第一局长度就已经分出胜负（如 \"zen\" vs \"ants\" 得 LT），靠 Haskell 的惰性求值，后两局甚至连算都不会算！"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `lengthCompare \"zen\" \"ant\"` 到 `EQ <> GT  ==>  GT`。第二步应体现「第一局比长度（3 vs 3），第二局比元音数（…」，别把收束提前。"
     },
     {
       "id": "drill-ch12-why-monad-part2-output",
@@ -995,19 +1027,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let add5 x = return (x + 5)\n    keep   = Just 10 >>= add5\n    drop1  = Just \"ignored\" >> Just 99\n    drop2  = Nothing >> Just 99\nin (keep, drop1, drop2)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
         "(Just 15,Just 99,Nothing)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(Nothing, Just 99, Just 15)",
+        "(Nothing, Just 99, Nothing)",
+        "(Just 15, Just 99)"
       ],
-      "correctIndex": 2,
+      "correctIndex": 0,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "元组字段顺序对调。第一格应是 `Just 15`。",
+        "第一格算错：应是 `Just 15`，不是 `Nothing`。",
+        "少了最后一格 `Nothing`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Just 15,Just 99,Nothing)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch12-pierre-tightrope-part2-order",
@@ -1037,7 +1070,7 @@
           "note": "哪怕右边接着飞走 2 只本来能凑成 (0,2)，Nothing 短路开关保证“摔下去就结束了”，后续全部忽略。"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `return (0,0) >>= landLeft 1 >>= lan…` 到 `Step 4: Nothing >>= landRight (-2) …`。第二步应体现「|1 - 0| = 1 < 4，稳稳站住。」，别把收束提前。"
     },
     {
       "id": "drill-ch12-do-desugaring-part2-output",
@@ -1046,19 +1079,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let fooDo = do\n      x <- Just 3\n      y <- Just \"!\"\n      Just (show x ++ y)\n    fooBind = Just 3 >>= (\\x -> Just \"!\" >>= (\\y -> Just (show x ++ y)))\n    landL n (l, r) = if abs ((l + n) - r) < 4 then Just (l + n, r) else Nothing\n    landR n (l, r) = if abs (l - (r + n)) < 4 then Just (l, r + n) else Nothing\n    routine = do\n      start  <- return (0, 0)\n      first  <- landL 2 start\n      second <- landR 2 first\n      landL 1 second\nin (fooDo, fooDo == fooBind, routine)",
       "options": [
-        "(80,80,100)",
+        "(Just (3,2), True, Just \"3!\")",
+        "(Nothing, True, Just (3,2))",
         "(Just \"3!\",True,Just (3,2))",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(Just \"3!\", True)"
       ],
-      "correctIndex": 1,
+      "correctIndex": 2,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
+        "元组字段顺序对调。第一格应是 `Just \"3!\"`。",
+        "第一格算错：应是 `Just \"3!\"`，不是 `Nothing`。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "少了最后一格 `Just (3,2)`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Just \"3!\",True,Just (3,2))`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch12-list-knight-part2-output",
@@ -1067,19 +1101,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let moveKnight (c, r) = do\n      (c', r') <-\n        [ (c + 2, r - 1), (c + 2, r + 1)\n        , (c - 2, r - 1), (c - 2, r + 1)\n        , (c + 1, r - 2), (c + 1, r + 2)\n        , (c - 1, r - 2), (c - 1, r + 2)\n        ]\n      guard (c' `elem` [1..8] && r' `elem` [1..8])\n      return (c', r')\n    in3 start =\n      return start >>= moveKnight >>= moveKnight >>= moveKnight\n    canReachIn3 start end = end `elem` in3 start\nin ( moveKnight (6, 2)\n   , canReachIn3 (6, 2) (6, 1)\n   , canReachIn3 (6, 2) (7, 3)\n   )",
       "options": [
-        "(80,80,100)",
+        "(False, True, [(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)])",
+        "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)], True, False)",
         "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],True,False)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)], True)"
       ],
-      "correctIndex": 1,
+      "correctIndex": 2,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
+        "元组字段顺序对调。第一格应是 `[(8,1),(8,3),(4,1),(4,3),(7…`。",
+        "第一格算错：应是 `[(8,1),(8,3),(4,1),(4,3),(7…`，不是 `[(8,1),(8,3),(4,1),(4,3),(7…`。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "少了最后一格 `False`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `([(8,1),(8,3),(4,1),(4,3),(7,4),(5,4)],True,Fal…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch12-monad-laws-output",
@@ -1088,19 +1123,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let f x = Just (x + 1)\n    g x = Just (x * 2)\n    m   = Just 4\n    leftLaw  = (return 4 >>= f) == f 4\n    rightLaw = (m >>= return) == m\n    assocLaw = ((m >>= f) >>= g) == (m >>= (\\x -> f x >>= g))\nin (leftLaw, rightLaw, assocLaw)",
       "options": [
+        "(True, True, True)",
         "(True,True,True)",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(False, True, True)",
+        "(True, True)"
       ],
-      "correctIndex": 0,
+      "correctIndex": 1,
       "optionNotes": [
+        "元组字段顺序对调。第一格应是 `True`。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "第一格算错：应是 `True`，不是 `False`。",
+        "少了最后一格 `True`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(True,True,True)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch12-monad-laws-part2-order",
@@ -1122,7 +1158,7 @@
           "note": "不管怎么加括号分段组装流水线，最终效果完全一致——完美对应第十一章的幺半群三条规矩！"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `左单位元：return x >>= f  ==  f x   <==>…` 到 `结合律：(m >>= f) >>= g == m >>= (\\x ->…`。第二步应体现「干完活再过一遍 return，同样跟原样不动没…」，别把收束提前。"
     },
     {
       "id": "drill-ch13-writer-dlist-output",
@@ -1131,19 +1167,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let returnW x = (x, [])\n    tellW msg = ((), [msg])\n    bindW (a, log1) k =\n      let (b, log2) = k a\n      in (b, log1 ++ log2)\n    gcdLog a b\n      | b == 0 =\n          bindW (tellW (\"Finished with \" ++ show a)) (\\_ -> returnW a)\n      | otherwise =\n          let entry = show a ++ \" mod \" ++ show b ++ \" = \" ++ show (a `mod` b)\n          in bindW (tellW entry) (\\_ -> gcdLog b (a `mod` b))\nin gcdLog 8 3",
       "options": [
-        "(1,[\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"Finished with 1\"])",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "([\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"Finished with 1\"], 1)",
+        "(2, [\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"Finished with 1\"])",
+        "(1)  （误作偏置）······················································",
+        "(1,[\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"Finished with 1\"])"
       ],
-      "correctIndex": 0,
+      "correctIndex": 3,
       "optionNotes": [
-        "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "元组字段顺序对调。第一格应是 `1`。",
+        "第一格算错：应是 `1`，不是 `2`。",
+        "少了最后一格 `[\"8 mod 3 = 2\",\"3 mod 2 = 1…`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(1,[\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch13-either-error-part2-output",
@@ -1152,19 +1189,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let safeDiv x 0 = Left \"错误：除数不能为 0\"\n    safeDiv x y = Right (x / y)\n    safeSqrt x\n      | x < 0     = Left (\"错误：不能对负数 \" ++ show x ++ \" 开平方\")\n      | otherwise = Right (sqrt x)\n    checkLimit x\n      | x > 100   = Left \"错误：结果超出安全上限 100\"\n      | otherwise = Right x\n    pipeline a b = Right a >>= (`safeDiv` b) >>= safeSqrt >>= checkLimit\nin (pipeline 100 4, pipeline 100 0, pipeline (-16) 2)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
+        "(Left \"错误：不能对负数 -8.0 开平方\", Left \"错误：除数不能为 0\", Right 5.0)",
+        "(Left 10.0, Left \"错误：除数不能为 0\", Left \"错误：不能对负数 -8.0 开平方\")",
+        "(Right 5.0, Left \"错误：除数不能为 0\")  （误作偏置）················",
         "(Right 5.0,Left \"错误：除数不能为 0\",Left \"错误：不能对负数 -8.0 开平方\")"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
+        "元组字段顺序对调。第一格应是 `Right 5.0`。",
+        "第一格算错：应是 `Right 5.0`，不是 `Left 10.0`。",
+        "少了最后一格 `Left \"错误：不能对负数 -8.0 开平方\"`。",
         ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Right 5.0,Left \"错误：除数不能为 0\",Left \"错误：不能对负数 -8.…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch13-monad-combinators-order",
@@ -1190,7 +1228,7 @@
           "note": "List Monad 自动把两个平行宇宙拍平汇总，不多不少正好是 {1, 2} 的全部 4 个子集（幂集）！"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `filterM (\\_ -> [True, False]) [1, 2]` 到 `List Monad 展平合并 ==> [[1,2], [1], [2…`。第二步应体现「在“要 1”的宇宙里，[2] 也分出 [[2]…」，别把收束提前。"
     },
     {
       "id": "drill-ch13-monad-combinators-part2-output",
@@ -1199,19 +1237,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let powerset = filterM (\\_ -> [True, False]) [1, 2, 3]\n    binSmalls acc x = if x > 9 then Nothing else Just (acc + x)\n    sumOk   = foldM binSmalls 0 [2, 8, 3, 1]\n    sumFail = foldM binSmalls 0 [2, 11, 3, 1]\n    flatRes = join (Just (Just \"flattened\"))\n    inc x   = Just (x + 1)\n    dbl x   = Just (x * 2)\n    composed = (dbl <=< inc <=< inc) 5\nin (powerset, sumOk, sumFail, flatRes, composed)",
       "options": [
-        "(80,80,100)",
+        "(Just 14, Just \"flattened\", Nothing, Just 14, [[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]])",
+        "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]], Just 14, Nothing, Just \"flattened\", Just 14)",
         "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Just 14,Nothing,Just \"flattened\",Just 14)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]], Just 14, Nothing, Just \"flattened\")"
       ],
-      "correctIndex": 1,
+      "correctIndex": 2,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
+        "元组字段顺序对调。第一格应是 `[[1,2,3],[1,2],[1,3],[1],[2…`。",
+        "第一格算错：应是 `[[1,2,3],[1,2],[1,3],[1],[2…`，不是 `[[1,2,3],[1,2],[1,3],[1],[2…`。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "少了最后一格 `Just 14`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `([[1,2,3],[1,2],[1,3],[1],[2,3],[2],[3],[]],Jus…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch13-monad-combinators-part3-output",
@@ -1220,19 +1259,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "let step (x:y:ys) \"+\" = Just ((y + x) : ys)\n    step (x:y:ys) \"-\" = Just ((y - x) : ys)\n    step (x:y:ys) \"*\" = Just ((y * x) : ys)\n    step (0:_:_)  \"/\" = Nothing\n    step (x:y:ys) \"/\" = Just ((y / x) : ys)\n    step xs num =\n      case reads num :: [(Double, String)] of\n        [(n, \"\")] -> Just (n : xs)\n        _         -> Nothing\n    safeRPN s =\n      case foldM step [] (words s) of\n        Just [res] -> Just res\n        _          -> Nothing\n    joinProb outer =\n      [(x, p * q) | (inner, p) <- outer, (x, q) <- inner]\n    twoCoins =\n      joinProb\n        [ ([(\"HH\", 0.5), (\"HT\", 0.5)], 0.5)\n        , ([(\"TH\", 0.5), (\"TT\", 0.5)], 0.5)\n        ]\nin ( safeRPN \"10 4 3 + 2 * -\"\n   , safeRPN \"10 0 /\"\n   , safeRPN \"10 +\"\n   , twoCoins\n   )",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+        "([(\"HH\",0.25),(\"HT\",0.25),(\"TH\",0.25),(\"TT\",0.25)], Nothing, Nothing, Just (-4.0))",
         "(Just (-4.0),Nothing,Nothing,[(\"HH\",0.25),(\"HT\",0.25),(\"TH\",0.25),(\"TT\",0.25)])",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(Nothing, Nothing, Nothing, [(\"HH\",0.25),(\"HT\",0.25),(\"TH\",0.25),(\"TT\",0.25)])",
+        "(Just (-4.0), Nothing, Nothing)  （误作交换）········································"
       ],
-      "correctIndex": 2,
+      "correctIndex": 1,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
+        "元组字段顺序对调。第一格应是 `Just (-4.0)`。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "第一格算错：应是 `Just (-4.0)`，不是 `Nothing`。",
+        "少了最后一格 `[(\"HH\",0.25),(\"HT\",0.25),(\"…`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Just (-4.0),Nothing,Nothing,[(\"HH\",0.25),(\"HT\"…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch14-zipper-intuition-order",
@@ -1258,7 +1298,7 @@
           "note": "从口袋顶掏出 LeftCrumb 'P' rightTree，把改好的焦点放回左边、rightTree 放回右边，瞬间拼回父节点。"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `初始状态：(Node 'P' leftTree rightTree, …` 到 `执行 goUp  ==>  (Node 'P' (Node 'X' l…`。第二步应体现「迈进左子树，眼前换成了 leftTree；把路…」，别把收束提前。"
     },
     {
       "id": "drill-ch14-tree-zipper-order",
@@ -1288,7 +1328,7 @@
           "note": "改焦点值或整体换子树都完全不用碰口袋里的面包屑，严格 O(1)。"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `goLeft  (Node x l r, bs) = (l, Left…` 到 `modify f (Node x l r, bs) = (Node (…`。第二步应体现「走进右子树 r，把留在身后的 (父值 x, 左…」，别把收束提前。"
     },
     {
       "id": "drill-ch14-navigation-and-list-order",
@@ -1318,7 +1358,7 @@
           "note": "收工时把倒扣着的左堆先 reverse 翻正，再和右堆拼在一起就还原出完整列表。"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `初始状态：([10, 20, 30, 40], [])` 到 `toList (xs, bs) = reverse bs ++ xs …`。第二步应体现「依次跨过 10 和 20；最近跨过的 20 正…」，别把收束提前。"
     },
     {
       "id": "drill-ch14-filesystem-and-safe-zipper-output",
@@ -1327,19 +1367,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data FSItem  = File String String | Folder String [FSItem] deriving (Show)\ndata FSCrumb = FSCrumb String [FSItem] [FSItem] deriving (Show)\nlet (-:) x f = f x\n    nameIs name (Folder fn _) = name == fn\n    nameIs name (File fn _)   = name == fn\n    fsTo name (Folder folderName items, bs) =\n      let (ls, item:rs) = break (nameIs name) items\n      in (item, FSCrumb folderName ls rs : bs)\n    fsUp (item, FSCrumb name ls rs : bs) =\n      (Folder name (ls ++ [item] ++ rs), bs)\n    fsRename newName (Folder _ items, bs) = (Folder newName items, bs)\n    fsRename newName (File _ dat, bs)     = (File newName dat, bs)\n    fsNewFile item (Folder folderName items, bs) =\n      (Folder folderName (item : items), bs)\n    myDisk =\n      Folder \"root\"\n        [ File \"readme.md\" \"LYAH\"\n        , Folder \"pics\" [File \"skull.jpg\" \"img\"]\n        ]\n    (updatedDisk, _) =\n      (myDisk, [])\n        -: fsTo \"pics\"\n        -: fsNewFile (File \"lambda.png\" \"svg\")\n        -: fsRename \"gallery\"\n        -: fsUp\nin updatedDisk",
       "options": [
-        "(80,80,100)",
+        "Folder \"gallery\" [File \"readme.md\" \"LYAH\",Folder \"root\" [File \"lambda.png\" \"svg\",File \"skull.jpg\" \"img\"]]",
+        "Folder \"root\" [Folder \"gallery\" [File \"lambda.png\" \"svg\",File \"skull.jpg\" \"img\"],File \"readme.md\" \"LYAH\"]",
         "Folder \"root\" [File \"readme.md\" \"LYAH\",Folder \"gallery\" [File \"lambda.png\" \"svg\",File \"skull.jpg\" \"img\"]]",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "Folder \"root\" [File \"readme.md\" \"LYAH\"]  （误作偏置）"
       ],
-      "correctIndex": 1,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
+        "把根目录和 gallery 文件夹名字对调了。根仍应是 `\"root\"`，gallery 是子文件夹。",
+        "子项顺序反了：`readme.md` 应在 gallery 之前，和构造列表顺序一致。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "漏掉了整个 gallery 子树。完整结果里还有 `lambda.png` 与 `skull.jpg`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码，正确结果是 `Folder \"root\" [File \"readme.md\" \"LYAH\",Folder \"gallery\" [Fil`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch14-filesystem-and-safe-zipper-part2-output",
@@ -1348,19 +1389,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "data Tree a = Empty | Node a (Tree a) (Tree a) deriving (Show)\ndata Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a) deriving (Show)\nlet goLeft  (Node x l r, bs) = Just (l, LeftCrumb x r : bs)\n    goLeft  (Empty, _)       = Nothing\n    goRight (Node x l r, bs) = Just (r, RightCrumb x l : bs)\n    goRight (Empty, _)       = Nothing\n    goUp (t, LeftCrumb x r : bs)  = Just (Node x t r, bs)\n    goUp (t, RightCrumb x l : bs) = Just (Node x l t, bs)\n    goUp (_, [])                  = Nothing\n    t = Node 10 (Node 5 Empty Empty) (Node 20 Empty Empty)\n    okPath   = return (t, []) >>= goLeft >>= goUp >>= goRight\n    badDown  = return (t, []) >>= goLeft >>= goLeft >>= goLeft\n    badUp    = return (t, []) >>= goUp\nin (okPath, badDown, badUp)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "(Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]),Nothing,Nothing)"
+        "(Nothing, Nothing, Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]))",
+        "(Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]),Nothing,Nothing)",
+        "(Nothing, Nothing, Nothing)  （误作偏置）··············································",
+        "(Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]), Nothing)"
       ],
-      "correctIndex": 3,
+      "correctIndex": 1,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        ""
+        "元组字段顺序对调。第一格应是 `Just (Node 20 Empty Empty,[…`。",
+        "",
+        "第一格算错：应是 `Just (Node 20 Empty Empty,[…`，不是 `Nothing`。",
+        "少了最后一格 `Nothing`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Just (Node 20 Empty Empty,[RightCrumb 10 (Node…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch15-why-transformers-output",
@@ -1369,19 +1411,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "import Control.Monad.Trans.Reader\ncheckLimit :: ReaderT Int Maybe Int\ncheckLimit = ReaderT (\\limit -> if limit > 0 then Just (limit * 2) else Nothing)\n-- runReaderT checkLimit 5  ==>  Just 10\n-- runReaderT checkLimit 0  ==>  Nothing",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+        "(Nothing, Just 10)",
         "(Just 10, Nothing)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "(Nothing, Nothing)",
+        "(Just 10)"
       ],
-      "correctIndex": 2,
+      "correctIndex": 1,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
+        "元组字段顺序对调。第一格应是 `Just 10`。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "第一格算错：应是 `Just 10`，不是 `Nothing`。",
+        "少了最后一格 `Nothing`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `(Just 10, Nothing)`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch15-why-transformers-part2-output",
@@ -1390,19 +1433,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}\nimport Control.Monad.Reader\nimport Control.Monad.Except\n\ndata AppEnv = AppEnv { envMaxRetry :: Int, envApiKey :: String }\ndata AppErr = Unauthorized | QuotaExceeded deriving (Show, Eq)\n\nnewtype App a = App { runApp :: ReaderT AppEnv (ExceptT AppErr IO) a }\n  deriving (Functor, Applicative, Monad, MonadReader AppEnv, MonadError AppErr, MonadIO)\n\ncheckAuth :: String -> App String\ncheckAuth token = do\n  expected <- asks envApiKey\n  if token == expected\n    then pure \"Access Granted\"\n    else throwError Unauthorized\n\nexecApp :: AppEnv -> App a -> IO (Either AppErr a)\nexecApp env action = runExceptT (runReaderT (runApp action) env)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "Left Unauthorized"
+        "execApp (AppEnv 3 \"secret\") (checkAuth \"wrong\")  ==>  Right ()",
+        "execApp (AppEnv 3 \"secret\") (checkAuth \"wrong\")  ==>  Left \"wrong password\"",
+        "execApp (AppEnv 3 \"secret\") (checkAuth \"secret\")  ==>  Left Unauthorized",
+        "execApp (AppEnv 3 \"secret\") (checkAuth \"wrong\")  ==>  Left Unauthorized"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
+        "密码错误时应走 `Left Unauthorized`，不是成功的 `Right`。",
+        "错误值被写成普通字符串了。本题用的是 `Unauthorized` 这个错误构造。",
+        "把输入密码和密钥搞混了：示例调用的是 `\"wrong\"`，结果才是未授权。",
         ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码，正确结果是 `execApp (AppEnv 3 \"secret\") (checkAuth \"wrong\")  ==>  Left U`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch15-stacking-order-order",
@@ -1428,28 +1472,29 @@
           "note": "就算半路失败，出错前 tell 写下的排查日志 w 依然完好保留！"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `StateT s (Either e) a  ≅  s -> Eith…` 到 `ExceptT e (Writer w) a ≅  (Either e…`。第二步应体现「报错返回 (Left e, s')，报错前改过…」，别把收束提前。"
     },
     {
       "id": "drill-ch15-readert-design-pattern-concept",
       "kind": "predictOutput",
       "unlockSectionId": "ch15-readert-design-pattern",
-      "prompt": "ReaderT / StateT 这类变换器主要解决什么？",
+      "prompt": "ReaderT 设计模式在业务代码里最常用来传递什么？",
       "code": "import Control.Monad.Reader\nimport Control.Concurrent.STM\ndata AppEnv = AppEnv { envTag :: String, envHits :: TVar Int }\nhitOnce :: ReaderT AppEnv IO (String, Int)\nhitOnce = do\n  AppEnv tag ref <- ask\n  n <- liftIO $ atomically (modifyTVar' ref (+1) >> readTVar ref)\n  pure (tag, n)",
       "options": [
-        "在不改业务函数签名风格的前提下叠效果",
-        "完全取代 Monad",
-        "只用来加速编译",
-        "强制所有 IO 变成纯函数"
+        "只读环境（配置/句柄），同时保持业务函数可测",
+        "全局可变数据库连接本身  （误作概念）··",
+        "编译器优化开关  （误作概念）······",
+        "UI 主题颜色  （误作概念）······"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "变换器就是把效果一层层叠起来，同时保留原有编程风格。",
-        "变换器不取代 Monad，它建立在 Monad 之上。",
-        "变换器不负责编译加速。"
+        "ReaderT 传递只读环境；业务保持普通函数风格以便测试。",
+        "可变连接属于资源/IO 层，不是 ReaderT 的本职。",
+        "和 GHC 优化开关无关。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "抓住「只读环境注入」。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch16-space-leaks-output",
@@ -1458,40 +1503,42 @@
       "prompt": "这段代码会得到什么？",
       "code": "import Data.List (foldl')\ndata MeanAcc = MeanAcc !Double !Int\nfastMean :: [Double] -> Double\nfastMean xs = let MeanAcc s c = foldl' (\\(MeanAcc a n) x -> MeanAcc (a + x) (n + 1)) (MeanAcc 0 0) xs\n              in s / fromIntegral c",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "500000.5  （常数堆内存，零 Thunk 堆积）",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "fastMean [1..1000000]  ==>  1000001.0  （常数堆内存，零 Thunk 堆积）",
+        "fastMean [1..1000000]  ==>  250000.25  （误作截断）···········",
+        "fastMean [1..1000000]  ==>  500000.5  （常数堆内存，零 Thunk 堆积）···",
+        "fastMean [1..1000000]  ==>  500000.5  （常数堆内存，零 Thunk 堆积）"
       ],
-      "correctIndex": 2,
+      "correctIndex": 3,
       "optionNotes": [
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "范式结果算错。最终值应是 `500000.5`。",
+        "差一/取反类错误。正确范式是 `500000.5`。",
+        "多了噪声后缀。正确答案是 `fastMean [1..1000000]  ==> …`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `fastMean [1..1000000]  ==>  500000.5  （常数堆内存，零 …`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch16-strictness-toolkit-concept",
       "kind": "predictOutput",
       "unlockSectionId": "ch16-strictness-toolkit",
-      "prompt": "`seq` / BangPatterns 这类严格工具主要用于？",
+      "prompt": "`seq` / BangPatterns 这类工具主要用来干什么？",
       "code": "{-# LANGUAGE BangPatterns #-}\n{-# LANGUAGE StrictData #-}\n\ndata MetricBucket = MetricBucket\n  { bucketCount :: {-# UNPACK #-} !Int\n  , bucketSum   :: {-# UNPACK #-} !Double\n  , bucketMax   :: {-# UNPACK #-} !Double\n  } deriving (Show, Eq)\n\nrecordSample :: MetricBucket -> Double -> MetricBucket\nrecordSample (MetricBucket !c !s !m) !x =\n  MetricBucket (c + 1) (s + x) (max m x)",
       "options": [
-        "在需要时提前把 thunk 算开",
-        "删除所有惰性",
-        "替代类型类",
-        "自动并行"
+        "在需要时提前把 thunk 算开，避免堆积",
+        "删掉语言里的全部惰性  （误作概念）··",
+        "替代类型类约束  （误作概念）·····",
+        "自动把程序变成并行  （误作概念）···"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "不是消灭全部惰性。",
-        "与类型类无关。",
-        "不自动并行。"
+        "严格化是定点开火，不是消灭惰性。",
+        "它们不负责类型类约束。",
+        "也不会自动并行。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "严格工具是「何时求值」的旋钮。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch16-amortized-and-fusion-output",
@@ -1500,19 +1547,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "type DList a = [a] -> [a]\nsnocDL :: DList a -> a -> DList a\nsnocDL dl x = dl . (x :)\ndemoLogs :: [String]\ndemoLogs = foldl snocDL id [\"start\", \"work\", \"done\"] []",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[\"start\",\"work\",\"done\"]",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "[\"done\", \"work\", \"start\"]",
+        "[\"start\", \"work\"]",
+        "[\"START\", \"work\", \"done\"]",
+        "[\"start\",\"work\",\"done\"]"
       ],
-      "correctIndex": 2,
+      "correctIndex": 3,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "元素顺序反了。正确结果以 `\"start\"` 开头，不是 reverse。",
+        "少了一个元素。完整有 3 项，最后一项是 `\"done\"`。",
+        "某一项值错了。第一项应是 `\"start\"`，却写成了 `\"START\"`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `[\"start\",\"work\",\"done\"]`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch17-green-threads-mvar-output",
@@ -1521,19 +1569,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "import Control.Concurrent\npassDish :: IO String\npassDish = do\n  slot <- newEmptyMVar\n  _ <- forkIO $ putMVar slot \"宫保鸡丁出锅\"\n  takeMVar slot",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
-        "\"宫保鸡丁出锅\""
+        "\"宫保鸡丁出\"",
+        "\"x宫保鸡丁出锅\"",
+        "\"宫保鸡丁出锅\"",
+        "\"宫保鸡丁出锅\"···"
       ],
-      "correctIndex": 3,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        ""
+        "原子结果算错。应为 `\"宫保鸡丁出锅\"`，却得到 `\"宫保鸡丁出\"`。",
+        "原子结果算错。应为 `\"宫保鸡丁出锅\"`，却得到 `\"x宫保鸡丁出锅\"`。",
+        "",
+        "多了噪声后缀。正确答案是 `\"宫保鸡丁出锅\"`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `\"宫保鸡丁出锅\"`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch17-stm-composable-concept",
@@ -1543,18 +1592,19 @@
       "code": "import Control.Concurrent.STM\n\nreadPriorityJob :: TBQueue job -> TBQueue job -> IO job\nreadPriorityJob highQ normalQ = atomically $\n  readTBQueue highQ `orElse` readTBQueue normalQ",
       "options": [
         "可组合的原子事务，冲突时自动重试",
-        "一定比锁更快",
-        "只能保护单个变量",
-        "会自动并行化所有代码"
+        "一定比锁更快  （误作概念）·",
+        "只能保护单个 TVar  （误作概念）",
+        "会自动并行化所有纯代码  （误作概念）"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "STM 的价值是原子与可组合，不是保证总更快。",
-        "STM 可以保护一组变量的一致更新。",
-        "STM 不会把任意代码自动变成并行。"
+        "卖点是原子与可组合，不保证总更快。",
+        "多个 TVar 可在同一事务更新。",
+        "纯代码不会因此自动变并行。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "STM 是可拼装的原子积木。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch17-structured-async-concept",
@@ -1563,19 +1613,20 @@
       "prompt": "structured concurrency / async 风格强调什么？",
       "code": "import Control.Concurrent (threadDelay)\nimport Control.Concurrent.Async\n\nwithTimeout :: Int -> IO a -> IO (Maybe a)\nwithTimeout micros action =\n  either (const Nothing) Just <$> race (threadDelay micros) action\n\nloadDashboard :: UserId -> IO (Maybe (Profile, [Order]))\nloadDashboard uid =\n  withTimeout 3_000_000 $\n    concurrently (fetchProfile uid) (fetchOrders uid)",
       "options": [
-        "子任务的生命周期跟着父作用域走",
-        "永远不用等结果",
-        "禁止任何并发",
-        "只能用在 UI 线程"
+        "子任务生命周期跟着父作用域走，取消可传播",
+        "永远不用等待结果  （误作概念）···",
+        "禁止任何并发  （误作概念）·····",
+        "只能跑在 UI 线程  （误作概念）·"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "关键是作用域与取消传播，不是“永远不等”。",
-        "它就是为并发准备的。",
+        "关键是作用域与取消传播，不是永远不等。",
+        "它就是为受控并发准备的。",
         "并不绑定 UI 线程。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "作用域拥有子任务。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch17-parallel-eval-output",
@@ -1584,19 +1635,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "import Control.Parallel.Strategies (parMap, rdeepseq)\nimport Control.Exception (evaluate)\nimport Control.DeepSeq (force)\nparSums :: [[Int]] -> [Int]\nparSums = parMap rdeepseq sum  -- 各核彻底算完再汇总；async 中用 evaluate (force res)",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[500500, 2001000]",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "parSums [[1..1000], [1..2000]]  ==>  [2001000, 500500]",
+        "parSums [[1..1000], [1..2000]]  ==>  [500500]",
+        "parSums [[1..1000], [1..2000]]  ==>  [500500, 2001001]",
+        "parSums [[1..1000], [1..2000]]  ==>  [500500, 2001000]"
       ],
-      "correctIndex": 2,
+      "correctIndex": 3,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "两个部分和的顺序对调了。列表顺序应与输入子列表顺序一致：先 1000 再 2000。",
+        "少算了第二个子列表的和。结果应有两项：`500500` 与 `2001000`。",
+        "第二项差一。`sum [1..2000]` 是 `2001000`，不是 `2001001`。",
+        ""
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码，正确结果是 `parSums [[1..1000], [1..2000]]  ==>  [500500, 2001000]`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch18-parse-dont-validate-output",
@@ -1605,19 +1657,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "import Data.List.NonEmpty (NonEmpty(..), nonEmpty)\nparseNonEmpty :: [a] -> Maybe (NonEmpty a)\nparseNonEmpty = nonEmpty\nsafeHead :: NonEmpty a -> a\nsafeHead (x :| _) = x  -- 全函数，编译期保证绝不为空！",
       "options": [
-        "Just 10 | parseNonEmpty [] ==> Nothing",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "fmap safeHead (parseNonEmpty [10, 20])  ==>  Just 10 | parseNonEmpty [] ==> Nothing",
+        "fmap safeHead (parseNonEmpty [10, 20])  ==>  Nothing | parseNonEmpty [] ==> Nothing",
+        "fmap safeHead (parseNonEmpty [10, 20])  ==>  Just 20 | parseNonEmpty [] ==> Nothing",
+        "fmap safeHead (parseNonEmpty [10, 20])  ==>  Just 10 | parseNonEmpty [] ==> Just 10"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "非空列表也被判成了失败。`[10,20]` 应解析成功并取出 `Just 10`。",
+        "取到了尾元素 20。`safeHead` 要的是队首，应是 `Just 10`。",
+        "空列表也被写成了 `Just`。`parseNonEmpty []` 必须是 `Nothing`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码，正确结果是 `fmap safeHead (parseNonEmpty [10, 20])  ==>  Just 10 | parse`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch18-gadts-type-families-output",
@@ -1626,19 +1679,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "{-# LANGUAGE GADTs #-}\n\ndata Expr a where\n  LitInt  :: Int -> Expr Int\n  LitBool :: Bool -> Expr Bool\n  Add     :: Expr Int -> Expr Int -> Expr Int\n  EqInt   :: Expr Int -> Expr Int -> Expr Bool\n  If      :: Expr Bool -> Expr a -> Expr a -> Expr a\n\neval :: Expr a -> a\neval (LitInt n)    = n\neval (LitBool b)   = b\neval (Add x y)     = eval x + eval y\neval (EqInt x y)   = eval x == eval y\neval (If c t f)    = if eval c then eval t else eval f",
       "options": [
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "42",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  43",
+        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  42",
+        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  41",
+        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  42···"
       ],
-      "correctIndex": 2,
+      "correctIndex": 1,
       "optionNotes": [
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
+        "范式结果算错。最终值应是 `42`。",
         "",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。"
+        "差一/取反类错误。正确范式是 `42`。",
+        "多了噪声后缀。正确答案是 `eval (If (EqInt (Add (LitIn…`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (Li…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch18-deriving-via-coerce-output",
@@ -1647,61 +1701,64 @@
       "prompt": "这段代码会得到什么？",
       "code": "{-# LANGUAGE DerivingStrategies #-}\n{-# LANGUAGE DerivingVia #-}\nimport Data.Monoid (Sum(..))\n\nnewtype Credits = Credits { unCredits :: Int }\n  deriving stock (Eq, Ord, Show)\n  deriving (Semigroup, Monoid) via (Sum Int)\n\n-- mconcat [Credits 10, Credits 25, Credits 7]  ==>  Credits {unCredits = 42}",
       "options": [
-        "Credits {unCredits = 42}",
-        "(80,80,100)",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "Credits 10 <> Credits 32  ==>  Credits {unCredits = 22}",
+        "Credits 10 <> Credits 32  ==>  Credits {unCredits = 42}",
+        "Credits 10 <> Credits 32  ==>  Credits {unCredits = 320}",
+        "Credits 10 <> Credits 32  ==>  Sum {getSum = 42}"
       ],
-      "correctIndex": 0,
+      "correctIndex": 1,
       "optionNotes": [
+        "把 `<>` 做成了相减/差一。经由 `Sum` 派生后应相加得到 42。",
         "",
-        "这是另一段例子的结果，不是本题这段代码的输出。",
-        "这是常见的顺序/符号弄反。对照本节代码再看一眼真正的结果。",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。"
+        "误做成了相乘。`Sum` 的 monoid 是加法，10+32=42。",
+        "露出了底层 `Sum` 包装。对外类型仍是 `Credits {unCredits = 42}`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码，正确结果是 `Credits 10 <> Credits 32  ==>  Credits {unCredits = 42}`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch19-mtl-quadratic-concept",
       "kind": "predictOutput",
       "unlockSectionId": "ch19-mtl-quadratic",
-      "prompt": "ReaderT / StateT 这类变换器主要解决什么？",
+      "prompt": "`mtl` 变压器风格在工程上最容易碰到什么麻烦？",
       "code": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}\nimport Control.Monad.Reader\nimport Control.Monad.State.Strict\n\nclass Monad m => MonadClock m where\n  currentTick :: m Int\n\n-- 每增加一个 Transformer，就必须为 MonadClock 补一条穿透实例：\ninstance MonadClock m => MonadClock (ReaderT r m) where\n  currentTick = lift currentTick\n\ninstance MonadClock m => MonadClock (StateT s m) where\n  currentTick = lift currentTick",
       "options": [
-        "在不改业务函数签名风格的前提下叠效果",
-        "完全取代 Monad",
-        "只用来加速编译",
-        "强制所有 IO 变成纯函数"
+        "叠多层时实例与约束可能膨胀、难推",
+        "完全写不了业务逻辑  （误作概念）",
+        "绝对不能碰 IO  （误作概念）",
+        "没有 Reader 能力"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "变换器就是把效果一层层叠起来，同时保留原有编程风格。",
-        "变换器不取代 Monad，它建立在 Monad 之上。",
-        "变换器不负责编译加速。"
+        "业务能写；痛点是实例/约束膨胀。",
+        "可以和 IO 共存。",
+        "Reader 正是常见能力。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "叠高变压器时约束会疼。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch19-mtl-quadratic-part2-concept",
       "kind": "predictOutput",
       "unlockSectionId": "ch19-mtl-quadratic-part2",
-      "prompt": "`mtl` 风格的痛点之一是？",
+      "prompt": "面对 `mtl` 二次方爆炸，常见方向是什么？",
       "code": "-- MonadState 定义带有函数依赖：class Monad m => MonadState s m | m -> s\n-- 想在同一栈里同时拥有两个独立 Int 计数，必须手造 newtype 绕开：\nnewtype Hits   = Hits Int\nnewtype Errors = Errors Int\n-- 而在 effectful / Bluefin 中可直接区分多个局部状态效应，无需套娃！",
       "options": [
-        "变压器叠多层时实例可能膨胀",
-        "完全不能写业务逻辑",
-        "不能和 IO 共存",
-        "没有 Reader"
+        "换更精简的效应编码，或减少无谓的变压器层",
+        "删掉所有类型  （误作概念）·····",
+        "强制只用一个全局 IORef  （误作概念）",
+        "放弃抽象、全部抄开  （误作概念）··"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "当然能写业务。",
-        "可以和 IO 共存。",
-        "Reader 正是常见能力之一。"
+        "不是取消类型系统。",
+        "全局 IORef 往往更难测。",
+        "抽象仍有价值，只是换编码或减层。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "编码成本高就换编码或减层。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch19-free-monad-concept",
@@ -1710,19 +1767,20 @@
       "prompt": "Free Monad 最直观的用途是什么？",
       "code": "{-# LANGUAGE RankNTypes #-}\n\ndata Free f a = Pure a | Free (f (Free f a))\n\ninstance Functor f => Functor (Free f) where\n  fmap g (Pure a)  = Pure (g a)\n  fmap g (Free fa) = Free (fmap (fmap g) fa)\n\ninstance Functor f => Applicative (Free f) where\n  pure = Pure\n  Pure g  <*> x = fmap g x\n  Free fg <*> x = Free (fmap (<*> x) fg)\n\ninstance Functor f => Monad (Free f) where\n  Pure a  >>= k = k a\n  Free fa >>= k = Free (fmap (>>= k) fa)\n\nliftF :: Functor f => f a -> Free f a\nliftF fa = Free (fmap Pure fa)\n\nfoldFree :: Monad m => (forall x. f x -> m x) -> Free f a -> m a\nfoldFree _   (Pure a)  = pure a\nfoldFree nat (Free fa) = nat fa >>= foldFree nat",
       "options": [
-        "先描述计算，稍后再选解释器去执行",
-        "运行时一定最快",
-        "只能写 IO",
-        "用来删掉类型检查"
+        "先描述计算，稍后再选解释器执行",
+        "保证运行时一定最快  （误作概念）",
+        "只能表达 IO  （误作概念）",
+        "用来关掉类型检查  （误作概念）"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "Free 的卖点是可解释，不是默认最快。",
-        "它不限于 IO。",
-        "它不取消类型检查。"
+        "卖点是可解释/可测试，不是默认最快。",
+        "不限于 IO。",
+        "不会取消类型检查。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "把「说什么」和「怎么跑」拆开。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch19-free-monad-part2-order",
@@ -1748,7 +1806,7 @@
           "note": "解释执行非常干脆：厨师只需实现单步翻译 `nat :: forall x. f x -> m x`，`foldFree` 就会沿着树把整张菜单顺次做完。"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `data Free f a = Pure a | Free (f (F…` 到 `foldFree nat (Free fa) = nat fa >>=…`。第二步应体现「翻到菜单末尾的终值 `Pure a` 时，直接…」，别把收束提前。"
     },
     {
       "id": "drill-ch19-tagless-final-concept",
@@ -1758,39 +1816,41 @@
       "code": "class Monad m => MonadKV m where\n  kvPut :: String -> String -> m ()\n  kvGet :: String -> m (Maybe String)\n\nclass Monad m => MonadAudit m where\n  audit :: String -> m ()\n\n{-# INLINABLE cacheLookup #-}\ncacheLookup :: (MonadKV m, MonadAudit m) => String -> m String\ncacheLookup key = do\n  mVal <- kvGet key\n  case mVal of\n    Just v  -> audit (\"HIT:\" ++ key) >> pure v\n    Nothing -> do\n      audit (\"MISS:\" ++ key)\n      kvPut key \"computed\"\n      pure \"computed\"",
       "options": [
         "直接用类型类解释，少一层编码开销",
-        "完全不能测试",
-        "必须用 Template Haskell",
-        "禁止抽象效果"
+        "完全不能测试  （误作概念）·",
+        "必须上 Template Haskell",
+        "禁止抽象效果  （误作概念）·"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
         "Tagless Final 通常很好测。",
-        "不必须 TH。",
+        "不必须 Template Haskell。",
         "它就是为抽象效果服务的。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "少一层 Free 编码，解释更直接。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch19-tagless-final-part2-concept",
       "kind": "predictOutput",
       "unlockSectionId": "ch19-tagless-final-part2",
-      "prompt": "Tagless Final 相对 Free 的常见取舍是什么？",
+      "prompt": "选 Tagless Final 时，你通常换来了什么？",
       "code": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}\nimport Control.Monad.State.Strict\nimport Control.Monad.Writer.Strict\nimport qualified Data.Map.Strict as M\n\nnewtype TestM a = TestM (StateT (M.Map String String) (Writer [String]) a)\n  deriving (Functor, Applicative, Monad)\n\ninstance MonadKV TestM where\n  kvPut k v = TestM (modify' (M.insert k v))\n  kvGet k   = TestM (gets (M.lookup k))\n\ninstance MonadAudit TestM where\n  audit msg = TestM (lift (tell [msg]))",
       "options": [
-        "直接用类型类解释，少一层编码开销",
-        "完全不能测试",
-        "必须用 Template Haskell",
-        "禁止抽象效果"
+        "解释更直接、少构建 Free 树",
+        "运行时必须先建解释器树  （误作概念）",
+        "不能写约束  （误作概念）··",
+        "不能再谈效应抽象  （误作概念）"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "Tagless Final 通常很好测。",
-        "不必须 TH。",
-        "它就是为抽象效果服务的。"
+        "往往不再先建 Free 树。",
+        "约束照样可以写。",
+        "效应抽象仍然成立。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "解释器即实例。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch19-effectful-bluefin-concept",
@@ -1799,19 +1859,20 @@
       "prompt": "现代效应系统（如 effectful）想改进什么？",
       "code": "{-# LANGUAGE DataKinds #-}\n{-# LANGUAGE TypeOperators #-}\n-- 现代 effectful 架构（核心 API 示意）\nimport Effectful\nimport Effectful.Reader.Static\nimport Effectful.State.Static.Local\nimport Effectful.Error.Static\n\nnewtype Limit = Limit Int\ndata QuotaErr = QuotaExceeded Int deriving Show\n\nconsumeQuota\n  :: (Reader Limit :> es, State Int :> es, Error QuotaErr :> es)\n  => Int -> Eff es Int\nconsumeQuota cost = do\n  Limit cap <- ask\n  used      <- get\n  let !next = used + cost\n  if next > cap\n    then throwError (QuotaExceeded next)\n    else put next >> pure (cap - next)",
       "options": [
-        "效应列表更清晰、组合更安全",
-        "取消所有类型",
-        "只支持同步代码",
-        "强制用全局可变状态"
+        "效应列表更清晰，组合与排出更安全",
+        "取消所有静态类型  （误作概念）",
+        "只支持同步代码  （误作概念）",
+        "强制全局可变状态  （误作概念）"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
         "不是取消类型。",
-        "可以覆盖异步等效应。",
-        "目标恰恰是少用隐式全局状态。"
+        "异步等效应也能建模。",
+        "目标是少用隐式全局状态。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "效应边界要清晰。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch19-effectful-bluefin-part2-order",
@@ -1837,28 +1898,29 @@
           "note": "当清单彻底清空（`es ~ '[]`）且里面从未混入 `IOE` 时，`runPureEff` 在编译期担保绝对纯净并直接取出结果！"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `action :: (State Int :> es, Reader …` 到 `runPureEff (runReader cfg ...) :: E…`。第二步应体现「先剥掉 `Error` 效应，把错误分支显式收…」，别把收束提前。"
     },
     {
       "id": "drill-ch20-pipeline-core-concept",
       "kind": "predictOutput",
       "unlockSectionId": "ch20-pipeline-core",
-      "prompt": "GHC 编译管线（Core 等）学习重点是？",
+      "prompt": "读 GHC Core 管线，最该带走哪一点？",
       "code": "-- Haskell 源码：double :: Num a => a -> a; double x = x + x\n-- 剥糖后的 Core 草图示意：\n-- double = \\@a ($dNum :: Num a) (x :: a) -> (+) @a $dNum x x\n-- 终端一键看清爽 Core：\n-- ghc -O2 -ddump-simpl -dsuppress-idinfo -dsuppress-coercions -dsuppress-uniques Main.hs",
       "options": [
         "高层代码如何被逐步降到更接近机器的形式",
-        "如何安装 Xcode",
-        "如何写 SwiftUI",
-        "如何关闭类型检查"
+        "如何安装 Xcode  （误作概念）",
+        "如何写 SwiftUI  （误作概念）",
+        "如何关闭类型检查  （误作概念）··"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
-        "不是 Xcode。",
+        "不是 Xcode 教程。",
         "不是 SwiftUI。",
         "类型检查仍在。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "Core 是降级中间态。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch20-pipeline-core-part2-output",
@@ -1867,19 +1929,20 @@
       "prompt": "这段代码会得到什么？",
       "code": "{-# LANGUAGE BangPatterns #-}\nmodule FastLoop (sumSquares) where\n\n-- GHC -O2 严格性分析会自动生成 Worker：$wsumSquares :: Int# -> Int#\n-- 整个循环仅用 CPU 寄存器，零堆分配、零 GC 压力！\nsumSquares :: Int -> Int\nsumSquares n = go 0 1\n  where\n    go :: Int -> Int -> Int\n    go !acc !i\n      | i > n     = acc\n      | otherwise = go (acc + i * i) (i + 1)",
       "options": [
-        "(80,80,100)",
-        "333383335000  （Core 中循环体 0 bytes allocated）",
-        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
-        "[49,196,441,784,1225,1764,2401,3136,3969,4900]"
+        "sumSquares 10000  ==>  333383335001  （Core 中循环体 0 bytes allocated）",
+        "sumSquares 10000  ==>  333383334999  （误作截断）·······················",
+        "sumSquares 10000  ==>  333383335000  （Core 中循环体 0 bytes allocated）",
+        "sumSquares 10000  ==>  333383335000  （Core 中循环体 0 bytes allocated）···"
       ],
-      "correctIndex": 1,
+      "correctIndex": 2,
       "optionNotes": [
-        "这是另一段例子的结果，不是本题这段代码的输出。",
+        "范式结果算错。最终值应是 `333383335000`。",
+        "差一/取反类错误。正确范式是 `333383335000`。",
         "",
-        "输出形状对上了，但里面的值不对。逐步代入会更清楚。",
-        "这是另一段例子的结果，不是本题这段代码的输出。"
+        "多了噪声后缀。正确答案是 `sumSquares 10000  ==>  3333…`。"
       ],
-      "explanation": "对照表达式从里到外求值，就能对上真正的结果。"
+      "explanation": "对照本节代码求值，正确结果是 `sumSquares 10000  ==>  333383335000  （Core 中循环体…`。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch20-list-fusion-part2-concept",
@@ -1889,30 +1952,31 @@
       "code": "{-# LANGUAGE RankNTypes #-}\n-- GHC.Base 中驱动列表融合的核心定义与重写规则（教学重现）：\nbuild :: (forall b. (a -> b -> b) -> b -> b) -> [a]\nbuild g = g (:) []\n\n-- {-# RULES \"fold/build\" forall k z (g :: forall b. (a -> b -> b) -> b -> b).\n--     foldr k z (build g) = g k z #-}\n\n-- 端到端融合管道：enumFromTo (Producer) -> map (C+P) -> filter (C+P) -> foldl' (Consumer)\nfusedPipeline :: Int -> Int\nfusedPipeline n =\n  foldr (\\x k !acc -> k (acc + x)) id\n    [ y | x <- [1..n], let y = x * 2 + 1, even (y - 1) ]\n    0",
       "options": [
         "中间列表被真正分配出来",
-        "所有递归",
-        "类型推导",
-        "惰性求值本身"
+        "所有递归  （误作概念）",
+        "类型推导  （误作概念）",
+        "惰性求值本身  （误作概念）"
       ],
       "correctIndex": 0,
       "optionNotes": [
         "",
         "融合不禁止递归。",
         "与类型推导无关。",
-        "惰性仍在，只是少造中间结构。"
+        "惰性还在，只是少造中间结构。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "融合吃掉中间列表。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch20-stg-closures-part2-concept",
       "kind": "predictOutput",
       "unlockSectionId": "ch20-stg-closures-part2",
-      "prompt": "看 STG/闭包是为了理解什么？",
+      "prompt": "看 STG/闭包，是为了理解什么？",
       "code": "{-# LANGUAGE StrictData #-}\nmodule CompactRecord (OrderTick(..), midPrice) where\n\n-- 开启 StrictData 后，三个小字段在 -O2 下全部自动拆箱为连续的 Int64#/Double# 字段\ndata OrderTick = OrderTick\n  { tickSeq :: {-# UNPACK #-} !Int\n  , bidPx   :: {-# UNPACK #-} !Double\n  , askPx   :: {-# UNPACK #-} !Double\n  } deriving (Eq, Show)\n\n{-# INLINE midPrice #-}\nmidPrice :: OrderTick -> Double\nmidPrice (OrderTick _ b a) = (b + a) * 0.5",
       "options": [
         "值在运行时如何被表示与分配",
-        "如何写 CSS",
-        "如何关掉 GC",
-        "如何让 IO 变成纯"
+        "如何写 CSS  （误作概念）",
+        "如何关掉 GC  （误作概念）",
+        "如何让 IO 变纯"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1921,7 +1985,8 @@
         "不是关掉 GC。",
         "IO 语义不会因此变纯。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "闭包图帮你看见惰性值。",
+      "title": "先猜输出"
     },
     {
       "id": "drill-ch20-profiling-rts-order",
@@ -1947,7 +2012,7 @@
           "note": "复测结果惊艳：总分配暴降四个数量级，最大常驻压成恒定 48 KB，整体吞吐飙升 25 倍以上！"
         }
       ],
-      "explanation": "按求值/化简发生的先后对齐，就能看见每一步在改什么。"
+      "explanation": "正确顺序从 `优化前（惰性 foldl）：Allocated 1,920 MB | …` 到 `优化后（严格拆箱）：Allocated 120 KB | Max Re…`。第二步应体现「堆扫描一锤定音：占满内存的不是业务数据，而是没…」，别把收束提前。"
     },
     {
       "id": "drill-ch20-profiling-rts-part2-concept",
@@ -1957,8 +2022,8 @@
       "code": "-- 1) 编译并查看运行时 GC 统计与 Productivity：\n-- $ ghc -O2 -rtsopts Main.hs\n-- $ ./Main +RTS -s\n\n-- 2) 启用事件日志与堆类型剖析（生成交互式 HTML 内存曲线）：\n-- $ ghc -O2 -rtsopts -eventlog -prof -fprof-auto Main.hs\n-- $ ./Main +RTS -l -hy -p\n-- $ eventlog2html Main.eventlog\n\n-- 3) 基准测试切记使用 nf（深度求值）而非误把未求值 Thunk 当成 0ns 结果：\nimport Test.Tasty.Bench\n\nbenchmarks :: Benchmark\nbenchmarks = bgroup \"Pipeline\"\n  [ bench \"list-fused\"   $ whnf (foldl' (+) 0 . map (+1)) [1..100000 :: Int]\n  , bench \"list-to-list\" $ nf   (map (+1))                [1..100000 :: Int]\n  ]",
       "options": [
         "时间或分配热点在哪",
-        "语法错误",
-        "模块导入顺序",
+        "语法错误  （误作概念）",
+        "模块 import 顺序",
         "文档写得好不好"
       ],
       "correctIndex": 0,
@@ -1968,7 +2033,8 @@
         "与 import 顺序无关。",
         "也不评论文档。"
       ],
-      "explanation": "抓住本节机制，比死记一个标识符更有用。"
+      "explanation": "先定位热点。",
+      "title": "先猜输出"
     }
   ]
 }

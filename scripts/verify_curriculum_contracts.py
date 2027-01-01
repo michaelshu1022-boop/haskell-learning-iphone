@@ -490,14 +490,57 @@ def run_contracts(repo_root: Path) -> ContractReport:
                     report.error(
                         f"section_drills.json [{did}]: every wrong option needs a note and the correct one needs none"
                     )
+                else:
+                    wrong_notes = [
+                        str(notes[i]).strip()
+                        for i in range(len(options))
+                        if i != correct
+                    ]
+                    if len(set(wrong_notes)) < len(wrong_notes):
+                        report.error(
+                            f"section_drills.json [{did}]: each wrong option needs a distinct misconception note"
+                        )
+                    banned_note_frags = (
+                        "另一段例子的结果",
+                        "常见的顺序/符号弄反",
+                        "输出形状对上了，但里面的值不对",
+                    )
+                    for note in wrong_notes:
+                        if any(frag in note for frag in banned_note_frags):
+                            report.error(
+                                f"section_drills.json [{did}]: optionNotes still uses a generic template"
+                            )
+                            break
+                    banned_distractors = {
+                        "(80,80,100)",
+                        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+                        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
+                    }
+                    for i, option in enumerate(options):
+                        if i != correct and str(option) in banned_distractors:
+                            report.error(
+                                f"section_drills.json [{did}]: foreign leftover distractor {option!r}"
+                            )
             elif kind == "orderSteps":
                 steps = drill.get("steps")
+                explanation = str(drill.get("explanation", "")).strip()
                 if not isinstance(steps, list) or len(steps) < 3:
                     report.error(f"section_drills.json [{did}]: orderSteps needs >= 3 steps")
                 else:
                     for s_idx, step in enumerate(steps):
                         if not str(step.get("expression", "")).strip():
                             report.error(f"section_drills.json [{did}] step {s_idx}: empty expression")
+                    if explanation in {
+                        "按求值/化简发生的先后对齐，就能看见每一步在改什么。",
+                        "",
+                    }:
+                        report.error(
+                            f"section_drills.json [{did}]: orderSteps needs a derivation-specific explanation"
+                        )
+                    elif "正确顺序" not in explanation and "从 `" not in explanation:
+                        report.error(
+                            f"section_drills.json [{did}]: orderSteps explanation should name this derivation"
+                        )
 
         classic_unlocks: Set[str] = set()
         for scenario in reductions:
@@ -556,10 +599,31 @@ def run_contracts(repo_root: Path) -> ContractReport:
                     )
                     break
 
+        # Longest-option leak for predictOutput drills (same bar as chapter quizzes).
+        predict_drills = [d for d in section_drills if d.get("kind") == "predictOutput"]
+        longest_score = 0.0
+        for drill in predict_drills:
+            options = drill.get("options") or []
+            correct = drill.get("correctIndex")
+            if not isinstance(options, list) or not isinstance(correct, int):
+                continue
+            if not (0 <= correct < len(options)):
+                continue
+            lengths = [shown_length(str(o)) for o in options]
+            if lengths[correct] == max(lengths):
+                longest_score += 1 / lengths.count(max(lengths))
+        longest_rate = longest_score / max(len(predict_drills), 1)
+        if longest_rate > 0.35:
+            report.error(
+                f"section_drills.json: always picking the longest option scores {longest_rate:.0%} across "
+                f"{len(predict_drills)} predictOutput drills (max 35%)"
+            )
+
         if len(report.errors) == err_before:
             report.ok(
                 f"section practice covers {len(covered)}/{len(section_ids_in_order)} sections "
-                f"({len(classic_unlocks)} classic + {len(drill_unlocks)} drills); overreach={overreach}"
+                f"({len(classic_unlocks)} classic + {len(drill_unlocks)} drills); overreach={overreach}; "
+                f"predictOutput longest-option rate {longest_rate:.0%}"
             )
 
     # Bonus sanity check on hackage_index.json
