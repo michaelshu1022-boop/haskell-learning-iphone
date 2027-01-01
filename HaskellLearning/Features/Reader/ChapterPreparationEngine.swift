@@ -1047,6 +1047,7 @@ struct PreparedQuizOption: Identifiable, Equatable, Sendable {
     let text: AttributedString
     let surface: PreparedProseSurface
     let rawText: String
+    let missReason: String
 }
 
 struct PreparedQuiz: Equatable, Sendable {
@@ -2210,7 +2211,8 @@ enum PreparedChapterBuilder {
                         usesBreakoutWidth: true,
                         widthInset: 116.5
                     ),
-                    rawText: optText
+                    rawText: optText,
+                    missReason: quiz.missReason(for: option.originalIndex)
                 )
             }
             let trimmedCheck = quiz.codeCheck?.trimmingCharacters(in: .whitespacesAndNewlines)

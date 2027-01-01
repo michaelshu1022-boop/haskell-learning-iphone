@@ -15,6 +15,7 @@
 		0387A03BBE88F14B4338BA10 /* RootHudAndOverlayViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB5FC9EB6D5DED19B3F1BAB3 /* RootHudAndOverlayViews.swift */; };
 		044F76B86B0949CA9F116AA9 /* TypedHolesWorkbenchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C59906DBB5EA3E1A543B00 /* TypedHolesWorkbenchView.swift */; };
 		07CC6BA4BD122DEB846DDC60 /* StrudelSongTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662338BFB12BB98A7AFE3AA0 /* StrudelSongTemplates.swift */; };
+		0A8BD437FD7D1B92EEE430E0 /* QuizMissReasonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B47D37B44EE58CE5E980F4F8 /* QuizMissReasonTests.swift */; };
 		0BD2013B61403BBF511D1189 /* HackageSidebarRowsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69B6BDFD7E1320AC73507E81 /* HackageSidebarRowsView.swift */; };
 		0C8FF6D0F0358E0EAC734A4E /* CurriculumRepositorySymbolLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99C202B52A74CDE631A5CFD8 /* CurriculumRepositorySymbolLookup.swift */; };
 		0CB353F30D37F9FE9A4967F6 /* ReaderSurfaceEngines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 339C459ECD3D2114C6202BFF /* ReaderSurfaceEngines.swift */; };
@@ -412,6 +413,7 @@
 		AD80CE395A8BEE188CED1FE1 /* Media */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Media; sourceTree = "<group>"; };
 		AE39E1293DD66111E09B1FF4 /* StudioAppearanceControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioAppearanceControls.swift; sourceTree = "<group>"; };
 		B42F975503C7EAB7A95A122B /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
+		B47D37B44EE58CE5E980F4F8 /* QuizMissReasonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuizMissReasonTests.swift; sourceTree = "<group>"; };
 		B49A3B157F15673D66189138 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B49EC5D2DC93F0AA3973EA90 /* HackageJumpCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HackageJumpCoordinator.swift; sourceTree = "<group>"; };
 		B67BB09D46A76AC157E25EBA /* PencilScratchpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PencilScratchpadView.swift; sourceTree = "<group>"; };
@@ -675,6 +677,7 @@
 				801FE3B7DE8BC7A1DCFF67DE /* CurriculumFixture.swift */,
 				5569004CD9B8D17387791A49 /* DailyCourseProgressTests.swift */,
 				A29271B7D0743BD91E38AB6B /* DailyPracticeSelectorTests.swift */,
+				B47D37B44EE58CE5E980F4F8 /* QuizMissReasonTests.swift */,
 				15991EA4ED4FC3C12E6FA169 /* StableOptionOrderTests.swift */,
 			);
 			path = HaskellLearningTests;
@@ -1244,6 +1247,7 @@
 				735FA3402E99948837F1D3C7 /* CurriculumFixture.swift in Sources */,
 				73BF45A2FF1C989DEEF40075 /* DailyCourseProgressTests.swift in Sources */,
 				BE629142D4403AE1BFB077DF /* DailyPracticeSelectorTests.swift in Sources */,
+				0A8BD437FD7D1B92EEE430E0 /* QuizMissReasonTests.swift in Sources */,
 				8BF1E658715CFAFCEF0EA2E5 /* StableOptionOrderTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

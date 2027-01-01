@@ -337,8 +337,6 @@ struct DailyReviewCheckpointStageView: View {
     }
 
     private func wrongFeedbackSection(quiz: QuizQuestion, chosenIndex: Int, trimmedExplanation: String) -> some View {
-        let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
-
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: "xmark.circle.fill")
@@ -353,7 +351,7 @@ struct DailyReviewCheckpointStageView: View {
                         .foregroundStyle(palette.vermilion)
                         .lineLimit(1)
                     EditorialInlineText(
-                        hintLine,
+                        quiz.missReason(for: chosenIndex),
                         font: EditorialFonts.scaled(12.5, scale: fontScale),
                         color: palette.ink,
                         codePointSize: 12,

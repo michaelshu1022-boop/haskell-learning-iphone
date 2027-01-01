@@ -221,6 +221,33 @@ def run_contracts(repo_root: Path) -> ContractReport:
             f"{len(hackage_curated)} curated Hackage, {len(flashcards)} flashcards, {len(animations)} animations"
         )
 
+    # Quiz options: nothing about an option's length may give the answer away.
+    def shown_length(option: str) -> int:
+        return len(option.replace("`", "").replace("**", ""))
+
+    early_quizzes = [q for ch in chapters if ch["id"] <= 5 for q in ch.get("quizzes", [])]
+    longest_score = 0.0
+    for quiz in (q for ch in chapters for q in ch.get("quizzes", [])):
+        notes = quiz.get("optionNotes")
+        if notes is None:
+            if quiz in early_quizzes:
+                report.error(f"chapters.json {quiz['id']}: chapters 1-5 need optionNotes")
+            continue
+        answer = quiz["correctIndex"]
+        if len(notes) != len(quiz["options"]):
+            report.error(f"chapters.json {quiz['id']}: optionNotes must match options one to one")
+        elif any(bool(note.strip()) == (i == answer) for i, note in enumerate(notes)):
+            report.error(f"chapters.json {quiz['id']}: every wrong option needs a note and the correct one needs none")
+    for quiz in early_quizzes:
+        lengths = [shown_length(o) for o in quiz["options"]]
+        if lengths[quiz["correctIndex"]] == max(lengths):
+            longest_score += 1 / lengths.count(max(lengths))
+    longest_rate = longest_score / max(len(early_quizzes), 1)
+    if longest_rate > 0.35:
+        report.error(f"chapters.json Ch.1-5: always picking the longest option scores {longest_rate:.0%} (max 35%)")
+    else:
+        report.ok(f"Ch.1-5 quizzes explain every wrong option; picking the longest scores {longest_rate:.0%}")
+
     # 3. chapters.json relatedLab validation
     err_before = len(report.errors)
     used_labs: Set[str] = set()

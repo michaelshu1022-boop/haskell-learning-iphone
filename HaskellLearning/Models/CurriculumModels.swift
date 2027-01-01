@@ -173,13 +173,15 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
     public let question: String
     public let options: [String]
     public let correctIndex: Int
+    /// Why each wrong option is wrong, parallel to `options`; the correct entry is empty.
+    public let optionNotes: [String]
     public let hint: String
     public let explanation: String
     public let codeCheck: String?
     public let sectionId: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, question, options, correctIndex, hint, explanation, codeCheck, sectionId
+        case id, question, options, correctIndex, optionNotes, hint, explanation, codeCheck, sectionId
     }
 
     public init(
@@ -187,6 +189,7 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         question: String,
         options: [String],
         correctIndex: Int,
+        optionNotes: [String] = [],
         hint: String,
         explanation: String,
         codeCheck: String? = nil,
@@ -196,6 +199,7 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         self.question = question
         self.options = options
         self.correctIndex = correctIndex
+        self.optionNotes = optionNotes
         self.hint = hint
         self.explanation = explanation
         self.codeCheck = codeCheck
@@ -208,12 +212,19 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         self.question = try c.decode(String.self, forKey: .question)
         self.options = try c.decode([String].self, forKey: .options)
         self.correctIndex = try c.decode(Int.self, forKey: .correctIndex)
+        self.optionNotes = try c.decodeIfPresent([String].self, forKey: .optionNotes) ?? []
         self.hint = try c.decodeIfPresent(String.self, forKey: .hint) ?? ""
         self.explanation = try c.decodeIfPresent(String.self, forKey: .explanation) ?? ""
         self.codeCheck = try c.decodeIfPresent(String.self, forKey: .codeCheck)
         let rawSectionId = try c.decodeIfPresent(String.self, forKey: .sectionId)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         self.sectionId = (rawSectionId?.isEmpty == false) ? rawSectionId : nil
+    }
+
+    /// Shown after a wrong pick: the reason for that option, or the question's hint when none is written.
+    public func missReason(for optionIndex: Int) -> String {
+        let note = optionNotes.indices.contains(optionIndex) ? optionNotes[optionIndex] : ""
+        return (note.isEmpty ? hint : note).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

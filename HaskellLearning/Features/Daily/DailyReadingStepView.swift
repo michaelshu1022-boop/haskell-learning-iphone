@@ -311,7 +311,6 @@ struct DailyReadingStepView: View {
 
     @ViewBuilder
     private func wrongQuizFeedback(quiz: QuizQuestion, chosen: Int) -> some View {
-        let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
         let explanation = quiz.explanation.trimmingCharacters(in: .whitespacesAndNewlines)
 
         VStack(alignment: .leading, spacing: 6) {
@@ -327,7 +326,7 @@ struct DailyReadingStepView: View {
                         .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                         .foregroundStyle(palette.vermilion)
                         .lineLimit(1)
-                    dockInlineCopy(hintLine, color: palette.ink, lineLimit: nil)
+                    dockInlineCopy(quiz.missReason(for: chosen), color: palette.ink, lineLimit: nil)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
