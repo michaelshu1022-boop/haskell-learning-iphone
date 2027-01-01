@@ -222,31 +222,39 @@ def run_contracts(repo_root: Path) -> ContractReport:
         )
 
     # Quiz options: nothing about an option's length may give the answer away.
+    # Phase 0.7 covered Ch.1-5; Phase 2.1 extends the same bar to Ch.6-20 (all 140).
     def shown_length(option: str) -> int:
         return len(option.replace("`", "").replace("**", ""))
 
-    early_quizzes = [q for ch in chapters if ch["id"] <= 5 for q in ch.get("quizzes", [])]
+    all_quizzes = [q for ch in chapters for q in ch.get("quizzes", [])]
     longest_score = 0.0
-    for quiz in (q for ch in chapters for q in ch.get("quizzes", [])):
+    for quiz in all_quizzes:
         notes = quiz.get("optionNotes")
+        qid = quiz.get("id", "?")
         if notes is None:
-            if quiz in early_quizzes:
-                report.error(f"chapters.json {quiz['id']}: chapters 1-5 need optionNotes")
+            report.error(f"chapters.json {qid}: every quiz needs optionNotes for wrong options")
             continue
         answer = quiz["correctIndex"]
         if len(notes) != len(quiz["options"]):
-            report.error(f"chapters.json {quiz['id']}: optionNotes must match options one to one")
+            report.error(f"chapters.json {qid}: optionNotes must match options one to one")
         elif any(bool(note.strip()) == (i == answer) for i, note in enumerate(notes)):
-            report.error(f"chapters.json {quiz['id']}: every wrong option needs a note and the correct one needs none")
-    for quiz in early_quizzes:
+            report.error(
+                f"chapters.json {qid}: every wrong option needs a note and the correct one needs none"
+            )
         lengths = [shown_length(o) for o in quiz["options"]]
         if lengths[quiz["correctIndex"]] == max(lengths):
             longest_score += 1 / lengths.count(max(lengths))
-    longest_rate = longest_score / max(len(early_quizzes), 1)
+    longest_rate = longest_score / max(len(all_quizzes), 1)
     if longest_rate > 0.35:
-        report.error(f"chapters.json Ch.1-5: always picking the longest option scores {longest_rate:.0%} (max 35%)")
+        report.error(
+            f"chapters.json: always picking the longest option scores {longest_rate:.0%} across "
+            f"{len(all_quizzes)} quizzes (max 35%)"
+        )
     else:
-        report.ok(f"Ch.1-5 quizzes explain every wrong option; picking the longest scores {longest_rate:.0%}")
+        report.ok(
+            f"All {len(all_quizzes)} quizzes explain every wrong option; "
+            f"picking the longest scores {longest_rate:.0%}"
+        )
 
     # 3. chapters.json relatedLab validation
     err_before = len(report.errors)

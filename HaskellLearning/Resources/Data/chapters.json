@@ -2553,37 +2553,55 @@
         "correctIndex": 1,
         "hint": "想想减号的“负数陷阱”，再确认一下 `subtract x y` 算的是 `y - x`。",
         "explanation": "`(-4)` 会被直接当成负数 -4 而不是函数，编译就报错；`(4 -)` 算的是“4 减去每个数”，会得到 `[-6,-16,-26]`；`flip subtract 4` 同样变成了 `4 - x`；只有 `subtract 4` 等价于 `\\x -> x - 4`，稳稳算出 `[6, 16, 26]`。",
-        "codeCheck": "map (subtract 4) [10, 20, 30]"
+        "codeCheck": "map (subtract 4) [10, 20, 30]",
+        "optionNotes": [
+          "`(-4)` 会被当成负数，不是函数。`map` 需要一个函数，这样写会编译报错。",
+          "",
+          "`(4 -)` 算的是用 4 减去每个数，会得到 `[-6, -16, -26]`。",
+          "`flip subtract 4` 把减法方向反过来，同样变成用 4 减去每个数。"
+        ]
       },
       {
         "id": "ch6-q2",
         "sectionId": "fold-thunk-and-scans",
         "question": "关于折叠三兄弟 `foldr`、`foldl` 和 `foldl'`，下面哪一句话说得完全正确？",
         "options": [
-          "`foldl` 可以在无限列表上提前收工（短路），而 `foldr` 不行",
-          "`foldr` 的折叠小函数把账本（累加器）放在第一个参数，写作 `(acc -> x -> acc)`",
-          "`foldl'` 每走一步都会把账本（累加器）当场算实，避免普通 `foldl` 攒出“待办便签山”引发内存泄漏",
-          "用 `foldl (\\acc x -> acc ++ [f x]) []` 来写 `map` 比用 `foldr` 跑得更快"
+          "`foldl` 能在无限列表上短路，`foldr` 不行",
+          "`foldr` 把账本放在小函数的第一个参数",
+          "`foldl'` 每步当场算实账本，避免攒便签山",
+          "用 `foldl` 往列表尾巴拼接来写 `map` 更快"
         ],
         "correctIndex": 2,
         "hint": "回忆一下：谁能处理无限列表？口诀里 `acc` 在哪边？谁会攒便签山？",
         "explanation": "`foldl'` 每一步都会当场把新账算成实数（求值到 WHNF），只占固定的一丁点内存；相反，只有 `foldr` 支持无限列表短路和 O(1) 车头插入 `(:)`，而且 `foldr` 的参数顺序是 `x` 在左、`acc` 在右 `(x -> acc -> acc)`。",
-        "codeCheck": "foldl' (+) 0 [1..100]"
+        "codeCheck": "foldl' (+) 0 [1..100]",
+        "optionNotes": [
+          "能在无限列表上短路的是 `foldr`。`foldl` 必须走到列表尽头才能交出结果。",
+          "`foldr` 的小函数是元素在左、账本在右。账本放第一个参数的是 `foldl`。",
+          "",
+          "每次往列表尾巴 `++` 都要从头走到尾。用 `foldr` 往车头插入才更快。"
+        ]
       },
       {
         "id": "ch6-q3",
         "sectionId": "apply-and-composition",
         "question": "把函数组合放进 `map` 里：`map (negate . abs) [5, -3, -6, 7]`，运行后会得到什么列表？",
         "options": [
-          "[5, 3, 6, 7]",
-          "[-5, 3, 6, -7]",
-          "[-5, -3, -6, -7]",
-          "会报类型错误，`negate` 和 `abs` 没法用 `(.)` 拼在一起"
+          "结果是 `[5, 3, 6, 7]`",
+          "结果是 `[-5, 3, 6, -7]`",
+          "结果是 `[-5, -3, -6, -7]`",
+          "类型错误，`negate` 无法和 `abs` 组合"
         ],
         "correctIndex": 2,
         "hint": "乐高水管 `(f . g) x` 是数据从右往左流：先过右边的 `abs`，再过左边的 `negate`。",
         "explanation": "`(negate . abs) x` 就是先对每个数取绝对值 `abs`（全变成正数），再送进 `negate` 统一加上负号，所以列表里不管正负最后全变成负数：`[-5, -3, -6, -7]`。",
-        "codeCheck": "map (negate . abs) [5, -3, -6, 7]"
+        "codeCheck": "map (negate . abs) [5, -3, -6, 7]",
+        "optionNotes": [
+          "这是只做了 `abs`。后面还有 `negate`，正数也会变成负数。",
+          "这是把正负对调。`abs` 先把负数变成正数，再交给 `negate` 全部变负。",
+          "",
+          "`abs` 的结果是数字，正好能交给 `negate`。`(.)` 就是把两个函数首尾接上。"
+        ]
       },
       {
         "id": "ch6-q4",
@@ -2591,69 +2609,99 @@
         "question": "运行 `zipWith (+) [1, 2, 3] [10, 20]` 会得到什么结果？",
         "options": [
           "`[11, 22, 3]`",
-          "`[11, 22]`（像拉链一样，较短的那条列表走完就立刻停手）",
+          "`[11, 22]`",
           "`[11, 22, 30]`",
-          "运行时报错：两条列表长度不一致"
+          "运行时报错，长度不一致"
         ],
         "correctIndex": 1,
         "hint": "把 `zipWith` 想象成加了加工刀头的升级版拉链 `zip`。",
-        "explanation": "`zipWith (+)` 把对应位置的两数相加，一碰到较短列表见底就立刻收工，所以只产出 `[1 + 10, 2 + 20]` 即 `[11, 22]`。"
+        "explanation": "`zipWith (+)` 把对应位置的两数相加，一碰到较短列表见底就立刻收工，所以只产出 `[1 + 10, 2 + 20]` 即 `[11, 22]`。",
+        "optionNotes": [
+          "较短列表没有补 `0`。`zipWith` 不会给缺的位置填默认值。",
+          "",
+          "`3` 没有对应的第二个数，不会凭空算出 `30`。较短的列表走完就停。",
+          "长度不同不会报错。`zipWith` 像拉链，短的那条走完就停。"
+        ]
       },
       {
         "id": "ch6-q5",
         "sectionId": "higher-order-toolbox-part2",
         "question": "在无限列表上写 `head (filter (> 100) [1..])` 为什么不会卡死，而是瞬间算出 `101`？",
         "options": [
-          "因为 `filter` 会先强行把 `[1..]` 截断成前 200 个数",
-          "因为 Haskell 按需计算（惰性求值），`filter` 一放行第一个合格品 `101`，外层的 `head` 拿到后就立刻停机，后面全不看",
-          "因为 `head` 只能配合大于号 `>` 使用",
-          "其实它会把内存撑爆，无法得出结果"
+          "`filter` 会先把 `[1..]` 截成前 200 项",
+          "按需计算，找到 `101` 后 `head` 就停",
+          "`head` 只能配合大于号 `>` 一起使用",
+          "无限列表会把内存撑爆，最终算不出结果"
         ],
         "correctIndex": 1,
         "hint": "想想按需拉动的流水线：`head` 只要第一个成品，拿到还会继续要吗？",
-        "explanation": "`filter` 是按需逐个检查的，一找到满足 `(> 100)` 的 `101` 递给 `head`，整个流水线就立刻收工，后面的无穷多个数连碰都不会碰。"
+        "explanation": "`filter` 是按需逐个检查的，一找到满足 `(> 100)` 的 `101` 递给 `head`，整个流水线就立刻收工，后面的无穷多个数连碰都不会碰。",
+        "optionNotes": [
+          "`filter` 不会预先截断列表。它按需检查，找到第一个合格的数就停。",
+          "",
+          "`head` 只取列表第一个元素，和比较运算没有绑定关系。",
+          "没有人再要后面的数，那些数就不会被计算，所以不会撑爆内存。"
+        ]
       },
       {
         "id": "ch6-q6",
         "sectionId": "lambdas-and-patterns",
         "question": "为什么教材提醒大家：在 Lambda 匿名函数里可以放心拆元组 `\\(a, b) -> a + b`，却尽量别写 `\\(x:xs) -> x`？",
         "options": [
-          "因为 Lambda 语法根本不允许写冒号 `:`",
-          "因为一张 Lambda 便利贴只能写一种匹配形状、没法加第二行兜底规则，一旦传进空列表 `[]` 就会直接崩溃",
-          "因为 Lambda 只能接收单个数字参数，不能接收列表",
-          "因为 `\\(x:xs) -> x` 跑起来比普通函数慢 100 倍"
+          "Lambda 语法根本不允许写冒号 `:`",
+          "Lambda 只能写一种匹配，空列表会崩溃",
+          "Lambda 只能接收数字，不能接收列表",
+          "`\\(x:xs) -> x` 会比普通函数慢很多"
         ],
         "correctIndex": 1,
         "hint": "二元组永远只有 `(a, b)` 这一种长相，而列表有哪两种长相？",
-        "explanation": "二元组只有唯一一种构造形状，拆包绝不扑空；但列表可能是空的 `[]`，Lambda 又没法再补写一行 `[] -> ...` 兜底，碰上空表就会当场报错。"
+        "explanation": "二元组只有唯一一种构造形状，拆包绝不扑空；但列表可能是空的 `[]`，Lambda 又没法再补写一行 `[] -> ...` 兜底，碰上空表就会当场报错。",
+        "optionNotes": [
+          "Lambda 里可以写 `:`。问题是它只能写一种形状，空列表对不上就会失败。",
+          "",
+          "Lambda 可以接收列表。危险在于列表可能是空的，而这种写法没有兜底。",
+          "速度不是重点。空列表匹配失败时，程序会直接报错。"
+        ]
       },
       {
         "id": "ch6-q7",
         "sectionId": "fold-family-anatomy",
         "question": "用 `foldl` 和 `foldr` 时，怎么一眼分清里面那个二元小函数里“账本（累加器 `acc`）”该放左边还是右边？",
         "options": [
-          "两者完全一样，账本 `acc` 永远放左边",
-          "看字母位置就行：`foldl`（left）账本在左 `(\\acc x -> ...)`；`foldr`（right）账本在右 `(\\x acc -> ...)`",
+          "两者完全一样，账本 `acc` 永远在左边",
+          "`foldl` 账本在左，`foldr` 账本在右",
           "`foldl` 账本在右，`foldr` 账本在左",
-          "顺序随便写，编译器会自动帮你调换"
+          "参数顺序随便写，编译器会自动调换"
         ],
         "correctIndex": 1,
         "hint": "念一遍口诀：字母 `l` / `r` 在哪边，账本 `acc` 就靠哪边！",
-        "explanation": "`foldl` 的小函数签名是 `(b -> a -> b)`（账本在左），`foldr` 则是 `(a -> b -> b)`（账本在右），以后写减法或拼列表再也不怕写反。"
+        "explanation": "`foldl` 的小函数签名是 `(b -> a -> b)`（账本在左），`foldr` 则是 `(a -> b -> b)`（账本在右），以后写减法或拼列表再也不怕写反。",
+        "optionNotes": [
+          "两者正好相反。`foldl` 账本在左，`foldr` 账本在右。",
+          "",
+          "左右写反了。字母 `l` / `r` 在哪边，账本就靠哪边。",
+          "编译器不会帮你调换参数。顺序写反，减法和拼列表都会算错。"
+        ]
       },
       {
         "id": "ch6-q8",
         "sectionId": "fold-family-anatomy-part2",
         "question": "同样是把列表折叠成新列表或做逻辑与 `(&&)`，为什么 `foldr` 能搞定无限列表，而 `foldl` 遇到无限列表必定卡死？",
         "options": [
-          "因为 `foldr` 是从最外层按需展开的“原样换积木”，只要合并函数光看左边元素就能拍板（如 `False && _`），就能立刻短路收工",
-          "因为 `foldr` 会自动忽略第 100 个以后的元素",
-          "因为 `foldl` 只能用来做加法和乘法",
-          "因为 `foldr` 底层开了多线程并行计算"
+          "`foldr` 从最外层按需展开，能短路收工",
+          "`foldr` 会自动忽略第 100 个以后的元素",
+          "`foldl` 只能用来做加法和乘法运算",
+          "`foldr` 底层开了多线程来并行计算"
         ],
         "correctIndex": 0,
         "hint": "回想 `foldr f z [x1, x2, ...]` 变成 `f x1 (f x2 (...))` 时，最先算最外层还是最里层？",
-        "explanation": "`foldr` 从最外层的 `f x1 (...)` 开始按需展开，遇到 `False && ...` 或车头插入 `x : ...` 时压根不用走到底就能交出结果；而 `foldl` 必须一路走到列表尽头才能搭出最外层，因此搞不定无限列表。"
+        "explanation": "`foldr` 从最外层的 `f x1 (...)` 开始按需展开，遇到 `False && ...` 或车头插入 `x : ...` 时压根不用走到底就能交出结果；而 `foldl` 必须一路走到列表尽头才能搭出最外层，因此搞不定无限列表。",
+        "optionNotes": [
+          "",
+          "`foldr` 没有这种截断。能处理无限列表，是因为外层可以先交出结果。",
+          "`foldl` 能折叠很多运算。卡死是因为它必须先走到列表尽头。",
+          "没有多线程。`foldr` 是从最外层按需展开，所以有机会提前停。"
+        ]
       }
     ],
     "exercises": [
@@ -2971,101 +3019,143 @@
         "sectionId": "module-imports",
         "question": "想在同一份代码里同时用到默认列表的 filter 和字典 Data.Map 的 filter，哪种导入写法最稳妥？",
         "options": [
-          "直接写 import Data.Map 全部倒出来",
-          "import qualified Data.Map.Strict as M",
-          "只导入一个名字 import Data.Map (filter)",
-          "把 import Data.Map 放到文件最底部"
+          "直接写不加限定的 `import Data.Map`，名字全倒出",
+          "`import qualified Data.Map.Strict as M`",
+          "只导入 `filter`，写成 `import Data.Map (filter)`",
+          "导入内容不变，只把 `import Data.Map` 放到文件底部"
         ],
         "correctIndex": 1,
         "hint": "想想既不跟桌面上原有的 filter 撞名、又能让人一眼看清来源的贴标签写法。",
         "explanation": "用 import qualified Data.Map.Strict as M 贴上标签后，字典版函数统一写成 M.filter，和列表的 filter 互不干扰，还能顺带避开惰性 Map 攒待算纸条（Thunk）的内存隐患；而且 Haskell 规定所有 import 都必须放在文件顶部。",
-        "codeCheck": "lookup \"a\" [(\"a\", 1), (\"b\", 2)]"
+        "codeCheck": "lookup \"a\" [(\"a\", 1), (\"b\", 2)]",
+        "optionNotes": [
+          "全部倒出来后，`Data.Map` 的 `filter` 会和列表的 `filter` 撞名。",
+          "",
+          "只导入 `filter` 仍然会占用这个名字，列表版的 `filter` 就没法直接用了。",
+          "Haskell 规定 `import` 必须写在文件顶部，放到最底部会编译失败。"
+        ]
       },
       {
         "id": "ch7-q2",
         "sectionId": "data-list-arsenal",
         "question": "运行 span (< 4) [1, 2, 5, 2, 1] 会切出什么结果？",
         "options": [
-          "([1, 2, 2, 1], [5])",
-          "([1, 2], [5, 2, 1])",
-          "([1, 2, 5], [2, 1])",
-          "([5, 2, 1], [1, 2])"
+          "`([1, 2, 2, 1], [5])`",
+          "`([1, 2], [5, 2, 1])`",
+          "`([1, 2, 5], [2, 1])`",
+          "`([5, 2, 1], [1, 2])`"
         ],
         "correctIndex": 1,
         "hint": "span 可不是筛全队的 partition，它从头数起，一碰到第一个不合格的元素就落刀停住。",
         "explanation": "span (< 4) 从开头一路收小于 4 的数，收到 1 和 2 之后一撞上 5 就立刻落刀停手，因此切出 ([1, 2], [5, 2, 1])，后面藏着的 2 和 1 不会再被拉回前半段。",
-        "codeCheck": "span (< 4) [1, 2, 5, 2, 1]"
+        "codeCheck": "span (< 4) [1, 2, 5, 2, 1]",
+        "optionNotes": [
+          "这是 `partition` 的结果，会把后面所有合格的数都挑走。`span` 碰到第一个不合格的 `5` 就停。",
+          "",
+          "`5` 不小于 4，不能进入前半段。`span` 在这里已经落刀。",
+          "前后两段对调了。`span` 的前半段是从头开始连续合格的那些数。"
+        ]
       },
       {
         "id": "ch7-q3",
         "sectionId": "data-map-and-set-part2",
         "question": "遇到几万条数据的列表要去重时，为什么大家通常推荐用 S.toList . S.fromList 而不是 Data.List.nub？",
         "options": [
-          "因为 nub 没法处理数字列表",
-          "因为 S.fromList 不需要元素能比大小，限制比 nub 更少",
-          "因为 nub 需要两两比对（O(n^2)），而基于平衡树的 Data.Set 去重只要 O(n log n)，快得多",
-          "因为 S.toList 能严格保留元素原来的先后顺序"
+          "`nub` 根本没法处理由数字组成的列表",
+          "`fromList` 不要求元素能够互相比较大小",
+          "`nub` 两两比对更慢，`Set` 去重更快",
+          "`toList` 会保留元素原来的先后顺序"
         ],
         "correctIndex": 2,
         "hint": "比一比「拿每个人跟前面所有人逐一核对」和「按大小放进平衡查找树」谁更快。",
         "explanation": "Data.List.nub 只靠判断是否相等（Eq）两两硬比，数据一多耗时按平方飙升（O(n^2)）；Data.Set 借助比大小（Ord）把元素放进平衡树，去重只要 O(n log n)，唯一的小代价是出来后会按从小到大重新排好序。",
-        "codeCheck": "nub [3, 1, 2, 1, 3, 2]"
+        "codeCheck": "nub [3, 1, 2, 1, 3, 2]",
+        "optionNotes": [
+          "`nub` 可以处理数字列表，只要元素能判断相等。慢是因为要两两比对。",
+          "正好相反。`Data.Set` 需要元素能比大小，限制比只要求相等的 `nub` 更多。",
+          "",
+          "`Set` 会按从小到大重新排序，原来的先后顺序保不住。"
+        ]
       },
       {
         "id": "ch7-q4",
         "sectionId": "data-list-arsenal-part2",
         "question": "想统计 `[\"wa\", \"wee\", \"wa\"]` 里每个词出现几次，为什么必须先 `sort` 再 `group`，而不能直接 `group`？",
         "options": [
-          "因为 `group` 只能处理整数，不能处理字符串",
-          "因为 `group` 只会把“紧挨在一起”的相同元素抱成团，不先排序的话分散在两头的 `\"wa\"` 会被拆成两拨",
-          "因为直接调用 `group` 会直接编译报错",
-          "因为 `sort` 会自动把重复单词全删掉"
+          "`group` 只能处理整数，不能处理字符串",
+          "`group` 只合并紧挨着的相同元素",
+          "直接调用 `group` 会编译报错",
+          "`sort` 会自动把重复的单词删掉"
         ],
         "correctIndex": 1,
         "hint": "想想 `group [\"wa\", \"wee\", \"wa\"]` 里两个 `\"wa\"` 中间夹着谁？",
-        "explanation": "`group [\"wa\", \"wee\", \"wa\"]` 只会得到 `[[\"wa\"], [\"wee\"], [\"wa\"]]`；先 `sort` 让相同词坐到一起再 `group`，就能稳稳合并成 `[[\"wa\",\"wa\"], [\"wee\"]]`。"
+        "explanation": "`group [\"wa\", \"wee\", \"wa\"]` 只会得到 `[[\"wa\"], [\"wee\"], [\"wa\"]]`；先 `sort` 让相同词坐到一起再 `group`，就能稳稳合并成 `[[\"wa\",\"wa\"], [\"wee\"]]`。",
+        "optionNotes": [
+          "`group` 可以处理字符串，只要元素能判断相等。",
+          "",
+          "直接 `group` 能通过编译，只是两个 `\"wa\"` 中间隔着 `\"wee\"`，会被拆成两拨。",
+          "`sort` 只负责排序，不会删除重复项。去重要靠后面的 `group`。"
+        ]
       },
       {
         "id": "ch7-q5",
         "sectionId": "data-char-caesar",
         "question": "写好凯撒加密函数 `encode shift = map (chr . (+ shift) . ord)` 后，最干净的解密函数 `decode shift` 应该怎么写？",
         "options": [
-          "再把 `ord`、`chr` 和减法从头重新抄一遍",
-          "直接复用加密函数，把偏移量取负号：`decode shift = encode (negate shift)`",
-          "把字符串直接 `reverse` 翻转过来就行",
-          "把所有字母全部转成大写 `map toUpper`"
+          "不要复用原来的函数，把 `ord`、`chr` 和减法再完整地重写一遍",
+          "复用加密函数，写成 `encode (negate shift)`",
+          "把整段密文字符串直接用 `reverse` 翻转过来",
+          "把所有字母全部转成大写，写成 `map toUpper`"
         ],
         "correctIndex": 1,
         "hint": "既然加密是往右挪 `shift` 格，那往左挪回原位不就是挪 `-shift` 格吗？",
-        "explanation": "`decode shift = encode (negate shift)` 直接复用 `encode`，少写一半重复逻辑，也不容易因为两处写法不一致引入 Bug。"
+        "explanation": "`decode shift = encode (negate shift)` 直接复用 `encode`，少写一半重复逻辑，也不容易因为两处写法不一致引入 Bug。",
+        "optionNotes": [
+          "可以重写，但容易和加密逻辑写得不一致。解密就是把偏移量取负。",
+          "",
+          "`reverse` 只是把字符顺序倒过来，每个字母并没有移回原位。",
+          "`toUpper` 改的是大小写，和凯撒移位不是一回事。"
+        ]
       },
       {
         "id": "ch7-q6",
         "sectionId": "data-map-and-set",
         "question": "Haskell 里的 `Data.Map` 是不可变的，往一万条数据的字典里 `M.insert` 一条新记录时，它为什么不会慢到把整本字典全抄一遍？",
         "options": [
-          "因为它悄悄在后台原地覆盖了旧内存",
-          "它采用路径复制与结构共享（Structural Sharing），只新建从树根到改动点的 O(log n) 个节点，其余没动的分支全部直接共用",
-          "因为它限制字典最多只能存 100 条记录",
-          "因为它每次插入都会清空旧数据"
+          "它会在后台原地覆盖旧内存",
+          "只复制改动路径，其余分支直接共用",
+          "字典最多只能存放 100 条记录",
+          "每次插入都会先清空旧数据"
         ],
         "correctIndex": 1,
         "hint": "想想平衡二叉搜索树：改一个叶子节点时，只需要重印从根到它的那一路！",
-        "explanation": "平衡树的结构共享让不可变更新既保住了旧版本完好无损，又只新建十来个新节点（O(log n)），兼顾安全与高速。"
+        "explanation": "平衡树的结构共享让不可变更新既保住了旧版本完好无损，又只新建十来个新节点（O(log n)），兼顾安全与高速。",
+        "optionNotes": [
+          "`Data.Map` 是不可变的，不会在原地改旧内存。旧字典仍然完好。",
+          "",
+          "没有 100 条的上限。快是因为只新建从树根到改动点的那一路节点。",
+          "插入不会清空旧数据。新字典和旧字典会共用没改到的分支。"
+        ]
       },
       {
         "id": "ch7-q7",
         "sectionId": "custom-modules-geometry",
         "question": "写自定义模块时，为什么推荐使用 `module Geometry.Cuboid (volume, area) where` 明确列出导出清单，而不是省略括号？",
         "options": [
-          "因为不写括号的话，文件里一个函数都无法被外部导入",
-          "明确导出列表可以把只在内部搭把手的辅助函数（如 `rectangleArea`）藏在模块里面，以后改内部实现不影响外部调用方",
-          "写了导出列表就能让文件名随便乱起、不用跟模块名一致",
-          "因为 Haskell 规定每个模块最多只能导出两个函数"
+          "不写括号的话，一个函数都导不出去",
+          "导出清单能把内部辅助函数藏起来",
+          "写了清单后，文件名就可以随便起",
+          "每个模块最多只能导出两个函数"
         ],
         "correctIndex": 1,
         "hint": "想想“把对外接口写上清单，把干粗活的内部小帮手藏进箱子”。",
-        "explanation": "这就是干净的封装（信息隐藏）！只暴露稳定的对外接口，隐藏内部辅助函数，以后优化实现细节时完全不用担心把调用方代码改坏。"
+        "explanation": "这就是干净的封装（信息隐藏）！只暴露稳定的对外接口，隐藏内部辅助函数，以后优化实现细节时完全不用担心把调用方代码改坏。",
+        "optionNotes": [
+          "省略括号时，模块里的函数默认全部导出。问题是内部帮手也会露出去。",
+          "",
+          "文件名仍要和模块名对应。导出清单管的是对外暴露哪些名字。",
+          "没有“最多两个”的规定。清单里可以按需要列出任意多个名字。"
+        ]
       }
     ],
     "exercises": [
@@ -3404,73 +3494,103 @@
         "sectionId": "algebraic-data-types",
         "question": "给定 data Shape = Circle Float | Rectangle Float Float，如果查询 :t Circle，会得到什么类型？",
         "options": [
-          "Shape",
-          "Float -> Shape",
-          "Shape -> Float",
-          "Circle 只是个标签，查不了类型"
+          "得到一个已经造好的值，类型是 `Shape`",
+          "得到类型 `Float -> Shape`",
+          "得到类型 `Shape -> Float`",
+          "`Circle` 只是标签，查不了类型"
         ],
         "correctIndex": 1,
         "hint": "想想值构造子在 Haskell 里的真实身份：它其实就是一个造值的普通小函数。",
         "explanation": "值构造子本身就是标准的柯里化函数。Circle 吃进一个 Float 类型的半径，吐出一个 Shape，所以它的类型正好是 Float -> Shape。",
-        "codeCheck": ":t Just"
+        "codeCheck": ":t Just",
+        "optionNotes": [
+          "`Circle` 还缺一个半径。它是造值的函数，不是已经造好的 `Shape`。",
+          "",
+          "方向反了。`Circle` 吃进 `Float`，吐出 `Shape`。",
+          "值构造子本身就是函数，`:t Circle` 能查出它的类型。"
+        ]
       },
       {
         "id": "ch8-q2",
         "sectionId": "typeclasses-functor-kinds-part2",
         "question": "给双槽模具 Either 先填进一个 String 后，查询 :k Either String 会得到什么规格（Kind）？",
         "options": [
-          "*",
-          "* -> *",
-          "* -> * -> *",
-          "(* -> *) -> Constraint"
+          "两个参数槽都已经填满了，所以现在得到的是成品类型规格 `*`",
+          "只填掉了左边那个槽，所以现在还剩右边一槽，规格是 `* -> *`",
+          "其实一个槽都还没有填上，所以现在的规格仍旧是 `* -> * -> *`",
+          "已经不是类型模具了，规格是 `(* -> *) -> Constraint`"
         ],
         "correctIndex": 1,
         "hint": "Either 本来是 * -> * -> *，喂掉一个成品类型 String :: * 后，还剩几个空槽？",
         "explanation": "类型模具也像函数一样可以一次只填一个参数：Either :: * -> * -> * 填进一个成品类型 String :: * 后，还剩下一个空槽，规格就变成 * -> *，正因如此 Either String 才能接上 Functor 协议。",
-        "codeCheck": ":k Either String"
+        "codeCheck": ":k Either String",
+        "optionNotes": [
+          "`Either String` 还缺第二个类型参数，还不是成品类型。",
+          "",
+          "已经填进一个 `String`，少了一个空槽，不再是 `* -> * -> *`。",
+          "`Constraint` 是类型类约束的规格。`Either String` 仍然是还差一个参数的类型模具。"
+        ]
       },
       {
         "id": "ch8-q3",
         "sectionId": "deriving-and-either",
         "question": "给定 data Day = Mon | Tue | Wed deriving (Eq, Ord, Enum, Bounded)，运行 (Mon < Wed, succ Mon) 的结果是什么？",
         "options": [
-          "(True, Tue)",
-          "(False, Tue)",
-          "(True, Wed)",
-          "编译报错：自定义的星期几没法比大小"
+          "得到 `(True, Tue)`",
+          "得到 `(False, Tue)`",
+          "得到 `(True, Wed)`",
+          "编译报错，星期几没法比大小"
         ],
         "correctIndex": 0,
         "hint": "自动派生的 Ord 和 Enum 都很耿直，完全照着你在 data 里从左到右写的顺序排队。",
         "explanation": "deriving Ord 规定排在前面的更小（所以 Mon < Tue < Wed），deriving Enum 规定 succ 取排在后面的下一个选项（所以 succ Mon 是 Tue），合起来结果就是 (True, Tue)。",
-        "codeCheck": "(False < True, succ 'a')"
+        "codeCheck": "(False < True, succ 'a')",
+        "optionNotes": [
+          "",
+          "`Mon` 写在 `Wed` 前面，所以 `Mon < Wed` 是 `True`。",
+          "`succ Mon` 取的是下一个，也就是 `Tue`，不是 `Wed`。",
+          "`deriving (Eq, Ord, Enum)` 之后，星期几可以比大小，也可以取后继。"
+        ]
       },
       {
         "id": "ch8-q4",
         "sectionId": "record-syntax",
         "question": "用记录语法定义了 `Person` 后，执行 `let older = buddy { age = age buddy + 1 }` 会发生什么？",
         "options": [
-          "原地把 `buddy` 里面的 `age` 改成大一岁，旧值消失",
-          "像复印快递单一样生成一份全新的 `older`，只把 `age` 栏加 1，其余字段原封不动，而原来的 `buddy` 完好不变",
-          "编译报错：记录语法不能做任何更新",
-          "会把除了 `age` 以外的其他字段全都清空成空字符串"
+          "原地把 `buddy` 里面的 `age` 改大一岁",
+          "生成新的 `older`，原来的 `buddy` 不变",
+          "编译会直接报错，因为记录语法根本不能做任何更新操作",
+          "除了 `age` 以外，其他字段都会被清空掉"
         ],
         "correctIndex": 1,
         "hint": "记住 Haskell 一贯的不可变原则：更新永远是“造一份新副本”。",
-        "explanation": "记录更新语法 `val { field = newVal }` 会基于原值拷贝出新记录，只替换指定字段，原来的 `buddy` 丝毫不受影响。"
+        "explanation": "记录更新语法 `val { field = newVal }` 会基于原值拷贝出新记录，只替换指定字段，原来的 `buddy` 丝毫不受影响。",
+        "optionNotes": [
+          "Haskell 的值不能原地修改。更新会造出一份新记录。",
+          "",
+          "记录语法可以更新。写法就是 `buddy { age = ... }`。",
+          "没写到的字段会从原记录原样拷过来，不会被清空。"
+        ]
       },
       {
         "id": "ch8-q5",
         "sectionId": "type-parameters",
         "question": "为什么 Haskell 社区强调“不要在 `data` 类型声明上写类型类约束”（例如不写 `data (Ord k) => Map k v = ...`）？",
         "options": [
-          "因为 `data` 声明根本不能带任何类型参数",
-          "因为会把约束强加给所有碰这个类型的函数——哪怕有的函数压根不用比大小，也得被迫在签名上背着 `Ord k` 约束",
-          "因为写了约束会让程序运行变慢 10 倍",
-          "因为 `Ord` 只能用在 `Int` 上，不能用在泛型参数 `k` 上"
+          "`data` 声明根本不能带类型参数",
+          "约束会强加给所有用到该类型的函数",
+          "写了约束会让程序的运行速度慢很多",
+          "`Ord` 只能用在 `Int` 上，不能用在 `k` 上"
         ],
         "correctIndex": 1,
         "hint": "想想“只把盒子里所有东西原样倒成列表”的函数，它需要比较键的大小吗？",
-        "explanation": "让 `data` 模具本身干干净净不带限制，谁真正需要比大小或做算术，谁就在自己的函数或 `instance` 签名上写约束，这样最灵活干净。"
+        "explanation": "让 `data` 模具本身干干净净不带限制，谁真正需要比大小或做算术，谁就在自己的函数或 `instance` 签名上写约束，这样最灵活干净。",
+        "optionNotes": [
+          "`data Map k v = ...` 完全可以带类型参数。不建议写的是 `data` 上的类型类约束。",
+          "",
+          "这不是速度问题。约束写在 `data` 上，会逼所有相关函数都背上它。",
+          "`Ord` 可以用在任何能比大小的类型上，包括泛型参数 `k`。"
+        ]
       },
       {
         "id": "ch8-q6",
@@ -3478,27 +3598,39 @@
         "question": "在返回 `Either String Code` 的校园储物柜查询函数 `lockerLookup` 里，`Left` 和 `Right` 分别用来装什么？",
         "options": [
           "`Left` 装开锁密码，`Right` 装错误原因",
-          "`Left` 装失败原因（如柜子不存在或已被占用），`Right` 装成功查到的开锁密码",
+          "`Left` 装失败原因，`Right` 装成功结果",
           "`Left` 和 `Right` 都只能装成功结果",
-          "`Either` 只能表示“有或没有”，没法说明具体失败原因"
+          "`Either` 只能表示有或没有，说不清原因"
         ],
         "correctIndex": 1,
         "hint": "记个小巧合：英文里 `Right` 既有“右边”的意思，也有“正确”的意思！",
-        "explanation": "`Left` 报告出错原因，`Right` 装着成功结果，比只给 `Nothing` 的 `Maybe` 更能把失败原因说清楚。"
+        "explanation": "`Left` 报告出错原因，`Right` 装着成功结果，比只给 `Nothing` 的 `Maybe` 更能把失败原因说清楚。",
+        "optionNotes": [
+          "左右装反了。习惯上 `Left` 装失败原因，`Right` 装成功结果。",
+          "",
+          "`Left` 专门用来装失败时的信息，不是成功结果。",
+          "`Either` 比 `Maybe` 多出来的，就是能在 `Left` 里写明失败原因。"
+        ]
       },
       {
         "id": "ch8-q7",
         "sectionId": "recursive-data-structures",
         "question": "有了 `treeInsert :: Ord a => a -> Tree a -> Tree a` 后，为什么一行 `foldr treeInsert EmptyTree [8, 6, 4, 1]` 就能把列表种成一棵二叉搜索树？",
         "options": [
-          "因为 `foldr` 会原地修改一棵全局树变量",
-          "因为 `treeInsert` 正好符合 `a -> Tree a -> Tree a` 的折叠形状，从空树 `EmptyTree` 起步把每个数依次插入并靠结构共享生成新树",
-          "因为 `foldr` 只能用来构造树结构",
-          "因为列表 `[8, 6, 4, 1]` 已经自动排好序了"
+          "`foldr` 会原地修改一棵全局的树变量",
+          "`treeInsert` 符合折叠形状，从空树起步",
+          "`foldr` 只能用来构造树，不能做别的",
+          "因为列表 `[8, 6, 4, 1]` 已经排好序了"
         ],
         "correctIndex": 1,
         "hint": "对照 `foldr :: (a -> b -> b) -> b -> [a] -> b`，把 `b` 换成 `Tree a` 看看！",
-        "explanation": "把 `foldr` 的 `b` 套成 `Tree a`，起手初始值就是 `EmptyTree`，每步折叠调用 `treeInsert` 把一个元素种进树里，一行优雅收工。"
+        "explanation": "把 `foldr` 的 `b` 套成 `Tree a`，起手初始值就是 `EmptyTree`，每步折叠调用 `treeInsert` 把一个元素种进树里，一行优雅收工。",
+        "optionNotes": [
+          "Haskell 没有可原地修改的全局树。每次插入都会得到一棵新树。",
+          "",
+          "`foldr` 能把列表折成很多种结果。这里只是刚好能折成树。",
+          "这个列表没有排好序。能建成树，是因为每个数都会被依次插入。"
+        ]
       },
       {
         "id": "ch8-q8",
@@ -3507,12 +3639,18 @@
         "options": [
           "`Left \"err!\"`",
           "`Right \"err!\"`",
-          "`Left \"err\"`（遇到错误 `Left` 会原封不动跳过，只加工成功的 `Right`）",
-          "运行时抛出异常崩溃"
+          "`Left \"err\"`",
+          "运行时抛出异常并崩溃"
         ],
         "correctIndex": 2,
         "hint": "`Functor (Either e)` 把左边的错误类型 `e` 固定住了，只对右边槽里的值动手术！",
-        "explanation": "对 `Either e` 来说，`fmap` 只会加工 `Right` 里的成功结果；遇到 `Left \"err\"` 时直接原样放行，天然自带“出错就跳过后续加工”的短路效果。"
+        "explanation": "对 `Either e` 来说，`fmap` 只会加工 `Right` 里的成功结果；遇到 `Left \"err\"` 时直接原样放行，天然自带“出错就跳过后续加工”的短路效果。",
+        "optionNotes": [
+          "`fmap` 不会去改 `Left` 里的错误信息，感叹号加不上去。",
+          "`Left` 不会变成 `Right`。错误会原样留下。",
+          "",
+          "遇到 `Left` 不会抛异常。`fmap` 会直接把原来的 `Left` 交回去。"
+        ]
       }
     ],
     "exercises": [
@@ -3833,45 +3971,63 @@
         "sectionId": "io-combinators-and-return",
         "question": "运行下面这段 `do` 块代码，屏幕上会发生什么？\ndo { return \"stop\"; putStrLn \"hello\" }",
         "options": [
-          "函数立刻结束并返回 \"stop\"，屏幕上什么都不会打印",
-          "编译直接报错：return 只能写在 do 块的最后一行",
-          "忽略第一行打包好的 \"stop\"，继续往下执行并在屏幕打印 hello",
-          "先在屏幕打印 \"stop\"，接着再打印 \"hello\""
+          "`return` 会立刻结束函数，屏幕上什么都不打印",
+          "编译报错：`return` 只能写在 `do` 块的最后一行",
+          "没人接住的包装被丢掉，屏幕上只打印 hello",
+          "先在屏幕打印 `stop`，接着再打印 `hello`"
         ],
         "correctIndex": 2,
         "hint": "回想一下外卖打包袋的比喻：`return` 在 Haskell 里和 `pure` 一样，只负责包装，不负责跳出。",
         "explanation": "`return \"stop\"` 只是做了一张“不干任何副作用、里面包着 `\"stop\"`”的 `IO String` 卡片；因为没人用 `<-` 接住它，就被顺手丢弃，程序照常执行第二行 `putStrLn \"hello\"`。",
-        "codeCheck": "do { return \"stop\"; putStrLn \"hello\" }"
+        "codeCheck": "do { return \"stop\"; putStrLn \"hello\" }",
+        "optionNotes": [
+          "这是把 Haskell 的 `return` 当成了别的语言里的跳出。它只把值包进 `IO`，不会结束后面的动作。",
+          "`return` 可以写在 `do` 块中间。它不是控制流语句，后面的动作照样会执行。",
+          "",
+          "`return \"stop\"` 不会打印。没人用 `<-` 接住它，这张卡片就被丢掉，屏幕上只会出现 `hello`。"
+        ]
       },
       {
         "id": "ch9-q2",
         "sectionId": "files-and-lazy-streams",
         "question": "像净水器外壳一样包办标准输入输出的 `interact` 函数，它的类型签名是哪一个？",
         "options": [
-          "IO String -> IO ()",
-          "(String -> String) -> IO ()",
-          "(String -> IO String) -> IO ()",
-          "FilePath -> (String -> String) -> IO ()"
+          "`IO String -> IO ()`：读完再把整段文字交回给你",
+          "`(String -> String) -> IO ()`：纯转换函数进去用",
+          "`(String -> IO String) -> IO ()`：转换自己做 IO",
+          "`FilePath -> (String -> String) -> IO ()`"
         ],
         "correctIndex": 1,
         "hint": "`interact` 只需要你交出中间那块“把输入文字变成输出文字”的纯滤芯函数，进水和出水它全包。",
         "explanation": "`interact :: (String -> String) -> IO ()` 接收一个纯字符串转换函数，自动把标准输入按需喂进去，再把结果打印到标准输出，是「纯核心 + 薄 IO 外壳」的经典代表。",
-        "codeCheck": "unlines (map reverse (lines \"abc\\ndef\\n\"))"
+        "codeCheck": "unlines (map reverse (lines \"abc\\ndef\\n\"))",
+        "optionNotes": [
+          "`interact` 不把读到的字符串再交回给你。它自己读标准输入、自己打印，你只提供中间的纯转换。",
+          "",
+          "中间那步必须是纯函数 `String -> String`。读写由 `interact` 包办，转换函数自己不做 `IO`。",
+          "`interact` 只处理标准输入输出，签名里没有 `FilePath`。读文件是另一套函数的事。"
+        ]
       },
       {
         "id": "ch9-q3",
         "sectionId": "cli-todo-and-randomness",
         "question": "在 Haskell 的纯函数里连续生成多个随机数时，为什么 `random` 函数必须返回一对值 `(a, g)`？",
         "options": [
-          "因为 Haskell 规定所有函数都只能返回二元组",
-          "为了把两个随机数凑成一对，顺便提高运算速度",
-          "因为纯函数不能偷偷修改全局隐藏起点，必须把更新后的新生成器状态 `g` 明明白白一起交出来给下次用",
-          "因为 `StdGen` 类型不能转成字符串显示"
+          "Haskell 规定所有函数都只能返回二元组",
+          "把两个随机数凑成一对，顺便加快运算速度",
+          "纯函数不能改隐藏状态，必须把新生成器一起交回",
+          "`StdGen` 不能显示成字符串，所以只能成对返回"
         ],
         "correctIndex": 2,
         "hint": "想想纯函数的铁律：如果把同一本没翻页的旧密码本 `g` 传进去两次，摇出来的数字必然完全相同。",
         "explanation": "纯函数没有隐藏的全局变量可以偷偷改动，若重复传入同一个旧生成器 `g` 只会得到一模一样的数字；所以必须像传接力棒一样，把摇出的数值和翻到下一页的新生成器打包成 `(a, g)` 一起返回，供下一次调用接着用。",
-        "codeCheck": "let step s = (s `mod` 10, s * 7 + 3); (a, s1) = step 5; (b, _) = step s1 in (a, b)"
+        "codeCheck": "let step s = (s `mod` 10, s * 7 + 3); (a, s1) = step 5; (b, _) = step s1 in (a, b)",
+        "optionNotes": [
+          "函数可以返回单个值、列表或别的类型。这里成对返回，是因为纯函数必须把更新后的生成器交出来。",
+          "一对里只有一个是随机数，另一个是新的生成器状态，不是两个随机数，也不是为了加速。",
+          "",
+          "`StdGen` 能不能显示，和返回值形状无关。成对返回是为了把新状态交给下一次调用。"
+        ]
       },
       {
         "id": "ch9-q4",
@@ -3879,69 +4035,99 @@
         "question": "在 `do` 语法块里，拿到用户输入 `name <- getLine` 之后，想把名字转成纯大写字符串 `loud`，下面哪种写法才对？",
         "options": [
           "`loud <- map toUpper name`",
-          "`let loud = map toUpper name`（纯计算直接用 `let`，且在 `do` 块里不用写 `in`）",
-          "`loud = map toUpper name`（不加 `let` 也不加 `<-`）",
+          "`let loud = map toUpper name`",
+          "`loud = map toUpper name`",
           "`putStrLn <- map toUpper name`"
         ],
         "correctIndex": 1,
         "hint": "分清边界：`<-` 用来拆 `IO` 动作卡片，纯计算该用谁起名？",
-        "explanation": "从 `IO` 动作拆箱取值用 `<-`；对已经拿到的纯数据做普通加工并起别名，用 `let`（在 `do` 块里省去 `in`）。"
+        "explanation": "从 `IO` 动作拆箱取值用 `<-`；对已经拿到的纯数据做普通加工并起别名，用 `let`（在 `do` 块里省去 `in`）。",
+        "optionNotes": [
+          "`<-` 用来拆 `IO` 动作。`map toUpper name` 已经是普通字符串，不是 `IO`，不能用 `<-` 接。",
+          "",
+          "在 `do` 块里给纯值起名必须写 `let`。只写 `loud = ...` 不是合法的 `do` 语句。",
+          "`putStrLn` 是打印函数，不是用来接结果的名字。而且右边也不是 `IO` 动作。"
+        ]
       },
       {
         "id": "ch9-q5",
         "sectionId": "pure-world-and-io-part2",
         "question": "Haskell 工程实践推崇的“纯核心 + 薄 IO 外壳”（Functional Core, Imperative Shell）指的是什么？",
         "options": [
-          "把所有业务计算和规则都直接写进 `main` 里的 `do` 块，方便随时打印日志",
-          "把解析、规则计算和结果拼装都放进不含 `IO` 的纯函数里（好测又稳定），只把读写键盘、文件和网络留在最薄的 `main` 外壳层",
-          "完全禁止程序使用任何 `IO` 动作",
-          "给每一个普通加法函数都贴上 `IO` 返回类型"
+          "把业务计算都写进 `main` 的 `do` 块，方便随时打日志",
+          "计算放进纯函数，只把读写留给最薄的 `main` 外壳",
+          "完全禁止程序使用任何 `IO` 动作，否则就不算函数式",
+          "给每一个普通加法函数都贴上 `IO` 返回类型才安全"
         ],
         "correctIndex": 1,
         "hint": "回想“中央纯后厨 + 门口薄前台”的比喻！",
-        "explanation": "把绝大部分逻辑留在干干净净的纯后厨里，不连键盘不碰硬盘就能直接单元测试，而把和外部世界打交道的脏活累活收口在最薄的 `main` 边界。"
+        "explanation": "把绝大部分逻辑留在干干净净的纯后厨里，不连键盘不碰硬盘就能直接单元测试，而把和外部世界打交道的脏活累活收口在最薄的 `main` 边界。",
+        "optionNotes": [
+          "业务规则写进 `main` 后，不跑完整程序就很难测。纯核心是把计算从 `IO` 里拆出去。",
+          "",
+          "程序仍然要用 `IO` 跟外界打交道。要点是把 `IO` 收成薄外壳，不是禁止 `IO`。",
+          "普通加法应保持纯函数。给它加上 `IO`，测试和替换都会变难。"
+        ]
       },
       {
         "id": "ch9-q6",
         "sectionId": "io-combinators-and-return-part2",
         "question": "想依次把列表 `[1, 2, 3]` 打印到屏幕上，而且完全不需要收集返回值列表 `[(), (), ()]`，应该优先选哪一个？",
         "options": [
-          "`map print [1, 2, 3]`（就能直接把数字印在屏幕上）",
-          "`mapM_ print [1, 2, 3]`（按顺序执行并丢弃无用的空回执列表，省内存又干净）",
-          "`sequence [1, 2, 3]`",
-          "`forever (print [1, 2, 3])`"
+          "`map print [1, 2, 3]`（`map` 就会立刻把数字印出）",
+          "`mapM_ print [1, 2, 3]`（按序执行并丢掉空回执）",
+          "`sequence [1, 2, 3]`（把数字列表直接当成动作列表）",
+          "`forever (print [1, 2, 3])`（一直循环打印整张表）"
         ],
         "correctIndex": 1,
         "hint": "`map print` 只造出一叠没钉起来的卡片 `[IO ()]`；而 `mapM` 和 `mapM_` 的区别就在那个下划线 `_`！",
-        "explanation": "选 `mapM_` 就对了！`mapM` 会把每步返回的 `()` 攒成 `[()]`，而带下划线的 `mapM_` 直接丢弃无用回执，打印或批量写文件时既省内存又地道。"
+        "explanation": "`mapM` 会把每步返回的 `()` 攒成 `[()]`，而带下划线的 `mapM_` 直接丢弃无用回执，打印或批量写文件时既省内存又地道。",
+        "optionNotes": [
+          "`map print` 只造出一叠还没执行的 `IO` 卡片，屏幕上什么都不会出现。要真正打印，得把这些动作串起来执行。",
+          "",
+          "`sequence` 需要的是动作列表 `[IO a]`。`[1, 2, 3]` 只是数字，类型对不上。",
+          "`forever` 会无限重复同一个动作。这里要的是把三个数各打印一次，然后停下来。"
+        ]
       },
       {
         "id": "ch9-q7",
         "sectionId": "files-and-lazy-streams-part2",
         "question": "读写硬盘文件句柄时，为什么推荐用 `withFile` 而不是自己手动调用 `openFile` 和 `hClose`？",
         "options": [
-          "因为 `openFile` 只能读不能写",
-          "因为 `withFile` 内置了安全托管机制（`bracket`），哪怕中途读写出错抛异常，离开时也一定会稳妥关好文件句柄",
-          "因为 `withFile` 压根不需要传入文件路径",
-          "因为 `hClose` 在新版 GHC 里已经被删除了"
+          "`openFile` 只能用来读文件，根本不能写",
+          "`withFile` 出错也会自动关句柄，不怕中途抛异常",
+          "`withFile` 不用传入文件路径就能打开文件",
+          "新版 GHC 已经删掉了 `hClose`，只能改用托管"
         ],
         "correctIndex": 1,
         "hint": "想想“自动关门的借阅室”：万一读到一半崩了，手动写的 `hClose` 还会执行到吗？",
-        "explanation": "手动 `openFile`/`hClose` 在中途抛异常时容易漏关句柄导致资源泄漏，而 `withFile` 保证无论成功还是出错都会自动关闭文件。"
+        "explanation": "手动 `openFile`/`hClose` 在中途抛异常时容易漏关句柄导致资源泄漏，而 `withFile` 保证无论成功还是出错都会自动关闭文件。",
+        "optionNotes": [
+          "`openFile` 可以按模式读或写。推荐 `withFile`，是因为它能保证离开时关掉句柄。",
+          "",
+          "`withFile` 同样要传入路径和打开模式。它多做的是：用完或出错时自动关闭。",
+          "`hClose` 还在。问题是手动关闭时，中途抛异常就可能漏关。"
+        ]
       },
       {
         "id": "ch9-q8",
         "sectionId": "bytestrings-and-exceptions",
         "question": "处理程序里可能出现的“失败”时，下面哪种划分方式最符合 Haskell 的最佳实践？",
         "options": [
-          "不管什么错误，全都用 `error` 抛出运行时异常最省事",
-          "业务逻辑里可预见的失败（查不到键、解析失败）用 `Maybe`/`Either` 写进类型签名；IO 边界上不可控的外部事故（文件被删、断网）再用 `Control.Exception` 捕获",
-          "用 `String` 链表读取几个 G 的大文件，并用 `head []` 检测文件结束",
-          "彻底忽略所有错误，程序永不检查"
+          "所有错误都用 `error` 抛成运行时异常最省事",
+          "可预见失败用 `Maybe`/`Either`，外部事故才捕获",
+          "用 `String` 读大文件，再用 `head []` 判断结束",
+          "彻底忽略所有错误，程序运行中永远不做任何检查"
         ],
         "correctIndex": 1,
         "hint": "分清“纯后厨里能提前想到的失败”和“外部现实世界突发的系统故障”。",
-        "explanation": "把可预见的业务失败放进 `Maybe`/`Either` 类型里让编译器督促处理，把硬盘/网络等不可控的外部事故交给 `IO` 边界的 `catch`/`try`，程序才真正稳如磐石。"
+        "explanation": "把可预见的业务失败放进 `Maybe`/`Either` 类型里让编译器督促处理，把硬盘/网络等不可控的外部事故交给 `IO` 边界的 `catch`/`try`，程序才真正稳如磐石。",
+        "optionNotes": [
+          "`error` 会让程序直接崩掉。能提前想到的失败应写进类型，让调用方必须处理。",
+          "",
+          "`String` 是字符链表，读大文件又慢又占内存。`head []` 遇到空列表还会直接崩溃。",
+          "不检查错误，文件缺失或解析失败时程序会给出错误结果，甚至直接崩溃。"
+        ]
       }
     ],
     "exercises": [
@@ -4231,79 +4417,115 @@
         "correctIndex": 1,
         "hint": "把它还原成我们平时习惯的带括号算式，其实就是 `10 - ((4 + 3) * 2)`。",
         "explanation": "先把 `4 + 3` 算出 `7`，接着 `7 * 2` 算出 `14`，最后抓起草稿纸顶上的 `14` 和下面的 `10`，按 `y - x` 计算 `10 - 14 = -4`。",
-        "codeCheck": "10 - (4 + 3) * 2"
+        "codeCheck": "10 - (4 + 3) * 2",
+        "optionNotes": [
+          "这是把最后一步算成了 `14 - 10`。逆波兰减法是左边的 10 减去右边的 14。",
+          "",
+          "这像是把 `4 * 3 * 2` 乘在一起，漏掉了开头的 10 和最后的减法。",
+          "中间的乘积算对了，但最后一步符号反了：应是 `10 - 14`，不是 `14 - 10`。"
+        ]
       },
       {
         "id": "ch10-q2",
         "sectionId": "heathrow-to-london-dp-part2",
         "question": "在希思罗到伦敦的 `roadStep` 里，为什么要一路用 `(:)` 把路段倒着塞进列表头，最后才统一 `reverse` 翻回来？",
         "options": [
-          "因为 Haskell 的列表不支持用 `(++)` 拼接",
-          "因为往开头插 `(:)` 是瞬间完成的（O(1)），而反复往尾巴拼 `(++)` 会让整体速度慢成平方级（O(n²)）",
-          "因为 `foldl` 规定只能返回倒序列表",
-          "因为 `reverse` 会顺便自动删掉耗时为 0 的路段"
+          "Haskell 的列表根本不支持用 `(++)` 来拼接",
+          "头插 `(:)` 只要 O(1)，尾拼会慢到平方级",
+          "`foldl` 有硬性规定，折叠结果只能返回倒序列表",
+          "`reverse` 会顺便自动删掉耗时为 0 的那些路段"
         ],
         "correctIndex": 1,
         "hint": "回想一下单向链表的构造特点：抓头只需一步，找尾巴得从头走到尾。",
         "explanation": "单向链表在最前面加一个元素 `(:)` 是常数时间 O(1)，而每次用 `(++)` 往尾巴追加都得把左边整条路重新走一遍；全程倒插再在终点翻正一次，能把拼路线的总代价稳稳压在 O(n)。",
-        "codeCheck": "reverse ((\"C\", 30) : (\"B\", 10) : [])"
+        "codeCheck": "reverse ((\"C\", 30) : (\"B\", 10) : [])",
+        "optionNotes": [
+          "`(++)` 完全合法。这里不用它，是因为每次往尾巴追加都要从头走到尾。",
+          "",
+          "`foldl` 不规定返回顺序。倒着攒是为了每次都在列表头插入，最后再翻正。",
+          "`reverse` 只把列表前后对调，不会删除任何路段。"
+        ]
       },
       {
         "id": "ch10-q3",
         "sectionId": "heathrow-to-london-dp",
         "question": "原书里的 `roadStep` 每步都会调用 `sum (map snd pathA)` 重新把整条路线加一遍。想避免重复算总和，最顺手的函数式优化办法是？",
         "options": [
-          "在外面定义一个随时可以改写的全局计数器变量",
-          "把滚动保存的状态改成 `((Int, Path), (Int, Path))`，记路线的同时顺手把目前的累计总耗时也存着",
-          "把 `foldl` 换成 `map`",
-          "直接删掉 `Path` 里记录每段耗时的数字"
+          "在外面放一个随时能改写的全局计数器变量",
+          "滚动状态里同时记下路线和当前的累计耗时",
+          "把折叠用的 `foldl` 直接换成 `map` 来加速",
+          "删掉 `Path` 里记录每段耗时的那些数字"
         ],
         "correctIndex": 1,
         "hint": "既然滚动手里已经攥着路线了，顺手多记一个累计分钟数不就不用每次从头加了吗？",
         "explanation": "原书为了演示简短每步都用 `sum (map snd pathA)` 从头累加，路一长总耗时还是会变成 O(n²)；只要在 `foldl` 滚动的状态里顺手缓存当前总耗时 `((costA, pathA), (costB, pathB))`，每步做一次 O(1) 加法，整体就真正达到严格 O(n)。",
-        "codeCheck": "let step (cost, xs) x = (cost + x, x : xs) in foldl step (0, []) [10, 30, 5]"
+        "codeCheck": "let step (cost, xs) x = (cost + x, x : xs) in foldl step (0, []) [10, 30, 5]",
+        "optionNotes": [
+          "纯函数不能改全局变量。累计耗时应作为折叠状态的一部分，跟着每一步传下去。",
+          "",
+          "`map` 只对每个元素单独变换，攒不出“走到当前这一节时的最佳路线”。",
+          "每段耗时还要用来比较哪条路更短。删掉数字就没法算总时间了。"
+        ]
       },
       {
         "id": "ch10-q4",
         "sectionId": "rpn-calculator-design-part2",
         "question": "在 RPN 计算器的单步折叠函数 `step (x:y:ys) \"-\"` 里，为什么必须把 `(y - x)` 而不是 `(x - y)` 放回草稿纸叠？",
         "options": [
-          "因为 Haskell 的减号 `-` 是从右往左减的",
-          "因为我们拿列表头当栈顶：`x` 是后读进来压在最上面的右操作数，`y` 才是先读进来的左操作数，算 `10 4 -` 必须是 `10 - 4` 即 `y - x`",
-          "因为 `(x - y)` 会导致编译类型错误",
-          "其实 `(x - y)` 和 `(y - x)` 算出来结果一样"
+          "Haskell 的减号 `-` 规定必须从右往左减",
+          "栈顶 `x` 是右操作数，先入栈的 `y` 才是左操作数",
+          "写成 `(x - y)` 会直接导致编译期的类型错误",
+          "`(x - y)` 和 `(y - x)` 算出来的结果其实一样"
         ],
         "correctIndex": 1,
         "hint": "手演一遍 `\"10 4 -\"`：先把 `10` 压进栈 `[10]`，再把 `4` 压在上面变成 `[4, 10]`，此时 `x` 和 `y` 分别是谁？",
-        "explanation": "读入 `\"10 4\"` 后栈是 `[4, 10]`，所以 `x = 4`、`y = 10`，遇到 `\"-\"` 必须算 `y - x = 6`；除法 `/` 和乘方 `**` 同理！"
+        "explanation": "读入 `\"10 4\"` 后栈是 `[4, 10]`，所以 `x = 4`、`y = 10`，遇到 `\"-\"` 必须算 `y - x = 6`；除法 `/` 和乘方 `**` 同理！",
+        "optionNotes": [
+          "`-` 仍是左减右。这里要写 `y - x`，是因为栈顶的 `x` 是后读进来的右操作数。",
+          "",
+          "`(x - y)` 类型完全合法，只是左右反了，`\"10 4 -\"` 会得到 `-6` 而不是 `6`。",
+          "减法不满足交换律。`10 - 4` 是 `6`，`4 - 10` 是 `-6`。"
+        ]
       },
       {
         "id": "ch10-q5",
         "sectionId": "rpn-extensions-and-dsl",
         "question": "给 RPN 计算器扩展 `\"ln\"`、`\"sqrt\"`、`\"sum\"` 等新指令时，为什么负责解析数字的 `step xs numStr = read numStr : xs` 一定要写在最下面？",
         "options": [
-          "因为 `read` 函数语法上只能出现在文件最后一行",
-          "因为模式匹配从上往下试，`numStr` 是通配变量；如果写在前面会把 `\"+\"`、`\"sum\"` 也拦下来交给 `read` 硬当数字解析，导致崩溃",
-          "因为放在上面会让乘法算错顺序",
-          "因为 `sum` 指令必须在 `read` 之前先清空列表"
+          "`read` 在语法上只能写在源文件的最后一行才合法",
+          "`numStr` 能匹配任意串，必须放在具体指令后兜底",
+          "数字解析若写在上面，会让后面的乘法算错顺序",
+          "`sum` 必须先清空列表，所以 `read` 只能垫在最底"
         ],
         "correctIndex": 1,
         "hint": "想想第 4 章的模式匹配铁律：具体字面量特例 vs 通用变量兜底！",
-        "explanation": "`numStr` 会匹配任何字符串，只有把所有具体运算符分支（`\"*\"`、`\"ln\"`、`\"sum\"` 等）排在上面，剩下的纯数字字符串才会落到最底下的 `read numStr`。"
+        "explanation": "`numStr` 会匹配任何字符串，只有把所有具体运算符分支（`\"*\"`、`\"ln\"`、`\"sum\"` 等）排在上面，剩下的纯数字字符串才会落到最底下的 `read numStr`。",
+        "optionNotes": [
+          "函数定义的位置没有“必须在文件末尾”这种语法限制。要放在下面，是因为模式匹配从上往下试。",
+          "",
+          "乘法顺序由栈上两个数的位置决定，和 `read` 分支写在哪一行无关。",
+          "`sum` 是把栈上已有的数加总，不需要先清空。`read` 垫底是为了不抢走运算符。"
+        ]
       },
       {
         "id": "ch10-q6",
         "sectionId": "heathrow-to-london-modeling",
         "question": "给希思罗到伦敦的路网建模时，为什么要把路线定义成 `type Path = [(Label, Int)]`、把路网定义成 `type RoadSystem = [Section]`？",
         "options": [
-          "因为 Haskell 里写不出二维数组",
-          "因为每节路段结构高度规整（固定含 A/B/C 三条耗时），这样贴合问题长相建模既简洁又类型安全，还能同时记下每步走哪条路和花了几分钟",
-          "因为 `Section` 只能存 4 节路段，多了就存不下",
-          "因为 `Label` 必须是字符串，不能用自定义 `data`"
+          "Haskell 里写不出二维数组，所以只能改用列表",
+          "路段结构规整，用列表建模既简洁又能记下路径耗时",
+          "`Section` 最多只能存 4 节路段，再多就存不下",
+          "`Label` 必须是字符串，不能改用自定义的 `data`"
         ],
         "correctIndex": 1,
         "hint": "想想函数式解题的第一步：先看清问题的真实长相，造出合身的数据积木。",
-        "explanation": "顺着路网一节节重复的真实结构建出 `[Section]` 和 `[(Label, Int)]`，不仅省去了复杂大图矩阵的累赘，算完还能直接报出完整导航步骤和总耗时。"
+        "explanation": "顺着路网一节节重复的真实结构建出 `[Section]` 和 `[(Label, Int)]`，不仅省去了复杂大图矩阵的累赘，算完还能直接报出完整导航步骤和总耗时。",
+        "optionNotes": [
+          "Haskell 可以用嵌套列表或其他结构表示二维数据。这里用列表，是因为路网本身就是一节节重复的路段。",
+          "",
+          "列表长度没有这种上限。`[Section]` 可以表示任意多节路段。",
+          "`Label` 完全可以定义成 `data`。用什么类型，取决于你想怎么区分 A、B、C 三条路。"
+        ]
       }
     ],
     "exercises": [
@@ -4761,145 +4983,205 @@
         "id": "ch11-q1",
         "question": "把普通函数当成 Functor（等待输入 r 的配方 ((->) r)）时，表达式 ((+3) <$> (*2)) 5 算出来是多少？",
         "options": [
-          "16",
-          "13",
-          "10",
-          "类型错误，普通函数不能用 <$>"
+          "结果是 16，因为先算左边的加 3 再乘 2",
+          "结果是 13，因为先把 5 乘 2 再加 3",
+          "结果是 10，因为只做了右边那次乘法",
+          "类型错误，普通函数不能拿来用 `<$>`"
         ],
         "correctIndex": 1,
         "hint": "记住：对函数来说，隔盒加工 fmap（也就是 <$>）等价于把两道工序串起来的函数组合 (.)，输入 5 先过右边 (*2)，再过左边 (+3)。",
         "explanation": "对函数 ((->) r) 而言，fmap f g 就是 f . g。所以 ((+3) <$> (*2)) 5 等价于 ((+3) . (*2)) 5，先把 5 乘 2 得 10，再加 3 得到 13。",
         "codeCheck": "((+3) <$> (*2)) 5",
-        "sectionId": "ch11-functor-advanced"
+        "sectionId": "ch11-functor-advanced",
+        "optionNotes": [
+          "对函数来说，`<$>` 就是从右往左组合。输入 5 先走右边的 `(*2)`，不是先走左边。",
+          "",
+          "`(*2)` 之后还要再经过左边的 `(+3)`。只乘 2 会停在 10。",
+          "函数也是 Functor。`f <$> g` 就是 `f . g`，这段表达式类型正确。"
+        ]
       },
       {
         "id": "ch11-q2",
         "question": "用列表的默认 Applicative 计算 (*) <$> [2, 5, 10] <*> [8, 10]，最终得到的列表有多长？",
         "options": [
-          "2（按位置一对一相乘，多出来的丢掉）",
-          "3（按较长列表的长度对齐）",
-          "6（左右两边两两全排列的笛卡尔积）",
-          "5（把两个列表首尾拼在一起）"
+          "长度是 2，按位置一对一相乘，多的丢掉",
+          "长度是 3，按较长的那个列表来对齐补齐",
+          "长度是 6，左右两边两两配对的笛卡尔积",
+          "长度是 5，把两个列表首尾直接拼在一起"
         ],
         "correctIndex": 2,
         "hint": "普通列表 [] 的 Applicative 默认做的是“全员两两配对（笛卡尔积）”；按位置逐一配对那是 ZipList 的活儿。",
         "explanation": "(*) <$> [2, 5, 10] 先造出装满三把乘法工具的盒子 [(2*), (5*), (10*)]，再用 <*> 与 [8, 10] 两两配对，算出 [16,20,40,50,80,100]，一共 3 × 2 = 6 个元素。",
         "codeCheck": "(*) <$> [2, 5, 10] <*> [8, 10]",
-        "sectionId": "ch11-applicative-part3"
+        "sectionId": "ch11-applicative-part3",
+        "optionNotes": [
+          "按位置一对一配对是 `ZipList` 的做法。普通列表的 `<*>` 会让每个左边元素配上每个右边元素。",
+          "普通列表不会按较长一边对齐。3 个函数配 2 个数，得到的是 6 个乘积。",
+          "",
+          "`<*>` 不是拼接。它把左边的每个函数应用到右边的每个值上。"
+        ]
       },
       {
         "id": "ch11-q3",
         "question": "在现代 GHC 9.x 里，下面哪句话最准确地说出了 newtype 相比 data 的核心特点？",
         "options": [
-          "newtype 可以写多个构造子分支，只要每个分支里的字段类型一样就行",
-          "newtype 严格限定 1 个构造子、1 个字段，编译期是独立类型，运行期零开销直接擦除",
-          "newtype 跟 type 起绰号完全一回事，不能给它单独写新的 Typeclass 实例",
-          "newtype 模式匹配时比 data 更严格，碰到 undefined 会更早崩溃"
+          "`newtype` 可以有多个构造子，只要字段类型相同",
+          "`newtype` 只能单构造子单字段，运行期零开销",
+          "`newtype` 和 `type` 一样，不能另写类型类实例",
+          "`newtype` 匹配更严，碰到 `undefined` 会更早崩"
         ],
         "correctIndex": 1,
         "hint": "回想一下为什么 ZipList、Sum、Product 这些“换套玩法的工牌”全用 newtype 来包，以及它们为什么不耗额外内存。",
         "explanation": "newtype 严格限定单构造子、单字段，换来两大好处：编译期当作独立类型（可挂全新 Typeclass 实例），运行期完全擦除包装壳做到零开销，而且模式匹配比 data 更惰性。",
-        "sectionId": "ch11-newtype"
+        "sectionId": "ch11-newtype",
+        "optionNotes": [
+          "`newtype` 必须恰好一个构造子、一个字段。多个分支是 `data` 才能写的。",
+          "",
+          "`type` 只是别名，`newtype` 是新类型，可以挂自己的类型类实例。这正是 `Sum`、`Product` 用它的原因。",
+          "正好相反：`newtype` 运行期没有外壳，匹配时更惰性，不会比 `data` 更早去碰 `undefined`。"
+        ]
       },
       {
         "id": "ch11-q4",
         "sectionId": "ch11-functor-advanced-part2",
         "question": "在反例 CMaybe 中，如果 fmap f (CJust c x) = CJust (c + 1) (f x) 每次偷偷把计数器加 1，它立刻违背了 Functor 的哪条铁律？",
         "options": [
-          "违背了单位律 fmap id == id（也同时违背组合律）",
-          "违背了结合律，但依然完全满足单位律",
-          "没有违背任何定律，因为 GHC 编译器放行了",
-          "只违背了类型检查，连编译都通不过"
+          "违背单位律 `fmap id == id`，组合律也破了",
+          "只违背结合律，单位律其实仍然可以完全满足",
+          "没有违背任何定律，因为 GHC 编译器已经检查放行了",
+          "只是没通过类型检查，这段代码其实根本就编译不过去"
         ],
         "correctIndex": 0,
         "hint": "试着算一下 fmap id (CJust 0 \"hi\")，看看结果是不是还等于 CJust 0 \"hi\"。",
-        "explanation": "fmap id (CJust 0 \"hi\") 会变成 CJust 1 \"hi\"，计数器被偷偷改掉了，直接违背单位律 fmap id == id，也破坏了把两次 fmap 合并成一次的组合律。"
+        "explanation": "fmap id (CJust 0 \"hi\") 会变成 CJust 1 \"hi\"，计数器被偷偷改掉了，直接违背单位律 fmap id == id，也破坏了把两次 fmap 合并成一次的组合律。",
+        "optionNotes": [
+          "",
+          "`fmap id (CJust 0 \"hi\")` 会变成 `CJust 1 \"hi\"`，单位律已经被破坏。Functor 定律里也没有“结合律”这一条。",
+          "GHC 只检查类型，不检查 Functor 定律。类型通过，不等于实现合法。",
+          "这段实现类型是对的，能编译。问题出在它偷偷改了计数器，违反了定律。"
+        ]
       },
       {
         "id": "ch11-q5",
         "sectionId": "ch11-applicative",
         "question": "已有单价 Just 10 和数量 Just 3，用 Applicative 计算 (*) <$> Just 10 <*> Just 3 的结果是？如果把数量换成 Nothing 呢？",
         "options": [
-          "分别是 Just 30 和 Just 0",
-          "分别是 Just (Just 30) 和 Nothing",
-          "分别是 30 和 Nothing",
-          "分别是 Just 30 和 Nothing"
+          "分别得到 `Just 30`，失败时得到 `Just 0`",
+          "分别得到 `Just (Just 30)`，失败时得 `Nothing`",
+          "分别得到拆开的 `30`，失败时得到 `Nothing`",
+          "分别得到 `Just 30`，失败时得到 `Nothing`"
         ],
         "correctIndex": 3,
         "hint": "Maybe 的 Applicative 遵循“缺一不可”原则，只要任一侧是 Nothing，结果立刻变 Nothing。",
         "explanation": "(*) <$> Just 10 先造出盒里的工具 Just (*10)，再用 <*> 作用到 Just 3 得到 Just 30；若右边是 Nothing，则整笔账直接返回 Nothing。",
-        "codeCheck": "((*) <$> Just 10 <*> Just 3, (*) <$> Just 10 <*> Nothing)"
+        "codeCheck": "((*) <$> Just 10 <*> Just 3, (*) <$> Just 10 <*> Nothing)",
+        "optionNotes": [
+          "数量变成 `Nothing` 时，结果是 `Nothing`，不会用 `0` 去乘。缺一边就整笔失败。",
+          "`<*>` 会把结果留在同一层 `Maybe` 里，不会套成 `Just (Just 30)`。",
+          "结果仍包在 `Maybe` 里，是 `Just 30`，不会自动拆成裸数字 `30`。",
+          ""
+        ]
       },
       {
         "id": "ch11-q6",
         "sectionId": "ch11-applicative-part2",
         "question": "什么时候必须从 Applicative 升级到 Monad，光靠 (<*>) 已经搞不定了？",
         "options": [
-          "只要需要把两个独立 Maybe 里的值相加时",
-          "当下一步要选哪个盒子、走哪条分支，取决于上一步拆出来的具体值（或需要把双层套娃盒子拍平）时",
-          "只要列表长度超过 3 个元素时",
-          "任何时候都可以用 Applicative，完全不需要 Monad"
+          "只要需要把两个独立 `Maybe` 里的值加起来",
+          "下一步选哪个盒子，取决于上一步拆出的具体值",
+          "只要列表长度已经超过了 3 个元素的时候",
+          "用 `Applicative` 就够，不必再上 `Monad`"
         ],
         "correctIndex": 1,
         "hint": "回忆用 (<*>) 套 safeDiv 撞上的“Just Nothing 双层套娃墙”。",
-        "explanation": "Applicative 的各个盒子必须提前各自独立准备好；一旦下一步动作依赖上一步拆出的值，或者函数本身返回新盒子需要压平，就要请出 Monad 的 (>>=)。"
+        "explanation": "Applicative 的各个盒子必须提前各自独立准备好；一旦下一步动作依赖上一步拆出的值，或者函数本身返回新盒子需要压平，就要请出 Monad 的 (>>=)。",
+        "optionNotes": [
+          "两个独立的 `Maybe` 相加，用 `<$>` 和 `<*>` 就够了。这正是 Applicative 擅长的事。",
+          "",
+          "列表长短和要不要 Monad 无关。关键是下一步是否依赖上一步拆出来的值。",
+          "Applicative 要求各个盒子事先独立准备好。下一步依赖上一步结果时，`<*>` 就不够用。"
+        ]
       },
       {
         "id": "ch11-q7",
         "sectionId": "ch11-newtype-part2",
         "question": "给定 helloMe (CoolBool _) = \"hello\"，分别传入 undefined 时，用 data 定义和用 newtype 定义的 CoolBool 表现有何不同？",
         "options": [
-          "data 版会崩溃（要先拆外层箱盖确认构造子），而 newtype 版平安返回 \"hello\"（运行期零外壳）",
-          "两者都会立刻崩溃抛出异常",
-          "newtype 版会崩溃，而 data 版平安返回 \"hello\"",
-          "两者都会在编译阶段报类型错误"
+          "`data` 版会崩溃，`newtype` 版仍返回 `\"hello\"`",
+          "两种写法传入 `undefined` 都会立刻崩溃抛异常",
+          "`newtype` 版会崩溃，`data` 版仍返回 `\"hello\"`",
+          "两种写法传入 `undefined` 都会在编译期报类型错误"
         ],
         "correctIndex": 0,
         "hint": "newtype 只有唯一形态，编译器知道运行时根本没有外层纸箱可拆。",
-        "explanation": "data 在内存里有真实外壳，模式匹配 CoolBool _ 会先求值外层从而引爆 undefined；newtype 零开销擦除外壳，匹配通配符 _ 时根本不碰参数，直接返回 \"hello\"。"
+        "explanation": "data 在内存里有真实外壳，模式匹配 CoolBool _ 会先求值外层从而引爆 undefined；newtype 零开销擦除外壳，匹配通配符 _ 时根本不碰参数，直接返回 \"hello\"。",
+        "optionNotes": [
+          "",
+          "`newtype` 运行期没有外壳。`helloMe (CoolBool _)` 匹配通配符时不拆参数，所以传入 `undefined` 仍返回 `\"hello\"`。",
+          "说反了。会先拆外壳、从而引爆 `undefined` 的是 `data`；`newtype` 没有这层外壳。",
+          "两种定义都能通过类型检查。差别出现在运行时怎么匹配 `undefined`。"
+        ]
       },
       {
         "id": "ch11-q8",
         "sectionId": "ch11-semigroup-monoid",
         "question": "想用 Monoid 把 [2, 3, 4] 按乘法一路合并，应该给数字戴上哪张 newtype 工牌？它的空口袋 mempty 是什么？",
         "options": [
-          "Sum，空口袋是 Sum 0",
-          "Product，空口袋是 Product 0",
-          "Product，空口袋是 Product 1",
-          "All，空口袋是 All True"
+          "戴 `Sum` 工牌，空口袋是 `Sum 0`",
+          "戴 `Product` 工牌，空口袋是 `Product 0`",
+          "戴 `Product` 工牌，空口袋是 `Product 1`",
+          "戴 `All` 工牌，空口袋是 `All True`"
         ],
         "correctIndex": 2,
         "hint": "乘法合并的单位元必须满足“乘上它结果不变”，也就是 1。",
-        "explanation": "Product 对应乘法合并 (*)，其空口袋 mempty 是 Product 1，这样 Product 1 <> Product x == Product x 才成立。"
+        "explanation": "Product 对应乘法合并 (*)，其空口袋 mempty 是 Product 1，这样 Product 1 <> Product x == Product x 才成立。",
+        "optionNotes": [
+          "`Sum` 做的是加法合并，空口袋是 `0`。题目要的是乘法。",
+          "`Product 0` 乘任何数都变成 `0`，不能当乘法的单位元。单位元必须是 `1`。",
+          "",
+          "`All` 做的是逻辑与，不是数字乘法。"
+        ]
       },
       {
         "id": "ch11-q9",
         "sectionId": "ch11-semigroup-monoid-part2",
         "question": "按照 Ordering 的“加时赛”幺半群合并规则，表达式 EQ <> GT <> LT 的计算结果是什么？",
         "options": [
-          "LT",
-          "EQ",
-          "类型错误，Ordering 不能用 <>",
-          "GT"
+          "计算结果是 `LT`",
+          "计算结果是 `EQ`",
+          "类型错误，不能用 `<>`",
+          "计算结果是 `GT`"
         ],
         "correctIndex": 3,
         "hint": "遇到平局 EQ 才往后看；一旦分出胜负（LT 或 GT），立刻拍板忽略后面。",
         "explanation": "EQ <> GT 先平局转看后面得到 GT；接着 GT <> LT 已经分出胜负，直接短路拍板返回 GT。",
-        "codeCheck": "EQ <> GT <> LT"
+        "codeCheck": "EQ <> GT <> LT",
+        "optionNotes": [
+          "`LT` 是最后一项，但前面的 `GT` 已经分出胜负，后面的比较会被忽略。",
+          "`EQ` 只表示平局，要继续看后面。后面一旦出现 `GT` 或 `LT`，结果就不再是 `EQ`。",
+          "`Ordering` 可以做 Monoid 合并。`<>` 的规则是：平局才往后看，分出胜负就停。",
+          ""
+        ]
       },
       {
         "id": "ch11-q10",
         "sectionId": "ch11-foldable",
         "question": "给自定义二叉树实现 Foldable 时，只要写好了 foldMap，想立刻检查树里有没有数字 3，最顺手的一行写法是把节点映射成哪种 Monoid 纸条？",
         "options": [
-          "getAll $ foldMap (\\x -> All (x == 3)) tree",
-          "getSum $ foldMap (\\x -> Sum (x == 3)) tree",
-          "getAny $ foldMap (\\x -> Any (x == 3)) tree",
-          "必须再从头手写一遍专门的递归查找函数"
+          "`getAll $ foldMap (\\x -> All (x == 3)) tree`",
+          "`getSum $ foldMap (\\x -> Sum (x == 3)) tree`",
+          "`getAny $ foldMap (\\x -> Any (x == 3)) tree`",
+          "必须再从头手写一遍专门的递归查找函数，现成的 `foldMap` 帮不上忙"
         ],
         "correctIndex": 2,
         "hint": "“只要有一个节点等于 3 就为真”对应逻辑或 (||) 的包装器。",
-        "explanation": "Any 对应逻辑或 (||) 且空口袋为 False，把每个节点变成 Any (x == 3) 再用 foldMap 收拢，只要树里有一个 3 结果就是 True。"
+        "explanation": "Any 对应逻辑或 (||) 且空口袋为 False，把每个节点变成 Any (x == 3) 再用 foldMap 收拢，只要树里有一个 3 结果就是 True。",
+        "optionNotes": [
+          "`All` 对应逻辑与：要每个节点都等于 3 才为真。题目问的是“有没有一个 3”。",
+          "`Sum` 会把真假加成数字，而且 `x == 3` 本身不是 `Int`，这样写类型也对不上。",
+          "",
+          "已经有 `foldMap` 时，把节点映射成 `Any (x == 3)` 就能检查是否存在，不必再手写递归。"
+        ]
       }
     ],
     "exercises": [
@@ -5352,143 +5634,203 @@
         "id": "ch12-q1",
         "question": "按 do 记法的三条翻译规矩，下面哪一行显式 (>>=) 表达式与 do { x <- Just 3; y <- Just 4; return (x + y) } 完全等价？",
         "options": [
-          "Just 3 >>= Just 4 >>= return (x + y)",
-          "Just 3 >>= (\\x -> Just 4 >>= (\\y -> return (x + y)))",
-          "(Just 3 >>= \\x -> Just 4) >>= (\\y -> return (x + y))",
-          "Just 3 >> Just 4 >> return (3 + 4)"
+          "`Just 3 >>= Just 4 >>= (\\x -> (\\y -> return (x + y)))`",
+          "`Just 3 >>= (\\x -> Just 4 >>= (\\y -> return (x + y)))`",
+          "`(Just 3 >>= \\x -> Just 4) >>= (\\y -> return (x + y))`",
+          "`Just 3 >> Just 4 >> (\\x -> (\\y -> return (3 + 4)))`"
         ],
         "correctIndex": 1,
         "hint": "想想最后一行要同时用到 x 和 y：第二个 Lambda (\\y -> ...) 必须嵌套在第一个 Lambda (\\x -> ...) 里面，x 才不会跑出作用域！",
         "explanation": "do 记法从上往下逐层向内套：第一行 x <- Just 3 翻成外层 Just 3 >>= (\\x -> ...)，把后面的行全包在里面，这样内层的 \\y -> return (x + y) 才能同时读到 x 和 y。",
         "codeCheck": "Just 3 >>= (\\x -> Just 4 >>= (\\y -> return (x + y)))",
-        "sectionId": "ch12-do-desugaring"
+        "sectionId": "ch12-do-desugaring",
+        "optionNotes": [
+          "`>>=` 右边必须是函数，不能直接接 `Just 4`。后面虽然写了 `\\x`、`\\y`，这两个值也不是从前面的盒子里取出来的。",
+          "",
+          "括号把第一步先算完了，内层的 `x` 出了作用域。最后一行 `return (x + y)` 必须同时看得到 `x` 和 `y`。",
+          "`>>` 会丢掉左边的结果。后面的 `\\x`、`\\y` 没有接到任何取出的值，相加还被写死成了 `3 + 4`。"
+        ]
       },
       {
         "id": "ch12-q2",
         "question": "在 List Monad（分身搜索）中，表达式 [1, 2, 3] >>= (\\x -> [x, -x]) 跑出来的结果是什么？",
         "options": [
-          "[[1,-1],[2,-2],[3,-3]]",
-          "[1,-1,2,-2,3,-3]",
-          "[1,2,3,-1,-2,-3]",
-          "类型错误，普通列表不支持 >>="
+          "`[[1,-1],[2,-2],[3,-3]]`",
+          "`[1,-1,2,-2,3,-3]`",
+          "`[1,2,3,-1,-2,-3]`",
+          "类型错误，普通列表不能用 `>>=`"
         ],
         "correctIndex": 1,
         "hint": "记住列表的 (>>=) 就是 concat (map f xs)——先让每个元素裂变成一小份名单，再按顺序全部拍平成一条单层列表。",
         "explanation": "先对 1、2、3 分别裂变出 [[1,-1],[2,-2],[3,-3]]，再由 List Monad 自带的压平动作 concat 依次展开成单层列表 [1,-1,2,-2,3,-3]。",
         "codeCheck": "[1, 2, 3] >>= (\\x -> [x, -x])",
-        "sectionId": "ch12-list-knight"
+        "sectionId": "ch12-list-knight",
+        "optionNotes": [
+          "这只是 `map` 之后的双层列表。列表的 `>>=` 还会再做一次 `concat`，把小名单拍成一层。",
+          "",
+          "拍平了，但顺序错了。`concat` 是按原来的元素顺序，把每个小名单依次接上，所以是先 `1,-1`，再 `2,-2`。",
+          "列表本身就是 `Monad`。`[1,2,3] >>= f` 合法，结果仍是一层数字列表。"
+        ]
       },
       {
         "id": "ch12-q3",
         "question": "在 Pierre 走钢索的例子里，为什么 return (0,0) >>= landLeft 1 >> Nothing >>= landRight 1 最终一定得到 Nothing？",
         "options": [
-          "因为 landRight 1 自己会让平衡杆失衡",
-          "因为 (>>) 扔掉了前面的成功状态并强行塞入 Nothing，而 Nothing >>= f 永远直接短路返回 Nothing",
-          "因为 return (0,0) 一开始就返回 Nothing",
-          "因为 >> 的优先级比 >>= 高，导致右边先算了"
+          "`landRight 1` 自己就会让杆子失去平衡",
+          "`>>` 塞进 `Nothing` 后，后面的接力全部短路",
+          "`return (0,0)` 一开始就会得到 `Nothing`",
+          "`>>` 的优先级更高，所以右边的步骤会先算完"
         ],
         "correctIndex": 1,
         "hint": "回忆两句核心规矩：m >> k 会丢掉 m 的结果直接走 k；而在 Maybe 里，Nothing >>= 任何函数 永远等于 Nothing。",
         "explanation": "虽然第一步 landLeft 1 (0,0) 稳稳得到了 Just (1,0)，但紧跟着的 >> Nothing 扔掉了这个好状态并强行注入失败 Nothing；随后 Nothing >>= landRight 1 触发短路开关，直接返回 Nothing。",
-        "sectionId": "ch12-pierre-tightrope-part2"
+        "sectionId": "ch12-pierre-tightrope-part2",
+        "optionNotes": [
+          "单独走 `landRight 1` 并不必然失败。这里失败，是因为前面的 `>> Nothing` 已经把成功状态扔掉了。",
+          "",
+          "`return (0,0)` 得到的是 `Just (0,0)`。失败不是从起点开始的。",
+          "就算调整计算顺序，`Nothing >>= landRight 1` 仍然直接得到 `Nothing`。关键是短路，不是优先级。"
+        ]
       },
       {
         "id": "ch12-q4",
         "sectionId": "ch12-why-monad",
         "question": "为什么接力棒 (>>=) 可以用一句话概括为 m >>= f == join (fmap f m)？",
         "options": [
-          "因为 (>>=) 根本不会调用函数 f",
-          "因为 join 的作用是把单层盒子再多包一层变成双层",
-          "因为 fmap 只能用在列表上，不能用在 Maybe 上",
-          "因为 fmap f m 可能会把结果套成双层盒子 m (m b)，再用 join 顺手压平回单层 m b"
+          "`>>=` 根本不会去调用传进来的函数 `f`",
+          "`join` 会把单层盒子再包成双层盒子",
+          "`fmap` 只能用在列表上，不能用在 `Maybe`",
+          "`fmap` 可能套成双层，再用 `join` 压平"
         ],
         "correctIndex": 3,
         "hint": "想想 fmap half (Just 8) 算出来的 Just (Just 4) 怎么变成 Just 4。",
-        "explanation": "fmap 把返回盒子的工序 f 套到盒子 m 上会叠出双层套娃 m (m b)，join 负责把两层压成一层 m b，合起来正是 (>>=) 的本质。"
+        "explanation": "fmap 把返回盒子的工序 f 套到盒子 m 上会叠出双层套娃 m (m b)，join 负责把两层压成一层 m b，合起来正是 (>>=) 的本质。",
+        "optionNotes": [
+          "`>>=` 的核心就是把盒子里的值交给 `f`。不调用 `f`，就没有下一步结果。",
+          "`join` 的方向正好相反：它把 `m (m b)` 压回 `m b`，不是再包一层。",
+          "`Maybe` 也是 `Functor`，`fmap` 完全能用。提示里的 `fmap half (Just 8)` 就是例子。",
+          ""
+        ]
       },
       {
         "id": "ch12-q5",
         "sectionId": "ch12-why-monad-part2",
         "question": "在 Haskell 里，关于 Monad 的 return 函数，下面哪句话是完全正确的？",
         "options": [
-          "调用 return 就会像 C/Python 一样立刻终止当前函数并跳出",
-          "return 只是把普通值装进最朴素的默认盒子（与 pure 等价），并不会提前退出计算",
-          "return 只能在 IO 里使用，Maybe 里不能用",
-          "在现代 GHC 中，Monad 已经不再继承 Applicative 了"
+          "调用 `return` 会像 `C` 一样立刻跳出当前函数",
+          "`return` 只把普通值装进默认盒子，不会退出",
+          "`return` 只能用在 `IO` 里，`Maybe` 里不能用",
+          "`Monad` 已不再继承 `Applicative`"
         ],
         "correctIndex": 1,
         "hint": "回忆“新手头号误会”：return 和命令式语言的提前返回语句毫无关系。",
-        "explanation": "Haskell 的 return :: a -> m a 和 pure 完全等价，作用仅仅是把纯值装进最小盒子，不会中断后面的流水线。"
+        "explanation": "Haskell 的 return :: a -> m a 和 pure 完全等价，作用仅仅是把纯值装进最小盒子，不会中断后面的流水线。",
+        "optionNotes": [
+          "这是命令式语言里的 `return`。`Haskell` 的 `return` 只是装箱，后面的计算还会继续。",
+          "",
+          "`Maybe`、列表、`IO` 都能用 `return`。它的类型是 `Monad m => a -> m a`。",
+          "现在的 `GHC` 里，`Monad` 仍然继承 `Applicative`，并且 `return` 与 `pure` 等价。"
+        ]
       },
       {
         "id": "ch12-q6",
         "sectionId": "ch12-pierre-tightrope",
         "question": "在 Pierre 走钢索的例子里，为什么把起点写成 return (0,0) >>= landLeft 1，比写死 Just (0,0) >>= landLeft 1 更有弹性？",
         "options": [
-          "因为 return (0,0) 是多态的，日后把 Maybe 升级成带错误原因的 Either 时起点写法无需改动",
-          "因为 Just (0,0) 无法通过类型检查",
-          "因为 return (0,0) 运行速度比 Just (0,0) 快十倍",
-          "因为 landLeft 只能接收 return 造出来的值"
+          "`return` 是多态的，换成 `Either` 时起点不用改",
+          "`Just (0,0)` 作为起点根本通不过类型检查",
+          "`return (0,0)` 会比 `Just (0,0)` 快十倍",
+          "`landLeft` 只接受 `return` 造出来的盒子值"
         ],
         "correctIndex": 0,
         "hint": "return 的类型是 Monad m => a -> m a，不绑定死具体是哪一种盒子。",
-        "explanation": "return 根据上下文自动装进对应的 Monad 盒子，不把起点锁死在 Maybe 上，切换成 Either 等单子时复用性更好。"
+        "explanation": "return 根据上下文自动装进对应的 Monad 盒子，不把起点锁死在 Maybe 上，切换成 Either 等单子时复用性更好。",
+        "optionNotes": [
+          "",
+          "`Just (0,0) >>= landLeft 1` 类型完全合法。换成 `return` 是为了不把起点锁死在 `Maybe`。",
+          "两者在 `Maybe` 里几乎是同一件事，没有这种速度差别。弹性来自类型，不是性能。",
+          "`landLeft` 接收的是普通坐标 `(0,0)`，不是某个特定构造子造出来的值。"
+        ]
       },
       {
         "id": "ch12-q7",
         "sectionId": "ch12-do-desugaring-part2",
         "question": "在 Maybe 的 do 块中写了一行 (x:xs) <- Just \"\"（从空字符串拆首字符），运行时会发生什么？",
         "options": [
-          "程序直接崩溃抛出无法捕获的模式匹配异常",
-          "自动把 x 填成空格字符 ' ' 继续运行",
-          "编译器通过 MonadFail 自动把匹配失败转成 Nothing，优雅短路整条流水线",
-          "编译阶段就会直接报错禁止这样写"
+          "程序会当场崩溃，抛出无法捕获的匹配异常",
+          "匹配失败后会把 `x` 填成 `' '`，然后继续往下跑",
+          "匹配失败会被收成 `Nothing`，整条流水线短路",
+          "编译器会直接拒绝，这种写法根本通不过检查"
         ],
         "correctIndex": 2,
         "hint": "回顾 do 块里 <- 左边模式失配时是谁出来优雅兜底的。",
-        "explanation": "<- 左边的可失败模式在脱糖时会调用 MonadFail 的 fail；对 Maybe 而言 fail _ = Nothing，安全地将失配转化为正常短路。"
+        "explanation": "<- 左边的可失败模式在脱糖时会调用 MonadFail 的 fail；对 Maybe 而言 fail _ = Nothing，安全地将失配转化为正常短路。",
+        "optionNotes": [
+          "普通函数里模式匹配失败才会这样。`do` 块里 `<-` 左边的可失败模式，会交给 `MonadFail` 处理。",
+          "匹配失败不会偷偷填默认字符。空字符串拆不出首字符，这条路会失败。",
+          "",
+          "这种写法能通过编译。失败发生在运行时，并且被收成 `Nothing`。"
+        ]
       },
       {
         "id": "ch12-q8",
         "sectionId": "ch12-list-knight-part2",
         "question": "已知 moveKnight :: (Int, Int) -> [(Int, Int)] 计算骑士单步所有合法落点，想算从 start 连走三步能到达的全部位置，最地道的 List Monad 写法是？",
         "options": [
-          "fmap moveKnight (fmap moveKnight (moveKnight start))",
-          "guard (moveKnight start)",
-          "moveKnight start ++ moveKnight start ++ moveKnight start",
-          "return start >>= moveKnight >>= moveKnight >>= moveKnight"
+          "`fmap moveKnight (fmap moveKnight (moveKnight start))`",
+          "`guard (moveKnight start) >>= moveKnight >>= moveKnight`",
+          "`(moveKnight start ++ moveKnight start ++ moveKnight start)`",
+          "`return start >>= moveKnight >>= moveKnight >>= moveKnight`"
         ],
         "correctIndex": 3,
         "hint": "每走一步都要让当前所有分身裂变并拍平，正是列表 (>>=) 擅长的事。",
-        "explanation": "列表的 (>>=) 等价于 concatMap，把三次 moveKnight 串起来就能自动展开每一步的所有合法分身并拍平为一张总落点表。"
+        "explanation": "列表的 (>>=) 等价于 concatMap，把三次 moveKnight 串起来就能自动展开每一步的所有合法分身并拍平为一张总落点表。",
+        "optionNotes": [
+          "每层 `fmap moveKnight` 都会再套一层列表，最后得到三层嵌套，而不是一张拍平的落点表。",
+          "`guard` 只按条件过滤当前分支。这里没有用 `return start` 起步，后面也没有接满三步 `moveKnight`。",
+          "`++` 只是把同一张一步落点表重复拼接三次，并没有从新位置继续往下走。",
+          ""
+        ]
       },
       {
         "id": "ch12-q9",
         "sectionId": "ch12-monad-laws",
         "question": "Monad 的三条“质保书”里，哪一条保证了你在 do 块中自由抽取或合并子函数时，程序行为绝不会偷偷改变？",
         "options": [
-          "幂等律：m >>= m == m",
-          "交换律：a >>= b == b >>= a",
-          "结合律：(m >>= f) >>= g == m >>= (\\x -> f x >>= g)",
-          "分配律：return (x + y) == return x + return y"
+          "幂等律：同一个动作接自己两次，结果不变",
+          "交换律：两步接力可以对调先后顺序",
+          "结合律：连续接力怎么分组，结果都一样",
+          "分配律：`return` 可以拆进加法的两边"
         ],
         "correctIndex": 2,
         "hint": "决定“先打包前两步再接第三步”和“先打包后两步再接第一步”是否完全等价的定律。",
-        "explanation": "结合律保证无论把连续几行抽成辅助函数还是把嵌套 do 块拍平，运行效果都 100% 等价，是放心重构的基石。"
+        "explanation": "结合律保证无论把连续几行抽成辅助函数还是把嵌套 do 块拍平，运行效果都 100% 等价，是放心重构的基石。",
+        "optionNotes": [
+          "`Monad` 没有这条幂等律。`m >>= m` 在类型上通常都不成立。",
+          "接力有先后，一般不能交换。先取 `x` 再取 `y`，和反过来不是一回事。",
+          "",
+          "`Monad` 定律不管加法分配。能放心抽函数、合并步骤，靠的是结合律。"
+        ]
       },
       {
         "id": "ch12-q10",
         "sectionId": "ch12-monad-laws-part2",
         "question": "用 Kleisli 接力算子 (<=<) 重写 Monad 三条定律（return <=< f == f、f <=< return == f、(f <=< g) <=< h == f <=< (g <=< h)）后，它们本质上和哪种代数结构长得一模一样？",
         "options": [
-          "一个带左右单位元和结合律的幺半群（Monoid）结构",
-          "一个必须满足交换律的排序规则",
-          "一个只能存放布尔值的集合",
-          "一个可变状态循环"
+          "带左右单位元、并且满足结合律的幺半群",
+          "必须满足交换律才能成立的一种排序规则",
+          "只能存放布尔值、不能放别的东西的集合",
+          "可以反复改写内部状态的一种循环结构"
         ],
         "correctIndex": 0,
         "hint": "对照第十一章的“空口袋单位元 + 结合律”。",
-        "explanation": "把 return 当作空口袋单位元、把 (<=<) 当作组合运算，Monad 三定律立刻展现出和幺半群完全一致的简洁对称美。"
+        "explanation": "把 return 当作空口袋单位元、把 (<=<) 当作组合运算，Monad 三定律立刻展现出和幺半群完全一致的简洁对称美。",
+        "optionNotes": [
+          "",
+          "幺半群要单位元和结合律，并不要求交换。`Kleisli` 接力一般也不能对调顺序。",
+          "这里比较的是运算结构，不是集合里装了什么类型的值。",
+          "这些定律说的是纯函数接力，和可变状态循环不是一类东西。"
+        ]
       }
     ],
     "exercises": [
@@ -5956,142 +6298,202 @@
         "id": "ch13-q1",
         "question": "在 Writer Monad 里频繁左结合拼接普通列表 [String] 为什么会越来越慢，而差分列表（Difference List）为什么能救场？",
         "options": [
-          "因为普通列表不能实现 Monoid，只有差分列表才行",
-          "因为左结合 (++) 每次都要把左边攒下的整条链表重抄一遍导致 O(n²)，而差分列表用函数组合 (.) 做到 O(1) 追加，最后喂入 [] 时 O(n) 一次性线性拼完",
-          "因为差分列表在底层偷偷调用了 C 语言的原地指针修改",
-          "因为差分列表会自动删掉重复的日志条目来省时间"
+          "普通列表实现不了 `Monoid`，只有差分列表能",
+          "左结合 `++` 会反复重抄，差分列表用组合追加",
+          "差分列表在底层偷偷改了 `C` 语言的原地指针",
+          "差分列表会自动删掉重复日志来节省时间"
         ],
         "correctIndex": 1,
         "hint": "想想单向链表 (++) 的耗时取决于左半边有多长，而把拼接变成函数组合 (f . g) 后，真正喂入 [] 时会按什么顺序展开？",
         "explanation": "左结合 (((a ++ b) ++ c) ++ d) 每添一条都要重头遍历左边整条链表，总开销高达 O(n²)；差分列表把列表存成等待尾巴的函数 (xs ++)，合并变成 O(1) 的函数组合 (.)，最后喂入 [] 自动按右结合线性构造，总开销只需 O(n)。",
-        "sectionId": "ch13-writer-dlist-part2"
+        "sectionId": "ch13-writer-dlist-part2",
+        "optionNotes": [
+          "普通列表本身就是 `Monoid`，`mempty` 是 `[]`，合并是 `++`。慢的是左结合反复重抄。",
+          "",
+          "差分列表仍是纯函数：它把列表存成等待尾巴的函数，合并只是函数组合。",
+          "差分列表不会去重。它省下的是左结合拼接时反复复制左边链表的开销。"
+        ]
       },
       {
         "id": "ch13-q2",
         "question": "在 State s a（底层是状态接力函数 s -> (a, s)）里，用来“偷看当前状态”的原语 get，本质上等价于下面哪一个函数？",
         "options": [
-          "\\s -> ((), s)",
-          "\\s -> (s, ())",
-          "\\s -> (s, s)",
-          "\\s -> (s, [])"
+          "`\\s -> ((), s)`",
+          "`\\s -> (s, ())`",
+          "`\\s -> (s, s)`",
+          "`\\s -> (s, [])`"
         ],
         "correctIndex": 2,
         "hint": "get 既要把眼下的状态当成“返回值”递出来供 <- 读取，又不能把状态弄丢，得原样传给下一棒！",
         "explanation": "get = state (\\s -> (s, s))：把当前状态复制一份放到二元组左边当返回值交出去，同时右边原封不动保留当前状态递给下一步。",
-        "sectionId": "ch13-state"
+        "sectionId": "ch13-state",
+        "optionNotes": [
+          "这更像只改状态、不交出有用返回值的动作。`get` 要把当前状态当作返回值递出去。",
+          "返回值倒是拿到了状态，但下一棒的状态被换成了 `()`，接力就断了。",
+          "",
+          "`get` 不会把状态换成空列表。右边必须仍是原来的 `s`，下一步才能继续。"
+        ]
       },
       {
         "id": "ch13-q3",
         "question": "在 GHCi 里运行 filterM (\\_ -> [True, False]) [1, 2]，最终会吐出什么结果？",
         "options": [
-          "[[1, 2]]",
-          "[[1, 2], [1], [2], []]",
-          "[True, False, True, False]",
-          "[[1], [2]]"
+          "最终打印出原来那一份嵌套列表 `[[1, 2]]`",
+          "打印出 `[[1, 2], [1], [2], []]`",
+          "打印出 `[True, False, True, False]`",
+          "打印出两个单元素的列表 `[[1], [2]]`"
         ],
         "correctIndex": 1,
         "hint": "把列表当成“开分身术”的上下文：每个数字都会同时走“保留 (True)”和“丢弃 (False)”两条平行宇宙！",
         "explanation": "filterM 对 1 和 2 分别应用裁判 \\_ -> [True, False]，分出 2² = 4 条平行组合，正好算出 [1, 2] 的全部子集（幂集）[[1,2],[1],[2],[]]。",
         "codeCheck": "filterM (\\_ -> [True, False]) [1, 2]",
-        "sectionId": "ch13-monad-combinators"
+        "sectionId": "ch13-monad-combinators",
+        "optionNotes": [
+          "`filterM` 会对每个元素同时尝试留下和丢掉，不会只给出原来的那一份。",
+          "",
+          "结果是筛选后的子列表，不是裁判吐出的那些 `True`/`False`。",
+          "两个元素各有留/丢两种选择，一共 `2² = 4` 种子集，空集和全集都在里面。"
+        ]
       },
       {
         "id": "ch13-q4",
         "sectionId": "ch13-writer-dlist",
         "question": "从数据流方向来看，Writer w a 扮演的是什么角色？它对账本类型 w 有什么硬性要求？",
         "options": [
-          "只读不写的配置手册；要求 w 是 Eq",
-          "只写不读（Out-only）的流水账本；要求 w 是 Monoid（能提供空白账本 mempty 和合并 <>）",
-          "既读又写的状态机；要求 w 必须是 String",
-          "只用来抛出异常的容器；对 w 没有任何要求"
+          "只读不写的配置手册；要求 `w` 实现 `Eq`",
+          "只写不读的流水账本；要求 `w` 是 `Monoid`",
+          "既读又写的状态机；并且 `w` 必须是 `String`",
+          "只用来抛出异常的容器；对 `w` 没有任何要求"
         ],
         "correctIndex": 1,
         "hint": "return 需要一本空白账本，(>>=) 需要把旧账和新账拼在一起。",
-        "explanation": "Writer w a 只用 tell 追加记录、不可中途回读，底层依赖 Monoid w 的 mempty 初始化空账、(<>) 自动拼接每步日志。"
+        "explanation": "Writer w a 只用 tell 追加记录、不可中途回读，底层依赖 Monoid w 的 mempty 初始化空账、(<>) 自动拼接每步日志。",
+        "optionNotes": [
+          "只读配置是 `Reader` 的角色。`Writer` 计算过程中不能回头翻账，也不靠 `Eq`。",
+          "",
+          "既读又写是 `State`。`Writer` 的账本也不限定为 `String`，只要能 `mempty` 和 `<>`。",
+          "`Writer` 不负责抛异常。没有 `Monoid`，`return` 和 `>>=` 就不知道怎么准备空账、怎么并账。"
+        ]
       },
       {
         "id": "ch13-q5",
         "sectionId": "ch13-reader",
         "question": "在 Reader Monad 里，如果不小心想给某一个子任务临时调大超时配置，又绝不能影响外层和其他同级任务，该用哪个原语？",
         "options": [
-          "local",
-          "tell",
-          "put",
-          "modify"
+          "`local`：只改当前子任务看到的环境",
+          "`tell`：往只写账本里追加一条记录",
+          "`put`：把 `State` 里的当前状态换掉",
+          "`modify`：用函数更新 `State` 的状态"
         ],
         "correctIndex": 0,
         "hint": "Reader 四件套里专门“只给当前子任务挂一块临时修改版公告板”的工具。",
-        "explanation": "local f action 会把转换后的环境 f r 只传给子任务 action，离开该子任务后外层环境丝毫不受影响。"
+        "explanation": "local f action 会把转换后的环境 f r 只传给子任务 action，离开该子任务后外层环境丝毫不受影响。",
+        "optionNotes": [
+          "",
+          "`tell` 属于 `Writer`，用来记账，改不了 `Reader` 里那份只读配置。",
+          "`put` 属于 `State`，会真的换掉状态。`Reader` 的环境不能这样被改写。",
+          "`modify` 也是 `State` 的工具。要让改动只作用在一个子任务上，该用 `local`。"
+        ]
       },
       {
         "id": "ch13-q6",
         "sectionId": "ch13-state-part2",
         "question": "同样做一笔“满减再加税”的计价：只想共享一份只读折扣表选什么？既要记录当前余额又要累加步骤计数选什么？",
         "options": [
-          "前者选 State，后者选 Reader",
-          "两个都只能选 Writer",
-          "前者选 Reader，后者选 State",
-          "前者选 Writer，后者选 Reader"
+          "前者选 `State`，后者选 `Reader`",
+          "两个场景都只能选择 `Writer`",
+          "前者选 `Reader`，后者选 `State`",
+          "前者选 `Writer`，后者选 `Reader`"
         ],
         "correctIndex": 2,
         "hint": "记住三者口诀：只记账选 Writer，只共享配置选 Reader，既读又改选 State。",
-        "explanation": "只读不改的配置共享用 Reader（只进不出）；每步既要读取又要更新状态并向后传递，则选 State（既进又出）。"
+        "explanation": "只读不改的配置共享用 Reader（只进不出）；每步既要读取又要更新状态并向后传递，则选 State（既进又出）。",
+        "optionNotes": [
+          "这两个选择对调了。只读折扣表不需要改状态；余额和计数却必须边读边改。",
+          "`Writer` 只负责追加记录，既不能当只读配置表，也不能在中途读取并更新余额。",
+          "",
+          "`Writer` 不能提供可读取的共享折扣表；`Reader` 也不能在步骤之间改写余额。"
+        ]
       },
       {
         "id": "ch13-q7",
         "sectionId": "ch13-either-error",
         "question": "一条 Either String Int 流水线里，第一步已经返回 Left \"余额不足\"，后面还跟着三步可能除零的计算，最终结果会是什么？",
         "options": [
-          "被后面的除零错误覆盖成 Left \"除数不能为 0\"",
-          "程序抛出运行时异常崩溃",
-          "忽略错误继续算完，返回 Right 0",
-          "立刻短路停机，把最先出错的 Left \"余额不足\" 原封不动送到终点"
+          "被后面的除零错误覆盖成新的 `Left`",
+          "程序抛出运行时异常，然后直接崩溃",
+          "忽略前面的错误继续算，得到 `Right 0`",
+          "立刻短路停机，把最先的 `Left` 送到终点"
         ],
         "correctIndex": 3,
         "hint": "回忆规则：Left err >>= _ = Left err。",
-        "explanation": "Either e 一旦遇到 Left err 就立即短路跳过后续所有步骤，因此第一现场的故障说明会被完整保留到终点。"
+        "explanation": "Either e 一旦遇到 Left err 就立即短路跳过后续所有步骤，因此第一现场的故障说明会被完整保留到终点。",
+        "optionNotes": [
+          "`Left err >>= _ = Left err`。后面的步骤根本不会执行，所以盖不掉第一条错误。",
+          "`Either` 把失败收成 `Left`，不会靠抛异常来结束这条流水线。",
+          "一旦出现 `Left`，后面不会再算出 `Right`。错误也不会被悄悄忽略。",
+          ""
+        ]
       },
       {
         "id": "ch13-q8",
         "sectionId": "ch13-either-error-part2",
         "question": "在真实业务项目里，设计 Either e a 左边的错误类型 e 时，为什么更推荐定义专门的代数数据类型（如 data CalcError = DivByZero | NegativeSqrt）而不是直接用裸 String？",
         "options": [
-          "因为 Haskell 不允许把 String 放在 Either 的左边",
-          "因为自定义 ADT 可以把错误自动放到 Right 分支里",
-          "因为自定义 ADT 错误能做完备模式匹配、防止拼写错误，也方便集中做多语言文案转换",
-          "因为 String 类型不能实现 Show"
+          "不能把 `String` 放在 `Either` 的左边",
+          "自定义 `ADT` 会把错误自动放进 `Right` 分支",
+          "`ADT` 能做完备匹配，也方便按错误种类处理",
+          "`String` 这种类型根本实现不了 `Show`"
         ],
         "correctIndex": 2,
         "hint": "想想调用方想针对“除零”和“负数开方”分别处理时，字符串比对有多脆弱。",
-        "explanation": "专门的错误 ADT 让编译器强制检查每种错误分支是否处理完备，杜绝拼错提示文案导致漏判，也便于按错误码做国际化展示。"
+        "explanation": "专门的错误 ADT 让编译器强制检查每种错误分支是否处理完备，杜绝拼错提示文案导致漏判，也便于按错误码做国际化展示。",
+        "optionNotes": [
+          "`Either String Int` 完全合法。不推荐裸字符串，是因为调用方只能靠比对文字来分支。",
+          "错误仍然放在 `Left`。`ADT` 改变的是错误的形状，不是左右两边的约定。",
+          "",
+          "`String` 可以实现 `Show`。真正的问题是拼写错误和漏处理分支，编译器帮不上忙。"
+        ]
       },
       {
         "id": "ch13-q9",
         "sectionId": "ch13-monad-combinators-part2",
         "question": "把普通容易崩溃的 foldl 升级成 foldM（配合 Maybe）来写安全 RPN 计算器时，foldM 带来的最大好处是？",
         "options": [
-          "每步都能返回 Maybe 新栈，只要任意一步出错返回 Nothing 就立刻短路停手，不再崩溃",
-          "会自动把列表倒序遍历一遍",
-          "能把普通列表自动转成二叉树",
-          "不需要传入初始累加器值"
+          "任一步得到 `Nothing`，就立刻短路停手",
+          "`foldM` 会自动把整个列表倒过来再走一遍",
+          "`foldM` 能把普通列表自动改写成二叉树",
+          "`foldM` 不必传入初始的那个累加器值"
         ],
         "correctIndex": 0,
         "hint": "foldM 是带急停开关的单子版左折叠。",
-        "explanation": "foldM 会在每一步用 (>>=) 衔接单步结果；对 Maybe 而言，只要某一步返回 Nothing，后续元素立刻跳过并安全返回 Nothing。"
+        "explanation": "foldM 会在每一步用 (>>=) 衔接单步结果；对 Maybe 而言，只要某一步返回 Nothing，后续元素立刻跳过并安全返回 Nothing。",
+        "optionNotes": [
+          "",
+          "`foldM` 仍按原来的方向折叠。它多出来的是每步用 `>>=` 接上可能失败的结果。",
+          "它不会改变数据结构的形状。安全 `RPN` 看中的是失败时能停下来。",
+          "和 `foldl` 一样，`foldM` 也要一个初始累加值，比如空栈或 `0`。"
+        ]
       },
       {
         "id": "ch13-q10",
         "sectionId": "ch13-monad-combinators-part3",
         "question": "在离散概率单子 Prob a 里，把嵌套的两层概率分布压平（join）时，遵循的是概率论里的哪条核心法则？",
         "options": [
-          "外层分支概率加上内层事件概率",
-          "把所有概率强行重置为 1/2",
-          "只保留概率最大的那一条分支，其余全部丢弃",
-          "外层分支概率乘以内层事件概率（全概率展开）"
+          "把外层分支概率加上内层事件概率",
+          "把所有路径的概率都强行重置成一半",
+          "只保留概率最大的那一条，其余丢掉",
+          "外层分支概率乘以内层事件的概率"
         ],
         "correctIndex": 3,
         "hint": "先以 50% 选到作弊硬币，再以 90% 掷出反面，这条路径的联合概率是多少？",
-        "explanation": "两层概率树展平时，每条联合路径的概率等于外层概率乘以内层概率，这让 Prob 顺理成章地成为合法 Monad。"
+        "explanation": "两层概率树展平时，每条联合路径的概率等于外层概率乘以内层概率，这让 Prob 顺理成章地成为合法 Monad。",
+        "optionNotes": [
+          "联合概率是相乘，不是相加。先 50% 再 90%，这条路是 45%，不是 140%。",
+          "`join` 不会改写原来的概率数字，只是把两层分布展成一层。",
+          "压平要保留所有路径。丢掉小概率分支，得到的就不再是原来的分布。",
+          ""
+        ]
       }
     ],
     "exercises": [
@@ -6413,86 +6815,122 @@
         "id": "ch14-q1",
         "question": "在二叉树 Zipper 里，对 (Node x l r, bs) 执行 goLeft 走进左子树后，塞进面包屑口袋顶部的返程票是什么？",
         "options": [
-          "LeftCrumb x l（父节点值与刚刚走进的左子树）",
-          "LeftCrumb x r（父节点值与留在身后未进入的右子树）",
-          "RightCrumb x r（右方向标记与右子树）",
-          "只记一个方向标签 L，不用保存任何子树"
+          "`LeftCrumb x l`：记下父节点值和刚刚走进的左子树",
+          "`LeftCrumb x r`：记下父节点值和留在身后的右子树",
+          "`RightCrumb x r`：记下右方向标记和那棵右子树",
+          "只记一个方向标签 `L`，父节点值和另一侧子树都可以不保存"
         ],
         "correctIndex": 1,
         "hint": "左子树 l 已经摊开变成眼前焦点了，将来退回父节点时缺的其实是哪半边？",
         "explanation": "走进左子树后，l 成了新的当前焦点，而被留在身后的父节点值 x 和未进入的右子树 r 必须放进 LeftCrumb x r 里，将来 goUp 才能把 Node x l r 完整拼回。",
-        "sectionId": "ch14-tree-zipper"
+        "sectionId": "ch14-tree-zipper",
+        "optionNotes": [
+          "左子树 `l` 已经变成眼前的焦点，返程时缺的是没走进去的右子树，不是 `l`。",
+          "",
+          "走进的是左边，返程票应是 `LeftCrumb`。`RightCrumb` 用在向右走的时候。",
+          "只记方向不够。`goUp` 要把父节点值、改过的焦点和另一侧子树重新拼回去。"
+        ]
       },
       {
         "id": "ch14-q2",
         "question": "已知 List Zipper 当前状态是 ([30, 40], [20, 10])，先执行一次 goBack（左退一格），再执行一次 modifyCur (+5)（当前值加 5），结果会变成什么？",
         "options": [
-          "([25, 30, 40], [10])",
-          "([15, 30, 40], [20])",
-          "([35, 40], [20, 10])",
-          "([30, 40], [25, 10])"
+          "`([25, 30, 40], [10])`",
+          "`([15, 30, 40], [20])`",
+          "`([35, 40], [20, 10])`",
+          "`([30, 40], [25, 10])`"
         ],
         "correctIndex": 0,
         "hint": "goBack 会从左侧倒序栈 [20, 10] 顶上翻出 20 放回右边列表开头，接着 modifyCur 只修改右边列表的第一个元素。",
         "explanation": "goBack ([30,40], [20,10]) 把栈顶 20 放回右边开头得到 ([20,30,40], [10])；再对新焦点 20 执行 (+5)，就得到 ([25,30,40], [10])。",
         "codeCheck": "let goBack (xs, b:bs) = (b:xs, bs); modifyCur f (x:xs, bs) = (f x : xs, bs) in modifyCur (+5) (goBack ([30,40], [20,10]))",
-        "sectionId": "ch14-navigation-and-list"
+        "sectionId": "ch14-navigation-and-list",
+        "optionNotes": [
+          "",
+          "`goBack` 翻出来的是 `20`，加 5 应得到 `25`，不是 `15`。左边口袋这时只剩 `[10]`。",
+          "这像是没先 `goBack`，却把原来的焦点 `30` 加成了 `35`。左退之后焦点应是 `20`。",
+          "`modifyCur` 改的是右边列表的当前焦点，不是左边口袋里的数。"
+        ]
       },
       {
         "id": "ch14-q3",
         "question": "为什么生产代码里推荐给 Zipper 导航函数套上 Maybe Monad（例如 goLeft :: Zipper a -> Maybe (Zipper a)）？",
         "options": [
-          "因为套上 Maybe 能把 goLeft 从 O(n) 加速到 O(1)",
-          "因为它可以把撞墙越界（比如对空树往下走、在树根往上退）变成安全的 Nothing，并通过 >>= 自动短路整条导航链而不崩溃",
-          "因为 Haskell 编译器不允许对非 Maybe 类型做模式匹配",
-          "因为 Maybe 能自动把文件夹多叉树转换成二叉树"
+          "套上 `Maybe` 就能把 `goLeft` 加速到 `O(1)`",
+          "越界会变成 `Nothing`，再用 `>>=` 短路整条导航",
+          "编译器不允许对非 `Maybe` 的类型做模式匹配",
+          "`Maybe` 能自动把文件夹多叉树转换成二叉树"
         ],
         "correctIndex": 1,
         "hint": "想想看，如果用户输入一串 goLeft >>= goLeft >>= goLeft 走出了树的深度，有 Maybe 和没 Maybe 分别会发生什么？",
         "explanation": "裸 Zipper 导航在空叶子或根节点处属于偏函数，一越界就抛异常崩溃；改用 Maybe 后，越界会安静返回 Nothing 并靠 (>>=) 自动跳过后续步骤，整条链安全可控。",
-        "sectionId": "ch14-filesystem-and-safe-zipper-part2"
+        "sectionId": "ch14-filesystem-and-safe-zipper-part2",
+        "optionNotes": [
+          "`Zipper` 单步移动本来就可以是 `O(1)`。`Maybe` 解决的是越界崩溃，不是加速。",
+          "",
+          "普通代数数据类型一样能模式匹配。套 `Maybe` 是为了让失败变成可传递的值。",
+          "`Maybe` 不会改树的形状。多叉文件系统用的是另一套面包屑，不是靠 `Maybe` 变二叉树。"
+        ]
       },
       {
         "id": "ch14-q4",
         "sectionId": "ch14-zipper-intuition",
         "question": "在纯函数式不可变树里，使用 Zipper（焦点 + 面包屑）在深层节点附近来回移动并修改，单步操作的时间复杂度和内存特点是？",
         "options": [
-          "单步移动和修改均为 O(1)，未踏足的兄弟分支 100% 结构共享、零拷贝",
-          "每次移动和修改都要从树根重走一遍 O(depth)，并且整棵树全部深拷贝",
-          "修改靠偷偷覆写原内存指针实现，旧树会被破坏",
-          "只能在节点数少于 100 的小树上使用"
+          "单步移动和修改都是 `O(1)`，没走过的分支仍共享",
+          "每次都从树根重新走一遍，并且把整棵树全部做一次深拷贝",
+          "修改靠覆写原来的内存指针，旧的那棵树会被破坏",
+          "这种结构只能用在节点数少于一百的小型树上"
         ],
         "correctIndex": 0,
         "hint": "眼前摊开的焦点和口袋顶的返程票都在最外层，拆装只需一步。",
-        "explanation": "Zipper 把光标位置翻到最外层，进退改值都是 O(1) 模式匹配；没走过的子树直接复用原引用（结构共享），且旧版本完好无损。"
+        "explanation": "Zipper 把光标位置翻到最外层，进退改值都是 O(1) 模式匹配；没走过的子树直接复用原引用（结构共享），且旧版本完好无损。",
+        "optionNotes": [
+          "",
+          "那是每次拿路线条从根重找的做法。`Zipper` 把焦点翻到最外层，不必每次回到树根。",
+          "`Haskell` 的树不可变。`Zipper` 每步都给出新值，旧焦点和旧树都还在。",
+          "复杂度和树的大小无关。深树同样只动最外层的焦点和口袋顶。"
+        ]
       },
       {
         "id": "ch14-q5",
         "sectionId": "ch14-tree-zipper-part2",
         "question": "定义左向右管道 x -: f = f x 后，(tree, []) -: goLeft -: modify (const 'P') 等价于下面哪一种传统括号写法？",
         "options": [
-          "goLeft (modify (const 'P') (tree, []))",
-          "(tree, []) (goLeft (modify (const 'P')))",
-          "modify (const 'P') (goLeft (tree, []))",
-          "两者类型不兼容，无法等价"
+          "`goLeft (modify (const 'P') (tree, []))`",
+          "`(tree, []) (goLeft (modify (const 'P')))`",
+          "`modify (const 'P') (goLeft (tree, []))`",
+          "这几步的类型对不上，传统括号写法也无法改成和这条管道等价的表达式"
         ],
         "correctIndex": 2,
         "hint": "从左往右一步步喂：先把 (tree, []) 交给 goLeft，再把结果交给 modify。",
-        "explanation": "(-:) 左结合，所以先算出 goLeft (tree, [])，再把得到的 Zipper 传给 modify (const 'P')，刚好消除层层嵌套括号。"
+        "explanation": "(-:) 左结合，所以先算出 goLeft (tree, [])，再把得到的 Zipper 传给 modify (const 'P')，刚好消除层层嵌套括号。",
+        "optionNotes": [
+          "这是从右往左的普通嵌套，顺序反了。管道是先 `goLeft`，再把结果交给 `modify`。",
+          "`Haskell` 不会把 `Zipper` 当成函数去调用后面那串东西。`(-:)` 才是“把左边喂给右边”。",
+          "",
+          "类型是匹配的。`(-:)` 只是把从左到右的喂入，改写成传统的括号嵌套。"
+        ]
       },
       {
         "id": "ch14-q6",
         "sectionId": "ch14-filesystem-and-safe-zipper",
         "question": "给多叉树文件系统做 Zipper 时，走进某个子目录后，返程票 FSCrumb 必须保存哪三样东西才能保证 fsUp 原样拼回父文件夹？",
         "options": [
-          "只需要保存父文件夹的名字",
-          "目标文件的字节大小和创建时间",
-          "整个硬盘根目录的完整深拷贝",
-          "父文件夹名、目标左边的兄弟项列表 ls、目标右边的兄弟项列表 rs"
+          "只需要保存父文件夹自己的名字就够用了",
+          "目标文件的字节大小，以及它当时的创建时间",
+          "整个硬盘根目录当时的一份完整深拷贝即可",
+          "父文件夹名，以及目标左右两侧的兄弟列表"
         ],
         "correctIndex": 3,
         "hint": "想想从抽屉里抽走中间一份文件袋后，抽屉里还留着什么。",
-        "explanation": "FSCrumb Name [FSItem] [FSItem] 记录父目录名以及目标左右两侧的兄弟列表，退回时只需 ls ++ [item] ++ rs 就能分毫不差地夹回原位。"
+        "explanation": "FSCrumb Name [FSItem] [FSItem] 记录父目录名以及目标左右两侧的兄弟列表，退回时只需 ls ++ [item] ++ rs 就能分毫不差地夹回原位。",
+        "optionNotes": [
+          "只有名字，退回去时不知道这个子项原来夹在哪些兄弟中间。",
+          "`Zipper` 要恢复的是目录结构，不是文件的元数据。",
+          "没必要拷整盘。没走进去的部分本来就可以继续共享。",
+          ""
+        ]
       }
     ],
     "exercises": [
@@ -6729,71 +7167,101 @@
         "id": "ch15-q1",
         "question": "把状态（State）和报错（Except）套在一起时，下面哪种顺序在半路报错后，依然会“留下出错前改过的状态记录”？",
         "options": [
-          "StateT s (Either e) a",
-          "ExceptT e (State s) a",
-          "两种写法完全一样，Transformer 顺序可以随便交换",
-          "两种写法都会在报错时把状态清零"
+          "`StateT` 包在外层，半路报错会把新状态一起撤回",
+          "`ExceptT` 包在外层，报错后仍留下改过的状态",
+          "两种套法跑出来完全一样，内外顺序可以随便对调",
+          "两种套法只要半路报错，都会把状态清成初始值"
         ],
         "correctIndex": 1,
         "hint": "把两种套法拆成 s -> ... 的普通函数，看看最新状态 s 被关在 Either 里面，还是安全坐在 Either 外面。",
         "explanation": "ExceptT e (State s) a 拆开是 s -> (Either e a, s)，错误只包住左边的返回值，右边修改过的状态 s 依然完整交回；而 StateT s (Either e) a 拆开是 s -> Either e (a, s)，一旦返回 Left e，整个二元组连同新状态都会整单撤回。",
-        "sectionId": "ch15-stacking-order"
+        "sectionId": "ch15-stacking-order",
+        "optionNotes": [
+          "这是 `StateT s (Either e) a`：新状态被关在 `Either` 里面。一旦返回 `Left`，结果和新状态会一起撤回。",
+          "",
+          "把两种套法拆成函数就能看出差别：一种是 `s -> Either e (a, s)`，另一种是 `s -> (Either e a, s)`。报错时一个丢状态，一个留状态。",
+          "状态不会被清零。`StateT` 在外层时，报错会丢掉这次改过的状态；`ExceptT` 在外层时，改过的状态还会交回来。"
+        ]
       },
       {
         "id": "ch15-q2",
         "question": "为什么生产级 Haskell 后端普遍采用 ReaderT AppEnv IO（把 TVar / IORef 钥匙装进 AppEnv），而不推荐直接用 StateT AppState IO？",
         "options": [
-          "因为 StateT 语法上不能和 IO 组合",
-          "因为 ReaderT 能在多线程间安全共享状态句柄、兼容异步异常与 MonadUnliftIO，而且几乎没有额外运行开销",
-          "因为 ReaderT 可以随时直接覆写不可变配置字段",
-          "因为新版本 GHC 已经删除了 StateT"
+          "`StateT` 在语法上就不能和 `IO` 组合在一起",
+          "`ReaderT` 能跨线程共享句柄，异常中断也不丢状态",
+          "`ReaderT` 可以随时改写工作证上的只读配置",
+          "新版 GHC 已经把 `StateT` 从标准库里删掉了"
         ],
         "correctIndex": 1,
         "hint": "想想多个并发请求要读写同一个计数器，或者请求半路被 timeout 异步异常打断时，StateT 会发生什么。",
         "explanation": "StateT 靠单线程纯返回值传递状态，既没法跨线程共享，一旦遇异步异常中断还会直接丢弃未返回的新状态；用 ReaderT AppEnv IO 分发 TVar / IORef 句柄则能原子并发共享，且和 bracket / withAsync 完全兼容。",
-        "sectionId": "ch15-readert-design-pattern"
+        "sectionId": "ch15-readert-design-pattern",
+        "optionNotes": [
+          "`StateT AppState IO` 完全能写出来。不推荐它，是因为它靠单线程把状态一份份往下传，跨线程共享和异步异常都会出问题。",
+          "",
+          "`ReaderT` 发的是只读工作证，配置字段不能被业务代码改写。可变共享状态要放进 `TVar` 或 `IORef` 句柄里。",
+          "`StateT` 还在。局部纯状态计算仍然可以用它；不适合的是把它叠在 `IO` 上当服务级全局状态。"
+        ]
       },
       {
         "id": "ch15-q3",
         "question": "在多层套娃的 Transformer 栈里，lift 和 liftIO 这两个动作的核心区别是什么？",
         "options": [
-          "lift 只能提升 IO 动作，liftIO 只能提升 Maybe 动作",
-          "lift 每次只把紧邻的下一层 Monad 向上抬一层；liftIO 则像直达电梯，无论套了几层都能把底楼 IO 一步抬到栈顶",
-          "liftIO 运行起来比 lift 慢十倍",
-          "两者功能完全一样，只是历史别名不同"
+          "`lift` 只能抬 `IO`，`liftIO` 只能抬 `Maybe`",
+          "`lift` 只抬一层，`liftIO` 能把底楼 `IO` 抬到顶",
+          "`liftIO` 跑起来要比普通 `lift` 慢上十倍左右",
+          "两者做的事情完全一样，只是两个历史上留下来的别名"
         ],
         "correctIndex": 1,
         "hint": "对比一下 MonadTrans 的 lift :: m a -> t m a 与 MonadIO 的 liftIO :: IO a -> m a。",
         "explanation": "lift 每次只跨越紧挨着的一层壳子（跨两层就得 lift . lift）；而 liftIO 通过递归实例自动穿透整座套娃塔，一步把最底层的 IO 动作送到栈顶。",
-        "sectionId": "ch15-why-transformers-part2"
+        "sectionId": "ch15-why-transformers-part2",
+        "optionNotes": [
+          "正好说反了。`lift` 把紧邻下一层的任意 Monad 动作抬上来；`liftIO` 专门把最底层的 `IO` 抬到栈顶。",
+          "",
+          "两者都是类型层面的包装，没有“慢十倍”这种固定差距。差别在于能抬几层，不在运行速度。",
+          "它们不是别名。套了两层时，`lift` 还要再写一次 `lift . lift`；`liftIO` 可以一步穿透整座栈。"
+        ]
       },
       {
         "id": "ch15-q4",
         "sectionId": "ch15-why-transformers",
         "question": "把 Monad Transformer 的外壳拆开看成最朴素的函数类型，StateT s m a 对应的是下面哪一个？",
         "options": [
-          "r -> m a",
-          "m (Either e a)",
-          "s -> m (a, s)",
-          "(a, m s)"
+          "`r -> m a`",
+          "`m (Either e a)`",
+          "`s -> m (a, s)`",
+          "`(a, m s)`"
         ],
         "correctIndex": 2,
         "hint": "State 是 s -> (a, s)，现在结果要在内层单子 m 里产出。",
-        "explanation": "StateT s m a 拆壳就是 s -> m (a, s)：吃进旧状态 s，在内层 Monad m 中算出 (结果 a, 新状态 s)。"
+        "explanation": "StateT s m a 拆壳就是 s -> m (a, s)：吃进旧状态 s，在内层 Monad m 中算出 (结果 a, 新状态 s)。",
+        "optionNotes": [
+          "`r -> m a` 是 `ReaderT r m a` 的拆壳：拿一份只读配置，交出内层动作。`StateT` 还要交出新状态。",
+          "`m (Either e a)` 是 `ExceptT e m a` 的拆壳：内层动作里包着可能失败的结果。`StateT` 的核心是状态进出。",
+          "",
+          "`(a, m s)` 把结果和新状态拆散了，也没有“先吃进旧状态”这一步。`StateT` 是函数：先拿到 `s`，再在 `m` 里算出 `(a, s)`。"
+        ]
       },
       {
         "id": "ch15-q5",
         "sectionId": "ch15-mtl-has-pattern",
         "question": "把 mtl 能力约束与 Has 模式（例如 (MonadReader env m, HasLogger env) => ...）配合使用时，给单元测试带来的最大好处是什么？",
         "options": [
-          "可以把所有函数都改成不写类型签名",
-          "让所有 IO 操作自动变成纯计算",
-          "彻底消除了编译器类型检查",
-          "函数只索要它真正用到的那一小块配置，测试时随手捏个极简假结构体就能跑，无需启动整个全局 AppEnv 和数据库"
+          "所有业务函数都可以从此不再写类型签名",
+          "所有 `IO` 操作都会自动变成不碰外界的纯计算",
+          "编译器会彻底关掉类型检查，测试更好写",
+          "测试只需捏出函数真正用到的那一小块配置"
         ],
         "correctIndex": 3,
         "hint": "想想“最小权限工牌”是怎么帮业务逻辑和臃肿基础设施松绑的。",
-        "explanation": "Has 模式按能力切片暴露依赖，只要测试环境实现了 HasLogger 就能直接测该函数，不必把整套数据库连接池、缓存等无关依赖全拉起来。"
+        "explanation": "Has 模式按能力切片暴露依赖，只要测试环境实现了 HasLogger 就能直接测该函数，不必把整套数据库连接池、缓存等无关依赖全拉起来。",
+        "optionNotes": [
+          "类型签名反而更重要：`(MonadReader env m, HasLogger env) => ...` 写明了函数要哪些能力。Has 模式不会让你省略签名。",
+          "`IO` 还是 `IO`。Has 模式只是让函数少拿无关依赖，并不会把读写文件、打日志变成纯计算。",
+          "编译器照样做类型检查。测试变轻松，是因为假环境只要实现函数真正用到的那几个 `Has*`。",
+          ""
+        ]
       }
     ],
     "exercises": [
@@ -7005,57 +7473,81 @@
         "id": "ch16-q1",
         "question": "运行表达式 `let x = Just (1 `div` 0) in x `seq` \"ok\"` 会发生什么结果？",
         "options": [
-          "立刻抛出除零异常 DivideByZero",
-          "平静返回 \"ok\"，因为 Just (...) 最外层纸箱已经是构造子（WHNF），seq 不会拆进去算除法",
-          "程序卡死进入无限循环",
-          "连类型检查都通不过"
+          "立刻抛出除零异常，因为盒子里藏着会当场炸掉的那一次除法",
+          "平静返回 `\"ok\"`，因为 `seq` 只拆到外层 `Just`",
+          "程序会卡死，因为 `Just` 里面的除法永远算不完",
+          "这段代码连类型检查都通不过，根本无法拿去真正运行"
         ],
         "correctIndex": 1,
         "hint": "想想“拆快递外箱”的比喻：看到最外层已经露出 Just 标签，seq 还会伸手拆里面藏着的 1 `div` 0 吗？",
         "explanation": "Just (1 `div` 0) 的最外层已经是数据构造子 Just，早就满足 WHNF 了！seq 检查完外层立刻放行并返回 \"ok\"，里面那张会炸掉的除零欠条压根没被触碰。",
-        "sectionId": "ch16-whnf-vs-nf"
+        "sectionId": "ch16-whnf-vs-nf",
+        "optionNotes": [
+          "单独去算里面的除零才会炸。`seq` 只确认最外层已经是 `Just`，里面那张除零欠条根本没被拆开。",
+          "",
+          "除零会抛异常，不会变成死循环。而且这次连里面的除法都没有开始算。",
+          "`Just` 里就算藏着除零，类型也完全合法，就是 `Maybe Int`。问题出在求值时机，不是类型错误。"
+        ]
       },
       {
         "id": "ch16-q2",
         "question": "既然用了严格左折叠 `foldl'`，为什么 `foldl' (\\(s, c) x -> (s + x, c + 1)) (0, 0) [1..10^7]` 在大列表上依然会内存泄漏？",
         "options": [
-          "因为 foldl' 其实和 foldl 一样完全不严格",
-          "因为普通二元组 (,) 的内部字段是惰性的，foldl' 每步只拆开外层 (,) 到 WHNF，里面的 s+x 与 c+1 仍在叠欠条",
-          "因为 [1..10^7] 这种大列表只能用 foldr 遍历",
-          "因为 Int 类型不支持严格求值"
+          "`foldl'` 其实和普通 `foldl` 一样完全不严格",
+          "普通二元组内部仍是惰性的，欠条照样往里叠",
+          "这么大的列表只能改用 `foldr` 才能安全遍历",
+          "`Int` 这种基础类型本身就不支持严格求值"
         ],
         "correctIndex": 1,
         "hint": "对比普通二元组 (s, c) 和自定义严格类型 data Acc = Acc !Int !Int 的差别。",
         "explanation": "foldl' 每步只会对外层累加器执行 seq；普通二元组 (,) 刚拼好就已经是 WHNF，所以藏在里面的 s+x 和 c+1 一点也没结账，照样堆出千万层 Thunk 欠条。",
-        "sectionId": "ch16-space-leaks"
+        "sectionId": "ch16-space-leaks",
+        "optionNotes": [
+          "`foldl'` 每步都会对外层累加器做 `seq`。泄漏不是因为它变回了惰性 `foldl`，而是累加器内部还藏着欠条。",
+          "",
+          "`foldr` 解决不了这个问题。大列表用严格左折叠没问题，关键是累加器字段要当场结账。",
+          "`Int` 可以严格求值。普通二元组 `(,)` 的两个槽位默认是惰性的，所以 `s + x` 和 `c + 1` 不会被 `foldl'` 拆进去。"
+        ]
       },
       {
         "id": "ch16-q3",
         "question": "生产程序里需要把 10 万条日志依次追加到末尾，以下哪种做法速度最快、最省内存？",
         "options": [
-          "用普通列表反复写 acc ++ [msg]",
-          "用 Data.Sequence 的 (|>)、差异列表 DList 或 ByteString.Builder",
-          "用 Prelude.String 反复写 s ++ msg",
-          "在循环里每次拼完都顺手调一次 deepseq"
+          "用普通列表反复写 `acc ++ [msg]` 往尾巴上拼",
+          "用 `Sequence`、`DList` 或 `Builder` 追加",
+          "用默认的 `String` 反复写 `s ++ msg` 来拼接日志",
+          "每次拼完都顺手对整段已经拼好的结果调用 `deepseq`"
         ],
         "correctIndex": 1,
         "hint": "回忆一下往普通列表尾巴上不断 (++) 时，每次都要把整段前缀重新拷贝一遍的 O(n²) 代价。",
         "explanation": "Data.Sequence 的尾部追加 (|>)、DList 的函数组合 (.) 以及 Builder 都能做到 O(1) 均摊尾部追加，跑完 10 万条只需线性 O(n) 时间。",
-        "sectionId": "ch16-amortized-and-fusion"
+        "sectionId": "ch16-amortized-and-fusion",
+        "optionNotes": [
+          "普通列表每次 `(++)` 都要把左边整段重新拷贝，10 万条会变成平方级耗时。",
+          "",
+          "`String` 就是字符列表 `[Char]`，反复 `++` 同样要反复拷贝前缀，又慢又占内存。",
+          "`deepseq` 只是把已经拼好的结果算干净，并不能把每次尾部追加变成线性时间。"
+        ]
       },
       {
         "id": "ch16-q4",
         "sectionId": "ch16-strictness-toolkit",
         "question": "在数据记录字段上同时使用 StrictData（或 !）和 {-# UNPACK #-}（针对 Int / Double 等基础数值字段），在内存布局上会带来什么好处？",
         "options": [
-          "让字段重新变回惰性 Thunk，延迟到打印时再算",
-          "只影响代码格式化风格，不影响运行时内存",
-          "会自动把所有 Int 升级为无限精度 Integer",
-          "把基础数值直接平铺嵌进父对象的连续内存块里，省掉堆盒子分配和指针跳转，大幅提升缓存命中率"
+          "让字段重新变回惰性欠条，等到打印时再计算",
+          "只影响代码排版和风格，不影响运行时的内存",
+          "会自动把所有 `Int` 字段升级成无限精度整数",
+          "把数值平铺进父对象，省掉堆盒子和指针跳转"
         ],
         "correctIndex": 3,
         "hint": "回忆“拆掉内包装直接平铺”的比喻。",
-        "explanation": "StrictData 消灭未求值欠条，{-# UNPACK #-} 进一步把机器字大小的数值直接内嵌进父构造子的连续内存，消除额外指针追逐和 GC 负担。"
+        "explanation": "StrictData 消灭未求值欠条，{-# UNPACK #-} 进一步把机器字大小的数值直接内嵌进父构造子的连续内存，消除额外指针追逐和 GC 负担。",
+        "optionNotes": [
+          "`StrictData` 和 `!` 是让字段进门就结账，不是把它们改回惰性。",
+          "这会改变运行时布局：严格字段不再藏欠条，`UNPACK` 还会改内存怎么摆。",
+          "`UNPACK` 不会改数字的类型。`Int` 还是机器字大小的 `Int`，只是不再单独装进一个堆盒子。",
+          ""
+        ]
       }
     ],
     "exercises": [
@@ -7251,57 +7743,81 @@
         "id": "ch17-q1",
         "question": "为什么 Haskell 的 STM 事务类型要严格禁止在事务内部执行任意 `IO` 操作？",
         "options": [
-          "因为 GHC 运行时不支持在多线程环境里读写网络或磁盘",
-          "因为 STM 遇到读写冲突或 `retry` 时会回滚草稿并自动重跑事务，禁止 `IO` 才能保证外部副作用绝不会被重复执行",
-          "因为 `IO` 动作在 Haskell 里只能放进 `MVar` 中执行",
-          "单纯为了让事务代码看起来更短"
+          "运行时根本不支持在多线程里读写网络或磁盘文件",
+          "冲突或 `retry` 会重跑，禁止 `IO` 才不会重复副作用",
+          "`IO` 动作在 Haskell 里只能放进 `MVar` 里面执行",
+          "只是为了让事务代码写出来看起来更短、更好阅读"
         ],
         "correctIndex": 1,
         "hint": "试想一下：如果事务里夹带了“发送扣款通知短信”，遇到并发冲突自动重试 3 次，用户手机会发生什么？",
         "explanation": "STM 采用乐观并发策略：提交时一旦发现别人改过你读过的 `TVar`，就会作废本次日志并静默重跑。编译器把不可逆的 `IO` 挡在 `STM` 之外，才能在静态类型层面确保重试永远安全、绝不重复发包或重复扣款。",
-        "sectionId": "ch17-stm-composable"
+        "sectionId": "ch17-stm-composable",
+        "optionNotes": [
+          "多线程里完全可以做网络和磁盘 IO。STM 禁止的是在可重跑的事务内部夹带这些不可逆动作。",
+          "",
+          "`IO` 不需要先放进 `MVar`。`MVar` 是线程间传值的格子；STM 禁 IO，是因为事务可能被回滚重跑。",
+          "这不是为了代码好看。如果事务里能发短信或扣款，冲突重试时用户就会收到好几次。"
+        ]
       },
       {
         "id": "ch17-q2",
         "question": "执行 `concurrently actionA actionB` 时，如果 `actionA` 半路抛出异常，接下来会发生什么？",
         "options": [
-          "`actionB` 会继续闷头跑到结束，而 `actionA` 的异常会被静默忽略",
-          "`actionB` 会立刻收到异步取消异常并停止，随后 `actionA` 的异常准确抛回给调用方",
-          "整个程序会直接触发底层段错误崩溃",
-          "`concurrently` 会吞掉异常并自动返回 `Nothing`"
+          "`actionB` 会继续跑到结束，`actionA` 的异常被悄悄丢掉",
+          "`actionB` 立刻被取消，`actionA` 的异常再抛回调用方",
+          "整个程序会直接触发底层段错误，当场崩溃退出，后面不再执行",
+          "`concurrently` 会吞掉这次异常，并自动返回一个空结果"
         ],
         "correctIndex": 1,
         "hint": "回想“派两位助手同时跑腿并自动善后”的结构化并发原则。",
         "explanation": "`concurrently` 承诺两个并发分支同生共死：一旦任一方出错失败，另一方会被立刻 `cancel` 取消以免浪费资源或留下孤儿线程，同时原始异常会如实向上层传播。",
-        "sectionId": "ch17-structured-async"
+        "sectionId": "ch17-structured-async",
+        "optionNotes": [
+          "`concurrently` 不会让另一边继续跑。一边失败时，另一边会被取消，异常也会交给调用方。",
+          "",
+          "这是普通的 Haskell 异常，不是 C 那种段错误。程序不会因此直接崩掉整个进程。",
+          "`concurrently` 的类型是把两个结果收成一对，失败时不会改成返回空值。异常会继续往上抛。"
+        ]
       },
       {
         "id": "ch17-q3",
         "question": "为什么写成 `async (pure (sum [1..10^7]))` 并不能真正把沉重的求和放到后台线程去算？",
         "options": [
-          "因为 `pure` 函数不允许在 `async` 里面调用",
-          "因为 `sum [1..10^7]` 是惰性未求值的 Thunk，后台线程只是瞬间把这张“待办纸条”包进结果交回来，真正的计算被拖到主线程读取时才执行",
-          "因为 Haskell 的列表根本不能跨越线程边界传递",
-          "因为 `async` 默认只会在单线程里排队执行"
+          "`pure` 这种函数不允许出现在 `async` 的参数里",
+          "`pure` 不会逼着求和算完，后台只交回一张欠条",
+          "Haskell 的列表根本不能跨越线程边界去传递",
+          "`async` 默认只会在单条线程里排队执行这些任务"
         ],
         "correctIndex": 1,
         "hint": "回想惰性求值下 `pure` 是否会逼迫参数算出最终数值，以及 `evaluate` / `force` 的职责。",
         "explanation": "`pure` 只负责把值包进上下文，不会强制计算参数！因此后台线程几乎什么都没干就把未求值的 Thunk 甩回给了主线程。必须改写为 `async (evaluate $! foldl' (+) 0 [1..10^7])` 或配合 `force`，才能让后台线程真正把活干完。",
-        "sectionId": "ch17-parallel-eval"
+        "sectionId": "ch17-parallel-eval",
+        "optionNotes": [
+          "`async (pure ...)` 类型完全合法。问题是 `pure` 不会强制计算参数，后台线程几乎没干活。",
+          "",
+          "列表可以跨线程传递。真正的坑是传过去的还是没算完的欠条，计算被拖到主线程读取时才发生。",
+          "`async` 会把任务放到别的绿色线程上。这里后台线程启动了，只是它没有把求和真正算完。"
+        ]
       },
       {
         "id": "ch17-q4",
         "sectionId": "ch17-green-threads-mvar",
         "question": "为什么说传统锁风格的 MVar 虽然适合单格传递，但在“A 账户扣款再向 B 账户入账”这种多变量协作场景里很棘手？",
         "options": [
-          "因为 MVar 里不能存放 Int 整数",
-          "因为 MVar 只能在单核 CPU 上运行",
-          "因为两个各自安全的 MVar 操作没法安全组合，直接连写会出现中间态泄露甚至两个线程互等死锁",
-          "因为 GHC 运行时最多只允许创建 10 个 MVar"
+          "`MVar` 这个单格传菜口里面不能存放 `Int` 整数",
+          "`MVar` 只能在单核 CPU 上才能被正常调度运行",
+          "两个各自安全的操作拼起来，可能露出中间态或死锁",
+          "运行时最多只允许同时创建 10 个 `MVar` 格子"
         ],
         "correctIndex": 2,
         "hint": "想象甲锁着 A 等 B，同时乙锁着 B 等 A 的经典局面。",
-        "explanation": "MVar 缺乏可组合性：把独立的扣款和入账串起来无法自动保持原子性，还容易因加锁顺序不同引发死锁，这正是下一节 STM 要解决的痛点。"
+        "explanation": "MVar 缺乏可组合性：把独立的扣款和入账串起来无法自动保持原子性，还容易因加锁顺序不同引发死锁，这正是下一节 STM 要解决的痛点。",
+        "optionNotes": [
+          "`MVar Int` 完全合法，账户余额就可以放进去。难的是同时改两个账户时怎么保持原子性。",
+          "`MVar` 可以在多核上用。问题不在 CPU 数量，而在两把锁拼在一起时的组合方式。",
+          "",
+          "运行时没有“最多 10 个 MVar”这种限制。转账难写，是因为扣款和入账没法自动捆成一步。"
+        ]
       }
     ],
     "exercises": [
@@ -7495,57 +8011,81 @@
         "id": "ch18-q1",
         "question": "“Parse, Don't Validate” 的核心主张，是用什么来取代只返回 `Bool` 或 `IO ()` 的检查函数？",
         "options": [
-          "在系统内部每个业务函数开头多加几层 `if` 判空保护",
-          "一旦校验失败就直接调用 `error` 让程序崩溃退出",
-          "在系统边界把弱类型输入解析成自带合法性“通行证”的精确类型（如 `NonEmpty a` 或 Smart Constructor `newtype`）",
-          "把所有业务字段都统一改成 `String` 以求灵活"
+          "在每个业务函数开头再加几层判空检查",
+          "校验失败就调用 `error` 让程序崩溃",
+          "在边界把输入解析成带合法性的精确类型",
+          "把所有业务字段都改成 `String` 求灵活"
         ],
         "correctIndex": 2,
         "hint": "对比一下 `validate :: [a] -> Bool` 和 `parse :: [a] -> Maybe (NonEmpty a)` 交到下游函数手里时，信息保留得一样多吗？",
         "explanation": "只返回 `Bool` 或 `()` 的校验查完就把证据扔掉了，下游还得提心吊胆重查；而解析把合法性证据编码进了更精确的新类型里，让编译器在整个代码库里替你永久担保。",
-        "sectionId": "ch18-parse-dont-validate"
+        "sectionId": "ch18-parse-dont-validate",
+        "optionNotes": [
+          "多加判空仍是事后检查，下游拿到的还是可能非法的普通值。合法性并没有被写进类型。",
+          "崩溃退出没有把合法性交给类型系统。解析成功后，下游应直接收到已经合法的值。",
+          "",
+          "全改成 `String` 会丢掉类型信息，合法性更难保证。解析是把弱输入收成更精确的类型。"
+        ]
       },
       {
         "id": "ch18-q2",
         "question": "对于 `newtype UserId = UserId Int`，把一整条列表 `[UserId]` 转换成 `[Int]` 既快又零运行时开销的做法是？",
         "options": [
-          "`map (\\(UserId n) -> n) xs`",
-          "`Data.Coerce.coerce xs`",
-          "`fmap (read . show) xs`",
-          "`foldr (\\(UserId n) acc -> n : acc) [] xs`"
+          "用 `map` 拆开每个 `UserId`",
+          "用 `coerce` 整表零开销转换",
+          "用 `read . show` 绕一圈再转回",
+          "用 `foldr` 逐个拆开再拼回去"
         ],
         "correctIndex": 1,
         "hint": "`newtype` 的封条在编译后会被完全擦除，有没有一种不需要遍历列表、O(1) 瞬间完成类型转换的工具？",
         "explanation": "`Data.Coerce.coerce` 利用 `newtype` 与底层类型内存布局完全相同的特点，在编译期安全完成类型变换，运行时完全不遍历列表，复杂度严格为 O(1) 零成本！",
-        "sectionId": "ch18-deriving-via-coerce"
+        "sectionId": "ch18-deriving-via-coerce",
+        "optionNotes": [
+          "`map` 能得到 `[Int]`，但运行时仍要走完整条列表。`newtype` 擦除后不必逐个拆包装。",
+          "",
+          "`read . show` 会把数字先变成字符串再解析，既慢又可能失败。这里不需要绕这一圈。",
+          "`foldr` 同样要逐个拆开再重建列表。零开销转换不遍历元素。"
+        ]
       },
       {
         "id": "ch18-q3",
         "question": "相比老牌性质测试库 QuickCheck，现代测试库 Hedgehog 最具代表性的设计亮点是什么？",
         "options": [
-          "只支持测试整数相关的简单函数",
-          "集成收缩（Integrated Shrinking）：用 `Gen` 组合出的任意生成器都自动自带合规反例收缩，不用单独手写容易破坏约束的 `Arbitrary`/`shrink` 实例",
-          "连测试性质都不用写，全靠框架自己猜",
-          "只能用来测试命令式可变状态代码"
+          "只能测试整数相关函数，自定义类型都测不了",
+          "生成器自带收缩，不用再手写 `shrink`",
+          "连测试性质都不用写，框架自己会猜出来",
+          "只能拿来测试命令式可变状态，纯函数不行"
         ],
         "correctIndex": 1,
         "hint": "回想 QuickCheck 里自定义生成器后，单独写的 `shrink` 常常会缩出不满足前置条件的无效测试数据。",
         "explanation": "Hedgehog 把反例收缩树直接融入了 `Gen` 生成器本身：无论你怎么组合生成器，它都能自动把失败用例缩到最小，而且绝不会违反生成规则，还彻底省去了维护全局孤儿 `Arbitrary` 实例的烦恼。",
-        "sectionId": "ch18-optics-and-production"
+        "sectionId": "ch18-optics-and-production",
+        "optionNotes": [
+          "Hedgehog 并不限于整数。它的生成器可以组合出各种自定义数据类型。",
+          "",
+          "性质仍要由人来写。框架负责生成数据和收缩反例，不会替你猜该测什么。",
+          "Hedgehog 主要做纯函数和性质测试，并不是专门测可变状态的工具。"
+        ]
       },
       {
         "id": "ch18-q4",
         "sectionId": "ch18-gadts-type-families",
         "question": "在 GADT 表达式树 Expr a 中定义 Add :: Expr Int -> Expr Int -> Expr Int 后，如果有人不小心写出 Add (LitInt 1) (LitBool True)，会发生什么？",
         "options": [
-          "在编译期直接被 GHC 类型检查拒绝，根本编不过去",
-          "运行时抛出类型转换异常",
-          "运行时把 True 自动转成 1 并算出 2",
-          "返回一个 Nothing"
+          "编译期就被 GHC 类型检查直接拒绝",
+          "程序要到运行时才抛出类型转换异常",
+          "运行时把 `True` 自动转成 1 再相加",
+          "表达式会安静地返回一个 `Nothing`"
         ],
         "correctIndex": 0,
         "hint": "GADT 给每个构造子盖了“出厂质检章”，Add 明确只收两个 Expr Int。",
-        "explanation": "LitBool True 的类型是 Expr Bool，与 Add 要求的 Expr Int 不匹配，错误在编译阶段就被彻底拦下，无需任何运行时类型标签检查。"
+        "explanation": "LitBool True 的类型是 Expr Bool，与 Add 要求的 Expr Int 不匹配，错误在编译阶段就被彻底拦下，无需任何运行时类型标签检查。",
+        "optionNotes": [
+          "",
+          "Haskell 不会把这种类型错误拖到运行时。`Add` 只接受两个 `Expr Int`。",
+          "没有自动把 `Bool` 转成 `Int` 的规则。`LitBool True` 的类型是 `Expr Bool`。",
+          "这里不是返回 `Maybe` 的计算。类型对不上时，程序根本编不过。"
+        ]
       }
     ],
     "exercises": [
@@ -7867,113 +8407,161 @@
         "id": "ch19-q1",
         "question": "把 Free Monad（先写纸质菜单的 Initial Encoding）和 Tagless Final（按协议接口现做的 Final Encoding）放在一起比较，下面哪项本领是 Free Monad 独有或天然擅长的？",
         "options": [
-          "零堆内存分配地把多态函数直接内联成无字典机器码",
-          "在真正动手执行副作用前，像遍历普通数据树一样静态检查、计数、合并批处理甚至序列化整段指令序列",
-          "天生满足 `MonadUnliftIO`，直接兼容异步异常安全的 `bracket` 资源释放",
-          "彻底甩掉 `Functor` 约束，让任何普通类型都能自动变成 Monad"
+          "零分配把多态函数直接内联成高速机器码",
+          "执行前可像普通数据树一样审阅整段指令",
+          "天生带 `MonadUnliftIO`，能直接清资源",
+          "甩掉 `Functor` 后普通类型也能成 Monad"
         ],
         "correctIndex": 1,
         "hint": "回想一下，把点单写成一张“纸质菜单（普通 AST 数据树）”最大的好处是什么？",
         "explanation": "Free Monad 把程序变成了一棵具体的一阶不可变语法树（AST），所以开火前你可以像检查普通数据一样审阅它、统计步骤、合并重复查询甚至存盘；它的代价是额外的堆节点分配，而零开销内联特化则是 Tagless Final 的看家本领。",
-        "sectionId": "ch19-free-monad"
+        "sectionId": "ch19-free-monad",
+        "optionNotes": [
+          "零开销内联是 Tagless Final 更擅长的。Free Monad 会先造出中间语法树节点。",
+          "",
+          "`MonadUnliftIO` 和 `bracket` 属于能还原到底层 `IO` 的效应栈，不是 Free Monad 的特长。",
+          "Free Monad 仍然需要底层函子。它不会让任意普通类型自动变成 Monad。"
+        ]
       },
       {
         "id": "ch19-q2",
         "question": "在现代效应系统 `effectful` 里，为什么 `Eff es a` 能同时绕开 `mtl` 的 O(n²) 样板和朴素 Free Monad 的堆分配损耗？",
         "options": [
-          "因为它在编译时把全部 Haskell 代码悄悄翻译成了 C++ 模板",
-          "因为它在运行时直接关闭了垃圾回收器来省开销",
-          "因为它的底层其实是用 O(1) 扁平处理器数组配合单一 `ReaderT (Env es) IO` 做动态派发，既不层层套 Transformer，也不构造中间 Free 语法树",
-          "因为它干脆禁止程序同时使用 `Reader` 和 `State`"
+          "编译时把代码悄悄翻译成 C++ 模板",
+          "运行时直接关掉垃圾回收器来省开销",
+          "扁平处理器数组加单一 `ReaderT` 派发",
+          "禁止同时使用 `Reader` 和 `State` 效应"
         ],
         "correctIndex": 2,
         "hint": "回忆一下 `effectful` 的“扁平工具箱”底座设计。",
         "explanation": "`effectful` 把当前激活的所有效应处理器装进一个扁平的 O(1) 数组，统一运行在单一的 `ReaderT (Env es) IO` 之上：既不用写 O(n²) 的穿透实例，也没有深层套娃或 Free AST 分配开销，同时原生保留了 `MonadUnliftIO` 异步异常安全。",
-        "sectionId": "ch19-effectful-bluefin"
+        "sectionId": "ch19-effectful-bluefin",
+        "optionNotes": [
+          "`effectful` 仍是 Haskell 库，不会把程序译成 C++。省开销靠的是扁平处理器数组。",
+          "垃圾回收器不会被关掉。它避免的是 Transformer 套娃和 Free 语法树分配。",
+          "",
+          "`Reader` 和 `State` 仍可一起用。它解决的是实例样板和中间树开销，不是禁止组合。"
+        ]
       },
       {
         "id": "ch19-q3",
         "question": "要想让跨模块调用的 Tagless Final 多态函数在运行时免去“反复查类型类字典”的间接开销，最标准的 GHC 编译提示做法是？",
         "options": [
-          "放弃所有抽象，把业务函数全改回裸 `IO`",
-          "在多态函数定义处加上 `{-# INLINABLE fn #-}`（或针对热点具体单子写 `{-# SPECIALIZE #-}`），帮 GHC 触发字典特化优化",
-          "把数据结构里的所有字段统统改成惰性 Thunk",
-          "干脆关闭 GHC 的 `-O2` 优化开关"
+          "放弃全部抽象，把业务函数一律改回裸的 `IO` 动作",
+          "加上 `INLINABLE` 让 GHC 做字典特化",
+          "把数据结构里每个字段都统统改成惰性值",
+          "干脆关掉优化，并禁止跨模块调用这些函数"
         ],
         "correctIndex": 1,
         "hint": "GHC 要在另一个模块里把多态函数特化成具体版本，必须先看得到源函数的完整展开体。",
         "explanation": "贴上 `{-# INLINABLE fn #-}` 后，GHC 会把函数的未优化 Core 展开体存进 `.hi` 接口文件；等调用方模块把 `m` 替换成具体单子（如 `AppM`）时，GHC 就能生成零字典传递的高速特化版。",
-        "sectionId": "ch19-tagless-final-part2"
+        "sectionId": "ch19-tagless-final-part2",
+        "optionNotes": [
+          "改回裸 `IO` 会丢掉 Tagless Final 的抽象。要保留多态，同时让 GHC 看见函数展开体。",
+          "",
+          "字段改成惰性与字典派发无关。跨模块特化需要的是 `INLINABLE` 或 `SPECIALIZE`。",
+          "关掉 `-O2` 只会更慢。特化恰恰依赖优化器能看到并展开多态函数。"
+        ]
       },
       {
         "id": "ch19-q4",
         "sectionId": "ch19-mtl-quadratic",
         "question": "经典 mtl 架构里常说的“O(n²) 实例爆炸问题”具体指的是什么？",
         "options": [
-          "程序运行时每次循环的时间复杂度都是 O(n²)",
-          "内存占用会按线程数的平方膨胀",
-          "编译器编译时间总是按代码行数的平方增长",
-          "当系统有 N 种能力类型类和 M 层自定义 Transformer 时，需要手写维护 N × M 份机械的 lift 穿透转发实例"
+          "每次循环在运行时都会按平方级的时间复杂度越跑越慢",
+          "内存占用会按线程数量的平方一路膨胀上去",
+          "编译器编译整份程序的时间总按行数平方涨",
+          "N 种能力配 M 层转换器，要写 N×M 份转发"
         ],
         "correctIndex": 3,
         "hint": "每多穿一件新外套，都要给里层所有能力口袋重新开洞转发。",
-        "explanation": "N 个能力类与 M 个 Transformer 两两配对，就需要维护 N × M 即 O(n²) 份乏味的 lift 转发实例，维护成本随架构膨胀迅速上升。"
+        "explanation": "N 个能力类与 M 个 Transformer 两两配对，就需要维护 N × M 即 O(n²) 份乏味的 lift 转发实例，维护成本随架构膨胀迅速上升。",
+        "optionNotes": [
+          "这里的 O(n²) 说的是实例份数，不是循环跑多久。",
+          "它也不是内存随线程数膨胀。问题出在能力类和 Transformer 的组合数量。",
+          "编译时间不一定按行数平方涨。爆炸的是要手写的 `lift` 转发实例。",
+          ""
+        ]
       },
       {
         "id": "ch19-q5",
         "sectionId": "ch19-mtl-quadratic-part2",
         "question": "除了 O(n²) 样板外，把 ExceptT 或 StateT 直接套在 IO 外面还会带来哪项关键的工程硬伤？",
         "options": [
-          "不能再写 do 代码块",
-          "不再满足 MonadUnliftIO，无法直接配合 bracket、withFile、async 等异步异常安全清理工具",
-          "不能再导入 Data.Map",
-          "无法把程序编译成可执行文件"
+          "叠上这两层之后，业务代码就再也不能写 `do`",
+          "失去异步异常安全，难直接配合 `bracket` 清理",
+          "叠上之后就不能再导入 `Data.Map` 这类常用模块",
+          "整个程序从此无法再被编译成可执行文件"
         ],
         "correctIndex": 1,
         "hint": "回顾异常清理暗坑：哪类 Transformer 才能无损还原回底层 IO？",
-        "explanation": "只有 ReaderT 这类无额外返回外壳的转换器满足 MonadUnliftIO；套上 ExceptT/StateT 后，依赖底层 IO 回调的 bracket 和 async 都难以直接套用。"
+        "explanation": "只有 ReaderT 这类无额外返回外壳的转换器满足 MonadUnliftIO；套上 ExceptT/StateT 后，依赖底层 IO 回调的 bracket 和 async 都难以直接套用。",
+        "optionNotes": [
+          "`ExceptT` 和 `StateT` 仍然是 Monad，`do` 照样能写。硬伤在异步异常安全。",
+          "",
+          "导入 `Data.Map` 与 Transformer 叠在 `IO` 上无关。",
+          "程序仍能编译。失去的是 `bracket`、`withFile`、`async` 这类清理工具的直接配合。"
+        ]
       },
       {
         "id": "ch19-q6",
         "sectionId": "ch19-free-monad-part2",
         "question": "为什么在高频热循环里直接使用朴素 Free Monad 做左结合连续 (>>=) 绑定会变慢？",
         "options": [
-          "因为每次 (>>=) 都要分配新节点并重新遍历左边已攒好的指令树，退化为 O(n²)",
-          "因为 Free Monad 每步都会自动睡 1 毫秒",
-          "因为 Free Monad 必须把数据先写进硬盘再读回来",
-          "因为 Haskell 不允许对 Free 类型开启 -O2 优化"
+          "每次 `>>=` 都重走左边指令树，变成平方级",
+          "Free Monad 每走一步都会自动休眠片刻",
+          "必须先把整段指令写进硬盘再读回来用",
+          "Haskell 禁止对 Free 类型开启 `-O2`"
         ],
         "correctIndex": 0,
         "hint": "类比普通列表左结合反复 (++) 抄旧账的画面。",
-        "explanation": "朴素 Free 的左结合 (>>=) 会一遍遍重新遍历左侧菜单树，导致 O(n²) 堆分配与遍历开销；工程库常借助 Church/Codensity 编码或 FTCQueue 压回均摊 O(1)。"
+        "explanation": "朴素 Free 的左结合 (>>=) 会一遍遍重新遍历左侧菜单树，导致 O(n²) 堆分配与遍历开销；工程库常借助 Church/Codensity 编码或 FTCQueue 压回均摊 O(1)。",
+        "optionNotes": [
+          "",
+          "没有人为的休眠。变慢是因为左结合绑定反复遍历已经攒好的左边树。",
+          "Free Monad 不写硬盘。开销来自堆上的语法树节点和重复遍历。",
+          "Free 类型可以开 `-O2`。朴素左结合 `>>=` 的复杂度问题优化器也消不掉。"
+        ]
       },
       {
         "id": "ch19-q7",
         "sectionId": "ch19-tagless-final",
         "question": "相比先构造“纸质菜单语法树”的 Free Monad，Tagless Final（Final Encoding）在设计上是怎么省掉中间树分配的？",
         "options": [
-          "在程序启动时自动关闭所有类型检查",
-          "把所有业务代码提前硬编码成裸 String 字符串",
-          "用类型类定义厨师能力协议，业务代码通过能力约束直接调用具体解释器 m 的方法，不构造任何中间 AST 节点",
-          "要求所有函数只能使用单个全局变量"
+          "程序一启动就会自动关闭全部类型检查",
+          "把全部业务代码提前硬编码成裸字符串",
+          "用类型类协议直接调用解释器，不造中间树",
+          "要求模块里每个函数都只能改一个全局变量"
         ],
         "correctIndex": 2,
         "hint": "回忆“定好厨师协议当场现做”的画面。",
-        "explanation": "Tagless Final 把 DSL 操作写成类型类方法，业务代码在套入具体单子 m 后直接按接口执行，零中间语法树堆分配。"
+        "explanation": "Tagless Final 把 DSL 操作写成类型类方法，业务代码在套入具体单子 m 后直接按接口执行，零中间语法树堆分配。",
+        "optionNotes": [
+          "类型检查照常进行。省掉的是中间 AST 节点，不是类型安全。",
+          "业务代码仍是普通 Haskell 函数，不是拼出来的字符串。",
+          "",
+          "Tagless Final 不靠全局变量。它靠能力约束去调用具体解释器的方法。"
+        ]
       },
       {
         "id": "ch19-q8",
         "sectionId": "ch19-effectful-bluefin-part2",
         "question": "在 effectful 中，函数 runPureEff :: Eff '[] a -> a 凭借类型系统向我们作出了什么强力保证？",
         "options": [
-          "该函数一定运行在多线程并行模式下",
-          "该函数跳过了所有错误处理逻辑",
-          "该函数可以随时在内部悄悄打印日志到控制台",
-          "只要剩余效应清单已经剥离为空列表 '[]（不含 IOE），整段计算 100% 纯净无外部副作用，可直接当纯函数跑单测"
+          "这段计算会固定跑在多线程并行模式里",
+          "这段计算会自动跳过全部错误处理步骤",
+          "内部可以随时悄悄往控制台打印一行调试日志",
+          "效应清单为空且不含 `IOE`，计算完全纯净"
         ],
         "correctIndex": 3,
         "hint": "看看类型签名里的空列表 '[] 和纯返回值 a（没有任何 IO 外壳）。",
-        "explanation": "只有把所有效应处理器（且不含 IOE）全部剥离清空成 '[]，才能调用 runPureEff 取出纯值 a，编译期彻底证明测试逻辑零 I/O。"
+        "explanation": "只有把所有效应处理器（且不含 IOE）全部剥离清空成 '[]，才能调用 runPureEff 取出纯值 a，编译期彻底证明测试逻辑零 I/O。",
+        "optionNotes": [
+          "`runPureEff` 不表示并行。空效应列表保证的是没有剩余副作用。",
+          "它不跳过错误处理。能调用它，说明错误等效应已经被处理掉了。",
+          "打印日志属于 `IO`。清单里若还留着 `IOE`，就不能用 `runPureEff`。",
+          ""
+        ]
       }
     ],
     "exercises": [
@@ -8295,113 +8883,161 @@
         "id": "ch20-q1",
         "question": "GHC 列表融合（Shortcut Deforestation）能省掉中间列表盘子、把多阶段管道合成单趟循环，靠的核心代数重写规则是哪一条？",
         "options": [
-          "`foldl f z (x : xs) = foldl f (f z x) xs`",
-          "`foldr k z (build g) = g k z`",
-          "`map f (map g xs) = xs`",
-          "`build g = reverse (g (:) [])`"
+          "`foldl f z (x:xs)` 会展开成继续去折右边剩下的",
+          "`foldr k z (build g)` 直接变成 `g k z`",
+          "`map f (map g xs)` 的结果会变回原来的 `xs`",
+          "`build g` 的结果等于先 `reverse` 再重新构造"
         ],
         "correctIndex": 1,
         "hint": "`build` 把列表的拼装方式抽象成参数，而 `foldr` 恰恰是要替换列表的拼装方式，两者一相遇就会直接抵消。",
         "explanation": "`build g` 不急着往链表盘子 `(:)`/`[]` 里装，而是接受任意拼装动作 `(c, n)`；`foldr k z` 恰好是把 `(:)` 和 `[]` 替换成 `(k, z)`。因此 `foldr k z (build g) = g k z` 直接把消费者塞进生产者里，彻底跳过中间列表分配。",
-        "sectionId": "ch20-list-fusion"
+        "sectionId": "ch20-list-fusion",
+        "optionNotes": [
+          "这是 `foldl` 自己的展开式，不会把生产者和消费者粘成一趟循环。",
+          "",
+          "两次 `map` 不会变回原列表。融合靠的是 `foldr` 吃掉 `build`。",
+          "`build` 不是先 `reverse` 再构造。它把拼装动作收成参数，好让 `foldr` 直接代入。"
+        ]
       },
       {
         "id": "ch20-q2",
         "question": "关于 GHC 的 STG 堆内存模型、`{-# UNPACK #-}` 以及四大闭包，下面哪一项说法是完全正确的？",
         "options": [
-          "`UNPACK` 可以直接贴在任意惰性字段上生效，不需要 `!` 或 `StrictData`",
-          "`THUNK` 首次求值算完后会被原地覆写成指向结果的间接转寄节点 `IND`，借此实现 Call-by-Need 共享避免重复计算",
-          "在 STG 里，`case` 表达式只负责分配堆内存，不会触发求值",
-          "`PAP` 指的是已经完全求值成型的成品数据构造子闭包"
+          "`UNPACK` 可贴在任意惰性字段上直接生效",
+          "`THUNK` 算完后改写成 `IND` 共享结果",
+          "`case` 只负责分配堆内存，并不会触发求值",
+          "`PAP` 指的是已经完全求值成型的成品闭包"
         ],
         "correctIndex": 1,
         "hint": "回想待办便签 `THUNK` 算完一次后为什么不会返工，以及 `UNPACK` 拆箱必须满足的严格性前提。",
         "explanation": "在 STG 中，`THUNK` 第一次算完后会被原地改写成指向成品的 `IND` 节点以共享结果；`UNPACK` 必须搭配严格字段 `!` 才生效；`let` 分配工位、`case` 触发求值；成品构造子叫 `CON`，而 `PAP` 是参数还没凑齐的部分应用闭包。",
-        "sectionId": "ch20-stg-closures"
+        "sectionId": "ch20-stg-closures",
+        "optionNotes": [
+          "`UNPACK` 必须搭配严格字段。惰性字段可能还是未求值的 `THUNK`。",
+          "",
+          "在 STG 里，`let` 负责分配，`case` 才会触发求值。",
+          "成品构造子叫 `CON`。`PAP` 是参数还没凑齐的部分应用。"
+        ]
       },
       {
         "id": "ch20-q3",
         "question": "跑完 `./App +RTS -s` 体检后，看到 `Productivity` 只有 24.5%，而且 `Maximum residency` 随着数据量增大一路飙升，最优先的诊断结论是什么？",
         "options": [
-          "说明程序优化到了极致，垃圾回收器工作特别勤快",
-          "说明程序遇到了严重的 GC 抖动或 Thunk 空间泄漏，超过七成时间全花在倒垃圾而不是做有效业务计算上",
-          "说明开启 `-O2` 让生成出来的机器码体积变太大了",
-          "只需要把基准测试里的 `whnf` 替换成 `id` 就能药到病除"
+          "说明程序已优化到极致，回收器很勤快",
+          "严重 GC 抖动或空间泄漏，大半时间在回收",
+          "说明 `-O2` 让生成出来的机器码太大了",
+          "把基准测试里的 `whnf` 换成 `id` 即可"
         ],
         "correctIndex": 1,
         "hint": "`Productivity` 代表有效业务计算占总时间的比例，健康服务一般应高于 85%。",
         "explanation": "`Productivity` 跌到 24.5% 意味着超过 75% 的时间都在做垃圾回收，加上最大常驻堆内存持续攀升，是典型的空间泄漏信号（常见于惰性累加器堆出长串 Thunk 或意外留着大结构引用），应立刻配合 `+RTS -hy` 堆类型剖析揪出元凶。",
-        "sectionId": "ch20-profiling-rts"
+        "sectionId": "ch20-profiling-rts",
+        "optionNotes": [
+          "`Productivity` 只有 24.5%，说明大半时间在回收，不是优化到了极致。",
+          "",
+          "机器码体积解释不了常驻堆内存随数据量上升。这是运行时堆的问题。",
+          "换基准测试的求值方式治不好泄漏。应先查是谁把大量数据留在堆上。"
+        ]
       },
       {
         "id": "ch20-q4",
         "sectionId": "ch20-pipeline-core",
         "question": "源码被剥掉全部语法糖翻译进 GHC 的精简草图 Core（System FC）后，原本的“类型类约束”和“newtype 外壳”分别变成了什么？",
         "options": [
-          "类型类全部消失报错，newtype 会多分配两层堆盒子",
-          "类型类变成显式传入的字典参数（如 $dNum），newtype 擦除为零运行开销的类型强制（cast / Coercion）",
-          "两者在 Core 里都会原封不动保持和源码完全相同的语法糖",
-          "Core 只保留注释，不保留类型信息"
+          "类型类会消失并报错，`newtype` 还多套两层盒子",
+          "类型类变成字典参数，`newtype` 擦成强制转换",
+          "两者在 Core 里仍保持源码原来的写法",
+          "Core 只留下注释文字，不再保留任何类型信息"
         ],
         "correctIndex": 1,
         "hint": "想想 Core 为什么被称为“剥掉装饰外壳的精简工程草图”。",
-        "explanation": "在 Core 中，类型类约束显露为普通字典记录参数，newtype 化作零开销 Coercion，所有分支与求值都统一为显式 case。"
+        "explanation": "在 Core 中，类型类约束显露为普通字典记录参数，newtype 化作零开销 Coercion，所有分支与求值都统一为显式 case。",
+        "optionNotes": [
+          "类型类不会消失报错。它们会变成显式传入的字典参数。",
+          "",
+          "Core 会剥掉语法糖。类型类和 `newtype` 都不再保持源码原样。",
+          "Core 仍带类型，只是更接近编译器内部表示。"
+        ]
       },
       {
         "id": "ch20-q5",
         "sectionId": "ch20-pipeline-core-part2",
         "question": "Core 优化车间里的 Worker / Wrapper 拆箱变换，是怎么把严格的 Int 递归循环优化到媲美 C 语言速度的？",
         "options": [
-          "外层 Wrapper 一次性拆开装箱 Int 盒，内层 Worker 全程用未装箱原语 Int# 在 CPU 寄存器里跑零分配循环",
-          "把每次迭代的结果都缓存进全局哈希表",
-          "把递归自动改成多线程异步 IO 任务",
-          "关闭所有溢出和类型安全检查"
+          "外层拆箱，内层用 `Int#` 在寄存器里循环",
+          "把每一次迭代的中间结果都缓存进一张全局表",
+          "把递归自动改写成多线程异步 `IO` 任务去跑",
+          "关闭全部溢出检查以及原有的类型安全检查"
         ],
         "correctIndex": 0,
         "hint": "区分负责一次拆箱的“接待员”和全程徒手在寄存器干活的“车间工人”。",
-        "explanation": "严格性分析确认参数必被求值后，GHC 把函数拆成外层拆箱的 Wrapper 和内层直操未装箱 Int# 的 Worker，整个循环 0 字节堆分配。"
+        "explanation": "严格性分析确认参数必被求值后，GHC 把函数拆成外层拆箱的 Wrapper 和内层直操未装箱 Int# 的 Worker，整个循环 0 字节堆分配。",
+        "optionNotes": [
+          "",
+          "Worker/Wrapper 不做结果缓存。它把装箱 `Int` 拆成未装箱的 `Int#`。",
+          "这不是改成异步 `IO`。优化发生在严格数值循环的表示上。",
+          "GHC 不会靠关掉安全检查来提速。快是因为循环里不再反复装箱。"
+        ]
       },
       {
         "id": "ch20-q6",
         "sectionId": "ch20-list-fusion-part2",
         "question": "下面哪类列表操作会打断 GHC 的 build/foldr 列表融合流水线，迫使程序重新分配中间链表节点？",
         "options": [
-          "串联使用标准库的 map、filter 和 sum",
-          "把 map (+1) 和 map (*2) 连续组合在一起",
-          "自己随手写一个显式模式匹配递归的列表求和函数（Fusion Breaker）",
-          "使用 [1..n] 作为数据源交给 foldr 消费"
+          "连续使用标准库的 `map`、`filter`、`sum`",
+          "把 `map (+1)` 和 `map (*2)` 直接接在一起",
+          "自己手写显式递归求和，标准库融合规则接不上",
+          "拿 `[1..n]` 当数据源，再交给 `foldr` 消费"
         ],
         "correctIndex": 2,
         "hint": "谁不在标准库的 Good Producer / Good Consumer 阵营里？",
-        "explanation": "标准库的 map、filter、[1..n]、sum 都带 build/foldr 重写规则能无缝融合；手写显式递归没有对应的融合规则，会瞬间打断管道。"
+        "explanation": "标准库的 map、filter、[1..n]、sum 都带 build/foldr 重写规则能无缝融合；手写显式递归没有对应的融合规则，会瞬间打断管道。",
+        "optionNotes": [
+          "标准库的 `map`、`filter`、`sum` 带着融合规则，通常能接成一趟。",
+          "连续 `map` 仍是标准库生产者，一般不会打断 `build/foldr` 管道。",
+          "",
+          "`[1..n]` 和 `foldr` 都在可融合的阵营里，不会迫使重新分配中间链表。"
+        ]
       },
       {
         "id": "ch20-q7",
         "sectionId": "ch20-stg-closures-part2",
         "question": "给紧凑记录字段加上 {-# UNPACK #-} 时，为什么必须同时配合严格标记 !（或开启 StrictData）才能真正生效？",
         "options": [
-          "其实不用加 !，UNPACK 对惰性字段同样默认拆箱",
-          "因为不加感叹号 GHC 会拒绝解析任何注释",
-          "因为 UNPACK 只能用在字符串 [Char] 字段上",
-          "因为惰性字段可能是未求值的 THUNK 闭包而不是确定的裸值，无法直接平铺嵌进父对象内存"
+          "其实不用加 `!`，惰性字段也会默认拆箱",
+          "不加感叹号的话，GHC 会拒绝解析注释",
+          "`UNPACK` 只能用在 `[Char]` 字符串字段上",
+          "惰性字段可能还是 `THUNK`，没法平铺进去"
         ],
         "correctIndex": 3,
         "hint": "想想还没算出来的“待办欠条”能不能直接塞进一个固定 8 字节的 Int# 格子里。",
-        "explanation": "只有严格字段保证了装箱前就已是成品值，GHC 才能放心去掉外层盒子把裸字节直接嵌进父构造子的连续内存块。"
+        "explanation": "只有严格字段保证了装箱前就已是成品值，GHC 才能放心去掉外层盒子把裸字节直接嵌进父构造子的连续内存块。",
+        "optionNotes": [
+          "惰性字段默认不拆箱。没有严格保证，GHC 不能把裸值嵌进父对象。",
+          "GHC 能解析这些注释。`!` 管的是字段严格性，不是注释语法。",
+          "`UNPACK` 常用于拆开 `Int` 这类装箱值，并不限于字符串。",
+          ""
+        ]
       },
       {
         "id": "ch20-q8",
         "sectionId": "ch20-profiling-rts-part2",
         "question": "用 criterion 或 tasty-bench 对一个返回排序后列表 [Int] 的函数跑微基准测试时，为什么必须用 nf 而不是 whnf？",
         "options": [
-          "因为 whnf 只能测试 IO 动作，不能测纯函数",
-          "因为 nf 运行起来比 whnf 快一百倍",
-          "因为 whnf 只拆开列表最外层的第一个 (:) 节点就停表，测不到排完整个列表的真实耗时，必须用 nf 逼它算到完全范式",
-          "因为 whnf 会故意跳过编译优化开关 -O2"
+          "`whnf` 只能拿来测试 `IO`，测不了纯函数",
+          "`nf` 跑起来会比 `whnf` 快上整整一百倍",
+          "`whnf` 只拆开列表第一个节点就停表",
+          "`whnf` 会故意跳过编译时的 `-O2` 优化"
         ],
         "correctIndex": 2,
         "hint": "回忆惰性排序只揭开最外层盖子时的“虚假 0 纳秒”。",
-        "explanation": "whnf 只把返回值求值到弱头范式，列表后续元素根本没算；返回集合、记录或树时必须用 nf（依赖 NFData）强制彻底求值才准确。"
+        "explanation": "whnf 只把返回值求值到弱头范式，列表后续元素根本没算；返回集合、记录或树时必须用 nf（依赖 NFData）强制彻底求值才准确。",
+        "optionNotes": [
+          "`whnf` 也能测纯函数。问题是它只求值到弱头范式，列表后面还没算。",
+          "`nf` 通常更慢，因为它要把整个列表算完。选它是为了测到真实工作量。",
+          "",
+          "`whnf` 不会关掉 `-O2`。测不准是因为排序结果只被揭开了最外层。"
+        ]
       }
     ],
     "exercises": [
