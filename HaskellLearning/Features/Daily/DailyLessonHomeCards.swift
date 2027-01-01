@@ -426,6 +426,20 @@ struct DailyHomeMasteryDisclosureView: View {
                 )
                 .padding(.horizontal, compactLandscape ? 12 : 14)
                 .padding(.vertical, compactLandscape ? 10 : 12)
+
+                HairlineDivider()
+                    .padding(.horizontal, compactLandscape ? 12 : 14)
+
+                SeasonMasteryStripView(
+                    compact: compactLandscape,
+                    onSelectChapter: onSelectChapter
+                )
+                .padding(.horizontal, compactLandscape ? 12 : 14)
+                .padding(.top, compactLandscape ? 8 : 10)
+
+                SeasonProjectsPanelView(compact: compactLandscape)
+                    .padding(.horizontal, compactLandscape ? 12 : 14)
+                    .padding(.bottom, compactLandscape ? 10 : 12)
             }
         }
         .microLessonTintedSurface(palette: palette, cornerRadius: StudioRadius.md)
