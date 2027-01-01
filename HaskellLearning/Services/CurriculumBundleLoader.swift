@@ -16,6 +16,7 @@ struct PrimaryCoreLoadPayload: Sendable {
     let chapters: [Chapter]
     let chapterKnowledge: [ChapterKnowledge]
     let reductionScenarios: [ReductionScenario]
+    let sectionDrills: [SectionDrill]
     let hackageSignatures: [HackageSignature]
     let animationsManifest: [AnimationManifestItem]
     let flashcards: [FlashcardItem]
@@ -26,6 +27,7 @@ struct PrimaryCoreLoadPayload: Sendable {
     let chaptersById: [Int: Chapter]
     let knowledgeByChapterId: [Int: ChapterKnowledge]
     let reductionsById: [String: ReductionScenario]
+    let sectionDrillsById: [String: SectionDrill]
     let hackageSignaturesById: [String: HackageSignature]
     let curatedHackageByExactSymbol: [String: HackageSignature]
     let curatedHackageByExactSymbolBucket: [String: [HackageSignature]]
@@ -82,20 +84,22 @@ enum CurriculumBundleLoader {
         async let knowledgeRes = decodeResourceResult("chapter_knowledge", as: [ChapterKnowledge].self, in: targetBundle)
         async let animationsRes = decodeResourceResult("animations_manifest", as: [AnimationManifestItem].self, in: targetBundle)
         async let reductionsRes = decodeResourceResult("reduction_scenarios", as: [ReductionScenario].self, in: targetBundle)
+        async let drillsRes = decodeResourceResult("section_drills", as: SectionDrillDataset.self, in: targetBundle)
         async let hackageRes = decodeResourceResult("hackage_signatures", as: [HackageSignature].self, in: targetBundle)
         async let flashcardsRes = decodeResourceResult("flashcards", as: [FlashcardItem].self, in: targetBundle)
 
-        let (cRes, kRes, aRes, rRes, hRes, fRes) = await (
+        let (cRes, kRes, aRes, rRes, dRes, hRes, fRes) = await (
             chaptersRes,
             knowledgeRes,
             animationsRes,
             reductionsRes,
+            drillsRes,
             hackageRes,
             flashcardsRes
         )
 
         var warnings: [String] = []
-        for w in [cRes.warning, kRes.warning, aRes.warning, rRes.warning, hRes.warning, fRes.warning].compactMap({ $0 }) {
+        for w in [cRes.warning, kRes.warning, aRes.warning, rRes.warning, dRes.warning, hRes.warning, fRes.warning].compactMap({ $0 }) {
             warnings.append(w)
         }
 
@@ -103,12 +107,14 @@ enum CurriculumBundleLoader {
         let knowledge = kRes.value ?? []
         let animationsManifest = aRes.value ?? []
         let reductions = rRes.value ?? []
+        let sectionDrills = dRes.value?.drills ?? []
         let hackageSignatures = hRes.value ?? []
         let flashcards = fRes.value ?? []
 
         let chaptersById = Dictionary(uniqueKeysWithValues: chapters.map { ($0.id, $0) })
         let knowledgeByChapterId = Dictionary(uniqueKeysWithValues: knowledge.map { ($0.chapterId, $0) })
         let reductionsById = Dictionary(uniqueKeysWithValues: reductions.map { ($0.id, $0) })
+        let sectionDrillsById = Dictionary(uniqueKeysWithValues: sectionDrills.map { ($0.id, $0) })
         let hackageSignaturesById = Dictionary(uniqueKeysWithValues: hackageSignatures.map { ($0.id, $0) })
         let animationsById = Dictionary(uniqueKeysWithValues: animationsManifest.map { ($0.id, $0) })
         let flashcardsById = Dictionary(
@@ -199,6 +205,7 @@ enum CurriculumBundleLoader {
             chapters: chapters,
             chapterKnowledge: knowledge,
             reductionScenarios: reductions,
+            sectionDrills: sectionDrills,
             hackageSignatures: hackageSignatures,
             animationsManifest: animationsManifest,
             flashcards: flashcards,
@@ -209,6 +216,7 @@ enum CurriculumBundleLoader {
             chaptersById: chaptersById,
             knowledgeByChapterId: knowledgeByChapterId,
             reductionsById: reductionsById,
+            sectionDrillsById: sectionDrillsById,
             hackageSignaturesById: hackageSignaturesById,
             curatedHackageByExactSymbol: curatedByExactSymbol,
             curatedHackageByExactSymbolBucket: curatedByExactBucket,

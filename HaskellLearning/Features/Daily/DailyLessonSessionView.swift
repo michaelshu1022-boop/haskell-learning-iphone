@@ -93,6 +93,8 @@ public struct DailyLessonSessionView: View {
                                 store.jumpToReduction(scenario.id)
                             } else if mode == .typeclass, let hole = plan.practiceTask.typedHole {
                                 store.jumpToTypedHole(hole.id)
+                            } else if mode == .reader {
+                                store.activeChapterId = plan.targetChapter.id
                             }
                             onOpenStudioTab(mode)
                         },

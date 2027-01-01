@@ -2,9 +2,9 @@
 """
 Offline Curriculum & Asset Contract Verifier for HaskellLearning (Wave 27).
 
-Validates structural and cross-reference invariants across all 9 bundled JSON
+Validates structural and cross-reference invariants across all 10 bundled JSON
 datasets and referenced Lottie / MP4 assets:
-  1. All 9 JSON datasets under HaskellLearning/Resources/Data/ parse cleanly.
+  1. All 10 JSON datasets under HaskellLearning/Resources/Data/ parse cleanly.
   2. Zero duplicate IDs or duplicate titles across chapters, reduction scenarios,
      typeclass nodes, typed holes, typeclass edges, FP patterns, curated Hackage
      signatures, flashcards, chapter knowledge, and animations manifest.
@@ -42,6 +42,7 @@ REQUIRED_DATASETS: List[str] = [
     "hackage_index.json",
     "hackage_signatures.json",
     "reduction_scenarios.json",
+    "section_drills.json",
     "typeclass_graph.json",
 ]
 
@@ -177,6 +178,10 @@ def run_contracts(repo_root: Path) -> ContractReport:
     chapters: List[Dict[str, Any]] = parsed["chapters.json"]
     knowledge: List[Dict[str, Any]] = parsed["chapter_knowledge.json"]
     reductions: List[Dict[str, Any]] = parsed["reduction_scenarios.json"]
+    section_drills_doc: Dict[str, Any] = parsed["section_drills.json"]
+    section_drills: List[Dict[str, Any]] = (
+        section_drills_doc.get("drills", []) if isinstance(section_drills_doc, dict) else []
+    )
     tc_graph: Dict[str, Any] = parsed["typeclass_graph.json"]
     patterns: List[Dict[str, Any]] = parsed["fp_patterns.json"]
     hackage_curated: List[Dict[str, Any]] = parsed["hackage_signatures.json"]
@@ -426,12 +431,17 @@ def run_contracts(repo_root: Path) -> ContractReport:
 
     # 7. unlockSectionId contract
     err_before = len(report.errors)
+    section_ids_in_order: List[str] = [
+        sec["id"] for ch in chapters for sec in ch.get("sections", []) if sec.get("id")
+    ]
     section_chapter = {
         sec["id"]: ch["id"] for ch in chapters for sec in ch.get("sections", []) if sec.get("id")
     }
+    section_position = {sid: idx for idx, sid in enumerate(section_ids_in_order)}
     exercises = [v for sc in reductions for v in sc.get("variants", [])] + tc_graph.get("typedHoles", [])
     unlockable = {
         "practice": exercises,
+        "section_drills.json": section_drills,
         "hackage_signatures.json": hackage_curated,
         "fp_patterns.json": patterns,
         "flashcards.json": flashcards,
@@ -449,6 +459,108 @@ def run_contracts(repo_root: Path) -> ContractReport:
         report.error(f"no exercise is unlocked by the first section {first_section!r}")
     if len(report.errors) == err_before:
         report.ok(f"every one of {sum(map(len, unlockable.values()))} practice and reference items has a valid unlock section")
+
+    # 8. section_drills.json shape + every section has a dedicated Step-2 practice
+    err_before = len(report.errors)
+    if not isinstance(section_drills_doc, dict) or not isinstance(section_drills, list):
+        report.error("section_drills.json: expected object with drills array")
+    else:
+        check_unique(section_drills, "id", "section_drills.json", report)
+        drill_unlocks: Set[str] = set()
+        for drill in section_drills:
+            did = drill.get("id", "?")
+            kind = drill.get("kind")
+            unlock = drill.get("unlockSectionId")
+            if kind not in {"predictOutput", "orderSteps"}:
+                report.error(f"section_drills.json [{did}]: kind must be predictOutput or orderSteps")
+            if unlock in drill_unlocks:
+                report.error(f"section_drills.json: duplicate unlockSectionId {unlock!r}")
+            drill_unlocks.add(unlock)
+            if kind == "predictOutput":
+                options = drill.get("options")
+                notes = drill.get("optionNotes")
+                correct = drill.get("correctIndex")
+                if not isinstance(options, list) or len(options) < 2:
+                    report.error(f"section_drills.json [{did}]: predictOutput needs >= 2 options")
+                elif not isinstance(correct, int) or not (0 <= correct < len(options)):
+                    report.error(f"section_drills.json [{did}]: invalid correctIndex")
+                elif not isinstance(notes, list) or len(notes) != len(options):
+                    report.error(f"section_drills.json [{did}]: optionNotes must match options")
+                elif any(bool(str(note).strip()) == (i == correct) for i, note in enumerate(notes)):
+                    report.error(
+                        f"section_drills.json [{did}]: every wrong option needs a note and the correct one needs none"
+                    )
+            elif kind == "orderSteps":
+                steps = drill.get("steps")
+                if not isinstance(steps, list) or len(steps) < 3:
+                    report.error(f"section_drills.json [{did}]: orderSteps needs >= 3 steps")
+                else:
+                    for s_idx, step in enumerate(steps):
+                        if not str(step.get("expression", "")).strip():
+                            report.error(f"section_drills.json [{did}] step {s_idx}: empty expression")
+
+        classic_unlocks: Set[str] = set()
+        for scenario in reductions:
+            for variant in scenario.get("variants", []):
+                unlock = variant.get("unlockSectionId")
+                steps = variant.get("steps")
+                if unlock and isinstance(steps, list) and len(steps) >= 2:
+                    classic_unlocks.add(unlock)
+        for hole in tc_graph.get("typedHoles", []):
+            unlock = hole.get("unlockSectionId")
+            if unlock:
+                classic_unlocks.add(unlock)
+
+        overlap = classic_unlocks & drill_unlocks
+        if overlap:
+            report.error(
+                f"section_drills.json overlaps classic practice unlocks ({len(overlap)}): "
+                f"{sorted(overlap)[:5]}"
+            )
+
+        covered = classic_unlocks | drill_unlocks
+        missing = [sid for sid in section_ids_in_order if sid not in covered]
+        if missing:
+            report.error(
+                f"section practice coverage incomplete: {len(covered)}/{len(section_ids_in_order)}; "
+                f"missing e.g. {missing[:5]}"
+            )
+
+        # Overreach: a drill must not name a later section id than its unlock.
+        overreach = 0
+        for drill in section_drills:
+            unlock = drill.get("unlockSectionId")
+            unlock_pos = section_position.get(unlock)
+            if unlock_pos is None:
+                continue
+            blob = " ".join(
+                [
+                    str(drill.get("prompt", "")),
+                    str(drill.get("title", "")),
+                    str(drill.get("code", "")),
+                    str(drill.get("explanation", "")),
+                    " ".join(str(o) for o in drill.get("options") or []),
+                    " ".join(
+                        f"{step.get('expression', '')} {step.get('note', '')}"
+                        for step in (drill.get("steps") or [])
+                    ),
+                ]
+            )
+            for sid, pos in section_position.items():
+                if pos <= unlock_pos:
+                    continue
+                if sid in blob:
+                    overreach += 1
+                    report.error(
+                        f"section_drills.json [{drill.get('id')}]: mentions later section {sid!r} (overreach)"
+                    )
+                    break
+
+        if len(report.errors) == err_before:
+            report.ok(
+                f"section practice covers {len(covered)}/{len(section_ids_in_order)} sections "
+                f"({len(classic_unlocks)} classic + {len(drill_unlocks)} drills); overreach={overreach}"
+            )
 
     # Bonus sanity check on hackage_index.json
     if not isinstance(hackage_index.get("signatures"), list) or len(hackage_index["signatures"]) < 1000:

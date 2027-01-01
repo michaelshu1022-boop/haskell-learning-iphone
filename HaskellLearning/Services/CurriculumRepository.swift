@@ -27,6 +27,7 @@ public final class CurriculumRepository {
     public private(set) var chapters: [Chapter] = []
     public private(set) var chapterKnowledge: [ChapterKnowledge] = []
     public private(set) var reductionScenarios: [ReductionScenario] = []
+    public private(set) var sectionDrills: [SectionDrill] = []
     public private(set) var typeclassGraph: TypeclassGraphDataset = .empty
     public private(set) var hackageSignatures: [HackageSignature] = []
     public private(set) var fpPatterns: [FPPatternItem] = []
@@ -57,6 +58,7 @@ public final class CurriculumRepository {
     @ObservationIgnored var chaptersById: [Int: Chapter] = [:]
     @ObservationIgnored var knowledgeByChapterId: [Int: ChapterKnowledge] = [:]
     @ObservationIgnored var reductionsById: [String: ReductionScenario] = [:]
+    @ObservationIgnored var sectionDrillsById: [String: SectionDrill] = [:]
     @ObservationIgnored var typeclassNodesById: [String: TypeclassNode] = [:]
     @ObservationIgnored var typeclassClustersById: [String: TypeclassCluster] = [:]
     @ObservationIgnored var typeclassAncestorsById: [String: Set<String>] = [:]
@@ -162,6 +164,7 @@ public final class CurriculumRepository {
             self.chapters = loaded.chapters
             self.chapterKnowledge = loaded.chapterKnowledge
             self.reductionScenarios = loaded.reductionScenarios
+            self.sectionDrills = loaded.sectionDrills
             self.hackageSignatures = loaded.hackageSignatures
             self.animationsManifest = loaded.animationsManifest
             self.flashcards = loaded.flashcards
@@ -174,6 +177,7 @@ public final class CurriculumRepository {
             self.chaptersById = loaded.chaptersById
             self.knowledgeByChapterId = loaded.knowledgeByChapterId
             self.reductionsById = loaded.reductionsById
+            self.sectionDrillsById = loaded.sectionDrillsById
             self.hackageSignaturesById = loaded.hackageSignaturesById
             self.curatedHackageByExactSymbol = loaded.curatedHackageByExactSymbol
             self.curatedHackageByExactSymbolBucket = loaded.curatedHackageByExactSymbolBucket

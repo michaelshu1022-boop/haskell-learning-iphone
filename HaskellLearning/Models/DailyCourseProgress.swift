@@ -102,6 +102,8 @@ public final class DailyCourseProgress {
 public enum DailyPracticeKind: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case reduction
     case typedHole
+    case predictOutput
+    case orderSteps
 
     public var id: String { rawValue }
 }
