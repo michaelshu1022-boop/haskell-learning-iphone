@@ -50,7 +50,7 @@ struct DailyInlineReductionCardView: View {
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text(isRegularWidth ? "\(variant.label) · 共 \(max(steps.count - 1, 1)) 步归约" : "\(variant.label) · \(max(steps.count - 1, 1)) 步")
+                Text(isRegularWidth ? "\(variant.label) · 共 \(variant.rewriteCount) 步归约" : "\(variant.label) · \(variant.rewriteCount) 步")
                     .font(MicroLessonTypography.metaCode(scale: fontScale))
                     .foregroundStyle(palette.mutedInk)
 
@@ -85,7 +85,7 @@ struct DailyInlineReductionCardView: View {
                                 reductionStepIndex = targetIndex
                             }
                         },
-                        accessibilityText: "归约进度：第 \(safeIndex + 1) 步，共 \(steps.count) 步，轻点已走步骤可直接回看"
+                        accessibilityText: "归约进度：第 \(safeIndex + 1) 个状态，共 \(steps.count) 个状态，轻点已走过的状态可直接回看"
                     )
 
                     VStack(alignment: .leading, spacing: 12) {

@@ -2573,7 +2573,7 @@ enum PreparedChapterBuilder {
                             PreparedReductionHandoff(
                                 scenarioId: scenario.id,
                                 num: scenario.num,
-                                totalSteps: primary?.steps.count ?? 0,
+                                totalSteps: primary?.rewriteCount ?? 0,
                                 title: inline(scenario.title, codeSize: bridgeTitleCodeSize, showBackground: false),
                                 rawTitle: scenario.title,
                                 tagline: scenario.tagline.isEmpty ? nil : inline(scenario.tagline, codeSize: smallCodeSize),

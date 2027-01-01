@@ -356,7 +356,7 @@ enum ReductionScenarioClassifier {
         case "reader-env-threading": return "隐式环境与 local"
         case "cps-tree-sum": return "续体尾递归求值"
         default:
-            let steps = scenario.variants.first?.steps.count ?? 0
+            let steps = scenario.variants.first?.rewriteCount ?? 0
             return steps > 0 ? "等式推导 · \(steps) 步" : "等式归约模型"
         }
     }

@@ -368,6 +368,9 @@ public struct ReductionVariant: Codable, Hashable, Sendable, Identifiable {
     public let unlockSectionId: String?
     public let steps: [ReductionStep]
 
+    /// `steps` lists expression states, so N states are N - 1 rewrites. The UI counts rewrites as "步".
+    public var rewriteCount: Int { max(steps.count - 1, 0) }
+
     private enum CodingKeys: String, CodingKey {
         case id, label, shortLabel, expression, summary, relatedChapterId, unlockSectionId, steps
     }

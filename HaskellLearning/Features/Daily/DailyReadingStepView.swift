@@ -116,10 +116,14 @@ struct DailyReadingStepView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("步骤 1 / 3，第 \(task.chapter.formattedNumber) 章，第 \(task.sectionIndex)/\(task.totalSections) 节，约 \(task.estimatedMinutes) 分钟")
 
-                Text(task.section.heading)
-                    .font(MicroLessonTypography.title(scale: fontScale, serif: true))
-                    .lineSpacing(MicroLessonTypography.titleLineSpacing(for: fontScale))
-                    .foregroundStyle(palette.ink)
+                EditorialInlineText(
+                    task.section.heading,
+                    font: MicroLessonTypography.title(scale: fontScale, serif: true),
+                    codePointSize: fontScale.scaledCodePoints(20),
+                    lineSpacing: MicroLessonTypography.titleLineSpacing(for: fontScale),
+                    showCodeBackground: false,
+                    scalesWithEnvironment: false
+                )
                     .fixedSize(horizontal: false, vertical: true)
             }
 

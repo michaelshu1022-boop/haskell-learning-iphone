@@ -176,7 +176,12 @@ public struct DailyLessonResultView: View {
             Text(
                 CompanionVoice.dailyResultSubtitle(
                     isFullComplete: isFullComplete,
-                    chapterNumber: plan.targetChapter.formattedNumber
+                    chapterNumber: plan.targetChapter.formattedNumber,
+                    readSections: store.completedSectionCount(
+                        for: plan.targetChapter.id,
+                        sectionIds: plan.targetChapter.sections.map(\.id)
+                    ),
+                    totalSections: plan.targetChapter.sections.count
                 )
             )
             .font(MicroLessonTypography.compactBody(scale: fontScale))

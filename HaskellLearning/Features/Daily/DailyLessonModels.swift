@@ -309,8 +309,8 @@ public struct DailyPracticeTask: Equatable, Sendable {
     public var primarySubtitle: String {
         switch effectiveKind(preferred: nil) {
         case .reduction:
-            let stepCount = max((reductionVariant?.steps.count ?? 1) - 1, 1)
-            return "\(stepCount) 步等式归约 · \(reductionVariant?.shortLabel ?? "短路径")"
+            guard let variant = reductionVariant else { return "等式归约" }
+            return "\(variant.rewriteCount) 步等式归约 · \(variant.shortLabel)"
         case .typedHole:
             if let tc = typedHole?.relatedTypeclass, !tc.isEmpty {
                 return "\(tc) · GHC 类型统一推导"

@@ -473,6 +473,11 @@ public enum EditorialInlineMarkdown {
 
 /// Drop-in SwiftUI text component that renders `` `inline code` `` and `**bold**` cleanly with O(n) caching
 /// and automatic `@Environment(\.studioFontScale)` typography scaling.
+public extension String {
+    /// Accessibility labels must not read inline-code backticks aloud.
+    var withoutInlineCodeMarks: String { replacingOccurrences(of: "`", with: "") }
+}
+
 public struct EditorialInlineText: View {
     @Environment(\.editorialPalette) private var palette
     @Environment(\.studioFontScale) private var fontScale

@@ -1322,7 +1322,7 @@ struct ReductionProgressScrubber: View, Equatable {
                         barHeight: 6,
                         spacing: count > 8 ? 3 : 5,
                         onSelectIndex: { onJump($0) },
-                        accessibilityText: "归约进度，第 \(currentIndex + 1) 步，共 \(count) 步"
+                        accessibilityText: "归约进度，第 \(currentIndex + 1) 个状态，共 \(count) 个状态"
                     )
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: compactHeight)
@@ -1369,8 +1369,8 @@ struct ReductionProgressScrubber: View, Equatable {
                             .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
                             .accessibilityLabel(
                                 hideRuleSpoiler && step.index >= currentIndex
-                                    ? "跳转至第 \(step.index + 1) 步"
-                                    : "跳转至第 \(step.index + 1) 步：\(step.rule)"
+                                    ? "跳转至第 \(step.index + 1) 个状态"
+                                    : "跳转至第 \(step.index + 1) 个状态：\(step.rule)"
                             )
                         }
                     }
@@ -1414,7 +1414,7 @@ struct ReductionProgressScrubber: View, Equatable {
                         .foregroundStyle(isAtLastStep ? palette.verified : palette.mutedInk)
                         .contentTransition(.numericText())
                         .animation(EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion), value: currentIndex)
-                        .accessibilityLabel("当前第 \(currentIndex + 1) 步，共 \(count) 步")
+                        .accessibilityLabel("当前第 \(currentIndex + 1) 个状态，共 \(count) 个状态")
 
                     Spacer(minLength: 8)
                 }
@@ -2056,8 +2056,8 @@ private struct ReductionLedgerRow: View, Equatable {
         .opacity(isMasked ? 0.65 : 1.0)
         .accessibilityLabel(
             isMasked
-                ? "第 \(step.index + 1) 步，尚未解锁"
-                : "第 \(step.index + 1) 步，\(step.rule)，表达式 \(step.fullExpression)"
+                ? "第 \(step.index + 1) 个状态，尚未解锁"
+                : "第 \(step.index + 1) 个状态，\(step.rule)，表达式 \(step.fullExpression)"
         )
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
     }

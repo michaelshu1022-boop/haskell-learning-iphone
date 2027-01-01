@@ -980,7 +980,7 @@ public struct ReductionStepperView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityValue("当前第 \(safeStepIndex + 1) 步，共 \(totalSteps) 步")
+        .accessibilityValue("当前第 \(safeStepIndex + 1) 个状态，共 \(totalSteps) 个状态")
     }
 
     private func compactCollapsibleDetailsSection(
@@ -1267,7 +1267,7 @@ public struct ReductionStepperView: View {
                     Button {
                         selectVariant(idx, fireHaptics: true)
                     } label: {
-                        let rowLabel = "\(item.shortLabel)（\(item.steps.count) 步）"
+                        let rowLabel = "\(item.shortLabel)（\(max(item.steps.count - 1, 0)) 步）"
                         if idx == safeVariantIndex {
                             Label(rowLabel, systemImage: "checkmark")
                         } else {
@@ -1566,7 +1566,7 @@ public struct ReductionStepperView: View {
                     Button {
                         selectVariant(idx, fireHaptics: true)
                     } label: {
-                        let rowLabel = "\(item.shortLabel)（\(item.steps.count) 步）"
+                        let rowLabel = "\(item.shortLabel)（\(max(item.steps.count - 1, 0)) 步）"
                         if idx == safeVariantIndex {
                             Label(rowLabel, systemImage: "checkmark")
                         } else {

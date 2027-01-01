@@ -89,11 +89,14 @@ public enum CompanionVoice {
         return "先记一功！今天又向前拱了一步"
     }
 
-    public static func dailyResultSubtitle(isFullComplete: Bool, chapterNumber: String) -> String {
-        if isFullComplete {
-            return "第 \(chapterNumber) 章这片知识已经稳稳装进口袋，围巾袋熊为你点个赞！"
-        }
-        return "一步一个脚印最踏实，回头顺手把剩下的小关卡也收了吧。"
+    public static func dailyResultSubtitle(
+        isFullComplete: Bool,
+        chapterNumber: String,
+        readSections: Int,
+        totalSections: Int
+    ) -> String {
+        let progress = "第 \(chapterNumber) 章已读 \(readSections)/\(totalSections) 节"
+        return isFullComplete ? "\(progress)。" : "\(progress)，没做完的步骤今天随时可以补。"
     }
 
     // MARK: - Quiz & Checkpoint Feedback
