@@ -384,7 +384,8 @@ public struct DailyLessonHomeView: View {
         if let plan = DailyLessonPlan.build(
             repository: repository,
             store: store,
-            preferredChapterId: request.preferredChapterId
+            // The Live Activity link names no chapter; keep the one the open session was started for.
+            preferredChapterId: request.preferredChapterId ?? activeSession?.preferredChapterId
         ) {
             let requestedStep = DailyLessonStep.from(stepIdentifier: request.preferredStep)
             let targetStep = requestedStep ?? plan.firstUnfinishedStep(completedTaskIds: store.todayCompletedTaskIds())
