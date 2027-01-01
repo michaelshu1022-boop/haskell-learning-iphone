@@ -1769,7 +1769,6 @@ final class ReaderChapterPreparationCache {
 /// Pure off-main-thread builder producing flat pre-rendered `AttributedString` blocks.
 /// Zero UIKit/MainActor access; safe inside `Task.detached(priority: .userInitiated)`.
 enum PreparedChapterBuilder {
-    private static let quizLetters = ["A", "B", "C", "D", "E", "F"]
 
     struct Snapshot: Sendable {
         let chapter: Chapter
@@ -2195,12 +2194,12 @@ enum PreparedChapterBuilder {
             nextScrollAnchorId: String?,
             nextScrollLabel: String?
         ) -> PreparedQuiz {
-            let options = quiz.options.enumerated().map { optIdx, optText in
-                let letter = optIdx < PreparedChapterBuilder.quizLetters.count ? PreparedChapterBuilder.quizLetters[optIdx] : "\(optIdx + 1)"
+            let options = quiz.displayOptions.map { option in
+                let optText = option.text
                 let optCodeSize = max(13, bodyCodeSize)
                 return PreparedQuizOption(
-                    id: optIdx,
-                    letter: letter,
+                    id: option.originalIndex,
+                    letter: option.label,
                     text: inline(optText, codeSize: optCodeSize),
                     surface: registerProse(
                         optText,

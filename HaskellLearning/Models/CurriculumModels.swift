@@ -743,7 +743,7 @@ public enum PreparedTypedHoleBuilder {
         let inferredType = HaskellSyntaxHighlighter.highlight(hole.inferredHoleType, onDarkWell: onDark)
         let diagnostic = AttributedString(hole.ghcHoleDiagnostic)
 
-        let preparedCandidates = hole.candidates.map { candidate in
+        let preparedCandidates = hole.displayCandidates.map { candidate in
             PreparedTypedHoleCandidate(
                 candidate: candidate,
                 highlightedCode: HaskellSyntaxHighlighter.highlight(candidate.code, onDarkWell: onDark),

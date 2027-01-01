@@ -26,7 +26,6 @@ struct DailyReviewCheckpointStageView: View {
     let onAdvance: () -> Void
     let onOpenChapterInReader: ((Int) -> Void)?
 
-    private static let optionLabels: [String] = ["A", "B", "C", "D", "E", "F"]
 
     internal init(
         entry: DailyReviewCheckpointEntry,
@@ -120,8 +119,8 @@ struct DailyReviewCheckpointStageView: View {
             }
 
             VStack(spacing: 10) {
-                ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
-                    optionRow(optionIndex: idx, optionText: optionText)
+                ForEach(quiz.displayOptions) { option in
+                    optionRow(option)
                 }
             }
             .modifier(EditorialShakeEffect(animatableData: wrongShakeCount))
@@ -173,7 +172,8 @@ struct DailyReviewCheckpointStageView: View {
         }
     }
 
-    private func optionRow(optionIndex: Int, optionText: String) -> some View {
+    private func optionRow(_ option: DisplayedQuizOption) -> some View {
+        let optionIndex = option.originalIndex
         let isSelected = selectedOptionIndex == optionIndex
         let isCorrectOption = optionIndex == entry.quiz.correctIndex
         let wasRuledOut = wrongAttemptedIndices.contains(optionIndex)
@@ -191,7 +191,6 @@ struct DailyReviewCheckpointStageView: View {
             ? palette.verified
             : (isWrongHighlight ? palette.vermilion : palette.folio)
 
-        let labelChar = optionIndex < Self.optionLabels.count ? Self.optionLabels[optionIndex] : "\(optionIndex + 1)"
 
         return Button { onSelectOption(optionIndex) } label: {
             HStack(alignment: .top, spacing: 11) {
@@ -210,7 +209,7 @@ struct DailyReviewCheckpointStageView: View {
                     } else if isWrongHighlight {
                         Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.white)
                     } else {
-                        Text(labelChar)
+                        Text(option.label)
                             .font(EditorialFonts.scaledCode(12, weight: .bold, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                     }
@@ -219,7 +218,7 @@ struct DailyReviewCheckpointStageView: View {
                 .padding(.top, 1)
 
                 EditorialInlineText(
-                    optionText,
+                    option.text,
                     font: EditorialFonts.scaled(14.5, scale: fontScale),
                     color: (wasRuledOut && !isSelected) ? palette.secondaryInk : palette.ink,
                     codePointSize: 13.5,
@@ -242,7 +241,7 @@ struct DailyReviewCheckpointStageView: View {
         }
         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.92))
         .disabled(isSolved)
-        .accessibilityLabel("选项 \(labelChar)：\(optionText)")
+        .accessibilityLabel("选项 \(option.label)：\(option.text)")
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityIdentifier("dailyReviewCheckpointOption-\(optionIndex)")
     }

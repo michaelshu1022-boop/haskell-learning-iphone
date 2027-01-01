@@ -39,12 +39,7 @@ public enum CompanionVoice {
     }
 
     private static func stableHash(_ key: String) -> Int {
-        var hash: UInt64 = 14695981039346656037
-        for byte in key.utf8 {
-            hash ^= UInt64(byte)
-            hash &*= 1099511628211
-        }
-        return Int(truncatingIfNeeded: hash & 0x7FFF_FFFF)
+        Int(truncatingIfNeeded: StableHash.fnv1a64(key) & 0x7FFF_FFFF)
     }
 
     public static func pick(_ options: [String], seed: Int) -> String {

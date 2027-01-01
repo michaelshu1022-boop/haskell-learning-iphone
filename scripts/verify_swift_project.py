@@ -74,6 +74,7 @@ ALLOWED_IMPORTS: Set[str] = {
 
 EXPECTED_DEVELOPMENT_TEAM = "4ZRVZ43YDX"
 EXPECTED_WIDGET_TARGET = "HaskellLearningWidgetExtension"
+EXPECTED_TEST_TARGET = "HaskellLearningTests"
 EXPECTED_WIDGET_BUNDLE_ID = "com.michaelshu.haskelllearning.ipad.DailyCardWidget"
 
 REQUIRED_WIDGET_FILES: List[str] = [
@@ -598,6 +599,22 @@ def audit_xcodeproj(
         if "AppIntents.framework in Frameworks" not in content:
             report.error("project.pbxproj missing AppIntents.framework in PBXFrameworksBuildPhase")
 
+    if EXPECTED_TEST_TARGET not in targets_by_name:
+        report.error(f"project.pbxproj missing PBXNativeTarget '{EXPECTED_TEST_TARGET}'")
+    else:
+        _, test_body = targets_by_name[EXPECTED_TEST_TARGET]
+        test_src_names = [
+            name
+            for pid in extract_target_phase_ids(test_body)
+            for name in source_phases.get(pid, [])
+        ]
+        disk_test_sources = [p.name for p in (repo_root / EXPECTED_TEST_TARGET).glob("*.swift")]
+        if not disk_test_sources:
+            report.error(f"{EXPECTED_TEST_TARGET} has no .swift files on disk")
+        if sorted(test_src_names) != sorted(disk_test_sources):
+            report.error(f"{EXPECTED_TEST_TARGET} PBXSourcesBuildPhase does not match the files on disk")
+        total_sources_registered += len(test_src_names)
+
     # Verify Embed Foundation Extensions CopyFilesBuildPhase details
     if not copy_files_section_match:
         report.error("project.pbxproj missing PBXCopyFilesBuildPhase section (Embed Foundation Extensions)")
@@ -616,8 +633,8 @@ def audit_xcodeproj(
             re.DOTALL,
         )
     )
-    if len(config_blocks) < 6:
-        report.error(f"Expected >= 6 XCBuildConfiguration blocks (Project + App + Widget), found {len(config_blocks)}")
+    if len(config_blocks) < 8:
+        report.error(f"Expected >= 8 XCBuildConfiguration blocks (Project + App + Widget + Tests), found {len(config_blocks)}")
     for cb in config_blocks:
         cfg_uuid, cfg_name, cfg_body = cb.group(1), cb.group(2), cb.group(3)
         if f"DEVELOPMENT_TEAM = {EXPECTED_DEVELOPMENT_TEAM};" not in cfg_body:

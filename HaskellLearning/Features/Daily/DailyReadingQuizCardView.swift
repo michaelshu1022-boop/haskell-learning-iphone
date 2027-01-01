@@ -19,7 +19,6 @@ struct DailyReadingTakeawayCheckCard: View {
     @Binding var showDockExplanation: Bool
     let onCelebration: (StudioCelebrationKind, String, String?) -> Void
 
-    private static let optionLabels: [String] = ["A", "B", "C", "D", "E", "F"]
 
     init(
         task: DailyReadingTask,
@@ -88,8 +87,8 @@ struct DailyReadingTakeawayCheckCard: View {
             )
 
             VStack(spacing: MicroLessonRhythm.compactSpacing) {
-                ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
-                    quizOptionRow(quiz: quiz, idx: idx, optionText: optionText)
+                ForEach(quiz.displayOptions) { option in
+                    quizOptionRow(quiz: quiz, option: option)
                 }
             }
             .modifier(EditorialShakeEffect(animatableData: wrongShakeCount))
@@ -104,7 +103,8 @@ struct DailyReadingTakeawayCheckCard: View {
     }
 
     @ViewBuilder
-    private func quizOptionRow(quiz: QuizQuestion, idx: Int, optionText: String) -> some View {
+    private func quizOptionRow(quiz: QuizQuestion, option: DisplayedQuizOption) -> some View {
+        let idx = option.originalIndex
         let isChosen = selectedOptionIndex == idx
         let isCorrect = idx == quiz.correctIndex
         let fillColor: Color = {
@@ -125,14 +125,14 @@ struct DailyReadingTakeawayCheckCard: View {
             handleOptionSelection(quiz: quiz, idx: idx, isCorrect: isCorrect)
         } label: {
             HStack(alignment: .top, spacing: 10) {
-                Text(idx < Self.optionLabels.count ? Self.optionLabels[idx] : "\(idx + 1)")
+                Text(option.label)
                     .font(MicroLessonTypography.metaCode(scale: fontScale))
                     .foregroundStyle(badgeInk)
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(badgeFill))
 
                 EditorialInlineText(
-                    optionText,
+                    option.text,
                     font: MicroLessonTypography.compactBody(scale: fontScale),
                     color: palette.ink,
                     codePointSize: fontScale.scaledCodePoints(13.5),

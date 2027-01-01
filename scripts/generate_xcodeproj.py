@@ -9,6 +9,7 @@ Scans:
   - `HaskellLearningWidget/` for WidgetKit `.swift` sources, `Info.plist`, and
     bundles `HaskellLearning/Resources/Data/flashcards.json` directly into the
     widget extension `.appex` resources.
+  - `HaskellLearningTests/` for XCTest `.swift` sources hosted by the app target.
 
 Generates:
   - `HaskellLearning.xcodeproj/project.pbxproj` (objectVersion = 56, LastUpgradeCheck = 2660)
@@ -38,6 +39,10 @@ WIDGET_SOURCE_DIR = "HaskellLearningWidget"
 WIDGET_BUNDLE_IDENTIFIER = "com.michaelshu.haskelllearning.ipad.DailyCardWidget"
 WIDGET_FLASHCARDS_REL = "HaskellLearning/Resources/Data/flashcards.json"
 WIDGET_STUDY_SESSION_ATTRS_REL = "HaskellLearning/Models/StudySessionAttributes.swift"
+
+TEST_TARGET_NAME = "HaskellLearningTests"
+TEST_SOURCE_DIR = "HaskellLearningTests"
+TEST_BUNDLE_IDENTIFIER = "com.michaelshu.haskelllearning.ipad.Tests"
 
 DEFAULT_DEVELOPMENT_TEAM = "4ZRVZ43YDX"
 MARKETING_VERSION = "2.0.0"
@@ -135,6 +140,7 @@ class XcodeProjectBuilder:
         self.repo_root = repo_root.resolve()
         self.app_root = self.repo_root / APP_SOURCE_DIR
         self.widget_root = self.repo_root / WIDGET_SOURCE_DIR
+        self.test_root = self.repo_root / TEST_SOURCE_DIR
         self.uuids = DeterministicUUIDs()
 
         self.file_refs: List[FileRefEntry] = []
@@ -154,6 +160,10 @@ class XcodeProjectBuilder:
         self.widget_framework_build_files: List[Tuple[str, str]] = []
         self.widget_resource_build_files: List[Tuple[str, str]] = []
         self.discovered_widget_swift_files: List[Path] = []
+
+        # Unit test bundle build files
+        self.test_source_build_files: List[Tuple[str, str]] = []
+        self.discovered_test_swift_files: List[Path] = []
 
         self.development_team: str = self._detect_existing_development_team() or DEFAULT_DEVELOPMENT_TEAM
 
@@ -191,6 +201,18 @@ class XcodeProjectBuilder:
         # Target dependency (App -> Widget Extension)
         self.widget_proxy_uuid = self.uuids.get(f"PBXContainerItemProxy::{WIDGET_TARGET_NAME}")
         self.widget_dependency_uuid = self.uuids.get(f"PBXTargetDependency::{WIDGET_TARGET_NAME}")
+
+        # Fixed structural UUIDs — Unit Test Bundle (hosted by the app)
+        self.test_product_ref_uuid = self.uuids.get("PBXFileReference::Product.Tests.xctest")
+        self.test_target_uuid = self.uuids.get(f"PBXNativeTarget::{TEST_TARGET_NAME}")
+        self.test_sources_phase_uuid = self.uuids.get(f"PBXSourcesBuildPhase::{TEST_TARGET_NAME}")
+        self.test_frameworks_phase_uuid = self.uuids.get(f"PBXFrameworksBuildPhase::{TEST_TARGET_NAME}")
+        self.test_resources_phase_uuid = self.uuids.get(f"PBXResourcesBuildPhase::{TEST_TARGET_NAME}")
+        self.test_config_list_uuid = self.uuids.get(f"XCConfigurationList::{TEST_TARGET_NAME}")
+        self.test_debug_uuid = self.uuids.get(f"XCBuildConfiguration::{TEST_TARGET_NAME}::Debug")
+        self.test_release_uuid = self.uuids.get(f"XCBuildConfiguration::{TEST_TARGET_NAME}::Release")
+        self.test_proxy_uuid = self.uuids.get(f"PBXContainerItemProxy::{TEST_TARGET_NAME}::{PROJECT_NAME}")
+        self.test_dependency_uuid = self.uuids.get(f"PBXTargetDependency::{TEST_TARGET_NAME}::{PROJECT_NAME}")
 
         # System Frameworks linked by App & Widget Extension
         self.widgetkit_fw_ref_uuid = self.uuids.get("PBXFileReference::Framework::WidgetKit.framework")
@@ -231,6 +253,8 @@ class XcodeProjectBuilder:
             raise FileNotFoundError(f"Expected app source directory at {self.app_root}")
         if not self.widget_root.is_dir():
             raise FileNotFoundError(f"Expected widget source directory at {self.widget_root}")
+        if not self.test_root.is_dir():
+            raise FileNotFoundError(f"Expected unit test source directory at {self.test_root}")
         flashcards_path = self.repo_root / WIDGET_FLASHCARDS_REL
         if not flashcards_path.is_file():
             raise FileNotFoundError(f"Expected widget flashcards dataset at {flashcards_path}")
@@ -258,6 +282,17 @@ class XcodeProjectBuilder:
                 file_type="",
                 source_tree="BUILT_PRODUCTS_DIR",
                 explicit_type="wrapper.app-extension",
+                include_in_index=0,
+            )
+        )
+        self.file_refs.append(
+            FileRefEntry(
+                uuid=self.test_product_ref_uuid,
+                name=f"{TEST_TARGET_NAME}.xctest",
+                path=f"{TEST_TARGET_NAME}.xctest",
+                file_type="",
+                source_tree="BUILT_PRODUCTS_DIR",
+                explicit_type="wrapper.cfbundle",
                 include_in_index=0,
             )
         )
@@ -319,6 +354,9 @@ class XcodeProjectBuilder:
         # Build group tree for HaskellLearningWidget/
         widget_group = self._scan_widget_directory(self.widget_root, rel_prefix=WIDGET_SOURCE_DIR)
 
+        # Build group tree for HaskellLearningTests/
+        test_group = self._scan_test_directory(self.test_root, rel_prefix=TEST_SOURCE_DIR)
+
         # Frameworks group
         frameworks_group = GroupEntry(
             uuid=self.frameworks_group_uuid,
@@ -341,6 +379,7 @@ class XcodeProjectBuilder:
             children=[
                 (self.product_ref_uuid, f"{PROJECT_NAME}.app"),
                 (self.widget_product_ref_uuid, f"{WIDGET_TARGET_NAME}.appex"),
+                (self.test_product_ref_uuid, f"{TEST_TARGET_NAME}.xctest"),
             ],
         )
         self.groups.append(products_group)
@@ -353,11 +392,37 @@ class XcodeProjectBuilder:
             children=[
                 (app_group.uuid, APP_SOURCE_DIR),
                 (widget_group.uuid, WIDGET_SOURCE_DIR),
+                (test_group.uuid, TEST_SOURCE_DIR),
                 (frameworks_group.uuid, "Frameworks"),
                 (products_group.uuid, "Products"),
             ],
         )
         self.groups.insert(0, main_group)
+
+    def _scan_test_directory(self, directory: Path, rel_prefix: str) -> GroupEntry:
+        children: List[Tuple[str, str]] = []
+        for entry in sorted(directory.glob("*.swift"), key=lambda p: p.name.lower()):
+            entry_rel = f"{rel_prefix}/{entry.name}"
+            ref_uuid = self.uuids.get(f"PBXFileReference::{entry_rel}")
+            bf_uuid = self.uuids.get(f"PBXBuildFile::Sources::{TEST_TARGET_NAME}::{entry_rel}")
+            self.file_refs.append(
+                FileRefEntry(uuid=ref_uuid, name=entry.name, path=entry.name, file_type="sourcecode.swift")
+            )
+            self.build_files.append(
+                BuildFileEntry(uuid=bf_uuid, file_ref_uuid=ref_uuid, file_name=entry.name, phase="Sources")
+            )
+            self.test_source_build_files.append((bf_uuid, f"{entry.name} in Sources"))
+            self.discovered_test_swift_files.append(entry)
+            children.append((ref_uuid, entry.name))
+
+        group = GroupEntry(
+            uuid=self.uuids.get(f"PBXGroup::{rel_prefix}"),
+            name=None,
+            path=directory.name,
+            children=children,
+        )
+        self.groups.append(group)
+        return group
 
     def _scan_widget_directory(self, directory: Path, rel_prefix: str) -> GroupEntry:
         group_uuid = self.uuids.get(f"PBXGroup::{rel_prefix}")
@@ -647,6 +712,13 @@ class XcodeProjectBuilder:
         lines.append(f"\t\t\tremoteGlobalIDString = {self.widget_target_uuid};")
         lines.append(f"\t\t\tremoteInfo = {WIDGET_TARGET_NAME};")
         lines.append("\t\t};")
+        lines.append(f"\t\t{self.test_proxy_uuid} /* PBXContainerItemProxy */ = {{")
+        lines.append("\t\t\tisa = PBXContainerItemProxy;")
+        lines.append(f"\t\t\tcontainerPortal = {self.project_uuid} /* Project object */;")
+        lines.append("\t\t\tproxyType = 1;")
+        lines.append(f"\t\t\tremoteGlobalIDString = {self.target_uuid};")
+        lines.append(f"\t\t\tremoteInfo = {PROJECT_NAME};")
+        lines.append("\t\t};")
         lines.append("/* End PBXContainerItemProxy section */")
         lines.append("")
 
@@ -706,6 +778,14 @@ class XcodeProjectBuilder:
         lines.append("\t\t\tfiles = (")
         for bf_uuid, comment in self.widget_framework_build_files:
             lines.append(f"\t\t\t\t{bf_uuid} /* {comment} */,")
+        lines.append("\t\t\t);")
+        lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+        lines.append("\t\t};")
+
+        lines.append(f"\t\t{self.test_frameworks_phase_uuid} /* Frameworks */ = {{")
+        lines.append("\t\t\tisa = PBXFrameworksBuildPhase;")
+        lines.append("\t\t\tbuildActionMask = 2147483647;")
+        lines.append("\t\t\tfiles = (")
         lines.append("\t\t\t);")
         lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
         lines.append("\t\t};")
@@ -779,6 +859,28 @@ class XcodeProjectBuilder:
         )
         lines.append('\t\t\tproductType = "com.apple.product-type.app-extension";')
         lines.append("\t\t};")
+
+        lines.append(f"\t\t{self.test_target_uuid} /* {TEST_TARGET_NAME} */ = {{")
+        lines.append("\t\t\tisa = PBXNativeTarget;")
+        lines.append(
+            f'\t\t\tbuildConfigurationList = {self.test_config_list_uuid} '
+            f'/* Build configuration list for PBXNativeTarget "{TEST_TARGET_NAME}" */;'
+        )
+        lines.append("\t\t\tbuildPhases = (")
+        lines.append(f"\t\t\t\t{self.test_sources_phase_uuid} /* Sources */,")
+        lines.append(f"\t\t\t\t{self.test_frameworks_phase_uuid} /* Frameworks */,")
+        lines.append(f"\t\t\t\t{self.test_resources_phase_uuid} /* Resources */,")
+        lines.append("\t\t\t);")
+        lines.append("\t\t\tbuildRules = (")
+        lines.append("\t\t\t);")
+        lines.append("\t\t\tdependencies = (")
+        lines.append(f"\t\t\t\t{self.test_dependency_uuid} /* PBXTargetDependency */,")
+        lines.append("\t\t\t);")
+        lines.append(f"\t\t\tname = {TEST_TARGET_NAME};")
+        lines.append(f"\t\t\tproductName = {TEST_TARGET_NAME};")
+        lines.append(f"\t\t\tproductReference = {self.test_product_ref_uuid} /* {TEST_TARGET_NAME}.xctest */;")
+        lines.append('\t\t\tproductType = "com.apple.product-type.bundle.unit-test";')
+        lines.append("\t\t};")
         lines.append("/* End PBXNativeTarget section */")
         lines.append("")
 
@@ -798,6 +900,11 @@ class XcodeProjectBuilder:
         lines.append(f"\t\t\t\t\t{self.widget_target_uuid} = {{")
         lines.append(f"\t\t\t\t\t\tCreatedOnToolsVersion = {XCODE_TOOLS_VERSION};")
         lines.append(f"\t\t\t\t\t\tDevelopmentTeam = {self.development_team};")
+        lines.append("\t\t\t\t\t};")
+        lines.append(f"\t\t\t\t\t{self.test_target_uuid} = {{")
+        lines.append(f"\t\t\t\t\t\tCreatedOnToolsVersion = {XCODE_TOOLS_VERSION};")
+        lines.append(f"\t\t\t\t\t\tDevelopmentTeam = {self.development_team};")
+        lines.append(f"\t\t\t\t\t\tTestTargetID = {self.target_uuid};")
         lines.append("\t\t\t\t\t};")
         lines.append("\t\t\t\t};")
         lines.append("\t\t\t};")
@@ -820,6 +927,7 @@ class XcodeProjectBuilder:
         lines.append("\t\t\ttargets = (")
         lines.append(f"\t\t\t\t{self.target_uuid} /* {PROJECT_NAME} */,")
         lines.append(f"\t\t\t\t{self.widget_target_uuid} /* {WIDGET_TARGET_NAME} */,")
+        lines.append(f"\t\t\t\t{self.test_target_uuid} /* {TEST_TARGET_NAME} */,")
         lines.append("\t\t\t);")
         lines.append("\t\t};")
         lines.append("/* End PBXProject section */")
@@ -843,6 +951,14 @@ class XcodeProjectBuilder:
         lines.append("\t\t\tfiles = (")
         for bf_uuid, comment in self.widget_resource_build_files:
             lines.append(f"\t\t\t\t{bf_uuid} /* {comment} */,")
+        lines.append("\t\t\t);")
+        lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+        lines.append("\t\t};")
+
+        lines.append(f"\t\t{self.test_resources_phase_uuid} /* Resources */ = {{")
+        lines.append("\t\t\tisa = PBXResourcesBuildPhase;")
+        lines.append("\t\t\tbuildActionMask = 2147483647;")
+        lines.append("\t\t\tfiles = (")
         lines.append("\t\t\t);")
         lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
         lines.append("\t\t};")
@@ -870,6 +986,16 @@ class XcodeProjectBuilder:
         lines.append("\t\t\t);")
         lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
         lines.append("\t\t};")
+
+        lines.append(f"\t\t{self.test_sources_phase_uuid} /* Sources */ = {{")
+        lines.append("\t\t\tisa = PBXSourcesBuildPhase;")
+        lines.append("\t\t\tbuildActionMask = 2147483647;")
+        lines.append("\t\t\tfiles = (")
+        for bf_uuid, comment in self.test_source_build_files:
+            lines.append(f"\t\t\t\t{bf_uuid} /* {comment} */,")
+        lines.append("\t\t\t);")
+        lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+        lines.append("\t\t};")
         lines.append("/* End PBXSourcesBuildPhase section */")
         lines.append("")
 
@@ -879,6 +1005,11 @@ class XcodeProjectBuilder:
         lines.append("\t\t\tisa = PBXTargetDependency;")
         lines.append(f"\t\t\ttarget = {self.widget_target_uuid} /* {WIDGET_TARGET_NAME} */;")
         lines.append(f"\t\t\ttargetProxy = {self.widget_proxy_uuid} /* PBXContainerItemProxy */;")
+        lines.append("\t\t};")
+        lines.append(f"\t\t{self.test_dependency_uuid} /* PBXTargetDependency */ = {{")
+        lines.append("\t\t\tisa = PBXTargetDependency;")
+        lines.append(f"\t\t\ttarget = {self.target_uuid} /* {PROJECT_NAME} */;")
+        lines.append(f"\t\t\ttargetProxy = {self.test_proxy_uuid} /* PBXContainerItemProxy */;")
         lines.append("\t\t};")
         lines.append("/* End PBXTargetDependency section */")
         lines.append("")
@@ -891,6 +1022,8 @@ class XcodeProjectBuilder:
         lines.extend(self._render_target_config(self.target_release_uuid, "Release", is_release=True))
         lines.extend(self._render_widget_target_config(self.widget_debug_uuid, "Debug", is_release=False))
         lines.extend(self._render_widget_target_config(self.widget_release_uuid, "Release", is_release=True))
+        lines.extend(self._render_test_target_config(self.test_debug_uuid, "Debug"))
+        lines.extend(self._render_test_target_config(self.test_release_uuid, "Release"))
         lines.append("/* End XCBuildConfiguration section */")
         lines.append("")
 
@@ -927,6 +1060,18 @@ class XcodeProjectBuilder:
         lines.append("\t\t\tbuildConfigurations = (")
         lines.append(f"\t\t\t\t{self.widget_debug_uuid} /* Debug */,")
         lines.append(f"\t\t\t\t{self.widget_release_uuid} /* Release */,")
+        lines.append("\t\t\t);")
+        lines.append("\t\t\tdefaultConfigurationIsVisible = 0;")
+        lines.append("\t\t\tdefaultConfigurationName = Release;")
+        lines.append("\t\t};")
+
+        lines.append(
+            f'\t\t{self.test_config_list_uuid} /* Build configuration list for PBXNativeTarget "{TEST_TARGET_NAME}" */ = {{'
+        )
+        lines.append("\t\t\tisa = XCConfigurationList;")
+        lines.append("\t\t\tbuildConfigurations = (")
+        lines.append(f"\t\t\t\t{self.test_debug_uuid} /* Debug */,")
+        lines.append(f"\t\t\t\t{self.test_release_uuid} /* Release */,")
         lines.append("\t\t\t);")
         lines.append("\t\t\tdefaultConfigurationIsVisible = 0;")
         lines.append("\t\t\tdefaultConfigurationName = Release;")
@@ -1084,6 +1229,35 @@ class XcodeProjectBuilder:
         out.append("\t\t};")
         return out
 
+    def _render_test_target_config(self, uuid: str, name: str) -> List[str]:
+        settings: List[Tuple[str, str]] = [
+            ("BUNDLE_LOADER", '"$(TEST_HOST)"'),
+            ("CODE_SIGN_STYLE", "Automatic"),
+            ("DEVELOPMENT_TEAM", self.development_team),
+            ("GENERATE_INFOPLIST_FILE", "YES"),
+            ("IPHONEOS_DEPLOYMENT_TARGET", DEPLOYMENT_TARGET),
+            ("PRODUCT_BUNDLE_IDENTIFIER", f'"{TEST_BUNDLE_IDENTIFIER}"'),
+            ("PRODUCT_NAME", '"$(TARGET_NAME)"'),
+            ("SDKROOT", "iphoneos"),
+            ("SWIFT_VERSION", SWIFT_VERSION),
+            ("TARGETED_DEVICE_FAMILY", '"1,2"'),
+            (
+                "TEST_HOST",
+                f'"$(BUILT_PRODUCTS_DIR)/{PROJECT_NAME}.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/{PROJECT_NAME}"',
+            ),
+        ]
+        out = [
+            f"\t\t{uuid} /* {name} */ = {{",
+            "\t\t\tisa = XCBuildConfiguration;",
+            "\t\t\tbuildSettings = {",
+        ]
+        for k, v in settings:
+            out.append(f"\t\t\t\t{k} = {v};")
+        out.append("\t\t\t};")
+        out.append(f"\t\t\tname = {name};")
+        out.append("\t\t};")
+        return out
+
     def render_xcscheme(self) -> str:
         return f'''<?xml version="1.0" encoding="UTF-8"?>
 <Scheme
@@ -1116,6 +1290,18 @@ class XcodeProjectBuilder:
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
       shouldAutocreateTestPlan = "YES">
+      <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{self.test_target_uuid}"
+               BuildableName = "{TEST_TARGET_NAME}.xctest"
+               BlueprintName = "{TEST_TARGET_NAME}"
+               ReferencedContainer = "container:{PROJECT_NAME}.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+      </Testables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -1208,6 +1394,7 @@ class XcodeProjectBuilder:
             f"  - Widget Swift sources     : {len(self.discovered_widget_swift_files)} "
             f"(+ 1 shared: {WIDGET_STUDY_SESSION_ATTRS_REL})"
         )
+        print(f"  - Unit test Swift sources  : {len(self.discovered_test_swift_files)}")
         print(f"  - Widget Resource entries  : 1 ({WIDGET_FLASHCARDS_REL})")
         print(f"  - App Target UUID          : {self.target_uuid}")
         print(f"  - Widget Target UUID       : {self.widget_target_uuid}")

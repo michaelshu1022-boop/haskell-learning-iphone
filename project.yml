@@ -87,6 +87,19 @@ targets:
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
           VALIDATE_PRODUCT: YES
 
+  HaskellLearningTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: HaskellLearningTests
+    dependencies:
+      - target: HaskellLearning
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.michaelshu.haskelllearning.ipad.Tests
+        GENERATE_INFOPLIST_FILE: YES
+
   HaskellLearningWidgetExtension:
     type: app-extension
     platform: iOS

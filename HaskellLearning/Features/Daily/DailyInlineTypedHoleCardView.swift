@@ -104,7 +104,7 @@ struct DailyInlineTypedHoleCardView: View {
             // Stage 3: Candidate Selection & Inline Feedback (zero redundant section heading)
             VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
                 VStack(spacing: 10) {
-                    ForEach(hole.candidates) { candidate in
+                    ForEach(hole.displayCandidates) { candidate in
                         candidateButton(for: candidate)
                     }
                 }
