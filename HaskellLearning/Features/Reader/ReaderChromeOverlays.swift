@@ -873,7 +873,7 @@ struct AppleBooksSectionScrubberPopover: View {
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.85))
                 .hoverEffect(.highlight)
-                .accessibilityLabel("跳转第 \(section.index + 1) 节：\(section.rawHeading)")
+                .accessibilityLabel("跳转第 \(section.index + 1) 节：\(section.rawHeading.withoutInlineCodeMarks)")
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
         }
@@ -977,7 +977,7 @@ struct AppleBooksSectionScrubberPopover: View {
                         }
                         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.86))
                         .hoverEffect(.highlight)
-                        .accessibilityLabel("第 \(section.index + 1) 节：\(section.rawHeading)\(isSectionDone ? "，已完成" : "")")
+                        .accessibilityLabel("第 \(section.index + 1) 节：\(section.rawHeading.withoutInlineCodeMarks)\(isSectionDone ? "，已完成" : "")")
                         .accessibilityAddTraits(isCurrent ? .isSelected : [])
                     }
                 }

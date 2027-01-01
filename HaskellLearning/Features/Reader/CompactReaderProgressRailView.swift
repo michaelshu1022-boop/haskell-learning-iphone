@@ -192,7 +192,7 @@ struct CompactReaderProgressRailView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(
-                    "第 \(section.index + 1) 节：\(section.rawHeading)\(isCompleted ? "，已完成" : (isCurrent ? "，当前位置" : ""))"
+                    "第 \(section.index + 1) 节：\(section.rawHeading.withoutInlineCodeMarks)\(isCompleted ? "，已完成" : (isCurrent ? "，当前位置" : ""))"
                 )
                 .accessibilityHint("轻点跳转到本节")
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
