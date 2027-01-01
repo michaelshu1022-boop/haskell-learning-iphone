@@ -187,8 +187,9 @@ struct CompactReaderProgressRailView: View {
                         .fill(fillColor)
                         .frame(maxWidth: .infinity)
                         .frame(height: isCurrent ? 6.5 : 4.5)
-                        .frame(minHeight: 34)
-                        .editorialMinTapTarget()
+                        // Height ≥44; width stays a flexible share — never force minWidth 44
+                        // (10 sections × 44 overflows iPhone portrait beside the 1/N capsule).
+                        .editorialMinTapHeight()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(

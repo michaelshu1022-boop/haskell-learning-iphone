@@ -868,8 +868,8 @@ struct AppleBooksSectionScrubberPopover: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 6)
                         .scaleEffect(x: 1.0, y: isCurrent ? 1.32 : 1.0, anchor: .center)
-                        .frame(minHeight: 28)
-                        .editorialMinTapTarget()
+                        // Height ≥44; equal-width shares — no minWidth 44 (same overflow risk as progress rail).
+                        .editorialMinTapHeight()
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.85))
                 .hoverEffect(.highlight)

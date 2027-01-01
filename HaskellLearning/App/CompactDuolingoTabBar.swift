@@ -103,9 +103,10 @@ struct CompactDuolingoTabBar: View {
                         }
                     }
                     .padding(.horizontal, 6)
-                    // Visual chrome stays 34pt tall; hit expands to ≥44 without growing the bar layout.
+                    // Landscape bar is `landscapeBarHeight` 40pt — keep label ≤34 so the bar
+                    // is neither stretched nor clipped. Full-width contentShape covers the slot.
                     .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
-                    .editorialMinTapTarget()
+                    .contentShape(Rectangle())
                 } else {
                     VStack(spacing: 2.5) {
                         DuolingoTactileIconView(
