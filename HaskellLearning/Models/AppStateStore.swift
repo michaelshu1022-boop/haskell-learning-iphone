@@ -645,6 +645,8 @@ public final class AppStateStore {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
+    /// Exposed for progress sync / tests. Prefer store APIs for mutations.
+    public var persistenceDefaults: UserDefaults { defaults }
     /// Daily course position, independent of the chapter open in the reader.
     public let course: DailyCourseProgress
     @ObservationIgnored private var hudDismissTask: Task<Void, Never>?
@@ -2293,7 +2295,7 @@ public final class AppStateStore {
         return true
     }
 
-    private static func normalizedStudyActiveDateKeys(
+    static func normalizedStudyActiveDateKeys(
         _ keys: [String],
         maxDays: Int = 365
     ) -> [String] {
@@ -2326,7 +2328,7 @@ public final class AppStateStore {
         return count
     }
 
-    private static func prunedDailyCompletedTasks(
+    static func prunedDailyCompletedTasks(
         _ map: [String: [String]],
         maxDays: Int = 14
     ) -> [String: [String]] {
@@ -2393,10 +2395,16 @@ public final class AppStateStore {
 
         let commits = pendingSaveCommits
         pendingSaveCommits.removeAll()
+        let stampTime = ProgressCloudSyncEngine.now()
+        for key in commits.keys where ProgressCloudSyncCatalog.syncableLocalKeys.contains(key) {
+            ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: stampTime)
+        }
         for (key, commit) in commits {
             saveGenerationByKey[key] = (saveGenerationByKey[key] ?? 0) &+ 1
             commit()
         }
+        // Best-effort iCloud push; never clears local when unavailable.
+        _ = ProgressCloudSyncCoordinator.shared.syncNow(defaults: defaults)
     }
 
     private func scheduleSaveBool(
@@ -2419,6 +2427,7 @@ public final class AppStateStore {
             }
             guard !Task.isCancelled, let self, self.saveGenerationByKey[key] == generation else { return }
             userDefaults.set(value, forKey: key)
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
         }
@@ -2444,6 +2453,7 @@ public final class AppStateStore {
             }
             guard !Task.isCancelled, let self, self.saveGenerationByKey[key] == generation else { return }
             userDefaults.set(value, forKey: key)
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
         }
@@ -2477,6 +2487,7 @@ public final class AppStateStore {
             } else {
                 userDefaults.removeObject(forKey: key)
             }
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
         }
@@ -2511,9 +2522,15 @@ public final class AppStateStore {
                   self.saveGenerationByKey[key] == generation,
                   let encoded else { return }
             userDefaults.set(encoded, forKey: key)
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
         }
+    }
+
+    private func noteSyncedKeyWritten(_ key: String) {
+        guard ProgressCloudSyncCatalog.syncableLocalKeys.contains(key) else { return }
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key)
     }
 
     private static func loadJSON<T: Decodable>(_ type: T.Type, from defaults: UserDefaults, forKey key: String) -> T? {

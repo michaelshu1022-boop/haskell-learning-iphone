@@ -60,6 +60,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.michaelshu.haskelllearning.ipad
         PRODUCT_NAME: "$(TARGET_NAME)"
         DEVELOPMENT_TEAM: 4ZRVZ43YDX
+        CODE_SIGN_ENTITLEMENTS: HaskellLearning/HaskellLearning.entitlements
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: HaskellLearning/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
