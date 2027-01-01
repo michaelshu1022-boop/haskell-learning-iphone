@@ -115,11 +115,11 @@ enum TypeclassProgressResolver {
         let curated = todayCuratedNodes(
             dataset: dataset,
             repository: repository,
-            activeChapterId: store.activeChapterId
+            activeChapterId: store.course.chapterId
         )
         let todayIds = Set(curated.nodes.map(\.id))
         let signature = store.typeclassProgressSignature(
-            todayChapterId: store.activeChapterId,
+            todayChapterId: store.course.chapterId,
             todayNodeIds: todayIds
         )
         var states: [String: TypeclassNodeProgressState] = [:]
@@ -130,7 +130,7 @@ enum TypeclassProgressResolver {
         for node in dataset.nodes {
             states[node.id] = store.typeclassProgressState(
                 for: node,
-                todayChapterId: store.activeChapterId,
+                todayChapterId: store.course.chapterId,
                 todayNodeIds: todayIds,
                 chapters: chapters,
                 typedHoles: holes,
@@ -1483,14 +1483,14 @@ struct TypeclassCompactCuratedNodesView: View {
     }
 
     private var activeChapter: Chapter? {
-        repository.chapter(id: store.activeChapterId)
+        repository.chapter(id: store.course.chapterId)
     }
 
     private var curatedResult: (nodes: [TypeclassNode], matchedActiveChapter: Bool) {
         TypeclassProgressResolver.todayCuratedNodes(
             dataset: dataset,
             repository: repository,
-            activeChapterId: store.activeChapterId
+            activeChapterId: store.course.chapterId
         )
     }
 

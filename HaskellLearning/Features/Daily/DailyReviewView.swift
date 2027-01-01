@@ -519,7 +519,7 @@ public struct DailyReviewView: View {
         let fallbackChapterId = preferredChapterId
             ?? flashcardQueue.last?.card.chapterId
             ?? checkpointQueue.last?.chapterId
-            ?? store.activeChapterId
+            ?? store.course.chapterId
         return (fallbackChapterId, repository.chapter(id: fallbackChapterId)?.title ?? "概念复习", "本轮复习清仓啦！")
     }
 

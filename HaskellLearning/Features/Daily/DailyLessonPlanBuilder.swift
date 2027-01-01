@@ -15,13 +15,14 @@ extension DailyLessonPlan {
 
         let dateKey = AppStateStore.todayDateKey(now: now)
         let daySeed = Calendar.current.ordinality(of: .day, in: .year, for: now) ?? 1
-        let todayCompleted = store.todayCompletedTaskIds(now: now)
+        let todayCompleted = store.dailyCompletedTasksByDate[dateKey] ?? []
 
         // 1. Resolve target chapter deterministically
         let chapter = resolveTargetChapter(
             repository: repository,
             store: store,
             preferredChapterId: preferredChapterId,
+            dateKey: dateKey,
             todayCompleted: todayCompleted,
             daySeed: daySeed
         )
@@ -71,7 +72,8 @@ extension DailyLessonPlan {
         let currentSectionId = plan.readingTask.section.id
         let currentSections = currentChapter.sections
 
-        if let currentIdx = currentSections.firstIndex(where: { $0.id == currentSectionId }) {
+        if !store.isChapterCompleted(currentChapter.id),
+           let currentIdx = currentSections.firstIndex(where: { $0.id == currentSectionId }) {
             let remainingIndices = currentSections.indices.dropFirst(currentIdx + 1)
             if let nextIdx = remainingIndices.first(where: { idx in
                 !store.isSectionCompleted(chapterId: currentChapter.id, sectionId: currentSections[idx].id)
@@ -97,19 +99,16 @@ extension DailyLessonPlan {
 
         let chapters = repository.chapters
         let startChapterIdx = chapters.firstIndex(where: { $0.id == currentChapter.id }) ?? 0
-        for offset in 1...chapters.count {
-            let candidate = chapters[(startChapterIdx + offset) % chapters.count]
-            guard !candidate.sections.isEmpty else { continue }
-            if let uncompletedIdx = candidate.sections.firstIndex(where: {
-                !store.isSectionCompleted(chapterId: candidate.id, sectionId: $0.id)
-            }) {
-                return DailyTomorrowSlice(
-                    chapter: candidate,
-                    section: candidate.sections[uncompletedIdx],
-                    sectionIndex: uncompletedIdx + 1,
-                    totalSections: candidate.sections.count
-                )
-            }
+        if let candidate = nextUnfinishedChapter(after: currentChapter.id, repository: repository, store: store),
+           let nextIdx = candidate.sections.firstIndex(where: {
+               !store.isSectionCompleted(chapterId: candidate.id, sectionId: $0.id)
+           }) {
+            return DailyTomorrowSlice(
+                chapter: candidate,
+                section: candidate.sections[nextIdx],
+                sectionIndex: nextIdx + 1,
+                totalSections: candidate.sections.count
+            )
         }
 
         let nextChapter = chapters[(startChapterIdx + 1) % chapters.count]
@@ -124,50 +123,63 @@ extension DailyLessonPlan {
         return nil
     }
 
+    /// A chapter leaves the course once it is marked complete or every section in it is done.
+    @MainActor
+    private static func isFinished(_ chapter: Chapter, store: AppStateStore) -> Bool {
+        store.isChapterCompleted(chapter.id) || chapter.sections.allSatisfy {
+            store.isSectionCompleted(chapterId: chapter.id, sectionId: $0.id)
+        }
+    }
+
+    /// First unfinished chapter after `chapterId`, wrapping around to earlier ones that were skipped.
+    @MainActor
+    private static func nextUnfinishedChapter(
+        after chapterId: Int,
+        repository: CurriculumRepository,
+        store: AppStateStore
+    ) -> Chapter? {
+        let chapters = repository.chapters
+        let start = chapters.firstIndex { $0.id == chapterId } ?? 0
+        return (1...chapters.count).lazy
+            .map { chapters[(start + $0) % chapters.count] }
+            .first { !$0.sections.isEmpty && !isFinished($0, store: store) }
+    }
+
     @MainActor
     private static func resolveTargetChapter(
         repository: CurriculumRepository,
         store: AppStateStore,
         preferredChapterId: Int?,
-        todayCompleted: Set<String>,
+        dateKey: String,
+        todayCompleted: [String],
         daySeed: Int
     ) -> Chapter {
         if let preferredChapterId, let explicit = repository.chapter(id: preferredChapterId) {
             return explicit
         }
 
-        // Prefer the active chapter if it isn't fully completed yet or already has a completed task today.
-        if let active = repository.chapter(id: store.activeChapterId) {
-            let legacyPrefix = "::ch\(active.id)"
-            let canonicalReadPrefix = "daily-read-\(active.id)-"
-            let hasTodayProgress = todayCompleted.contains {
-                $0.contains(legacyPrefix) || $0.hasPrefix(canonicalReadPrefix)
-            }
-            let hasUnfinishedSection = active.sections.contains {
-                !store.isSectionCompleted(chapterId: active.id, sectionId: $0.id)
-            }
-            if hasTodayProgress || (!store.isChapterCompleted(active.id) && hasUnfinishedSection) {
-                return active
+        let courseChapterId = store.course.chapterId
+        if let current = repository.chapter(id: courseChapterId) {
+            let isPinnedToday = store.course.pinnedDateKey == dateKey
+            let hasTodayProgress = todayCompleted.contains { DailyTaskId.chapterId($0) == current.id }
+            if isPinnedToday || hasTodayProgress || !isFinished(current, store: store) {
+                return current
             }
         }
 
-        // Next, find the earliest chapter not yet marked completed.
-        if let nextUnfinished = repository.chapters.first(where: { ch in
-            !store.isChapterCompleted(ch.id)
-        }) {
-            return nextUnfinished
+        if let next = nextUnfinishedChapter(after: courseChapterId, repository: repository, store: store) {
+            return next
         }
 
-        // If all 20 chapters are completed, rotate cleanly across the 20 chapters by day of year.
-        let idx = abs(daySeed - 1) % repository.chapters.count
-        return repository.chapters[idx]
+        // Everything is finished: rotate through the chapters by day of year.
+        return repository.chapters[abs(daySeed - 1) % repository.chapters.count]
     }
 
     @MainActor
     private static func buildReadingTask(
         chapter: Chapter,
         store: AppStateStore,
-        todayCompleted: Set<String>,
+        todayCompleted: [String],
         daySeed: Int
     ) -> DailyReadingTask {
         let canonicalPrefix = "daily-read-\(chapter.id)-"

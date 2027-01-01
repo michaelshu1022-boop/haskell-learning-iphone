@@ -16,18 +16,18 @@ struct DailyHomeStatusStripView: View {
     let plan: DailyLessonPlan
     let completedCount: Int
     let isRegularWidth: Bool
-    @Binding var selectedChapterOverride: Int?
+    let onSelectChapter: (Int) -> Void
 
     internal init(
         plan: DailyLessonPlan,
         completedCount: Int,
         isRegularWidth: Bool,
-        selectedChapterOverride: Binding<Int?>
+        onSelectChapter: @escaping (Int) -> Void
     ) {
         self.plan = plan
         self.completedCount = completedCount
         self.isRegularWidth = isRegularWidth
-        self._selectedChapterOverride = selectedChapterOverride
+        self.onSelectChapter = onSelectChapter
     }
 
     var body: some View {
@@ -127,20 +127,17 @@ struct DailyHomeStatusStripView: View {
 
     private func chapterPickerMenu(currentChapter: Chapter) -> some View {
         Menu {
-            if selectedChapterOverride != nil {
-                Button("恢复推荐章节") {
-                    StudioHaptics.selection()
-                    selectedChapterOverride = nil
-                }
-                Divider()
-            }
             ForEach(repository.chapters) { chapter in
                 Button {
-                    StudioHaptics.selection()
-                    selectedChapterOverride = chapter.id
+                    onSelectChapter(chapter.id)
                 } label: {
-                    let doneMark = store.isChapterCompleted(chapter.id) ? " ✓" : ""
-                    Text("第 \(chapter.formattedNumber) 章 · \(chapter.title)\(doneMark)")
+                    let doneMark = store.isChapterCompleted(chapter.id) ? "（已学完）" : ""
+                    let title = "第 \(chapter.formattedNumber) 章 · \(chapter.title)\(doneMark)"
+                    if chapter.id == currentChapter.id {
+                        Label(title, systemImage: "checkmark")
+                    } else {
+                        Text(title)
+                    }
                 }
             }
         } label: {

@@ -645,6 +645,8 @@ public final class AppStateStore {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
+    /// Daily course position, independent of the chapter open in the reader.
+    public let course: DailyCourseProgress
     @ObservationIgnored private var hudDismissTask: Task<Void, Never>?
     @ObservationIgnored private var pendingSaveTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var pendingSaveCommits: [String: () -> Void] = [:]
@@ -938,6 +940,7 @@ public final class AppStateStore {
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.course = DailyCourseProgress(defaults: defaults)
         StudioDeviceProfile.configure(isPhone: UIDevice.current.userInterfaceIdiom == .phone)
         StudioKeyboardResponderTracker.shared.installIfNeeded()
 
@@ -1917,13 +1920,14 @@ public final class AppStateStore {
             return Array(dueInScope.prefix(limit))
         }
 
-        let focusChapterId = preferredChapterId ?? activeChapterId
+        let focusChapterId = preferredChapterId ?? course.chapterId
+        let learnedChapterIds = relevantFlashcardChapterIds(preferredChapterId: preferredChapterId)
         var unseenOther: [(card: FlashcardItem, index: Int)] = []
         var reviewedOther: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
         for (idx, card) in cards.enumerated() {
             if let record = flashcardReviewRecords[card.id] {
                 reviewedOther.append((card, record.dueDateKey, idx))
-            } else {
+            } else if card.chapterId <= focusChapterId || learnedChapterIds.contains(card.chapterId) {
                 unseenOther.append((card, idx))
             }
         }
@@ -1998,7 +2002,7 @@ public final class AppStateStore {
         }
 
         let priorityChapterIds = relevantFlashcardChapterIds(preferredChapterId: preferredChapterId)
-        let focusChapterId = preferredChapterId ?? activeChapterId
+        let focusChapterId = preferredChapterId ?? course.chapterId
 
         var failedDue: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
         var scheduledDue: [(card: FlashcardItem, dueDateKey: String, index: Int)] = []
@@ -2074,7 +2078,7 @@ public final class AppStateStore {
     ) -> [DailyReviewCheckpointEntry] {
         guard !chapters.isEmpty, !unmasteredCheckpointIds.isEmpty else { return [] }
 
-        let focusChapterId = preferredChapterId ?? activeChapterId
+        let focusChapterId = preferredChapterId ?? course.chapterId
         let unmasteredIds = unmasteredCheckpointIds
         let solvedIds = solvedCheckpointIds
 
@@ -2104,7 +2108,7 @@ public final class AppStateStore {
     }
 
     private func relevantFlashcardChapterIds(preferredChapterId: Int?) -> Set<Int> {
-        var ids: Set<Int> = [activeChapterId]
+        var ids: Set<Int> = [course.chapterId]
         if let preferredChapterId, preferredChapterId >= 1 {
             ids.insert(preferredChapterId)
         }
