@@ -673,6 +673,8 @@ public final class AppStateStore {
     public var debugReductionPredictMode: Bool = false
     public var debugScrollToCheckpoint: Bool = false
     public var debugShowHudDemo: Bool = false
+    /// DEBUG only: force today's practice variant id (e.g. "let-sharing").
+    public var debugForceDailyPracticeVariantId: String? = nil
     #if DEBUG
     public var debugShowPixelEasterEgg: Bool = false
     public var debugPixelEasterEggScene: String? = nil

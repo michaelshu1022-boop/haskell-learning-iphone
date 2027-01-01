@@ -20,11 +20,20 @@ struct DailyPracticeStepView: View {
     // Reduction stepper state
     @State private var reductionStepIndex: Int = 0
     @State private var reductionSolved: Bool = false
+    /// Pocket gate for `lazy-sharing` / `let-sharing` only; ignored by every other variant.
+    @State private var lazySharingPocket = DailyLazySharingPocketProgress()
     // Typed Hole state
     @State private var selectedCandidateId: String? = nil
     @State private var verifiedCandidateId: String? = nil
     @State private var holeSolved: Bool = false
     @State private var wrongHoleShake: CGFloat = 0
+
+    private var usesLazySharingPocket: Bool {
+        DailyLazySharingPocketGate.applies(
+            scenario: task.reductionScenario,
+            variant: task.reductionVariant
+        )
+    }
 
     init(
         task: DailyPracticeTask,
@@ -52,6 +61,10 @@ struct DailyPracticeStepView: View {
         case .reduction:
             guard let variant = task.reductionVariant, !variant.steps.isEmpty else {
                 return true
+            }
+            if usesLazySharingPocket {
+                let lastIdx = max(variant.steps.count - 1, 0)
+                return lazySharingPocket.allowsCompletion(atNormalForm: reductionStepIndex >= lastIdx)
             }
             return reductionSolved
         case .typedHole:
@@ -102,7 +115,9 @@ struct DailyPracticeStepView: View {
                             variant: variant,
                             estimatedMinutes: task.estimatedMinutes,
                             reductionStepIndex: $reductionStepIndex,
-                            reductionSolved: reductionSolved
+                            reductionSolved: isPracticeSolved,
+                            lazySharingPocket: usesLazySharingPocket ? $lazySharingPocket : nil,
+                            onLazySharingUnpack: usesLazySharingPocket ? { unpackLazySharingPocket() } : nil
                         )
                     } else {
                         fallbackEmptyPractice
@@ -250,39 +265,38 @@ struct DailyPracticeStepView: View {
     private var reductionPrimaryCTA: some View {
         if let variant = task.reductionVariant, !variant.steps.isEmpty {
             let lastIdx = variant.steps.count - 1
-            let isAtNormalForm = reductionStepIndex >= lastIdx && isPracticeSolved
+            let pocket = usesLazySharingPocket
+            let canFinish = reductionStepIndex >= lastIdx && isPracticeSolved
+            let needsJudgment = pocket && !lazySharingPocket.judgmentPassed
+            let needsUnpack = pocket && lazySharingPocket.judgmentPassed && !lazySharingPocket.hasUnpacked
             let ctaLabel: String = {
-                if isAtNormalForm {
+                if canFinish {
                     return isRegularWidth ? "走起，看看速查对照" : "下一步"
+                }
+                if needsJudgment {
+                    return "先完成上方判断"
+                }
+                if needsUnpack {
+                    return "拆开口袋"
                 }
                 return lastIdx > 0 ? "拆一步" : (isRegularWidth ? "验证最简范式" : "验证范式")
             }()
-            let ctaAccessibilityLabel: String = isAtNormalForm
-                ? "已完成归约，进入下一步速查对照"
-                : (lastIdx > 0 ? "拆解下一步，当前第 \(reductionStepIndex + 1) 步，共 \(lastIdx) 步" : "验证最简范式")
+            let ctaAccessibilityLabel: String = {
+                if canFinish { return "已完成归约，进入下一步速查对照" }
+                if needsJudgment { return "先选出加法会算几次，再继续归约" }
+                if needsUnpack { return "拆开待算小包" }
+                return lastIdx > 0
+                    ? "拆解下一步，当前第 \(reductionStepIndex + 1) 步，共 \(lastIdx) 步"
+                    : "验证最简范式"
+            }()
 
             Button {
-                if isAtNormalForm {
-                    StudioHaptics.impact()
-                    onComplete()
-                } else {
-                    let nextIdx = min(reductionStepIndex + 1, lastIdx)
-                    EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
-                        reductionStepIndex = nextIdx
-                    }
-                    if nextIdx >= lastIdx {
-                        reductionSolved = true
-                        onSolved(.reduction, variant.id)
-                        StudioHaptics.success()
-                    } else {
-                        StudioHaptics.selection()
-                    }
-                }
+                handleReductionCTA(variant: variant, lastIdx: lastIdx, canFinish: canFinish, needsUnpack: needsUnpack)
             } label: {
                 HStack(spacing: 7) {
                     Text(ctaLabel)
                         .font(EditorialFonts.scaled(15, weight: .bold, scale: fontScale))
-                    Image(systemName: isAtNormalForm ? "arrow.right" : "play.fill")
+                    Image(systemName: canFinish ? "arrow.right" : (needsUnpack ? "shippingbox" : "play.fill"))
                         .font(.caption.weight(.bold))
                         .accessibilityHidden(true)
                 }
@@ -296,6 +310,7 @@ struct DailyPracticeStepView: View {
                     lipHeight: 3.5
                 )
             )
+            .disabled(needsJudgment)
             .accessibilityLabel(ctaAccessibilityLabel)
             .accessibilityIdentifier("dailyPracticeReductionCTA")
         } else {
@@ -309,6 +324,58 @@ struct DailyPracticeStepView: View {
             }
             .buttonStyle(DuolingoTactileButtonStyle(kind: .reduction))
             .accessibilityLabel("继续下一步")
+        }
+    }
+
+    private func handleReductionCTA(
+        variant: ReductionVariant,
+        lastIdx: Int,
+        canFinish: Bool,
+        needsUnpack: Bool
+    ) {
+        if canFinish {
+            StudioHaptics.impact()
+            onComplete()
+            return
+        }
+        if needsUnpack {
+            unpackLazySharingPocket()
+            return
+        }
+        if usesLazySharingPocket,
+           !lazySharingPocket.allowsStepAdvance(fromStepIndex: reductionStepIndex) {
+            StudioHaptics.softError()
+            return
+        }
+
+        let nextIdx = min(reductionStepIndex + 1, lastIdx)
+        EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+            reductionStepIndex = nextIdx
+        }
+        if nextIdx >= lastIdx {
+            if !usesLazySharingPocket || lazySharingPocket.judgmentPassed {
+                reductionSolved = true
+                onSolved(.reduction, variant.id)
+                StudioHaptics.success()
+            }
+        } else {
+            StudioHaptics.selection()
+        }
+    }
+
+    private func unpackLazySharingPocket() {
+        guard usesLazySharingPocket else { return }
+        let opened = lazySharingPocket.unpackIfAllowed()
+        guard opened else {
+            StudioHaptics.softError()
+            return
+        }
+        StudioHaptics.selection()
+        // Move off the sealed thunk state so the shared rewrite trail is visible.
+        if reductionStepIndex == 0, let variant = task.reductionVariant, variant.steps.count > 1 {
+            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                reductionStepIndex = 1
+            }
         }
     }
 

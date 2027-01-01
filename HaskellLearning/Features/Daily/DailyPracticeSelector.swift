@@ -161,6 +161,19 @@ extension DailyLessonPlan {
         // swaps it for another one while its result is still on screen.
         let doneToday = course.practicesDone(on: dateKey, chapterId: chapter.id)
 
+        #if DEBUG
+        if let forcedId = store.debugForceDailyPracticeVariantId,
+           let forced = variants.first(where: { $0.variant.id == forcedId }) {
+            return DailyPracticeTask(
+                taskId: "daily::practice::ch\(chapter.id)",
+                defaultKind: .reduction,
+                reductionScenario: forced.scenario,
+                reductionVariant: forced.variant,
+                typedHole: nil
+            )
+        }
+        #endif
+
         let variantPick = DailyPracticeSelector.pick(
             from: variants.map {
                 .init(

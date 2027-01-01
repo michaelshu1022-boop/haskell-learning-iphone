@@ -239,6 +239,8 @@ struct HaskellLearningApp: App {
     ///   -reductionPredictMode
     ///   -scrollToCheckpoint
     ///   -showHudDemo
+    ///   -forceDailyPracticeVariant <variantId>  (e.g. let-sharing)
+    ///   -openDailyPractice
     @MainActor
     private static func applyDebugLaunchArguments(to store: AppStateStore) {
         let args = ProcessInfo.processInfo.arguments
@@ -321,6 +323,21 @@ struct HaskellLearningApp: App {
 
         if args.contains("-showHudDemo") {
             store.debugShowHudDemo = true
+        }
+
+        if let forceIndex = args.firstIndex(of: "-forceDailyPracticeVariant"), forceIndex + 1 < args.count {
+            let raw = args[forceIndex + 1].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !raw.isEmpty {
+                store.debugForceDailyPracticeVariantId = raw
+            }
+        }
+
+        if args.contains("-openDailyPractice") {
+            store.triggerDailyLesson(
+                preferredChapterId: store.activeChapterId,
+                preferredStep: "practice",
+                source: "debug_launch"
+            )
         }
     }
     #endif
