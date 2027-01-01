@@ -332,7 +332,7 @@ struct ReaderSymbolInspectorCard: View {
                         .foregroundStyle(palette.mutedInk)
                         .frame(width: 28, height: 28)
                         .background(palette.linen, in: Circle())
-                        .contentShape(Circle())
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .hoverEffect(.highlight)

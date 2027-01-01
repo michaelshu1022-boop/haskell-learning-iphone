@@ -33,6 +33,7 @@
 		18A7FBA8F791AB37E449264D /* HackageSidebarScopeLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAE1DE775CA986B10DF7BD19 /* HackageSidebarScopeLists.swift */; };
 		192A85741C3E866208BE2895 /* AppStateStore+FirstPocketExperience.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F10F9960AA42267971F117 /* AppStateStore+FirstPocketExperience.swift */; };
 		1A467661FA03F464EB382728 /* PencilScratchpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B67BB09D46A76AC157E25EBA /* PencilScratchpadView.swift */; };
+		1C39480ACE1F536644131145 /* ReductionVoiceOverControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9A275DFCB24675A50C1735 /* ReductionVoiceOverControls.swift */; };
 		1CCC0858CE24D972B387B504 /* PencilScratchpadCanvasBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF176092DEA224D09CD009CB /* PencilScratchpadCanvasBridge.swift */; };
 		1D1A242CE0B7A3038FB324FD /* StudioLiquidControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB2048F79C550DF8C255C13 /* StudioLiquidControls.swift */; };
 		1D84D036A15B495A0FF29252 /* DailyPracticeSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A22D9AA8F6B64DC547F313C /* DailyPracticeSelector.swift */; };
@@ -79,6 +80,7 @@
 		4DD134F68E1D41573E7C9901 /* FirstPocketExperienceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31BB80944A1A6136073EC67E /* FirstPocketExperienceView.swift */; };
 		50B6DA265BB28E2343A66986 /* TypeclassHolesHostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEA2CDF9A903EFCE9A058AB7 /* TypeclassHolesHostView.swift */; };
 		52B576A476FD0354B17843C1 /* TypeclassLineageDiagramView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16FBC2C0F65363EBA5B3AAE7 /* TypeclassLineageDiagramView.swift */; };
+		534CAF68CD79EDC31AA563B5 /* TypeclassGraphVoiceOver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69097E162EA67E4BCDA7388 /* TypeclassGraphVoiceOver.swift */; };
 		5421AA61CA5F922DF48ADBA6 /* StrudelRhythmLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61220C417036802245067220 /* StrudelRhythmLabView.swift */; };
 		54AD8A6FAB307C48FFC1682D /* DailyLessonModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9FBE5EC1DB4805300A27C4 /* DailyLessonModels.swift */; };
 		556FC9217118C145CD71E338 /* CurriculumBundleLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31C7D28CF3FD008B0A662BBF /* CurriculumBundleLoader.swift */; };
@@ -133,6 +135,7 @@
 		8D2E33F36A1A8815A7F21A92 /* RootRegularToolbarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA45A7FF4E4E2C371868044 /* RootRegularToolbarViews.swift */; };
 		8DA27341C4143EC40D38BD96 /* ChapterReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B95D905A2960590FA0162CB /* ChapterReaderView.swift */; };
 		8F32F0E368C37945081B3762 /* PixelWinterDioramaCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71D7E3500A8CDC67F8CBB2C5 /* PixelWinterDioramaCore.swift */; };
+		90C26AED12725D650724C580 /* EditorialMinTapTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2DC725E05050F3B1A80EEFE /* EditorialMinTapTarget.swift */; };
 		9163A75CB644793CAE9351CE /* StudySessionLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AADC5F822EDEE1D9F599DFC /* StudySessionLiveActivity.swift */; };
 		9344F2B2CE029AD06E5D8E4C /* MonographCodeLeaves.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC2C0082431FBEF23AE50318 /* MonographCodeLeaves.swift */; };
 		9468382D1AFBA19BD8FE3CA3 /* TypeclassCanvasRenderCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D2A0CE692824894FF35F172 /* TypeclassCanvasRenderCache.swift */; };
@@ -331,6 +334,7 @@
 		2863BE613D444AE67AD7581C /* StudySessionAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudySessionAttributes.swift; path = HaskellLearning/Models/StudySessionAttributes.swift; sourceTree = SOURCE_ROOT; };
 		294165E11904808CB40E6079 /* CompactRootTabViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompactRootTabViews.swift; sourceTree = "<group>"; };
 		29D40A98B45A7A92BB04D751 /* PixelWinterDioramaPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PixelWinterDioramaPalette.swift; sourceTree = "<group>"; };
+		2A9A275DFCB24675A50C1735 /* ReductionVoiceOverControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionVoiceOverControls.swift; sourceTree = "<group>"; };
 		2AD5A8486C79A615607C3FAD /* TypeclassWorldBitmapModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassWorldBitmapModels.swift; sourceTree = "<group>"; };
 		2B89AAB303C1893F2634EB19 /* PixelWinterDioramaScenePoses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PixelWinterDioramaScenePoses.swift; sourceTree = "<group>"; };
 		2C6B1F2B25FF8EF6C46DD6F2 /* HoogleTypeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoogleTypeModels.swift; sourceTree = "<group>"; };
@@ -449,6 +453,7 @@
 		B49A3B157F15673D66189138 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B49EC5D2DC93F0AA3973EA90 /* HackageJumpCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HackageJumpCoordinator.swift; sourceTree = "<group>"; };
 		B67BB09D46A76AC157E25EBA /* PencilScratchpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PencilScratchpadView.swift; sourceTree = "<group>"; };
+		B69097E162EA67E4BCDA7388 /* TypeclassGraphVoiceOver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassGraphVoiceOver.swift; sourceTree = "<group>"; };
 		B795898553B9FB9769160825 /* StudioSidebarSearchField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioSidebarSearchField.swift; sourceTree = "<group>"; };
 		B7DADCEF52A04DC946D651AD /* HackageExplorerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HackageExplorerView.swift; sourceTree = "<group>"; };
 		B8ED279B7112194CF92C597F /* TypeclassWorldBitmapRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassWorldBitmapRenderer.swift; sourceTree = "<group>"; };
@@ -496,6 +501,7 @@
 		E1C59906DBB5EA3E1A543B00 /* TypedHolesWorkbenchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypedHolesWorkbenchView.swift; sourceTree = "<group>"; };
 		E2218110EBBB8EB86F359861 /* ReductionLabDebugStress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionLabDebugStress.swift; sourceTree = "<group>"; };
 		E28B2CB8C18DB811D50B16EB /* ReductionConceptMediaPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReductionConceptMediaPlayer.swift; sourceTree = "<group>"; };
+		E2DC725E05050F3B1A80EEFE /* EditorialMinTapTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorialMinTapTarget.swift; sourceTree = "<group>"; };
 		E4128F52DB513F694963DC0A /* MonographQuizLeaves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonographQuizLeaves.swift; sourceTree = "<group>"; };
 		E91A1EF5FAE8666A7E8423CE /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		E9A81327053AFC81D2964A06 /* TypeclassSidebarFiltering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeclassSidebarFiltering.swift; sourceTree = "<group>"; };
@@ -580,6 +586,7 @@
 				6343D412848194CA38C6E728 /* TypeclassGraphStageHostView.swift */,
 				FE5A96C743E52BEB75BFE179 /* TypeclassGraphStageLayoutView.swift */,
 				DFB7C11FFCE8FB5E5C486A7C /* TypeclassGraphView.swift */,
+				B69097E162EA67E4BCDA7388 /* TypeclassGraphVoiceOver.swift */,
 				BEA2CDF9A903EFCE9A058AB7 /* TypeclassHolesHostView.swift */,
 				16FBC2C0F65363EBA5B3AAE7 /* TypeclassLineageDiagramView.swift */,
 				E9A81327053AFC81D2964A06 /* TypeclassSidebarFiltering.swift */,
@@ -644,6 +651,7 @@
 				FF53F255B458CA42C4E00C73 /* DuolingoTactileIcons.swift */,
 				0157F8690A0C671712407B43 /* EditorialComponents.swift */,
 				19F8100EE98E317C2F2B5E3D /* EditorialConceptMediaCard.swift */,
+				E2DC725E05050F3B1A80EEFE /* EditorialMinTapTarget.swift */,
 				9D766D33DDB9871688F7CA89 /* EditorialTheme.swift */,
 				1C97F1B38563A79FBF9B1B8D /* HaskellSyntaxHighlighter.swift */,
 				0FC6D1779B7C83C2C798A815 /* InlineCodeOutputStrip.swift */,
@@ -782,6 +790,7 @@
 				4A19AECD6B84F4377B7A405A /* ReductionStageSubViews.swift */,
 				CA5F481C70D4360530A10C94 /* ReductionStepperView.swift */,
 				D0DE176036205A8C50380749 /* ReductionThunkMeterBarView.swift */,
+				2A9A275DFCB24675A50C1735 /* ReductionVoiceOverControls.swift */,
 				EF0B4CB4D8A7B3EAD5173EC7 /* ReductVisualEngine.swift */,
 				1A5685E85A3AB11C9987E5D1 /* StrudelOfflineWAVRenderer.swift */,
 				61220C417036802245067220 /* StrudelRhythmLabView.swift */,
@@ -1184,6 +1193,7 @@
 				EF2CDAE2A2B6EC8774893BB2 /* ReductionStageSubViews.swift in Sources */,
 				DE89A8BBCF50C7A0DC177109 /* ReductionStepperView.swift in Sources */,
 				F0139A5740A6C63A75158CB5 /* ReductionThunkMeterBarView.swift in Sources */,
+				1C39480ACE1F536644131145 /* ReductionVoiceOverControls.swift in Sources */,
 				7EA06E0ACB147A7D0E8B7268 /* ReductVisualEngine.swift in Sources */,
 				94850DE6EA1E82B90264F51D /* StrudelOfflineWAVRenderer.swift in Sources */,
 				5421AA61CA5F922DF48ADBA6 /* StrudelRhythmLabView.swift in Sources */,
@@ -1218,6 +1228,7 @@
 				A8855158D5C269354049F143 /* TypeclassGraphStageHostView.swift in Sources */,
 				A1DE502419076EFD6FECC37C /* TypeclassGraphStageLayoutView.swift in Sources */,
 				373C1336E37203EE90D3CF7B /* TypeclassGraphView.swift in Sources */,
+				534CAF68CD79EDC31AA563B5 /* TypeclassGraphVoiceOver.swift in Sources */,
 				50B6DA265BB28E2343A66986 /* TypeclassHolesHostView.swift in Sources */,
 				52B576A476FD0354B17843C1 /* TypeclassLineageDiagramView.swift in Sources */,
 				6FB69BB58DF11FCC80AA5DEF /* TypeclassSidebarFiltering.swift in Sources */,
@@ -1261,6 +1272,7 @@
 				9CE60C21A5D15970649D85D6 /* DuolingoTactileIcons.swift in Sources */,
 				A44D00D40C9EF4733CC149D1 /* EditorialComponents.swift in Sources */,
 				AEC2BA98775C8EB3BFAAB630 /* EditorialConceptMediaCard.swift in Sources */,
+				90C26AED12725D650724C580 /* EditorialMinTapTarget.swift in Sources */,
 				AFB922490577C07C6364FECB /* EditorialTheme.swift in Sources */,
 				15E91C1348A940DD94CE7913 /* HaskellSyntaxHighlighter.swift in Sources */,
 				C5FB996391ABAE09BEDAD846 /* InlineCodeOutputStrip.swift in Sources */,

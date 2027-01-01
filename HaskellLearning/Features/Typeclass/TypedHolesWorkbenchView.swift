@@ -763,7 +763,7 @@ struct TypedHolesWorkbenchView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.secondaryInk)
-                .frame(width: EditorialMetrics.minTapTarget, height: 38)
+                .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
                 .background(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(palette.folio)

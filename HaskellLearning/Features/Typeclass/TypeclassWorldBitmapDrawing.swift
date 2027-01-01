@@ -5,12 +5,13 @@ import UIKit
 // MARK: - CoreGraphics Drawing Primitives (Progress Indicators, Lineage Beams & Text)
 
 extension TypeclassWorldBitmapCache {
-    /// Draws strictly ONE calm primary progress state indicator per node (Plan §2.7):
-    /// - `.todayRelevant`: handled via crisp 1.75pt Studio Indigo card border ring (no extra badge)
-    /// - `.holeSolved`: tiny crisp Jade checkmark glyph in top-trailing corner (bottom-trailing when lineage pill occupies top-trailing)
-    /// - `.chapterRead`: subtle 6pt soft Jade dot
-    /// - `.dueReview`: subtle 5.5pt warm amber dot
-    /// - `.notStarted`: unchanged neutral card
+    /// Draws strictly ONE calm primary progress state indicator per node (Plan §2.7).
+    /// Shapes stay distinct without relying on hue alone:
+    /// - `.todayRelevant`: small square pin (plus thicker card border elsewhere)
+    /// - `.holeSolved`: circle badge with checkmark
+    /// - `.chapterRead`: horizontal book-bar (rounded rectangle)
+    /// - `.dueReview`: hollow ring
+    /// - `.notStarted`: no badge
     static func drawNodeProgressIndicator(
         state: TypeclassNodeProgressState,
         spec: TypeclassCanvasRenderCache.PrecomputedNodeSpec,
@@ -25,8 +26,31 @@ extension TypeclassWorldBitmapCache {
         )
 
         switch state {
-        case .notStarted, .todayRelevant:
+        case .notStarted:
             return
+
+        case .todayRelevant:
+            cg.saveGState()
+            let side: CGFloat = 7.0
+            let square = CGRect(
+                x: center.x - side * 0.5,
+                y: center.y - side * 0.5,
+                width: side,
+                height: side
+            )
+            let fill = isSelected
+                ? palette.accentForeground.cgColor(alphaMultiplier: 0.94)
+                : palette.accent.cgColor(alphaMultiplier: palette.isDark ? 0.92 : 0.88)
+            cg.setFillColor(fill)
+            cg.fill(square)
+            cg.setStrokeColor(
+                isSelected
+                    ? palette.accentForeground.cgColor(alphaMultiplier: 0.55)
+                    : palette.accent.cgColor(alphaMultiplier: 0.55)
+            )
+            cg.setLineWidth(1.0)
+            cg.stroke(square)
+            cg.restoreGState()
 
         case .holeSolved:
             cg.saveGState()
@@ -60,37 +84,39 @@ extension TypeclassWorldBitmapCache {
 
         case .chapterRead:
             cg.saveGState()
-            let diameter: CGFloat = 6.0
-            let dotRect = CGRect(
-                x: center.x - diameter * 0.5,
-                y: center.y - diameter * 0.5,
-                width: diameter,
-                height: diameter
+            let bar = CGRect(
+                x: center.x - 5.0,
+                y: center.y - 2.2,
+                width: 10.0,
+                height: 4.4
             )
+            let path = CGPath(roundedRect: bar, cornerWidth: 1.6, cornerHeight: 1.6, transform: nil)
+            cg.addPath(path)
             cg.setFillColor(
                 isSelected
-                    ? palette.accentForeground.cgColor(alphaMultiplier: 0.90)
-                    : palette.jade.cgColor(alphaMultiplier: palette.isDark ? 0.88 : 0.80)
+                    ? palette.accentForeground.cgColor(alphaMultiplier: 0.92)
+                    : palette.jade.cgColor(alphaMultiplier: palette.isDark ? 0.90 : 0.82)
             )
-            cg.fillEllipse(in: dotRect)
+            cg.fillPath()
             cg.restoreGState()
 
         case .dueReview:
             cg.saveGState()
-            let diameter: CGFloat = 5.5
-            let dotRect = CGRect(
+            let diameter: CGFloat = 8.0
+            let ringRect = CGRect(
                 x: center.x - diameter * 0.5,
                 y: center.y - diameter * 0.5,
                 width: diameter,
                 height: diameter
             )
             if isSelected {
-                let haloRect = dotRect.insetBy(dx: -1.1, dy: -1.1)
-                cg.setFillColor(palette.accentForeground.cgColor(alphaMultiplier: 0.92))
+                let haloRect = ringRect.insetBy(dx: -1.2, dy: -1.2)
+                cg.setFillColor(palette.accentForeground.cgColor(alphaMultiplier: 0.18))
                 cg.fillEllipse(in: haloRect)
             }
-            cg.setFillColor(palette.warn.cgColor(alphaMultiplier: palette.isDark ? 0.94 : 0.90))
-            cg.fillEllipse(in: dotRect)
+            cg.setStrokeColor(palette.warn.cgColor(alphaMultiplier: palette.isDark ? 0.96 : 0.92))
+            cg.setLineWidth(1.7)
+            cg.strokeEllipse(in: ringRect.insetBy(dx: 0.6, dy: 0.6))
             cg.restoreGState()
         }
     }
