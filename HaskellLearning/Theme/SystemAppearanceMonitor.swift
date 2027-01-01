@@ -4,9 +4,9 @@ import UIKit
 
 /// Live system light/dark style and text size.
 ///
-/// The app always passes an explicit `preferredColorScheme`, because the root views resolve their palettes outside
-/// the SwiftUI environment. That override hides the system style from `\.colorScheme`, so it is read from the
-/// window scene, which sits above the override.
+/// The root views resolve their palettes outside the SwiftUI environment, so they need the system style here.
+/// `preferredColorScheme` overrides the scene's own traits, and an overridden scene stops reporting system changes.
+/// So the root passes no scheme when following the system.
 @MainActor
 @Observable
 public final class SystemAppearanceMonitor {
@@ -44,13 +44,20 @@ public final class SystemAppearanceMonitor {
         }
     }
 
+    /// Call before switching back to the system style: changes made while the app had its own style go unreported.
+    public func refresh() {
+        guard let observedScene else { return }
+        sync(from: observedScene)
+    }
+
     private func sync(from scene: UIWindowScene) {
-        let traits = scene.traitCollection
+        // The screen's traits are never overridden, but they still hold the old style while the scene reports a change.
+        let isOverridden = scene.traitOverrides.contains(UITraitUserInterfaceStyle.self)
+        let traits = isOverridden ? scene.screen.traitCollection : scene.traitCollection
         let dark = traits.userInterfaceStyle == .dark
         if isDark != dark { isDark = dark }
-        if contentSizeCategory != traits.preferredContentSizeCategory {
-            contentSizeCategory = traits.preferredContentSizeCategory
-        }
+        let category = scene.traitCollection.preferredContentSizeCategory
+        if contentSizeCategory != category { contentSizeCategory = category }
     }
 }
 
@@ -71,5 +78,14 @@ public extension AppStateStore {
 
     var resolvedColorScheme: ColorScheme {
         resolvedTheme == .dark ? .dark : .light
+    }
+}
+
+public extension View {
+    /// Text scales through `studioFontScale`, which covers every system size. Icons and labels on native text
+    /// styles stop at the largest standard size so they never outgrow their fixed-size buttons.
+    /// Sheets and covers start from the system size again, so each one needs this too.
+    func cappingNativeTextStyles() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }

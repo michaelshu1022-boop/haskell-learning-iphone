@@ -136,6 +136,7 @@ public struct DailyLessonResultView: View {
             .environment(\.editorialPalette, palette)
             .environment(\.studioFontScale, fontScale)
             .preferredColorScheme(store.resolvedColorScheme)
+            .cappingNativeTextStyles()
             .tint(palette.accent)
         }
         .onAppear {

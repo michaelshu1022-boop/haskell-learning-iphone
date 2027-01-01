@@ -349,5 +349,6 @@ struct RegularDailyWorkspaceOverlay: View {
         }
         .background(palette.canvas.ignoresSafeArea())
         .preferredColorScheme(store.resolvedColorScheme)
+        .cappingNativeTextStyles()
     }
 }

@@ -156,6 +156,7 @@ public struct DailyLessonHomeView: View {
                 .environment(\.editorialPalette, palette)
                 .environment(\.studioFontScale, fontScale)
                 .preferredColorScheme(store.resolvedColorScheme)
+                .cappingNativeTextStyles()
                 .tint(palette.accent)
             }
         }
@@ -187,6 +188,7 @@ public struct DailyLessonHomeView: View {
         .environment(\.editorialPalette, palette)
         .environment(\.studioFontScale, fontScale)
         .preferredColorScheme(store.resolvedColorScheme)
+        .cappingNativeTextStyles()
         .tint(palette.accent)
     }
 

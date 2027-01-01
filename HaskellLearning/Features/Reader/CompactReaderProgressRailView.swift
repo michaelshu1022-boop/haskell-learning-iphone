@@ -94,6 +94,7 @@ struct CompactReaderTopProgressBar: View {
                     .environment(\.editorialPalette, palette)
                     .environment(\.studioFontScale, fontScale)
                     .preferredColorScheme(store.resolvedColorScheme)
+                    .cappingNativeTextStyles()
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                 }

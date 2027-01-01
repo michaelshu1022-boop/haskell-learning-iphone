@@ -215,6 +215,7 @@ struct TypeclassGraphStageHost: View {
                 .environment(\.editorialPalette, palette)
                 .environment(\.studioFontScale, fontScale)
                 .preferredColorScheme(palette.theme.preferredColorScheme)
+                .cappingNativeTextStyles()
                 .presentationDetents([Self.sheetMediumDetent, .large], selection: $sheetDetent)
                 .presentationBackgroundInteraction(.enabled(upThrough: Self.sheetMediumDetent))
                 .presentationDragIndicator(.visible)

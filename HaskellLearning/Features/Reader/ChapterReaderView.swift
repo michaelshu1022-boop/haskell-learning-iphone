@@ -457,6 +457,7 @@ public struct ChapterReaderView: View {
         }
         .sheet(isPresented: $showLocalScratchpad) {
             PencilScratchpadView(chapterId: effectiveChapterId)
+                .cappingNativeTextStyles()
                 .presentationDetents([.large])
         }
         .task(id: preparationKey) {

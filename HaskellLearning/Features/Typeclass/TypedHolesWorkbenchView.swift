@@ -541,6 +541,7 @@ struct TypedHolesWorkbenchView: View {
                 )
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("候选表达式")
     }
@@ -616,6 +617,10 @@ struct TypedHolesWorkbenchView: View {
                     RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                         .fill(tactileBevelColor)
                         .offset(y: 2)
+
+                    // The verdict tints are translucent and would pick up the bevel without an opaque base.
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .fill(palette.folio)
 
                     RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                         .fill(surfaceColor)

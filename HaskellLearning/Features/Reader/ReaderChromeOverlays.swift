@@ -645,6 +645,7 @@ struct AppleBooksReadingFolioLivePill: View, Equatable {
             .environment(\.editorialPalette, palette)
             .environment(\.studioFontScale, fontScale)
             .preferredColorScheme(store.resolvedColorScheme)
+            .cappingNativeTextStyles()
             .presentationCompactAdaptation(.popover)
         }
         .padding(.trailing, 20)

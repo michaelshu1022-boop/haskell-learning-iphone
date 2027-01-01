@@ -164,6 +164,10 @@ struct CompactDuolingoTabBar: View {
         .accessibilityLabel(referenceCue.map { "\(tab.title) · \($0)" } ?? tab.title)
         .accessibilityIdentifier("compactDuolingoTab_\(tab.rawValue)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityShowsLargeContentViewer {
+            Image(systemName: tab.largeContentSymbol)
+            Text(tab.title)
+        }
         .accessibilityHint(
             (tab == .reference && isSelected && activeReferenceMode != nil)
                 ? "再次轻点返回速查入口"

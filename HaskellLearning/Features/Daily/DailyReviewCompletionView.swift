@@ -68,7 +68,12 @@ struct DailyReviewCompletionView: View {
         return solvedCheckpointCount == 0 ? "检查点已清零" : "检查点全拿下"
     }
 
-    private var subtitleAccessibilityText: String {
+    /// Nothing was due, so there is no result to recap and the subtitle has to explain the empty page.
+    private var isEmptyVisit: Bool {
+        rememberedCount == 0 && solvedCheckpointCount == 0 && needsReinforceCount == 0
+    }
+
+    private var subtitleText: String {
         if completedTab == .flashcards {
             return CompanionVoice.reviewAllClearSubtitle(rememberedCount: rememberedCount)
         }
@@ -83,7 +88,9 @@ struct DailyReviewCompletionView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     celebrationHeader
-                    metricsSummaryCard
+                    if !isEmptyVisit {
+                        metricsSummaryCard
+                    }
                     secondaryActionsSection
                 }
                 .frame(maxWidth: EditorialMetrics.proseFocusedWidth)
@@ -114,10 +121,10 @@ struct DailyReviewCompletionView: View {
                 )
                 .foregroundStyle(palette.ink)
                 .multilineTextAlignment(.center)
-                .accessibilityLabel("\(headlineText)。\(subtitleAccessibilityText)")
+                .accessibilityLabel(isEmptyVisit ? headlineText : "\(headlineText)。\(subtitleText)")
 
-            if isRegularWidth {
-                Text(subtitleAccessibilityText)
+            if isRegularWidth || isEmptyVisit {
+                Text(subtitleText)
                     .font(EditorialFonts.scaledFootnote(fontScale))
                     .foregroundStyle(palette.secondaryInk)
                     .multilineTextAlignment(.center)

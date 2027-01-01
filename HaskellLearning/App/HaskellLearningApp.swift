@@ -359,9 +359,7 @@ private struct EditorialSceneContainer<Content: View>: View {
             .environment(store)
             .environment(repository)
             .tint(EditorialAdaptiveColors.accent)
-            // Text scales through `studioFontScale`, which covers every system size. Icons and labels on native
-            // text styles stop here so they never outgrow their fixed-size buttons.
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .cappingNativeTextStyles()
             .modifier(ScenePreferredColorSchemeModifier(store: store))
             .task {
                 StudySessionActivityController.shared.cleanupStaleOrExpiredActivities()
@@ -440,7 +438,7 @@ private struct ScenePreferredColorSchemeModifier: ViewModifier {
     let store: AppStateStore
 
     func body(content: Content) -> some View {
-        content.preferredColorScheme(store.resolvedColorScheme)
+        content.preferredColorScheme(store.readerAppearance == .system ? nil : store.resolvedColorScheme)
     }
 }
 

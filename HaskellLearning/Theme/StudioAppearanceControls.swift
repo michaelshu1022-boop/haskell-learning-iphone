@@ -88,6 +88,7 @@ public struct StudioAppearanceButton: View {
                     .environment(\.studioFontScale, store.effectiveFontScale)
                     .environment(\.horizontalSizeClass, horizontalSizeClass)
                     .preferredColorScheme(store.resolvedColorScheme)
+                    .cappingNativeTextStyles()
                     .presentationDetents([.height(StudioAppearancePopover.sheetHeight(for: store.effectiveFontScale))])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(palette.folio)
@@ -119,6 +120,7 @@ public struct StudioAppearanceButton: View {
                     .environment(\.studioFontScale, store.effectiveFontScale)
                     .environment(\.horizontalSizeClass, horizontalSizeClass)
                     .preferredColorScheme(store.resolvedColorScheme)
+                    .cappingNativeTextStyles()
                     .presentationBackground(palette.elevatedSurface)
                     .presentationCompactAdaptation(.popover)
                 }

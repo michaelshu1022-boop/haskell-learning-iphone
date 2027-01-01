@@ -34,6 +34,7 @@ struct LiveStudioAppearanceProvider: ViewModifier {
         content
             .environment(\.editorialPalette, palette)
             .environment(\.studioFontScale, store.effectiveFontScale)
+            .cappingNativeTextStyles()
             .tint(palette.accent)
     }
 }

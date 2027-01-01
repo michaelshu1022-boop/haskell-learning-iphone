@@ -101,12 +101,13 @@ public enum CompanionVoice {
 
     // MARK: - Quiz & Checkpoint Feedback
 
+    /// Shown after a retry as well, so nothing here may claim a first-try hit.
     public static func quizSuccess(key: String) -> String {
         pick([
-            "稳！直接命中",
-            "漂亮！一眼看穿",
+            "稳！答对了",
+            "漂亮，就是它",
             "丝滑过关！",
-            "太准了，类型直觉在线！"
+            "对！这题拿下"
         ], key: key)
     }
 
@@ -119,7 +120,7 @@ public enum CompanionVoice {
         pick([
             "跑通啦！写得漂亮",
             "丝滑通过！",
-            "手感爆棚，直接过关"
+            "手感不错，顺利过关"
         ], key: key)
     }
 
@@ -179,14 +180,14 @@ public enum CompanionVoice {
     }
 
     public static func reviewAllClearTitle(rememberedCount: Int) -> String {
-        rememberedCount > 0 ? "本轮复习清仓啦！" : "记忆库干干净净！"
+        rememberedCount > 0 ? "本轮复习清仓啦！" : "今天没有到期的卡"
     }
 
     public static func reviewAllClearSubtitle(rememberedCount: Int) -> String {
         if rememberedCount > 0 {
             return "刚刷完 \(rememberedCount) 张概念卡，记忆又加固了一层！"
         }
-        return "眼下没有到期要抢救的卡片，去精读新章节或随便逛逛图谱吧。"
+        return "学过的概念会变成闪卡，快忘的时候再回到这里。"
     }
 
     // MARK: - Section / Chapter Progress & Empty States

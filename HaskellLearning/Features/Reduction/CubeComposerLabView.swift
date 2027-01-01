@@ -785,7 +785,8 @@ public struct CubeComposerLabView: View {
             Text(label)
                 .font(EditorialFonts.scaledCode(11, weight: .semibold, scale: fontScale))
                 .foregroundStyle(labelColor)
-                .frame(width: 32, alignment: .leading)
+                .lineLimit(1)
+                .frame(width: max(32, fontScale.scaledCodePoints(28)), alignment: .leading)
 
             if showEmptyLiteral && tokens.isEmpty {
                 Text("[]")

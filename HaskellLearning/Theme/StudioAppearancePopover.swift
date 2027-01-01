@@ -16,7 +16,7 @@ public struct StudioAppearancePopover: View {
 
     /// Height that fits the whole panel on a phone at `fontScale`; the panel scrolls when the screen is shorter.
     public static func sheetHeight(for fontScale: ReaderFontScale) -> CGFloat {
-        (410 * max(1, 1 + (fontScale.scaleMultiplier - 1) * 0.7)).rounded()
+        (410 * max(1, 1 + (fontScale.scaleMultiplier - 1) * 0.15)).rounded()
     }
 
     @Environment(AppStateStore.self) private var store
@@ -438,6 +438,7 @@ public struct StudioAppearancePopover: View {
         return Button {
             guard store.readerAppearance != appearance else { return }
             StudioHaptics.selection()
+            SystemAppearanceMonitor.shared.refresh()
             // Single-pass commit: let SwiftUI's `.preferredColorScheme` flip UIKit traits in the same
             // CA::Transaction::commit() (avoiding synchronous `keyWindow.overrideUserInterfaceStyle`
             // double-layout passes that stall A10X by 500ms+).
@@ -490,10 +491,12 @@ public struct StudioAppearancePopover: View {
                 }
 
                 HStack(spacing: 4) {
-                    Image(systemName: appearance.iconName)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(isSelected ? palette.accent : palette.mutedInk)
-                        .accessibilityHidden(true)
+                    if !fontScale.isLargeText {
+                        Image(systemName: appearance.iconName)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(isSelected ? palette.accent : palette.mutedInk)
+                            .accessibilityHidden(true)
+                    }
 
                     Text(appearance.displayName)
                         .font(EditorialFonts.scaled(13, weight: .medium, scale: fontScale))
