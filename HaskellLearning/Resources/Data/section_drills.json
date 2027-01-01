@@ -120,7 +120,7 @@
         "(GT,LT,\"show: 30\",\"[True,False]\")",
         "(\"[True,False]\", \"show: 30\", LT, GT)",
         "(LT, LT, \"show: 30\", \"[True,False]\")",
-        "(GT, LT, \"show: 30\")  （误作交换）·····"
+        "(GT, LT, \"show: 30\")"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -164,7 +164,7 @@
         "([26.666666666666668,20.0], \"Underweight\", \"Normal\")",
         "(\"nORMAL\", \"Underweight\", [26.666666666666668,20.0])",
         "(\"Normal\",\"Underweight\",[26.666666666666668,20.0])",
-        "(\"Normal\", \"Underweight\")  （误作交换）·················"
+        "(\"Normal\", \"Underweight\")"
       ],
       "correctIndex": 2,
       "optionNotes": [
@@ -186,7 +186,7 @@
         "(55,7,[0,1,1,2,3,5,8,13,21])",
         "([0,1,1,2,3,5,8,13,21], 7, 55)",
         "(56, 7, [0,1,1,2,3,5,8,13,21])",
-        "(55, 7)  （误作交换）·············"
+        "(55, 7)"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -255,7 +255,7 @@
       "options": [
         "(\"   bcefhiknooqrtuwx\", [1,2,2,3,3,4,4,5,6,7,8,9,10])",
         "([1,2,2,3,3,4,4,5,6,7,8,9,10], \"   bcefhiknooqrtuwx\")",
-        "([1,2,2,3,3,4,4,5,6,7,8,9,10])  （误作偏置）··············",
+        "([1,2,2,3,3,4,4,5,6,7,8,9,10])",
         "([1,2,2,3,3,4,4,5,6,7,8,9,10],\"   bcefhiknooqrtuwx\")"
       ],
       "correctIndex": 3,
@@ -444,7 +444,7 @@
         "(60,94,64,4.1887902047863905)",
         "(4.1887902047863905, 64, 94, 60)",
         "(61, 94, 64, 4.1887902047863905)",
-        "(60, 94, 64)  （误作交换）·········"
+        "(60, 94, 64)"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -465,7 +465,7 @@
       "options": [
         "([3.1415927,12.566371,28.274334], 150.0, 314.15927)",
         "(628.31854, 150.0, [3.1415927,12.566371,28.274334])",
-        "(314.15927, 150.0)  （误作偏置）·······················",
+        "(314.15927, 150.0)",
         "(314.15927,150.0,[3.1415927,12.566371,28.274334])"
       ],
       "correctIndex": 3,
@@ -599,19 +599,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "do\n  name <- return \"haskell\"\n  let loud = map toUpper name\n  putStrLn (\"Hi, \" ++ loud ++ \"!\")",
       "options": [
-        "Hi, HASKELL!·",
-        "Hi, HASKELL!··",
-        "Hi, HASKELL!···",
+        "Hi, haskell!",
+        "HASKELL!",
+        "Hi, HASKELL",
         "Hi, HASKELL!"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "多了噪声后缀。正确答案是 `Hi, HASKELL!`。相对正确项，这里错在 `Hi, HASKELL!·`。",
-        "多了噪声后缀。正确答案是 `Hi, HASKELL!`。相对正确项，这里错在 `Hi, HASKELL!··`。",
-        "多了噪声后缀。正确答案是 `Hi, HASKELL!`。相对正确项，这里错在 `Hi, HASKELL!···`。",
+        "忘了 `map toUpper`：名字应整段大写成 `HASKELL`。",
+        "少了问候前缀 `Hi, ` 和空格，拼接不完整。",
+        "漏了结尾感叹号。`putStrLn` 输出是 `Hi, HASKELL!`。",
         ""
       ],
-      "explanation": "对照本节代码求值，正确结果是 `Hi, HASKELL!`。",
+      "explanation": "对照本节代码，正确结果是 `Hi, HASKELL!`。",
       "title": "先猜输出"
     },
     {
@@ -622,7 +622,7 @@
       "code": "formatGreeting name = \"Hello, \" ++ map toUpper name ++ \"!\"\n\ndo\n  putStrLn \"=== Pure Core + IO Shell ===\"\n  putStrLn (formatGreeting \"haskell\")\n  putStrLn (formatGreeting \"world\")",
       "options": [
         "=== pURE cORE + io sHELL ===\nHello, HASKELL!\nHello, WORLD!",
-        "=== Pure Core + IO Shell ===\nHello, HASKELL!  （误作截断）······",
+        "=== Pure Core + IO Shell ===\nHello, HASKELL!",
         "=== Pure Core + IO Shell ===\nHello, HASKELL!\nHello, WORLD!",
         "Hello, WORLD!\nHello, HASKELL!\n=== Pure Core + IO Shell ==="
       ],
@@ -643,19 +643,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "when' cond act = if cond then act else return ()\ndo { return \"ignored\"; when' True (putStrLn \"ran!\"); when' False (putStrLn \"skipped\") }",
       "options": [
-        "ran!0",
+        "(no output)",
         "ran!",
-        "ran",
-        "RAN!"
+        "ignored",
+        "Ran!"
       ],
       "correctIndex": 1,
       "optionNotes": [
-        "局部真假或数值被改。完整正确结果是 `ran!`。",
+        "把 `when' True` 当成没执行。条件为真时应打印 `ran!`。",
         "",
-        "截断/少了末尾。完整写法是 `ran!`。",
-        "大小写或符号细节错了。应是 `ran!`。"
+        "把前面的 `return \"ignored\"` 当成了可见输出；它会被丢掉。",
+        "大小写不对。本题字面量是小写开头的 `ran!`。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `ran!`。",
+      "explanation": "对照本节代码，正确结果是 `ran!`。",
       "title": "先猜输出"
     },
     {
@@ -711,7 +711,7 @@
       "options": [
         "OPEN DEMO.TXT\nlines: 2\nclose demo.txt",
         "open demo.txt\nlines: 2\nclose demo.txt",
-        "open demo.txt\nlines: 2  （误作偏置）·······",
+        "open demo.txt\nlines: 2",
         "close demo.txt\nlines: 2\nopen demo.txt"
       ],
       "correctIndex": 1,
@@ -733,7 +733,7 @@
       "options": [
         "([\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"], (4,3,6))",
         "((4,3,6), [\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])",
-        "((4,3,6))  （误作偏置）···········································",
+        "((4,3,6))",
         "((4,3,6),[\"0 - Learn Monad\",\"1 - Write BST\",\"2 - Ship App\"])"
       ],
       "correctIndex": 3,
@@ -790,7 +790,7 @@
         "([[],[10],[4,10],[3,4,10],[7,10],[2,7,10],[14,10],[-4]], 25, -4)",
         "(-3, 25, [[],[10],[4,10],[3,4,10],[7,10],[2,7,10],[14,10],[-4]])",
         "(-4,25,[[],[10],[4,10],[3,4,10],[7,10],[2,7,10],[14,10],[-4]])",
-        "(-4, 25)  （误作交换）··············································"
+        "(-4, 25)"
       ],
       "correctIndex": 2,
       "optionNotes": [
@@ -833,7 +833,7 @@
       "options": [
         "[Section 50 10 30,Section 5 90 20,Section 40 2 25,Section 10 8 0]",
         "[Section 10 8 0, Section 40 2 25, Section 5 90 20, Section 50 10 30]",
-        "[Section 50 10 30, Section 5 90 20, Section 40 2 25]  （误作偏置）·····",
+        "[Section 50 10 30, Section 5 90 20, Section 40 2 25]",
         "[Section 50 10 30, Section 5 90 20, Section 40 2 25, Section 10 8 0]"
       ],
       "correctIndex": 0,
@@ -930,7 +930,7 @@
         "(CJust 0 \"haha\",CJust 1 \"haha\")",
         "(CJust 1 \"haha\", CJust 0 \"haha\")",
         "(CJust 0 \"haha\", CJust 1 \"haha\")",
-        "(CJust 0 \"haha\")  （误作交换）·······"
+        "(CJust 0 \"haha\")"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1169,7 +1169,7 @@
       "options": [
         "([\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"Finished with 1\"], 1)",
         "(2, [\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"Finished with 1\"])",
-        "(1)  （误作偏置）······················································",
+        "(1)",
         "(1,[\"8 mod 3 = 2\",\"3 mod 2 = 1\",\"2 mod 1 = 0\",\"Finished with 1\"])"
       ],
       "correctIndex": 3,
@@ -1191,7 +1191,7 @@
       "options": [
         "(Left \"错误：不能对负数 -8.0 开平方\", Left \"错误：除数不能为 0\", Right 5.0)",
         "(Left 10.0, Left \"错误：除数不能为 0\", Left \"错误：不能对负数 -8.0 开平方\")",
-        "(Right 5.0, Left \"错误：除数不能为 0\")  （误作偏置）················",
+        "(Right 5.0, Left \"错误：除数不能为 0\")",
         "(Right 5.0,Left \"错误：除数不能为 0\",Left \"错误：不能对负数 -8.0 开平方\")"
       ],
       "correctIndex": 3,
@@ -1262,7 +1262,7 @@
         "([(\"HH\",0.25),(\"HT\",0.25),(\"TH\",0.25),(\"TT\",0.25)], Nothing, Nothing, Just (-4.0))",
         "(Just (-4.0),Nothing,Nothing,[(\"HH\",0.25),(\"HT\",0.25),(\"TH\",0.25),(\"TT\",0.25)])",
         "(Nothing, Nothing, Nothing, [(\"HH\",0.25),(\"HT\",0.25),(\"TH\",0.25),(\"TT\",0.25)])",
-        "(Just (-4.0), Nothing, Nothing)  （误作交换）········································"
+        "(Just (-4.0), Nothing, Nothing)"
       ],
       "correctIndex": 1,
       "optionNotes": [
@@ -1370,7 +1370,7 @@
         "Folder \"gallery\" [File \"readme.md\" \"LYAH\",Folder \"root\" [File \"lambda.png\" \"svg\",File \"skull.jpg\" \"img\"]]",
         "Folder \"root\" [Folder \"gallery\" [File \"lambda.png\" \"svg\",File \"skull.jpg\" \"img\"],File \"readme.md\" \"LYAH\"]",
         "Folder \"root\" [File \"readme.md\" \"LYAH\",Folder \"gallery\" [File \"lambda.png\" \"svg\",File \"skull.jpg\" \"img\"]]",
-        "Folder \"root\" [File \"readme.md\" \"LYAH\"]  （误作偏置）"
+        "Folder \"root\" [File \"readme.md\" \"LYAH\"]"
       ],
       "correctIndex": 2,
       "optionNotes": [
@@ -1391,7 +1391,7 @@
       "options": [
         "(Nothing, Nothing, Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]))",
         "(Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]),Nothing,Nothing)",
-        "(Nothing, Nothing, Nothing)  （误作偏置）··············································",
+        "(Nothing, Nothing, Nothing)",
         "(Just (Node 20 Empty Empty,[RightCrumb 10 (Node 5 Empty Empty)]), Nothing)"
       ],
       "correctIndex": 1,
@@ -1482,9 +1482,9 @@
       "code": "import Control.Monad.Reader\nimport Control.Concurrent.STM\ndata AppEnv = AppEnv { envTag :: String, envHits :: TVar Int }\nhitOnce :: ReaderT AppEnv IO (String, Int)\nhitOnce = do\n  AppEnv tag ref <- ask\n  n <- liftIO $ atomically (modifyTVar' ref (+1) >> readTVar ref)\n  pure (tag, n)",
       "options": [
         "只读环境（配置/句柄），同时保持业务函数可测",
-        "全局可变数据库连接本身  （误作概念）··",
-        "编译器优化开关  （误作概念）······",
-        "UI 主题颜色  （误作概念）······"
+        "全局可变数据库连接本身",
+        "编译器优化开关",
+        "UI 主题颜色"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1503,19 +1503,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "import Data.List (foldl')\ndata MeanAcc = MeanAcc !Double !Int\nfastMean :: [Double] -> Double\nfastMean xs = let MeanAcc s c = foldl' (\\(MeanAcc a n) x -> MeanAcc (a + x) (n + 1)) (MeanAcc 0 0) xs\n              in s / fromIntegral c",
       "options": [
-        "fastMean [1..1000000]  ==>  1000001.0  （常数堆内存，零 Thunk 堆积）",
-        "fastMean [1..1000000]  ==>  250000.25  （误作截断）···········",
-        "fastMean [1..1000000]  ==>  500000.5  （常数堆内存，零 Thunk 堆积）···",
+        "fastMean [1..1000000]  ==>  500000.5  （Thunk 线性堆积，堆内存暴涨）",
+        "fastMean [1..1000000]  ==>  1.0e12  （常数堆内存，零 Thunk 堆积）",
+        "fastMean [1..1000000]  ==>  500000  （常数堆内存，零 Thunk 堆积）",
         "fastMean [1..1000000]  ==>  500000.5  （常数堆内存，零 Thunk 堆积）"
       ],
       "correctIndex": 3,
       "optionNotes": [
-        "范式结果算错。最终值应是 `500000.5`。",
-        "差一/取反类错误。正确范式是 `500000.5`。",
-        "多了噪声后缀。正确答案是 `fastMean [1..1000000]  ==> …`。",
+        "注解写反了：`foldl'`+严格累加器正是为了避免 Thunk 堆积。",
+        "平均值算错了。`[1..n]` 的均值约 `n/2`，这里应是 `500000.5`。",
+        "丢掉了 `.5`。整数除法直觉不适用于这里的 `Double` 均值。",
         ""
       ],
-      "explanation": "对照本节代码求值，正确结果是 `fastMean [1..1000000]  ==>  500000.5  （常数堆内存，零 …`。",
+      "explanation": "对照本节代码，正确结果是 `fastMean [1..1000000]  ==>  500000.5  （常数堆内存，零 Thu`。",
       "title": "先猜输出"
     },
     {
@@ -1526,9 +1526,9 @@
       "code": "{-# LANGUAGE BangPatterns #-}\n{-# LANGUAGE StrictData #-}\n\ndata MetricBucket = MetricBucket\n  { bucketCount :: {-# UNPACK #-} !Int\n  , bucketSum   :: {-# UNPACK #-} !Double\n  , bucketMax   :: {-# UNPACK #-} !Double\n  } deriving (Show, Eq)\n\nrecordSample :: MetricBucket -> Double -> MetricBucket\nrecordSample (MetricBucket !c !s !m) !x =\n  MetricBucket (c + 1) (s + x) (max m x)",
       "options": [
         "在需要时提前把 thunk 算开，避免堆积",
-        "删掉语言里的全部惰性  （误作概念）··",
-        "替代类型类约束  （误作概念）·····",
-        "自动把程序变成并行  （误作概念）···"
+        "删掉语言里的全部惰性",
+        "替代类型类约束",
+        "自动把程序变成并行"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1569,19 +1569,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "import Control.Concurrent\npassDish :: IO String\npassDish = do\n  slot <- newEmptyMVar\n  _ <- forkIO $ putMVar slot \"宫保鸡丁出锅\"\n  takeMVar slot",
       "options": [
-        "\"宫保鸡丁出\"",
-        "\"x宫保鸡丁出锅\"",
+        "\"宫保鸡丁\"",
+        "\"出锅\"",
         "\"宫保鸡丁出锅\"",
-        "\"宫保鸡丁出锅\"···"
+        "宫保鸡丁出锅"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "原子结果算错。应为 `\"宫保鸡丁出锅\"`，却得到 `\"宫保鸡丁出\"`。",
-        "原子结果算错。应为 `\"宫保鸡丁出锅\"`，却得到 `\"x宫保鸡丁出锅\"`。",
+        "少了出锅状态。`putMVar` 放进的是完整字符串 `\"宫保鸡丁出锅\"`。",
+        "只留下后半句。MVar 传递的是整道菜名，不是片段。",
         "",
-        "多了噪声后缀。正确答案是 `\"宫保鸡丁出锅\"`。"
+        "少了字符串引号形态；本题输出是带引号展示的 `\"宫保鸡丁出锅\"`。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `\"宫保鸡丁出锅\"`。",
+      "explanation": "对照本节代码，正确结果是 `\"宫保鸡丁出锅\"`。",
       "title": "先猜输出"
     },
     {
@@ -1592,9 +1592,9 @@
       "code": "import Control.Concurrent.STM\n\nreadPriorityJob :: TBQueue job -> TBQueue job -> IO job\nreadPriorityJob highQ normalQ = atomically $\n  readTBQueue highQ `orElse` readTBQueue normalQ",
       "options": [
         "可组合的原子事务，冲突时自动重试",
-        "一定比锁更快  （误作概念）·",
-        "只能保护单个 TVar  （误作概念）",
-        "会自动并行化所有纯代码  （误作概念）"
+        "一定比锁更快",
+        "只能保护单个 TVar",
+        "会自动并行化所有纯代码"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1614,9 +1614,9 @@
       "code": "import Control.Concurrent (threadDelay)\nimport Control.Concurrent.Async\n\nwithTimeout :: Int -> IO a -> IO (Maybe a)\nwithTimeout micros action =\n  either (const Nothing) Just <$> race (threadDelay micros) action\n\nloadDashboard :: UserId -> IO (Maybe (Profile, [Order]))\nloadDashboard uid =\n  withTimeout 3_000_000 $\n    concurrently (fetchProfile uid) (fetchOrders uid)",
       "options": [
         "子任务生命周期跟着父作用域走，取消可传播",
-        "永远不用等待结果  （误作概念）···",
-        "禁止任何并发  （误作概念）·····",
-        "只能跑在 UI 线程  （误作概念）·"
+        "永远不用等待结果",
+        "禁止任何并发",
+        "只能跑在 UI 线程"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1679,19 +1679,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "{-# LANGUAGE GADTs #-}\n\ndata Expr a where\n  LitInt  :: Int -> Expr Int\n  LitBool :: Bool -> Expr Bool\n  Add     :: Expr Int -> Expr Int -> Expr Int\n  EqInt   :: Expr Int -> Expr Int -> Expr Bool\n  If      :: Expr Bool -> Expr a -> Expr a -> Expr a\n\neval :: Expr a -> a\neval (LitInt n)    = n\neval (LitBool b)   = b\neval (Add x y)     = eval x + eval y\neval (EqInt x y)   = eval x == eval y\neval (If c t f)    = if eval c then eval t else eval f",
       "options": [
-        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  43",
+        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  0",
         "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  42",
-        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  41",
-        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  42···"
+        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  3",
+        "eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitInt 3)) (LitInt 42) (LitInt 0))  ==>  True"
       ],
       "correctIndex": 1,
       "optionNotes": [
-        "范式结果算错。最终值应是 `42`。",
+        "条件其实为真（1+2==3），应走 then 分支得到 42，不是 else 的 0。",
         "",
-        "差一/取反类错误。正确范式是 `42`。",
-        "多了噪声后缀。正确答案是 `eval (If (EqInt (Add (LitIn…`。"
+        "把 `EqInt` 的比较结果或 `Add` 的和当成了最终答案；`If` 选中的是 `LitInt 42`。",
+        "停在了布尔条件上。外层 `If` 最终求值成 `Int` 值 42。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (Li…`。",
+      "explanation": "对照本节代码，正确结果是 `eval (If (EqInt (Add (LitInt 1) (LitInt 2)) (LitIn`。",
       "title": "先猜输出"
     },
     {
@@ -1724,8 +1724,8 @@
       "code": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}\nimport Control.Monad.Reader\nimport Control.Monad.State.Strict\n\nclass Monad m => MonadClock m where\n  currentTick :: m Int\n\n-- 每增加一个 Transformer，就必须为 MonadClock 补一条穿透实例：\ninstance MonadClock m => MonadClock (ReaderT r m) where\n  currentTick = lift currentTick\n\ninstance MonadClock m => MonadClock (StateT s m) where\n  currentTick = lift currentTick",
       "options": [
         "叠多层时实例与约束可能膨胀、难推",
-        "完全写不了业务逻辑  （误作概念）",
-        "绝对不能碰 IO  （误作概念）",
+        "完全写不了业务逻辑",
+        "绝对不能碰 IO",
         "没有 Reader 能力"
       ],
       "correctIndex": 0,
@@ -1746,9 +1746,9 @@
       "code": "-- MonadState 定义带有函数依赖：class Monad m => MonadState s m | m -> s\n-- 想在同一栈里同时拥有两个独立 Int 计数，必须手造 newtype 绕开：\nnewtype Hits   = Hits Int\nnewtype Errors = Errors Int\n-- 而在 effectful / Bluefin 中可直接区分多个局部状态效应，无需套娃！",
       "options": [
         "换更精简的效应编码，或减少无谓的变压器层",
-        "删掉所有类型  （误作概念）·····",
-        "强制只用一个全局 IORef  （误作概念）",
-        "放弃抽象、全部抄开  （误作概念）··"
+        "删掉所有类型",
+        "强制只用一个全局 IORef",
+        "放弃抽象、全部抄开"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1768,9 +1768,9 @@
       "code": "{-# LANGUAGE RankNTypes #-}\n\ndata Free f a = Pure a | Free (f (Free f a))\n\ninstance Functor f => Functor (Free f) where\n  fmap g (Pure a)  = Pure (g a)\n  fmap g (Free fa) = Free (fmap (fmap g) fa)\n\ninstance Functor f => Applicative (Free f) where\n  pure = Pure\n  Pure g  <*> x = fmap g x\n  Free fg <*> x = Free (fmap (<*> x) fg)\n\ninstance Functor f => Monad (Free f) where\n  Pure a  >>= k = k a\n  Free fa >>= k = Free (fmap (>>= k) fa)\n\nliftF :: Functor f => f a -> Free f a\nliftF fa = Free (fmap Pure fa)\n\nfoldFree :: Monad m => (forall x. f x -> m x) -> Free f a -> m a\nfoldFree _   (Pure a)  = pure a\nfoldFree nat (Free fa) = nat fa >>= foldFree nat",
       "options": [
         "先描述计算，稍后再选解释器执行",
-        "保证运行时一定最快  （误作概念）",
-        "只能表达 IO  （误作概念）",
-        "用来关掉类型检查  （误作概念）"
+        "保证运行时一定最快",
+        "只能表达 IO",
+        "用来关掉类型检查"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1816,9 +1816,9 @@
       "code": "class Monad m => MonadKV m where\n  kvPut :: String -> String -> m ()\n  kvGet :: String -> m (Maybe String)\n\nclass Monad m => MonadAudit m where\n  audit :: String -> m ()\n\n{-# INLINABLE cacheLookup #-}\ncacheLookup :: (MonadKV m, MonadAudit m) => String -> m String\ncacheLookup key = do\n  mVal <- kvGet key\n  case mVal of\n    Just v  -> audit (\"HIT:\" ++ key) >> pure v\n    Nothing -> do\n      audit (\"MISS:\" ++ key)\n      kvPut key \"computed\"\n      pure \"computed\"",
       "options": [
         "直接用类型类解释，少一层编码开销",
-        "完全不能测试  （误作概念）·",
+        "完全不能测试",
         "必须上 Template Haskell",
-        "禁止抽象效果  （误作概念）·"
+        "禁止抽象效果"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1838,9 +1838,9 @@
       "code": "{-# LANGUAGE GeneralizedNewtypeDeriving #-}\nimport Control.Monad.State.Strict\nimport Control.Monad.Writer.Strict\nimport qualified Data.Map.Strict as M\n\nnewtype TestM a = TestM (StateT (M.Map String String) (Writer [String]) a)\n  deriving (Functor, Applicative, Monad)\n\ninstance MonadKV TestM where\n  kvPut k v = TestM (modify' (M.insert k v))\n  kvGet k   = TestM (gets (M.lookup k))\n\ninstance MonadAudit TestM where\n  audit msg = TestM (lift (tell [msg]))",
       "options": [
         "解释更直接、少构建 Free 树",
-        "运行时必须先建解释器树  （误作概念）",
-        "不能写约束  （误作概念）··",
-        "不能再谈效应抽象  （误作概念）"
+        "运行时必须先建解释器树",
+        "不能写约束",
+        "不能再谈效应抽象"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1860,9 +1860,9 @@
       "code": "{-# LANGUAGE DataKinds #-}\n{-# LANGUAGE TypeOperators #-}\n-- 现代 effectful 架构（核心 API 示意）\nimport Effectful\nimport Effectful.Reader.Static\nimport Effectful.State.Static.Local\nimport Effectful.Error.Static\n\nnewtype Limit = Limit Int\ndata QuotaErr = QuotaExceeded Int deriving Show\n\nconsumeQuota\n  :: (Reader Limit :> es, State Int :> es, Error QuotaErr :> es)\n  => Int -> Eff es Int\nconsumeQuota cost = do\n  Limit cap <- ask\n  used      <- get\n  let !next = used + cost\n  if next > cap\n    then throwError (QuotaExceeded next)\n    else put next >> pure (cap - next)",
       "options": [
         "效应列表更清晰，组合与排出更安全",
-        "取消所有静态类型  （误作概念）",
-        "只支持同步代码  （误作概念）",
-        "强制全局可变状态  （误作概念）"
+        "取消所有静态类型",
+        "只支持同步代码",
+        "强制全局可变状态"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1908,9 +1908,9 @@
       "code": "-- Haskell 源码：double :: Num a => a -> a; double x = x + x\n-- 剥糖后的 Core 草图示意：\n-- double = \\@a ($dNum :: Num a) (x :: a) -> (+) @a $dNum x x\n-- 终端一键看清爽 Core：\n-- ghc -O2 -ddump-simpl -dsuppress-idinfo -dsuppress-coercions -dsuppress-uniques Main.hs",
       "options": [
         "高层代码如何被逐步降到更接近机器的形式",
-        "如何安装 Xcode  （误作概念）",
-        "如何写 SwiftUI  （误作概念）",
-        "如何关闭类型检查  （误作概念）··"
+        "如何安装 Xcode",
+        "如何写 SwiftUI",
+        "如何关闭类型检查"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1929,19 +1929,19 @@
       "prompt": "这段代码会得到什么？",
       "code": "{-# LANGUAGE BangPatterns #-}\nmodule FastLoop (sumSquares) where\n\n-- GHC -O2 严格性分析会自动生成 Worker：$wsumSquares :: Int# -> Int#\n-- 整个循环仅用 CPU 寄存器，零堆分配、零 GC 压力！\nsumSquares :: Int -> Int\nsumSquares n = go 0 1\n  where\n    go :: Int -> Int -> Int\n    go !acc !i\n      | i > n     = acc\n      | otherwise = go (acc + i * i) (i + 1)",
       "options": [
-        "sumSquares 10000  ==>  333383335001  （Core 中循环体 0 bytes allocated）",
-        "sumSquares 10000  ==>  333383334999  （误作截断）·······················",
+        "sumSquares 10000  ==>  333383335000  （Core 中循环体大量分配中间列表）",
+        "sumSquares 10000  ==>  10000  （Core 中循环体 0 bytes allocated）",
         "sumSquares 10000  ==>  333383335000  （Core 中循环体 0 bytes allocated）",
-        "sumSquares 10000  ==>  333383335000  （Core 中循环体 0 bytes allocated）···"
+        "sumSquares 10000  ==>  333383335001  （Core 中循环体 0 bytes allocated）"
       ],
       "correctIndex": 2,
       "optionNotes": [
-        "范式结果算错。最终值应是 `333383335000`。",
-        "差一/取反类错误。正确范式是 `333383335000`。",
+        "注解写反了：严格 worker 循环正是为了 0 bytes allocated。",
+        "把 n 本身当成结果了。应是平方和 `333383335000`。",
         "",
-        "多了噪声后缀。正确答案是 `sumSquares 10000  ==>  3333…`。"
+        "平方和差一。核对公式或小输入再外推。"
       ],
-      "explanation": "对照本节代码求值，正确结果是 `sumSquares 10000  ==>  333383335000  （Core 中循环体…`。",
+      "explanation": "对照本节代码，正确结果是 `sumSquares 10000  ==>  333383335000  （Core 中循环体 0 `。",
       "title": "先猜输出"
     },
     {
@@ -1952,9 +1952,9 @@
       "code": "{-# LANGUAGE RankNTypes #-}\n-- GHC.Base 中驱动列表融合的核心定义与重写规则（教学重现）：\nbuild :: (forall b. (a -> b -> b) -> b -> b) -> [a]\nbuild g = g (:) []\n\n-- {-# RULES \"fold/build\" forall k z (g :: forall b. (a -> b -> b) -> b -> b).\n--     foldr k z (build g) = g k z #-}\n\n-- 端到端融合管道：enumFromTo (Producer) -> map (C+P) -> filter (C+P) -> foldl' (Consumer)\nfusedPipeline :: Int -> Int\nfusedPipeline n =\n  foldr (\\x k !acc -> k (acc + x)) id\n    [ y | x <- [1..n], let y = x * 2 + 1, even (y - 1) ]\n    0",
       "options": [
         "中间列表被真正分配出来",
-        "所有递归  （误作概念）",
-        "类型推导  （误作概念）",
-        "惰性求值本身  （误作概念）"
+        "所有递归",
+        "类型推导",
+        "惰性求值本身"
       ],
       "correctIndex": 0,
       "optionNotes": [
@@ -1974,8 +1974,8 @@
       "code": "{-# LANGUAGE StrictData #-}\nmodule CompactRecord (OrderTick(..), midPrice) where\n\n-- 开启 StrictData 后，三个小字段在 -O2 下全部自动拆箱为连续的 Int64#/Double# 字段\ndata OrderTick = OrderTick\n  { tickSeq :: {-# UNPACK #-} !Int\n  , bidPx   :: {-# UNPACK #-} !Double\n  , askPx   :: {-# UNPACK #-} !Double\n  } deriving (Eq, Show)\n\n{-# INLINE midPrice #-}\nmidPrice :: OrderTick -> Double\nmidPrice (OrderTick _ b a) = (b + a) * 0.5",
       "options": [
         "值在运行时如何被表示与分配",
-        "如何写 CSS  （误作概念）",
-        "如何关掉 GC  （误作概念）",
+        "如何写 CSS",
+        "如何关掉 GC",
         "如何让 IO 变纯"
       ],
       "correctIndex": 0,
@@ -2022,7 +2022,7 @@
       "code": "-- 1) 编译并查看运行时 GC 统计与 Productivity：\n-- $ ghc -O2 -rtsopts Main.hs\n-- $ ./Main +RTS -s\n\n-- 2) 启用事件日志与堆类型剖析（生成交互式 HTML 内存曲线）：\n-- $ ghc -O2 -rtsopts -eventlog -prof -fprof-auto Main.hs\n-- $ ./Main +RTS -l -hy -p\n-- $ eventlog2html Main.eventlog\n\n-- 3) 基准测试切记使用 nf（深度求值）而非误把未求值 Thunk 当成 0ns 结果：\nimport Test.Tasty.Bench\n\nbenchmarks :: Benchmark\nbenchmarks = bgroup \"Pipeline\"\n  [ bench \"list-fused\"   $ whnf (foldl' (+) 0 . map (+1)) [1..100000 :: Int]\n  , bench \"list-to-list\" $ nf   (map (+1))                [1..100000 :: Int]\n  ]",
       "options": [
         "时间或分配热点在哪",
-        "语法错误  （误作概念）",
+        "语法错误",
         "模块 import 顺序",
         "文档写得好不好"
       ],
