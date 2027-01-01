@@ -14,6 +14,9 @@ struct HaskellLearningApp: App {
     @State private var repository = CurriculumRepository()
 
     init() {
+        #if DEBUG
+        Self.resetProgressIfRequestedForUITesting()
+        #endif
         let initialStore = AppStateStore()
         #if DEBUG
         Self.applyDebugLaunchArguments(to: initialStore)
@@ -243,6 +246,16 @@ struct HaskellLearningApp: App {
     ///   -openDailyPractice
     ///   -forceFirstPocketExperience
     ///   -skipFirstPocketExperience
+    ///   -uiTestResetProgress  (UITest-only: wipe UserDefaults before AppStateStore loads)
+    @MainActor
+    private static func resetProgressIfRequestedForUITesting() {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-uiTestResetProgress") else { return }
+        guard let bundleId = Bundle.main.bundleIdentifier else { return }
+        UserDefaults.standard.removePersistentDomain(forName: bundleId)
+        UserDefaults.standard.synchronize()
+    }
+
     @MainActor
     private static func applyDebugLaunchArguments(to store: AppStateStore) {
         let args = ProcessInfo.processInfo.arguments
