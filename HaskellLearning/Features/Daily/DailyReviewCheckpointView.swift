@@ -292,14 +292,14 @@ struct DailyReviewCheckpointStageView: View {
     }
 
     private func solvedFeedbackSection(quiz: QuizQuestion, trimmedExplanation: String) -> some View {
-        let feedback = CompanionVoice.quizSuccess(key: quiz.id, context: "这个概念检查点已经稳稳拿下了！")
+        let feedback = CompanionVoice.quizSuccess(key: quiz.id)
         let needsExpandToggle = trimmedExplanation.count > 36
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 9) {
                 StudioVerificationLottieBadge(size: 28, isPlaying: !reduceMotion)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(feedback.title)
+                    Text(feedback)
                         .font(EditorialFonts.scaled(14.5, weight: .bold, scale: fontScale))
                         .foregroundStyle(palette.verified)
                         .lineLimit(1)
@@ -337,9 +337,7 @@ struct DailyReviewCheckpointStageView: View {
     }
 
     private func wrongFeedbackSection(quiz: QuizQuestion, chosenIndex: Int, trimmedExplanation: String) -> some View {
-        let nudge = CompanionVoice.quizMiss(key: "\(quiz.id)-\(chosenIndex)")
         let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
-        let shortNudge = hintLine.isEmpty ? nudge.hint : hintLine
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 9) {
@@ -350,17 +348,16 @@ struct DailyReviewCheckpointStageView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(nudge.headline)
+                    Text(CompanionVoice.quizMissTitle)
                         .font(EditorialFonts.scaled(14.5, weight: .bold, scale: fontScale))
                         .foregroundStyle(palette.vermilion)
                         .lineLimit(1)
                     EditorialInlineText(
-                        shortNudge,
+                        hintLine,
                         font: EditorialFonts.scaled(12.5, scale: fontScale),
                         color: palette.ink,
                         codePointSize: 12,
-                        lineSpacing: 2.5,
-                        lineLimit: showDockExplanation ? nil : 2
+                        lineSpacing: 2.5
                     )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

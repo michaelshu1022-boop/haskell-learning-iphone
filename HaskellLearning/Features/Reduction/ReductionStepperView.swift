@@ -1386,12 +1386,6 @@ public struct ReductionStepperView: View {
         } else {
             showCelebration = true
         }
-        store?.showHud(
-            icon: "checkmark.seal.fill",
-            message: feedback.toast,
-            badge: variant.shortLabel,
-            tone: .jade
-        )
     }
 
     private func scrubberAndTransportView(
@@ -1848,23 +1842,6 @@ public struct ReductionStepperView: View {
         if option.isCorrect {
             StudioHaptics.success()
             cancelAutoAdvance()
-
-            if !compact {
-                let feedback = CompanionVoice.quizSuccess(
-                    key: "\(scenario.id)::\(variant.id)::\(step.index)",
-                    context: step.rule
-                )
-                celebrationKind = .verification
-                celebrationTitle = feedback.title
-                celebrationSubtitle = step.rule
-                showCelebration = true
-                store?.showHud(
-                    icon: "checkmark.seal.fill",
-                    message: feedback.toast,
-                    badge: feedback.badge,
-                    tone: .jade
-                )
-            }
 
             let markSolved = {
                 solvedCurrentStepInSession = true

@@ -17,8 +17,6 @@ struct DailyReadingTakeawayCheckCard: View {
     @Binding var takeawayConfirmed: Bool
     @Binding var wrongShakeCount: CGFloat
     @Binding var showDockExplanation: Bool
-    let onCelebration: (StudioCelebrationKind, String, String?) -> Void
-
 
     init(
         task: DailyReadingTask,
@@ -28,8 +26,7 @@ struct DailyReadingTakeawayCheckCard: View {
         selectedOptionIndex: Binding<Int?>,
         takeawayConfirmed: Binding<Bool>,
         wrongShakeCount: Binding<CGFloat>,
-        showDockExplanation: Binding<Bool>,
-        onCelebration: @escaping (StudioCelebrationKind, String, String?) -> Void
+        showDockExplanation: Binding<Bool>
     ) {
         self.task = task
         self.isQuizPassed = isQuizPassed
@@ -39,7 +36,6 @@ struct DailyReadingTakeawayCheckCard: View {
         self._takeawayConfirmed = takeawayConfirmed
         self._wrongShakeCount = wrongShakeCount
         self._showDockExplanation = showDockExplanation
-        self.onCelebration = onCelebration
     }
 
     var body: some View {
@@ -174,21 +170,6 @@ struct DailyReadingTakeawayCheckCard: View {
         if isCorrect {
             store.markCheckpointSolved(quiz.id)
             StudioHaptics.success()
-            let feedback = CompanionVoice.quizSuccess(
-                key: quiz.id,
-                context: "第 \(task.chapter.formattedNumber) 章随堂检验已拿下"
-            )
-            onCelebration(
-                .verification,
-                feedback.title,
-                feedback.subtitle
-            )
-            store.showHud(
-                icon: "checkmark.circle.fill",
-                message: feedback.toast,
-                badge: feedback.badge,
-                tone: .jade
-            )
         } else {
             StudioHaptics.softError()
             if !reduceMotion {

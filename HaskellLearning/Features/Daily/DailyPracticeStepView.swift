@@ -14,7 +14,6 @@ struct DailyPracticeStepView: View {
     let task: DailyPracticeTask
     let onOpenFullStudio: (AppMode) -> Void
     let onSolved: (DailyPracticeKind, String) -> Void
-    let onCelebration: (StudioCelebrationKind, String, String?) -> Void
     let onComplete: () -> Void
 
     @State private var selectedKind: DailyPracticeKind
@@ -31,13 +30,11 @@ struct DailyPracticeStepView: View {
         task: DailyPracticeTask,
         onOpenFullStudio: @escaping (AppMode) -> Void,
         onSolved: @escaping (DailyPracticeKind, String) -> Void,
-        onCelebration: @escaping (StudioCelebrationKind, String, String?) -> Void,
         onComplete: @escaping () -> Void
     ) {
         self.task = task
         self.onOpenFullStudio = onOpenFullStudio
         self.onSolved = onSolved
-        self.onCelebration = onCelebration
         self.onComplete = onComplete
         self._selectedKind = State(initialValue: task.effectiveKind(preferred: nil))
     }
@@ -67,74 +64,94 @@ struct DailyPracticeStepView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
-                    VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
-                        practiceHeader
-
-                        switch activeKind {
-                        case .reduction:
-                            if let scenario = task.reductionScenario, let variant = task.reductionVariant {
-                                DailyInlineReductionCardView(
-                                    scenario: scenario,
-                                    variant: variant,
-                                    estimatedMinutes: task.estimatedMinutes,
-                                    reductionStepIndex: $reductionStepIndex,
-                                    reductionSolved: reductionSolved
-                                )
-                            } else {
-                                fallbackEmptyPractice
-                            }
-                        case .typedHole:
-                            if let hole = task.typedHole {
-                                DailyInlineTypedHoleCardView(
-                                    hole: hole,
-                                    estimatedMinutes: task.estimatedMinutes,
-                                    selectedCandidateId: $selectedCandidateId,
-                                    verifiedCandidateId: $verifiedCandidateId,
-                                    holeSolved: holeSolved,
-                                    wrongHoleShake: wrongHoleShake
-                                )
-                            } else {
-                                fallbackEmptyPractice
-                            }
-                        }
-                    }
-
-                    // Quiet secondary link to full studio workspace
-                    Button {
-                        StudioHaptics.selection()
-                        onOpenFullStudio(activeKind == .reduction ? .reduction : .typeclass)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: activeKind == .reduction ? "arrow.triangle.branch" : "point.3.connected.trianglepath.dotted")
-                                .font(.caption.weight(.semibold))
-                                .accessibilityHidden(true)
-                            Text(
-                                activeKind == .reduction
-                                    ? (isRegularWidth ? "打开完整归约实验室" : "完整归约实验室")
-                                    : (isRegularWidth ? "打开完整 Typed Holes 工坊" : "完整 Typed Holes 工坊")
-                            )
-                            .font(MicroLessonTypography.meta(scale: fontScale))
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption2.weight(.bold))
-                                .accessibilityHidden(true)
-                        }
-                        .foregroundStyle(palette.secondaryInk)
-                        .frame(minHeight: EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(activeKind == .reduction ? "打开完整归约实验室" : "打开完整 Typed Holes 工坊")
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    lessonContent
                 }
-                .dailyAdaptiveColumn(isRegular: isRegularWidth)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
+                .onChange(of: verifiedCandidateId) { _, candidateId in
+                    guard let candidateId else { return }
+                    scrollToFeedback(for: candidateId, proxy: scrollProxy)
+                }
             }
 
             // ONE prominent tactile primary CTA at the bottom
             pinnedPracticeBottomBar
         }
+    }
+
+    /// Waits for the callout to be laid out; scrolling in the same update would target a missing view.
+    private func scrollToFeedback(for candidateId: String, proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
+                proxy.scrollTo(DailyInlineTypedHoleCardView.feedbackAnchorId(for: candidateId), anchor: .bottom)
+            }
+        }
+    }
+
+    private var lessonContent: some View {
+        VStack(alignment: .leading, spacing: MicroLessonRhythm.stageSpacing) {
+            VStack(alignment: .leading, spacing: MicroLessonRhythm.compactSpacing) {
+                practiceHeader
+
+                switch activeKind {
+                case .reduction:
+                    if let scenario = task.reductionScenario, let variant = task.reductionVariant {
+                        DailyInlineReductionCardView(
+                            scenario: scenario,
+                            variant: variant,
+                            estimatedMinutes: task.estimatedMinutes,
+                            reductionStepIndex: $reductionStepIndex,
+                            reductionSolved: reductionSolved
+                        )
+                    } else {
+                        fallbackEmptyPractice
+                    }
+                case .typedHole:
+                    if let hole = task.typedHole {
+                        DailyInlineTypedHoleCardView(
+                            hole: hole,
+                            estimatedMinutes: task.estimatedMinutes,
+                            selectedCandidateId: $selectedCandidateId,
+                            verifiedCandidateId: $verifiedCandidateId,
+                            holeSolved: holeSolved,
+                            wrongHoleShake: wrongHoleShake
+                        )
+                    } else {
+                        fallbackEmptyPractice
+                    }
+                }
+            }
+
+            // Quiet secondary link to full studio workspace
+            Button {
+                StudioHaptics.selection()
+                onOpenFullStudio(activeKind == .reduction ? .reduction : .typeclass)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: activeKind == .reduction ? "arrow.triangle.branch" : "point.3.connected.trianglepath.dotted")
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                    Text(
+                        activeKind == .reduction
+                            ? (isRegularWidth ? "打开完整归约实验室" : "完整归约实验室")
+                            : (isRegularWidth ? "打开完整 Typed Holes 工坊" : "完整 Typed Holes 工坊")
+                    )
+                    .font(MicroLessonTypography.meta(scale: fontScale))
+                    Image(systemName: "arrow.up.right")
+                        .font(.caption2.weight(.bold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(palette.secondaryInk)
+                .frame(minHeight: EditorialMetrics.minTapTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(activeKind == .reduction ? "打开完整归约实验室" : "打开完整 Typed Holes 工坊")
+        }
+        .dailyAdaptiveColumn(isRegular: isRegularWidth)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
     }
 
     private var practiceHeader: some View {
@@ -257,16 +274,6 @@ struct DailyPracticeStepView: View {
                         reductionSolved = true
                         onSolved(.reduction, variant.id)
                         StudioHaptics.success()
-                        let nfFeedback = CompanionVoice.reductionNormalForm(
-                            key: task.reductionScenario?.id ?? task.taskId
-                        )
-                        onCelebration(.normalForm, nfFeedback.title, nfFeedback.subtitle)
-                        store.showHud(
-                            icon: "checkmark.seal.fill",
-                            message: nfFeedback.toast,
-                            badge: "2/3",
-                            tone: .jade
-                        )
                     } else {
                         StudioHaptics.selection()
                     }
@@ -329,17 +336,6 @@ struct DailyPracticeStepView: View {
                         holeSolved = true
                         onSolved(.typedHole, hole.id)
                         StudioHaptics.success()
-                        let feedback = CompanionVoice.typedHoleSuccess(
-                            key: hole.id,
-                            typeText: hole.inferredHoleType
-                        )
-                        onCelebration(.verification, feedback.title, feedback.subtitle)
-                        store.showHud(
-                            icon: "checkmark.circle.fill",
-                            message: feedback.toast,
-                            badge: "2/3",
-                            tone: .jade
-                        )
                     } else {
                         StudioHaptics.softError()
                         if !reduceMotion {

@@ -145,12 +145,6 @@ public struct DailyLessonResultView: View {
             guard !didAnnounceResult else { return }
             didAnnounceResult = true
             StudioHaptics.success()
-            store.showHud(
-                icon: isFullComplete ? "checkmark.seal.fill" : "checkmark.circle.fill",
-                message: isFullComplete ? "今日三步全拿下！" : "先记一功！今日进度已存好",
-                badge: "\(completedCount)/3",
-                tone: .jade
-            )
         }
     }
 
@@ -276,12 +270,6 @@ public struct DailyLessonResultView: View {
                     }
                     store.recordStudyActivity()
                     StudioHaptics.success()
-                    store.showHud(
-                        icon: "checkmark.seal.fill",
-                        message: CompanionVoice.chapterCompleteToast(chapterNumber: plan.targetChapter.formattedNumber),
-                        badge: "通关",
-                        tone: .jade
-                    )
                 }
             } label: {
                 HStack(spacing: 6) {

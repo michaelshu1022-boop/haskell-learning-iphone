@@ -386,7 +386,7 @@ struct MonographQuizDebriefLeaf: View {
                     } else {
                         Image(systemName: "checkmark.seal.fill").font(.caption).accessibilityHidden(true)
                     }
-                    Text(CompanionVoice.quizSuccess(key: quiz.quizId, context: "").title)
+                    Text(CompanionVoice.quizSuccess(key: quiz.quizId))
                         .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                 }
                 .foregroundStyle(palette.jade)

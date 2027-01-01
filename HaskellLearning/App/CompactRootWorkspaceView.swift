@@ -34,7 +34,7 @@ struct CompactRootWorkspaceView: View {
             activeCompactTabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                .overlay(alignment: .bottom) {
+                .overlay(alignment: .top) {
                     RootHudToastOverlayView(extraBottom: 0, isCompactWorkspace: true)
                         .modifier(LiveStudioPaletteProvider())
                 }

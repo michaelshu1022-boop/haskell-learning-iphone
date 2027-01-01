@@ -1156,17 +1156,10 @@ public struct ChapterReaderView: View {
             store.recordStudyActivity()
             StudioHaptics.success()
 
-            let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: formattedNumber)
             blockActionRouter.celebrate(
                 kind: .chapterComplete,
                 title: "第 \(formattedNumber) 章通关！",
                 subtitle: chapterTitle
-            )
-            store.showHud(
-                icon: "checkmark.seal.fill",
-                message: completeToast,
-                badge: "通关",
-                tone: .jade
             )
             return true
         }

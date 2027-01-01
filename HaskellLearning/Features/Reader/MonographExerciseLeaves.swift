@@ -169,21 +169,6 @@ struct MonographExerciseBlockView: View {
                         } else {
                             store.markCheckpointSolved(exercise.exerciseId)
                         }
-                        let feedback = CompanionVoice.exerciseSuccess(
-                            key: exercise.exerciseId,
-                            context: "练习 \(exercise.numberLabel) 稳稳拿下"
-                        )
-                        actionRouter?.celebrate(
-                            kind: .verification,
-                            title: feedback.title,
-                            subtitle: feedback.subtitle
-                        )
-                        store.showHud(
-                            icon: "checkmark.circle.fill",
-                            message: feedback.toast,
-                            badge: feedback.badge,
-                            tone: .jade
-                        )
                     }
                 )
             }

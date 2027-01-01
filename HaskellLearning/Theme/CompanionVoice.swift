@@ -9,25 +9,11 @@ public enum CompanionVoice {
     public struct FeedbackCopy: Sendable, Equatable {
         public let title: String
         public let subtitle: String
-        public let toast: String
-        public let badge: String
-
-        public init(title: String, subtitle: String, toast: String, badge: String = "拿下") {
-            self.title = title
-            self.subtitle = subtitle
-            self.toast = toast
-            self.badge = badge
-        }
     }
 
     public struct NudgeCopy: Sendable, Equatable {
         public let headline: String
         public let hint: String
-
-        public init(headline: String, hint: String) {
-            self.headline = headline
-            self.hint = hint
-        }
     }
 
     // MARK: - Deterministic Picker
@@ -112,86 +98,37 @@ public enum CompanionVoice {
 
     // MARK: - Quiz & Checkpoint Feedback
 
-    public static func quizSuccess(key: String, context: String) -> FeedbackCopy {
-        let titles = [
+    public static func quizSuccess(key: String) -> String {
+        pick([
             "稳！直接命中",
             "漂亮！一眼看穿",
             "丝滑过关！",
             "太准了，类型直觉在线！"
-        ]
-        let toasts = [
-            "稳！这关直接拿下",
-            "漂亮，脑子转得比编译器还快",
-            "干净利落！解锁下一关",
-            "精准命中，围巾袋熊给你加鸡腿"
-        ]
-        let badges = ["稳过", "秒懂", "拿下", "在线"]
-        let idx = stableIndex(stableHash(key), count: titles.count)
-        return FeedbackCopy(
-            title: titles[idx],
-            subtitle: context,
-            toast: toasts[idx],
-            badge: badges[idx]
-        )
+        ], key: key)
     }
 
-    public static func quizMiss(key: String) -> NudgeCopy {
-        let pairs: [(String, String)] = [
-            ("差一点点！被烟雾弹晃到了", "别慌，再盯紧题干里的关键词和类型方向，马上就能反杀。"),
-            ("哎呀，这个选项有点狡猾", "先别急着猜，回想一下咱们刚打过的日常比喻，再挑一次！"),
-            ("差点就对了！", "放慢半拍看看输入和输出分别长什么样，点下方「为什么」也能偷看提示。"),
-            ("唔，编译器皱了下眉", "没关系，踩一次坑记得最牢——换个思路再来一发！")
-        ]
-        let idx = stableIndex(stableHash(key), count: pairs.count)
-        return NudgeCopy(headline: pairs[idx].0, hint: pairs[idx].1)
-    }
+    /// The question's own hint carries the reason, so the headline only states the result.
+    public static let quizMissTitle = "还不对"
 
     // MARK: - Exercise & Typed Hole Feedback
 
-    public static func exerciseSuccess(key: String, context: String) -> FeedbackCopy {
-        let titles = [
+    public static func exerciseSuccess(key: String) -> String {
+        pick([
             "跑通啦！写得漂亮",
             "丝滑通过！",
             "手感爆棚，直接过关"
-        ]
-        let toasts = [
-            "代码干净利落，验证通过！",
-            "漂亮！这手 Haskell 越来越顺了",
-            "稳稳过关，继续保持这股劲头！"
-        ]
-        let idx = stableIndex(stableHash(key), count: titles.count)
-        return FeedbackCopy(title: titles[idx], subtitle: context, toast: toasts[idx], badge: "通过")
+        ], key: key)
     }
 
-    public static func typedHoleSuccess(key: String, typeText: String) -> FeedbackCopy {
-        let titles = [
+    public static func typedHoleSuccess(key: String) -> String {
+        pick([
             "严丝合缝！类型检查秒过",
             "卡扣完美咬合！",
             "编译器今天对你笑啦"
-        ]
-        let toasts = [
-            "空洞补齐：\(typeText) 严丝合缝！",
-            "漂亮！刚好拼出 \(typeText)",
-            "类型拼图成功！GHC 竖起大拇指"
-        ]
-        let idx = stableIndex(stableHash(key), count: titles.count)
-        return FeedbackCopy(
-            title: titles[idx],
-            subtitle: "你填进去的函数刚好对上 `\(typeText)`",
-            toast: toasts[idx],
-            badge: "拼合"
-        )
+        ], key: key)
     }
 
-    public static func typedHoleMiss(key: String) -> NudgeCopy {
-        let pairs: [(String, String)] = [
-            ("形状差了一丢丢，塞不进这个槽", "看看提示框里空洞要的「输入 → 输出」长啥样，换块拼图试试！"),
-            ("编译器拦住啦：类型对不上号", "别慌，先看右边结果想要什么盒子，再倒推需要什么工具。"),
-            ("这块拼图有点拧巴", "展开下方一步步线索，像侦探一样顺藤摸瓜就能找到真凶！")
-        ]
-        let idx = stableIndex(stableHash(key), count: pairs.count)
-        return NudgeCopy(headline: pairs[idx].0, hint: pairs[idx].1)
-    }
+    public static let typedHoleMissTitle = "类型对不上"
 
     // MARK: - Reduction Stepper Feedback
 
@@ -206,13 +143,8 @@ public enum CompanionVoice {
             "所有能算的部分都算干净了，这就是纯函数的最终形态。",
             "一路顺藤摸瓜到终点，围巾袋熊为你撒花！"
         ]
-        let toasts = [
-            "化简到底！拿到最终结果",
-            "抵达最简范式，漂亮！",
-            "整条表达式都算干净啦！"
-        ]
         let idx = stableIndex(stableHash(key), count: titles.count)
-        return FeedbackCopy(title: titles[idx], subtitle: subtitles[idx], toast: toasts[idx], badge: "完成")
+        return FeedbackCopy(title: titles[idx], subtitle: subtitles[idx])
     }
 
     public static func reductionWrongPredict(key: String) -> NudgeCopy {
@@ -262,10 +194,6 @@ public enum CompanionVoice {
             "又嚼透一小节，舒服！",
             "进度 +1！离通透又近一步"
         ], key: key)
-    }
-
-    public static func chapterCompleteToast(chapterNumber: String) -> String {
-        "太棒了！第 \(chapterNumber) 章全部小节都通关啦！"
     }
 
     public static func emptySearchTitle(domain: String) -> String {

@@ -114,7 +114,6 @@ struct RootAppearancePopoverOverlay: View {
 struct RootHudToastOverlayView: View {
     @Environment(AppStateStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     let extraBottom: CGFloat
     var isCompactWorkspace: Bool = false
@@ -126,10 +125,7 @@ struct RootHudToastOverlayView: View {
 
     private var hudBottomInset: CGFloat {
         if isCompactWorkspace {
-            if store.activeMode == .reader && store.isCompactDoodleModeActive {
-                return 108
-            }
-            return verticalSizeClass == .compact ? 10 : 14
+            return 0
         }
         return store.activeMode == .reader ? 74 : 26
     }
@@ -140,6 +136,7 @@ struct RootHudToastOverlayView: View {
                 StudioHudToastView(toast: toast)
                     .id(toast.id)
                     .padding(.horizontal, 20)
+                    .padding(.top, isCompactWorkspace ? 12 : 0)
                     .padding(.bottom, hudBottomInset + extraBottom)
             }
         }

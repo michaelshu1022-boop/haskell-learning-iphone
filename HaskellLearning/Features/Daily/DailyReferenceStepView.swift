@@ -134,7 +134,7 @@ struct DailyReferenceStepView: View {
 
             VStack(spacing: 4) {
                 Button {
-                    StudioHaptics.success()
+                    StudioHaptics.impact()
                     onComplete()
                 } label: {
                     HStack(spacing: 7) {

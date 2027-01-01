@@ -1280,7 +1280,7 @@ public struct CompactInlineFeedbackCallout: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Text(isExpanded ? "收起解析" : whyTitle)
+                            Text(isExpanded ? "收起" : whyTitle)
                                 .font(
                                     EditorialFonts.scaled(
                                         13,
@@ -1298,7 +1298,7 @@ public struct CompactInlineFeedbackCallout: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isExpanded ? "收起详细解析" : whyTitle)
+                    .accessibilityLabel(isExpanded ? "收起" : whyTitle)
                     .accessibilityHint(isExpanded ? "轻点折叠详细说明" : "轻点展开详细原理解析")
 
                     if isExpanded {

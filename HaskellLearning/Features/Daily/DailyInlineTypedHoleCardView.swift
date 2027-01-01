@@ -268,34 +268,22 @@ struct DailyInlineTypedHoleCardView: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder
     private func typedHoleFeedbackCallout(checked: TypedHoleCandidate) -> some View {
-        if checked.isValid {
-            let feedback = CompanionVoice.typedHoleSuccess(key: hole.id, typeText: hole.inferredHoleType)
-            VStack(alignment: .leading, spacing: 8) {
-                if let eval = checked.evalResult, !eval.isEmpty {
-                    InlineCodeOutputStrip(output: eval, tone: .success, compact: !isRegularWidth)
-                }
-                CompactInlineFeedbackCallout(
-                    tone: .verified,
-                    shortMessage: "\(feedback.title) \(feedback.subtitle)",
-                    whyTitle: "为什么成立？",
-                    detailedExplanation: checked.explanation,
-                    initiallyExpanded: false
-                )
+        VStack(alignment: .leading, spacing: 8) {
+            if checked.isValid, let eval = checked.evalResult, !eval.isEmpty {
+                InlineCodeOutputStrip(output: eval, tone: .success, compact: !isRegularWidth)
             }
-        } else {
-            let nudge = CompanionVoice.typedHoleMiss(key: "\(hole.id)-\(checked.id)")
-            let detailText = (checked.ghcError?.isEmpty == false)
-                ? "\(checked.explanation)\n\nGHC 诊断：`\(checked.ghcError ?? "")`"
-                : checked.explanation
             CompactInlineFeedbackCallout(
-                tone: .error,
-                shortMessage: "\(nudge.headline) \(nudge.hint)",
-                whyTitle: "看看 GHC 怎么说",
-                detailedExplanation: detailText,
-                initiallyExpanded: false
+                tone: checked.isValid ? .verified : .error,
+                shortMessage: checked.explanation,
+                whyTitle: "GHC 报错原文",
+                detailedExplanation: checked.ghcError
             )
         }
+        .id(Self.feedbackAnchorId(for: checked.id))
+    }
+
+    static func feedbackAnchorId(for candidateId: String) -> String {
+        "typed-hole-feedback-\(candidateId)"
     }
 }

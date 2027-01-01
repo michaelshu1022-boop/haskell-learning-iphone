@@ -134,6 +134,20 @@ public struct DailyReviewView: View {
         }
     }
 
+    /// The root HUD is covered while review is presented modally, so review draws the toast itself.
+    private var reviewToast: some View {
+        ZStack {
+            if let toast = store.activeHudToast {
+                StudioHudToastView(toast: toast)
+                    .id(toast.id)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+            }
+        }
+        .allowsHitTesting(false)
+        .animation(EditorialMotion.resolve(EditorialMotion.hudPop, reduceMotion: reduceMotion), value: store.activeHudToast)
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
             DailyReviewHeaderView(
@@ -163,6 +177,7 @@ public struct DailyReviewView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) { reviewToast }
         }
         .background(palette.canvas.ignoresSafeArea())
         .studioCelebrationOverlay(
@@ -402,12 +417,14 @@ public struct DailyReviewView: View {
             StudioHaptics.success()
             rememberedCardIds.insert(card.id)
             needsReinforceCardIds.remove(card.id)
-            store.showHud(
-                icon: "checkmark.circle.fill",
-                message: CompanionVoice.reviewRememberedToast(nextIntervalDays: expectedNextInterval, key: card.id),
-                badge: "+\(expectedNextInterval)天",
-                tone: .jade
-            )
+            if flashcardIndex + 1 < flashcardQueue.count {
+                store.showHud(
+                    icon: "checkmark.circle.fill",
+                    message: CompanionVoice.reviewRememberedToast(nextIntervalDays: expectedNextInterval, key: card.id),
+                    badge: "+\(expectedNextInterval)天",
+                    tone: .jade
+                )
+            }
         } else {
             StudioHaptics.selection()
             needsReinforceCardIds.insert(card.id)
@@ -418,13 +435,6 @@ public struct DailyReviewView: View {
                     icon: "arrow.triangle.2.circlepath",
                     message: CompanionVoice.reviewReinforceToast(key: card.id),
                     badge: "稍后再练",
-                    tone: .accent
-                )
-            } else {
-                store.showHud(
-                    icon: "bookmark.fill",
-                    message: CompanionVoice.reviewReinforceToast(key: "\(card.id)-tail"),
-                    badge: "待巩固",
                     tone: .accent
                 )
             }
@@ -470,9 +480,6 @@ public struct DailyReviewView: View {
                 isCurrentCheckpointSolved = true
             }
 
-            let feedback = CompanionVoice.quizSuccess(key: quiz.id, context: "第 \(entry.chapterNumber) 章检查点已拿下")
-            triggerCelebration(kind: .verification, title: feedback.title, subtitle: feedback.subtitle)
-            store.showHud(icon: "checkmark.circle.fill", message: feedback.toast, badge: "第 \(entry.chapterNumber) 章", tone: .jade)
             syncReviewLiveActivity()
         } else {
             store.recordQuizAnswer(optionIndex, for: quiz.id, isCorrect: false)

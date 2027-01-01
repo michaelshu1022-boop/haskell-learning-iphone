@@ -198,10 +198,6 @@ struct MonographExercisePracticeLeaf: View {
             }
 
             if verificationState == .verified {
-                let successCopy = CompanionVoice.exerciseSuccess(
-                    key: exercise.exerciseId,
-                    context: "练习 \(exercise.numberLabel) 稳稳拿下"
-                )
                 HStack(alignment: .center, spacing: 10) {
                     if showVerifiedFlourish {
                         StudioVerificationLottieBadge(size: 26)
@@ -214,10 +210,10 @@ struct MonographExercisePracticeLeaf: View {
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(successCopy.title)
+                        Text(CompanionVoice.exerciseSuccess(key: exercise.exerciseId))
                             .font(EditorialFonts.scaled(13.5, weight: .semibold, scale: fontScale))
                             .foregroundStyle(palette.jade)
-                        Text(successCopy.toast)
+                        Text("练习 \(exercise.numberLabel) 已完成")
                             .font(EditorialFonts.scaled(12, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                     }
