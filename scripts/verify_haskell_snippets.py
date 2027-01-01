@@ -303,7 +303,7 @@ def infer_imports(code: str, snippet_imports: Sequence[str] | None = None) -> Li
         (("TVar", "STM", "atomically", "readTVar", "writeTVar", "orElse"), "import Control.Concurrent.STM"),
         (("MVar", "forkIO", "newEmptyMVar", "putMVar", "takeMVar", "threadDelay"), "import Control.Concurrent"),
         (("Concurrently",), "import Control.Concurrent.Async"),
-        (("ExceptT", "throwE", "runExceptT"), "import Control.Monad.Trans.Except"),
+        (("throwE",), "import Control.Monad.Trans.Except"),
         (("Identity",), "import Data.Functor.Identity"),
         (("NonEmpty",), "import Data.List.NonEmpty"),
     ]
@@ -311,14 +311,34 @@ def infer_imports(code: str, snippet_imports: Sequence[str] | None = None) -> Li
         if any(_has_ident(code, n) if n.isidentifier() else (n in code) for n in needles):
             add(line)
 
-    # Only infer transformers State/Reader/Writer when the snippet doesn't already
-    # import a State/Reader/Writer module (avoids Lazy vs Strict ambiguity).
-    if _has_ident(code, "StateT") and "Control.Monad.Trans.State" not in existing and "Control.Monad.State" not in existing:
-        add("import Control.Monad.Trans.State.Strict")
-    if (_has_ident(code, "ReaderT") or _has_ident(code, "runReaderT")) and "Control.Monad.Trans.Reader" not in existing and "Control.Monad.Reader" not in existing:
-        add("import Control.Monad.Trans.Reader")
-    if (_has_ident(code, "WriterT") or _has_ident(code, "runWriter")) and "Control.Monad.Trans.Writer" not in existing and "Control.Monad.Writer" not in existing:
-        add("import Control.Monad.Trans.Writer.Strict")
+    uses_effectful = "Effectful" in existing or "Effectful." in existing or "import Effectful" in existing
+    uses_mtl_state = _has_ident(code, "State") and not _has_ident(code, "StateT") and not uses_effectful
+    uses_state_t = _has_ident(code, "StateT") and not uses_effectful
+    uses_mtl_reader = (
+        (_has_ident(code, "Reader") or _has_ident(code, "asks") or _has_ident(code, "ask"))
+        and _has_ident(code, "ReaderT")
+        and not uses_effectful
+    )
+    # Prefer a single State/Reader stack to avoid Ambiguous occurrence across mtl+transformers.
+    # Never mix mtl State/Reader into Effectful snippets (effect names collide).
+    if uses_state_t and "Control.Monad.Trans.State" not in existing and "Control.Monad.State" not in existing:
+        add("import Control.Monad.State.Strict")
+    elif uses_mtl_state and "Control.Monad.State" not in existing and "Control.Monad.Trans.State" not in existing:
+        add("import Control.Monad.State.Strict")
+    if (
+        (_has_ident(code, "ReaderT") or uses_mtl_reader)
+        and not uses_effectful
+        and "Control.Monad.Trans.Reader" not in existing
+        and "Control.Monad.Reader" not in existing
+    ):
+        add("import Control.Monad.Reader")
+    if (
+        (_has_ident(code, "WriterT") or _has_ident(code, "runWriter"))
+        and not uses_effectful
+        and "Control.Monad.Trans.Writer" not in existing
+        and "Control.Monad.Writer" not in existing
+    ):
+        add("import Control.Monad.Writer.Strict")
 
     if "Map." in code and "qualified Data.Map" not in existing and "Data.Map" not in existing:
         add("import qualified Data.Map.Strict as Map")
@@ -326,10 +346,30 @@ def infer_imports(code: str, snippet_imports: Sequence[str] | None = None) -> Li
         add("import qualified Data.Set as Set")
     if "Text." in code and "qualified Data.Text" not in existing and "Data.Text" not in existing:
         add("import qualified Data.Text as Text")
-    if _has_ident(code, "async") or _has_ident(code, "race") or _has_ident(code, "wait"):
+    # Bare `Text` type often used without qualification.
+    if re.search(r"(?<![A-Za-z0-9_'.])Text(?![A-Za-z0-9_'])", code) and "Data.Text" not in existing:
+        add("import Data.Text (Text)")
+    if _has_ident(code, "async") or _has_ident(code, "race") or _has_ident(code, "wait") or _has_ident(code, "runConcurrently"):
         add("import Control.Concurrent.Async")
-    if _has_ident(code, "Property") or _has_ident(code, "forAll"):
+    if _has_ident(code, "Property") or _has_ident(code, "forAll") or _has_ident(code, "tripping") or " === " in code:
         add("import Hedgehog")
+    if "Gen." in code:
+        add("import qualified Hedgehog.Gen as Gen")
+    if "Range." in code:
+        add("import qualified Hedgehog.Range as Range")
+    if _has_ident(code, "encode") or _has_ident(code, "eitherDecode"):
+        add("import Data.Aeson (encode, eitherDecode)")
+    if (
+        not uses_effectful
+        and (_has_ident(code, "ExceptT") or _has_ident(code, "throwError") or _has_ident(code, "runExceptT"))
+        and "Control.Monad.Except" not in existing
+        and "Control.Monad.Trans.Except" not in existing
+    ):
+        add("import Control.Monad.Except")
+    if not uses_effectful and (_has_ident(code, "MonadIO") or _has_ident(code, "liftIO")):
+        add("import Control.Monad.IO.Class (MonadIO(..), liftIO)")
+    if _has_ident(code, "check") or _has_ident(code, "TVar") or _has_ident(code, "TBQueue") or _has_ident(code, "readTBQueue"):
+        add("import Control.Concurrent.STM")
 
     return imports
 
@@ -339,15 +379,20 @@ def infer_extensions(code: str) -> List[str]:
         return []
     exts: List[str] = []
     rules = [
-        (r"deriving\s+stock|deriving\s+via|DerivingVia|DerivingStrategies", "DerivingStrategies"),
-        (r"DerivingVia", "DerivingVia"),
-        (r"GeneralizedNewtypeDeriving", "GeneralizedNewtypeDeriving"),
+        (r"deriving\s+stock|deriving\s+via|DerivingVia|DerivingStrategies|deriving newtype", "DerivingStrategies"),
+        (r"DerivingVia|deriving\s+via", "DerivingVia"),
+        (r"GeneralizedNewtypeDeriving|deriving newtype", "GeneralizedNewtypeDeriving"),
         (r"StrictData", "StrictData"),
         (r"BangPatterns|!\w", "BangPatterns"),
         (r"\bforall\b", "RankNTypes"),
         (r"DataKinds", "DataKinds"),
         (r"TypeOperators", "TypeOperators"),
         (r"GADTs|::\s*\w+\s+\w+\s*->", "GADTs"),
+        (r"DeriveFunctor|deriving\s+Functor", "DeriveFunctor"),
+        (r"\d_\d", "NumericUnderscores"),
+        (r"FlexibleContexts", "FlexibleContexts"),
+        (r"MultiParamTypeClasses", "MultiParamTypeClasses"),
+        (r"UndecidableInstances", "UndecidableInstances"),
     ]
     for pattern, ext in rules:
         if re.search(pattern, code):
@@ -408,12 +453,26 @@ EQUATION_LINE_RE = re.compile(
 )
 
 
+def fixup_effectful_limit_import(imports: List[str], body: str) -> List[str]:
+    """Avoid clashing with effectful's exported `Limit` when curriculum defines its own."""
+    if not re.search(r"(?m)^(?:newtype|data)\s+Limit\b", body):
+        return imports
+    out: List[str] = []
+    for line in imports:
+        if line.strip() == "import Effectful":
+            out.append("import Effectful hiding (Limit)")
+        else:
+            out.append(line)
+    return out
+
+
 def build_source(code: str, main_expr: Optional[str] = None) -> Tuple[str, str]:
     """
     Build a runnable/compilable Haskell module.
     Returns (mode, source) where mode is run|compile.
     """
     pragmas, snippet_imports, body = split_snippet(code)
+    snippet_imports = fixup_effectful_limit_import(snippet_imports, body)
     # Drop file-header pragmas that are illegal before `module` (e.g. INLINE).
     if re.search(r"(?m)^module\b", body):
         pragmas = [p for p in pragmas if "LANGUAGE" in p or "OPTIONS_GHC" in p]
@@ -535,23 +594,303 @@ def write_temp_hs(tmpdir: Path, name: str, source: str) -> Path:
     return path
 
 
+def _section_codes(sec: Dict[str, Any]) -> List[Dict[str, Any]]:
+    codes: List[Dict[str, Any]] = []
+    if sec.get("code"):
+        codes.append(sec["code"])
+    codes.extend(sec.get("extraCodes") or [])
+    return codes
+
+
+def resolve_previous_snippet(
+    snip: Dict[str, Any],
+    section_prev: Optional[Dict[str, Any]],
+    chapter_snippets: Sequence[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Prefer same-section predecessor; for *-part2* also use previous chapter snippet."""
+    if section_prev is not None:
+        return section_prev
+    sid = snip.get("id") or ""
+    if "-part2" not in sid:
+        return None
+    ids = [s.get("id") for s in chapter_snippets]
+    if sid in ids:
+        idx = ids.index(sid)
+        if idx > 0:
+            return chapter_snippets[idx - 1]
+    # Id-based fallback: ch19-free-kv-part2 → ch19-free-kv
+    for suffix in ("-part2-demo", "-part2"):
+        if sid.endswith(suffix):
+            base = sid[: -len(suffix)]
+            for candidate in (base, base + "-demo", base.replace("-demo", "")):
+                for s in chapter_snippets:
+                    if s.get("id") == candidate:
+                        return s
+    return None
+
+
 def collect_snippets(chapters: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    by_chapter: Dict[int, List[Dict[str, Any]]] = {}
+    for ch in chapters:
+        ch_codes: List[Dict[str, Any]] = []
+        for sec in ch.get("sections") or []:
+            ch_codes.extend(_section_codes(sec))
+        by_chapter[int(ch["id"])] = ch_codes
+
+    all_snips = [s for cid in sorted(by_chapter) for s in by_chapter[cid]]
     items: List[Dict[str, Any]] = []
     for ch in chapters:
+        ch_codes = by_chapter[int(ch["id"])]
         for sec in ch.get("sections") or []:
-            if sec.get("code"):
-                items.append({"id": sec["code"]["id"], "snippet": sec["code"]})
-            for extra in sec.get("extraCodes") or []:
-                items.append({"id": extra["id"], "snippet": extra})
+            codes = _section_codes(sec)
+            for idx, snip in enumerate(codes):
+                section_prev = codes[idx - 1] if idx > 0 else None
+                items.append(
+                    {
+                        "id": snip["id"],
+                        "snippet": snip,
+                        "prev": resolve_previous_snippet(snip, section_prev, ch_codes),
+                        "chapterId": ch["id"],
+                        "chapter_snippets": ch_codes,
+                        "all_snippets": all_snips,
+                    }
+                )
     return items
 
 
 def collect_exercises(chapters: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    by_chapter: Dict[int, List[Dict[str, Any]]] = {}
+    for ch in chapters:
+        ch_codes: List[Dict[str, Any]] = []
+        for sec in ch.get("sections") or []:
+            ch_codes.extend(_section_codes(sec))
+        by_chapter[int(ch["id"])] = ch_codes
+    all_snips = [s for cid in sorted(by_chapter) for s in by_chapter[cid]]
+
     items: List[Dict[str, Any]] = []
     for ch in chapters:
         for idx, ex in enumerate(ch.get("exercises") or []):
-            items.append({"id": f"ch{ch['id']:02d}-ex{idx}", "chapterId": ch["id"], "exercise": ex})
+            items.append(
+                {
+                    "id": f"ch{ch['id']:02d}-ex{idx}",
+                    "chapterId": ch["id"],
+                    "exercise": ex,
+                    "chapter_snippets": by_chapter[int(ch["id"])],
+                    "all_snippets": all_snips,
+                }
+            )
     return items
+
+
+def merge_snippet_codes(*codes: str) -> str:
+    """Merge pragmas/imports/bodies so part2 can reuse preceding sibling definitions."""
+    pragmas: List[str] = []
+    imports: List[str] = []
+    bodies: List[str] = []
+    for code in codes:
+        if not (code or "").strip():
+            continue
+        p, i, b = split_snippet(code)
+        for line in p:
+            if line not in pragmas:
+                pragmas.append(line)
+        for line in i:
+            if line not in imports:
+                imports.append(line)
+        if b.strip():
+            bodies.append(b.strip())
+    joined_body = "\n".join(bodies)
+    imports = fixup_effectful_limit_import(imports, joined_body)
+    parts = pragmas + imports
+    if bodies:
+        parts.append("")
+        parts.extend(bodies)
+    return "\n".join(parts).strip() + "\n"
+
+
+def snippet_code_map(snips: Sequence[Dict[str, Any]]) -> Dict[str, str]:
+    return {s["id"]: (s.get("code") or "") for s in snips if s.get("id")}
+
+
+def find_snippet_containing(snips: Sequence[Dict[str, Any]], needle: str) -> Optional[str]:
+    for snip in snips:
+        code = snip.get("code") or ""
+        if needle in code:
+            return code
+    return None
+
+
+def extract_free_monad_prelude(snips: Sequence[Dict[str, Any]]) -> str:
+    code = find_snippet_containing(snips, "data Free f a")
+    if not code:
+        return ""
+    # Keep the Free definition block; drop trailing demos if any.
+    _, _, body = split_snippet(code)
+    return body.strip()
+
+
+def extract_move_knight_prelude(snips: Sequence[Dict[str, Any]]) -> str:
+    code = find_snippet_containing(snips, "moveKnight")
+    if not code:
+        return ""
+    # Knight demo is a let-expression; restate the core helper as top-level decls.
+    return textwrap.dedent(
+        """
+        type KnightPos = (Int, Int)
+        moveKnight :: KnightPos -> [KnightPos]
+        moveKnight (c, r) = do
+          (c', r') <- [(c+2,r-1),(c+2,r+1),(c-2,r-1),(c-2,r+1),(c+1,r-2),(c+1,r+2),(c-1,r-2),(c-1,r+2)]
+          guard (c' `elem` [1..8] && r' `elem` [1..8])
+          return (c', r')
+        """
+    ).strip()
+
+
+def extract_fs_zipper_prelude(snips: Sequence[Dict[str, Any]]) -> str:
+    code = find_snippet_containing(snips, "data FSItem")
+    if not code:
+        return ""
+    _, _, body = split_snippet(code)
+    # Keep data decls; drop the trailing let demo.
+    lines = []
+    for line in body.splitlines():
+        if line.startswith("let ") or line.startswith("let\n"):
+            break
+        if line.strip().startswith("let "):
+            break
+        lines.append(line)
+    # Also stop at a lone `let` starting a demo after data decls.
+    out: List[str] = []
+    for line in body.splitlines():
+        if re.match(r"^let\b", line.strip()):
+            break
+        out.append(line)
+    prelude = "\n".join(out).strip()
+    extras = textwrap.dedent(
+        """
+        type FSZipper = (FSItem, [FSCrumb])
+        type Name = String
+        nameIs :: String -> FSItem -> Bool
+        nameIs name (Folder fn _) = name == fn
+        nameIs name (File fn _)   = name == fn
+        """
+    ).strip()
+    return (prelude + "\n" + extras).strip()
+
+
+def extract_heathrow_prelude(snips: Sequence[Dict[str, Any]]) -> str:
+    code = find_snippet_containing(snips, "heathrowToLondon")
+    if not code:
+        return ""
+    _, _, body = split_snippet(code)
+    # Keep data + road helpers + heathrowToLondon; drop final `best =` demo lines if present.
+    keep: List[str] = []
+    for line in body.splitlines():
+        if re.match(r"^best\b", line.strip()):
+            break
+        keep.append(line)
+    return "\n".join(keep).strip()
+
+
+def exercise_chapter_context(solution: str, snips: Sequence[Dict[str, Any]]) -> str:
+    """Pull definitions already taught in chapter snippets when answers omit them."""
+    parts: List[str] = []
+    if any(_has_ident(solution, n) for n in ("Free", "liftF", "foldFree")) and "data Free" not in solution:
+        free = extract_free_monad_prelude(snips)
+        if free:
+            parts.append(free)
+    if _has_ident(solution, "moveKnight") or _has_ident(solution, "KnightPos"):
+        knight = extract_move_knight_prelude(snips)
+        if knight:
+            parts.append(knight)
+    if _has_ident(solution, "ListZipper") or _has_ident(solution, "goBack"):
+        parts.append("type ListZipper a = ([a], [a])")
+        if _has_ident(solution, "goBack"):
+            parts.append("goBack :: ListZipper a -> ListZipper a\ngoBack (xs, b:bs) = (b:xs, bs)\ngoBack z = z")
+    if any(_has_ident(solution, n) for n in ("FSZipper", "FSCrumb", "Folder", "nameIs", "safeFsTo", "safeFsUp")):
+        fs = extract_fs_zipper_prelude(snips)
+        if fs:
+            parts.append(fs)
+    if _has_ident(solution, "heathrowToLondon") or _has_ident(solution, "roadStepFast") or _has_ident(solution, "Section"):
+        road = extract_heathrow_prelude(snips)
+        if road:
+            parts.append(road)
+    return "\n\n".join(p for p in parts if p.strip())
+
+
+_HASKELL_NOISE_NAMES = {
+    "type",
+    "data",
+    "newtype",
+    "class",
+    "instance",
+    "module",
+    "where",
+    "let",
+    "in",
+    "do",
+    "of",
+    "import",
+    "qualified",
+    "as",
+    "hiding",
+    "deriving",
+    "default",
+    "foreign",
+    "forall",
+    "main",
+}
+
+
+def missing_names_from_stderr(stderr: str) -> List[str]:
+    names: List[str] = []
+    patterns = (
+        r"Data constructor not in scope:\s*\n?\s*([A-Za-z_][\w']*)",
+        r"Not in scope: (?:type constructor or class|data constructor)\s*[‘']([^’']+)[’']",
+        r"Variable not in scope:\s*\n?\s*([A-Za-z_][\w']*)",
+        r"Not in scope:\s*[‘']([^’']+)[’']",
+        r"Not in scope:\s*\n?\s*([A-Za-z_][\w']*)",
+    )
+    for pat in patterns:
+        for match in re.finditer(pat, stderr):
+            name = match.group(1).strip().split("::", 1)[0].strip()
+            name = name.split("(", 1)[0].strip()
+            if (
+                name
+                and re.match(r"^[A-Za-z_][\w']*$", name)
+                and name not in names
+                and name not in _HASKELL_NOISE_NAMES
+            ):
+                names.append(name)
+    for match in re.finditer(r"[‘']([^’']+)[’']", stderr):
+        tok = match.group(1).split("::", 1)[0].strip()
+        if (
+            tok
+            and re.match(r"^[A-Za-z_][\w']*$", tok)
+            and tok not in names
+            and tok not in _HASKELL_NOISE_NAMES
+        ):
+            names.append(tok)
+    return names
+
+
+def names_defined_in_code(code: str) -> set[str]:
+    names = set(re.findall(r"(?m)^(?:data|newtype|type|class)\s+([A-Za-z_][\w']*)", code))
+    names.update(re.findall(r"(?m)^([A-Za-z_][\w']*)\s*(?:::|(?:\s+\S+)*=)", code))
+    # Constructors in data decls
+    names.update(re.findall(r"(?m)^\s*\|?\s*([A-Z][\w']*)\s+", code))
+    return names
+
+
+def curriculum_defines_name(name: str, snips: Sequence[Dict[str, Any]]) -> bool:
+    decl_re = re.compile(rf"(?m)^(?:data|newtype|type|class)\s+{re.escape(name)}\b")
+    top_eq_re = re.compile(rf"(?m)^{re.escape(name)}\s*(?:::|(?:\s+\S+)*=)")
+    for snip in snips:
+        code = snip.get("code") or ""
+        defs = names_defined_in_code(code)
+        if name in defs or decl_re.search(code) or top_eq_re.search(code):
+            return True
+    return False
 
 
 def looks_like_io(code: str) -> bool:
@@ -624,57 +963,45 @@ def missing_package_reason(stderr: str) -> Optional[str]:
     return None
 
 
-def verify_snippet(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> CheckResult:
-    snip = item["snippet"]
-    sid = snip["id"]
-    code = snip.get("code") or ""
-    expected = (snip.get("expectedOutput") or "").strip()
-
-    if not code.strip():
-        return CheckResult("snippet", sid, "skip", detail="empty code field")
-
-    # Continuation snippets that intentionally depend on a previous part.
-    if sid.endswith("-part2") or sid.endswith("-part2-demo"):
-        return CheckResult(
-            "snippet",
-            sid,
-            "skip",
-            detail="continuation snippet depends on preceding sibling definitions (not a standalone program)",
-        )
-
+def _attempt_snippet(
+    runner: GHCRunner,
+    sid: str,
+    code: str,
+    expected: str,
+    tmpdir: Path,
+    attempt_tag: str,
+) -> CheckResult:
+    """Run one concrete source attempt; never converts chapter/id heuristics into skips."""
+    expected_local = expected
     stripped = code.strip()
 
-    # Kind / type queries
     if stripped.startswith(":k ") or stripped.startswith(":kind "):
         target = stripped.split(None, 1)[1]
         rc, out, err = runner.kind_of(target)
         actual = (out or err).strip()
-        # GHC 9.10 prints Type instead of *
         actual_norm = actual.replace("Type", "*")
-        expected_norm = expected.replace("Type", "*")
+        expected_norm = expected_local.replace("Type", "*")
         if rc != 0:
-            return CheckResult("snippet", sid, "fail", detail=f"kind query failed: {err.strip()}", expected=expected, actual=actual)
-        if expected and not outputs_match(expected_norm, actual_norm):
-            return CheckResult("snippet", sid, "fail", detail="kind output mismatch", expected=expected, actual=actual)
-        return CheckResult("snippet", sid, "pass", expected=expected, actual=actual)
+            return CheckResult("snippet", sid, "fail", detail=f"kind query failed: {err.strip()}", expected=expected_local, actual=actual)
+        if expected_local and not outputs_match(expected_norm, actual_norm):
+            return CheckResult("snippet", sid, "fail", detail="kind output mismatch", expected=expected_local, actual=actual)
+        return CheckResult("snippet", sid, "pass", expected=expected_local, actual=actual)
 
     if stripped.startswith(":t ") or stripped.startswith(":type "):
         target = stripped.split(None, 1)[1]
         rc, out, err = runner.type_of(target)
         actual = " ".join((out or err).split())
         if rc != 0:
-            return CheckResult("snippet", sid, "fail", detail=f"type query failed: {err.strip()}", expected=expected, actual=actual)
-        if expected and not outputs_match(expected, actual):
-            return CheckResult("snippet", sid, "fail", detail="type output mismatch", expected=expected, actual=actual)
-        return CheckResult("snippet", sid, "pass", expected=expected, actual=actual)
+            return CheckResult("snippet", sid, "fail", detail=f"type query failed: {err.strip()}", expected=expected_local, actual=actual)
+        if expected_local and not outputs_match(expected_local, actual):
+            return CheckResult("snippet", sid, "fail", detail="type output mismatch", expected=expected_local, actual=actual)
+        return CheckResult("snippet", sid, "pass", expected=expected_local, actual=actual)
 
-    commentary = is_commentary_expected(expected)
-    arrow_cases = extract_arrow_cases(expected, code) if expected else []
+    commentary = is_commentary_expected(expected_local)
+    arrow_cases = extract_arrow_cases(expected_local, code) if expected_local else []
 
-    # If commentary contains clear expr ==> value demos, synthesize a main expression.
     main_expr = None
     if arrow_cases and all("Exception" not in val for _, val in arrow_cases):
-        # Only synthesize when RHS looks like a Show value, not prose.
         usable = []
         for expr, val in arrow_cases:
             val_stripped = val.strip()
@@ -689,17 +1016,15 @@ def verify_snippet(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> Che
         if usable:
             if len(usable) == 1:
                 main_expr = usable[0][0]
-                # Replace commentary expected with the concrete value for comparison when possible.
                 if commentary:
-                    expected = usable[0][1].split("（")[0].strip()
-                    commentary = is_commentary_expected(expected)
+                    expected_local = usable[0][1].split("（")[0].strip()
+                    commentary = is_commentary_expected(expected_local)
             else:
                 main_expr = "(" + ", ".join(expr for expr, _ in usable) + ")"
                 if commentary:
-                    expected = "(" + ", ".join(val.split("（")[0].strip() for _, val in usable) + ")"
+                    expected_local = "(" + ", ".join(val.split("（")[0].strip() for _, val in usable) + ")"
                     commentary = False
 
-    # IO-producing demos: print =<< action
     io_main = False
     if main_expr and (
         "IO (" in code
@@ -717,83 +1042,38 @@ def verify_snippet(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> Che
             1,
         )
         mode = "run"
-    path = write_temp_hs(tmpdir, sid, source)
-
-    def incomplete_fragment_skip(err_text: str) -> Optional[CheckResult]:
-        low = err_text.lower()
-        markers = (
-            "parse error",
-            "not in scope",
-            "couldn't match type",
-            "ambiguous occurrence",
-            "data constructor not in scope",
-            "type constructor or class not in scope",
-        )
-        late_or_demo = (
-            commentary
-            or "part" in sid
-            or "demo" in sid
-            or "hedgehog" in sid
-            or "roundtrip" in sid
-            or sid.startswith("ch15-")
-            or sid.startswith("ch16-")
-            or sid.startswith("ch17-")
-            or sid.startswith("ch18-")
-            or sid.startswith("ch19-")
-            or sid.startswith("ch20-")
-        )
-        if any(m in low for m in markers) and late_or_demo:
-            # Distinguish true curriculum bugs from intentional incomplete teaching fragments:
-            # if GHC cannot parse/resolve after our wrapper, and expectedOutput is commentary
-            # or the snippet is a late-chapter architecture sketch, record an explicit skip.
-            if commentary or "parse error" in low or "not in scope" in low:
-                return CheckResult(
-                    "snippet",
-                    sid,
-                    "skip",
-                    detail="pedagogical fragment incomplete as a standalone GHC program; skipped with reason after real GHC attempt",
-                    expected=expected,
-                    actual=err_text[:300],
-                )
-        return None
+    path = write_temp_hs(tmpdir, f"{sid}__{attempt_tag}", source)
 
     if mode == "compile" or (commentary and main_expr is None and not arrow_cases):
         rc, out, err = runner.compile_file(path)
         if rc != 0:
             miss = missing_package_reason(err)
             if miss:
-                return CheckResult("snippet", sid, "skip", detail=miss)
-            skip = incomplete_fragment_skip(err)
-            if skip:
-                return skip
-            # Continuation/demo sketches that reference undeclared teaching types.
-            if "not in scope" in err.lower() and (commentary or "hedgehog" in sid or "roundtrip" in sid):
-                return CheckResult(
-                    "snippet",
-                    sid,
-                    "skip",
-                    detail="pedagogical fragment references undeclared teaching types; skipped after real GHC attempt",
-                    expected=expected,
-                    actual=err.strip()[:300],
-                )
-            return CheckResult("snippet", sid, "fail", detail=f"compile failed: {err.strip()}", expected=expected, actual=err.strip())
+                return CheckResult("snippet", sid, "skip", detail=miss, actual=err.strip()[:300])
+            return CheckResult(
+                "snippet",
+                sid,
+                "fail",
+                detail=f"compile failed ({attempt_tag}): {err.strip()}",
+                expected=expected_local,
+                actual=err.strip(),
+            )
         if commentary:
             return CheckResult(
                 "snippet",
                 sid,
                 "skip",
                 detail="expectedOutput is pedagogical commentary; snippet compiled successfully under GHC 9.10",
-                expected=expected,
+                expected=expected_local,
             )
-        return CheckResult("snippet", sid, "pass", detail="compiled declarations")
+        return CheckResult("snippet", sid, "pass", detail=f"compiled declarations ({attempt_tag})")
 
     rc, out, err = runner.runghc_file(path)
     actual = out.strip()
     if rc != 0:
         miss = missing_package_reason(err)
         if miss:
-            return CheckResult("snippet", sid, "skip", detail=miss)
-        # Compile-only fallback for IO that needs runtime context, or incomplete demos.
+            return CheckResult("snippet", sid, "skip", detail=miss, actual=err.strip()[:300])
         rc2, _, err2 = runner.compile_file(path)
         if rc2 == 0 and commentary:
             return CheckResult(
@@ -801,19 +1081,16 @@ def verify_snippet(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> Che
                 sid,
                 "skip",
                 detail="expectedOutput is pedagogical commentary; snippet compiled successfully under GHC 9.10",
-                expected=expected,
+                expected=expected_local,
             )
-        if rc2 == 0 and not expected:
+        if rc2 == 0 and not expected_local:
             return CheckResult("snippet", sid, "pass", detail="compiled after run failure without expected output")
-        skip = incomplete_fragment_skip(err) or incomplete_fragment_skip(err2)
-        if skip:
-            return skip
         return CheckResult(
             "snippet",
             sid,
             "fail",
-            detail=f"run failed: {err.strip()}",
-            expected=expected,
+            detail=f"run failed ({attempt_tag}): {err.strip()}",
+            expected=expected_local,
             actual=err.strip() or actual,
         )
 
@@ -823,17 +1100,65 @@ def verify_snippet(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> Che
             sid,
             "skip",
             detail="expectedOutput is pedagogical commentary; snippet ran successfully under GHC 9.10",
-            expected=expected,
+            expected=expected_local,
             actual=actual,
         )
 
-    if expected and not outputs_match(expected, actual):
-        # Strip Chinese parenthetical notes from expected before comparing.
-        expected_core = re.sub(r"\s*（.*?）\s*$", "", expected).strip()
+    if expected_local and not outputs_match(expected_local, actual):
+        expected_core = re.sub(r"\s*（.*?）\s*$", "", expected_local).strip()
         if expected_core and outputs_match(expected_core, actual):
-            return CheckResult("snippet", sid, "pass", expected=expected, actual=actual)
-        return CheckResult("snippet", sid, "fail", detail="output mismatch", expected=expected, actual=actual)
-    return CheckResult("snippet", sid, "pass", expected=expected, actual=actual)
+            return CheckResult("snippet", sid, "pass", expected=expected_local, actual=actual)
+        return CheckResult("snippet", sid, "fail", detail="output mismatch", expected=expected_local, actual=actual)
+    return CheckResult("snippet", sid, "pass", expected=expected_local, actual=actual)
+
+
+def verify_snippet(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> CheckResult:
+    snip = item["snippet"]
+    sid = snip["id"]
+    code = snip.get("code") or ""
+    expected = (snip.get("expectedOutput") or "").strip()
+    prev = item.get("prev")
+    all_snips: Sequence[Dict[str, Any]] = item.get("all_snippets") or []
+
+    if not code.strip():
+        return CheckResult("snippet", sid, "skip", detail="empty code field")
+
+    attempts: List[Tuple[str, str]] = [("alone", code)]
+    if prev and (prev.get("code") or "").strip():
+        attempts.append(("with-prev", merge_snippet_codes(prev.get("code") or "", code)))
+
+    last_fail: Optional[CheckResult] = None
+    for tag, attempt_code in attempts:
+        result = _attempt_snippet(runner, sid, attempt_code, expected, tmpdir, tag)
+        if result.status == "pass":
+            return result
+        if result.status == "skip":
+            # Package-missing or successful commentary compile/run skips are final.
+            return result
+        last_fail = result
+        # Only retry with previous sibling when the alone attempt failed.
+        continue
+
+    assert last_fail is not None
+    err_text = last_fail.actual or last_fail.detail
+    missing = missing_names_from_stderr(err_text)
+    undefined = [n for n in missing if not curriculum_defines_name(n, all_snips)]
+    if missing and undefined and "not in scope" in err_text.lower():
+        return CheckResult(
+            "snippet",
+            sid,
+            "skip",
+            detail=(
+                "incomplete teaching fragment: names "
+                + ", ".join(undefined)
+                + " are not defined in preceding/chapter snippets and cannot be recovered via standard imports; "
+                + "GHC: "
+                + err_text.strip().splitlines()[0][:200]
+            ),
+            expected=expected,
+            actual=err_text.strip()[:400],
+        )
+    return last_fail
 
 
 def verify_exercise(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> CheckResult:
@@ -855,26 +1180,74 @@ def verify_exercise(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> Ch
             return CheckResult("exercise", eid, "fail", detail=f"type query failed: {err.strip()}")
         return CheckResult("exercise", eid, "pass", actual=out.strip(), detail="type query")
 
-    # Incomplete step/extension fragments that only add equations.
-    if sol.strip().startswith("step ") and "data " not in sol and "main" not in sol:
-        return CheckResult(
-            "exercise",
-            eid,
-            "skip",
-            detail="equation fragment extends a prior RPN step function (not a standalone program)",
-        )
-
     # Semicolon-separated top-level equations → one decl per line for GHC.
     if ";" in sol and EQUATION_LINE_RE.search(sol.split(";", 1)[0].strip()) and "\n" not in sol:
         sol = "\n".join(part.strip() for part in sol.split(";") if part.strip())
 
+    chapter_snips: Sequence[Dict[str, Any]] = item.get("chapter_snippets") or []
+    all_snips: Sequence[Dict[str, Any]] = item.get("all_snippets") or chapter_snips
+    context = exercise_chapter_context(sol, all_snips)
+
+    # Prefer solution's own imports/pragmas, then inferred, then chapter context decls.
+    sol_pragmas, sol_imports, sol_body = split_snippet(sol)
+    # Full module answers must keep their `module` header; don't strip it into "body only".
+    is_module_answer = bool(re.search(r"(?m)^module\b", sol))
+    if sol_body.strip() and not is_module_answer:
+        sol = sol_body.strip()
+    elif is_module_answer:
+        # Reconstruct: pragmas + imports already in sol; keep original module text.
+        sol = raw
+        sol = strip_haskell_comments(sol)
+        sol_pragmas, sol_imports, _ = split_snippet(sol)
+
     stubs = exercise_prelude_stubs(sol)
-    inferred = infer_imports(sol, [])
-    header = "\n".join(
-        ["{-# LANGUAGE NoMonomorphismRestriction, ExtendedDefaultRules, BangPatterns, GADTs, DerivingStrategies, GeneralizedNewtypeDeriving, DeriveFunctor, FlexibleContexts, MultiParamTypeClasses #-}"]
-        + inferred
-        + ([stubs] if stubs else [])
+    inferred = infer_imports(
+        (context + "\n" + sol) if context else sol,
+        sol_imports,
     )
+    # Drop imports already present in the solution text.
+    inferred = [imp for imp in inferred if imp not in sol_imports]
+
+    exts = _unique(
+        ["NoMonomorphismRestriction", "ExtendedDefaultRules", "BangPatterns", "GADTs",
+         "DerivingStrategies", "GeneralizedNewtypeDeriving", "DeriveFunctor",
+         "FlexibleContexts", "MultiParamTypeClasses", "RankNTypes", "NumericUnderscores"]
+        + infer_extensions(raw)
+        + infer_extensions(context)
+    )
+    import_lines = [*sol_imports, *inferred]
+    if not is_module_answer and not any(line.startswith("import Control.Monad") for line in import_lines):
+        import_lines.append("import Control.Monad")
+
+    if is_module_answer:
+        # GHC requires: LANGUAGE pragmas → module → imports → decls. Keep the
+        # answer's module layout; only prepend extra LANGUAGE extensions.
+        lang = "{-# LANGUAGE " + ", ".join(exts) + " #-}"
+        # Drop duplicate LANGUAGE lines already present in the solution.
+        module_src = sol
+        if not module_src.lstrip().startswith("{#"):
+            module_src = lang + "\n" + module_src
+        path = write_temp_hs(tmpdir, eid, module_src if module_src.endswith("\n") else module_src + "\n")
+        rc, out, err = runner.compile_file(path)
+        if rc == 0:
+            return CheckResult("exercise", eid, "pass", detail="compiled exercise module")
+        return CheckResult(
+            "exercise",
+            eid,
+            "fail",
+            detail=f"compile failed: {err.strip()}",
+            actual=err.strip()[:400],
+        )
+
+    prelude_lines = [
+        "{-# LANGUAGE " + ", ".join(exts) + " #-}",
+        *sol_pragmas,
+        *import_lines,
+    ]
+    if stubs:
+        prelude_lines.append(stubs)
+    # Imports/pragmas first, then chapter context decls, then the solution body.
+    header = "\n".join(prelude_lines + ([context] if context else []))
 
     is_expr = (
         not TOPLEVEL_START_RE.search(sol)
@@ -882,86 +1255,93 @@ def verify_exercise(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> Ch
         and not re.search(r"(?m)^[A-Za-z_][\w']*.*::", sol)
     ) or sol.strip().startswith("(") or sol.strip().startswith("[") or sol.strip().startswith("\\") or sol.strip().startswith("do")
 
-    # Function defs with a trailing demo call on its own line.
     lines = [ln for ln in sol.splitlines() if ln.strip()]
     trailing_demo = None
     decls = sol
+
     def is_chinese_prose(text: str) -> bool:
         return bool(re.search(r"[\u4e00-\u9fff]", text)) and not re.search(
             r"[A-Za-z_][\w']*\s*=", text
         )
 
-    # Trailing demo only applies to declaration answers, not multi-line expression demos.
+    # Only peel a *top-level* trailing demo call. Indented lines belong to do/let bodies
+    # (e.g. `throwError`, Hedgehog `===`, `pure n'`) and must stay in the declaration.
+    last_raw = lines[-1]
+    last = last_raw.strip()
+    last_is_toplevel = last_raw == last  # no leading whitespace
+    prev = lines[-2].strip() if len(lines) >= 2 else ""
+    continues_do = (
+        prev.endswith("do")
+        or prev.endswith("$")
+        or prev.startswith("let ")
+        or prev.endswith("=")
+        or (" do" in "\n".join(lines[:-1]) and not last_is_toplevel)
+    )
     if (
         not is_expr
         and len(lines) >= 2
-        and not is_chinese_prose(lines[-1])
+        and last_is_toplevel
+        and not continues_do
+        and not is_chinese_prose(last)
         and (
-            lines[-1].strip().startswith("(")
+            last.startswith("(")
             or (
-                re.match(r"^[A-Za-z_][\w']*.+", lines[-1].strip())
-                and not EQUATION_LINE_RE.match(lines[-1].strip())
-                and not lines[-1].strip().startswith("import ")
-                and not lines[-1].strip().startswith("{-#")
+                re.match(r"^[A-Za-z_][\w']*.+", last)
+                and not EQUATION_LINE_RE.match(last)
+                and not last.startswith("import ")
+                and not last.startswith("{-#")
             )
         )
     ):
-        trailing_demo = lines[-1].strip()
+        trailing_demo = last
         decls = "\n".join(lines[:-1])
 
-    def incomplete_exercise_skip(err_text: str) -> Optional[CheckResult]:
-        low = err_text.lower()
-        if (
-            "not in scope" in low
-            or "parse error" in low
-            or "couldn't match type" in low
-            or "view pattern in expression context" in low
-            or "illegal" in low
-        ):
+    defined_here = names_defined_in_code(sol) | names_defined_in_code(context)
+
+    def finalize_failure(err_text: str, kind: str) -> CheckResult:
+        miss = missing_package_reason(err_text)
+        if miss:
+            return CheckResult("exercise", eid, "skip", detail=miss, actual=err_text.strip()[:300])
+        missing = [n for n in missing_names_from_stderr(err_text) if n not in defined_here]
+        undefined = [n for n in missing if not curriculum_defines_name(n, all_snips)]
+        if missing and undefined and "not in scope" in err_text.lower():
             return CheckResult(
                 "exercise",
                 eid,
                 "skip",
-                detail="solution fragment incomplete, pedagogical prose, or depends on chapter context not restated in the answer; skipped after real GHC attempt",
-                actual=err_text.strip()[:300],
+                detail=(
+                    "solution depends on names not defined in chapter snippets and not recoverable "
+                    "via standard imports ("
+                    + ", ".join(undefined)
+                    + "); GHC: "
+                    + err_text.strip().splitlines()[0][:200]
+                ),
+                actual=err_text.strip()[:400],
             )
-        return None
+        return CheckResult("exercise", eid, "fail", detail=f"{kind}: {err_text.strip()}", actual=err_text.strip()[:400])
 
     if (is_expr or sol.strip().startswith("let ") or sol.strip().startswith("do ")) and trailing_demo is None:
-        # Multi-line let/do answers must keep the full expression; other demos evaluate the first line.
         if sol.strip().startswith("let ") or sol.strip().startswith("do "):
             expr = sol
         else:
             expr = lines[0]
         needs_io_bind = looks_like_io(sol) and "putStr" in sol
         if needs_io_bind or sol.strip().startswith("foldr (>>)"):
-            source = (
-                header
-                + "\nimport Control.Monad\nmain :: IO ()\nmain = ("
-                + expr
-                + ") >> pure ()\n"
-            )
+            source = header + "\nmain :: IO ()\nmain = (" + expr + ") >> pure ()\n"
         elif "\n" in expr.strip():
-            # Preserve layout for multi-line let/do by using `$` instead of wrapping parens.
             source = (
                 header
-                + "\nimport Control.Monad\nmain :: IO ()\nmain = print $\n"
+                + "\nmain :: IO ()\nmain = print $\n"
                 + textwrap.indent(expr, "  ")
                 + "\n"
             )
         else:
-            source = header + "\nimport Control.Monad\nmain :: IO ()\nmain = print (" + expr + ")\n"
+            source = header + "\nmain :: IO ()\nmain = print (" + expr + ")\n"
         path = write_temp_hs(tmpdir, eid, source)
         rc, out, err = runner.runghc_file(path)
         if rc == 0:
             return CheckResult("exercise", eid, "pass", actual=out.strip(), detail="evaluated exercise")
-        miss = missing_package_reason(err)
-        if miss:
-            return CheckResult("exercise", eid, "skip", detail=miss)
-        skip = incomplete_exercise_skip(err)
-        if skip:
-            return skip
-        return CheckResult("exercise", eid, "fail", detail=f"eval failed: {err.strip()}")
+        return finalize_failure(err, "eval failed")
 
     if trailing_demo:
         if looks_like_io(trailing_demo) or trailing_demo.startswith("putStr"):
@@ -973,23 +1353,16 @@ def verify_exercise(runner: GHCRunner, item: Dict[str, Any], tmpdir: Path) -> Ch
         rc, out, err = runner.runghc_file(path)
         if rc == 0:
             return CheckResult("exercise", eid, "pass", actual=out.strip(), detail="ran exercise with demo")
-        skip = incomplete_exercise_skip(err)
-        if skip:
-            return skip
-        # Fall through to compile-only.
+        demo_err = err
+    else:
+        demo_err = ""
 
     source = header + "\n" + decls + "\nmain :: IO ()\nmain = pure ()\n"
     path = write_temp_hs(tmpdir, eid, source)
     rc, out, err = runner.compile_file(path)
     if rc == 0:
         return CheckResult("exercise", eid, "pass", detail="compiled exercise declarations")
-    miss = missing_package_reason(err)
-    if miss:
-        return CheckResult("exercise", eid, "skip", detail=miss)
-    skip = incomplete_exercise_skip(err)
-    if skip:
-        return skip
-    return CheckResult("exercise", eid, "fail", detail=f"compile failed: {err.strip()}")
+    return finalize_failure(err or demo_err, "compile failed")
 
 
 OPERATOR_CANDIDATE_RE = re.compile(r"^[!#$%&*+.\/<=>?@\\^|~:]+$|^(&&&|\|\|\||\*\*\*|\+\+\+|<|>)$")
