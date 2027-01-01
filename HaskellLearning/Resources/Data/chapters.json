@@ -867,7 +867,7 @@
     },
     "learningGoals": [
       "能像读围巾纹样一样读懂函数签名上的围巾纹样（包括一串箭头怎么读），并分清 `Int` 与 `Integer`、`Float` 与 `Double`、`Char` 与 `String` 各自适合什么场合",
-      "通过“通用口袋”的直觉理解小写字母占位符（类型变量）和通用写法（参数多态），明白为什么 `head`、`fst` 写一次就能服务所有类型",
+      "通过“通用容器”的直觉理解小写字母占位符（类型变量）和通用写法（参数多态），明白为什么 `head`、`fst` 写一次就能服务所有类型",
       "把类型类（Typeclass）理解成“一组本领 + 必须遵守的规矩”，看懂 `Eq`、`Ord` 这些门槛为什么会自动传给调用它们的函数",
       "掌握转文字 `Show` 与读文字 `Read`（学会贴标签消除歧义），理清 `Enum`、`Bounded`、`Num`、`Integral`、`Floating` 之间的家族关系，并用 `fromIntegral` 稳妥衔接整数和小数"
     ],
@@ -944,10 +944,10 @@
       },
       {
         "id": "ch03-type-variables",
-        "heading": "二、通用口袋：类型变量（Type Variables）与参数多态",
+        "heading": "二、通用容器：类型变量（Type Variables）与参数多态",
         "lead": "同样一个 `head`，为什么既能取出整数列表的第一个数，又能取出字符串或元组列表的头一项？秘密就在那个不起眼的小写字母 `a` 里。",
         "content": [
-          "想象一个透明的“通用口袋”：口袋的使用说明只写着“从最上面拿走第一件东西”，完全不管你往里放的是书、钥匙还是苹果。在 GHCi 里查一下 `head` 的标签，你会看到：`head :: [a] -> a`。刚才我们刚记住，大写字母开头才是具体类型，那这个小写的 `a` 是什么？它就是一张“空白占位卡”，代表**随便哪种具体类型都行**——这就是**类型变量（Type Variable）**。",
+          "想象一个透明的“通用容器”：容器的使用说明只写着“从最上面拿走第一件东西”，完全不管你往里放的是书、钥匙还是苹果。在 GHCi 里查一下 `head` 的标签，你会看到：`head :: [a] -> a`。刚才我们刚记住，大写字母开头才是具体类型，那这个小写的 `a` 是什么？它就是一张“空白占位卡”，代表**随便哪种具体类型都行**——这就是**类型变量（Type Variable）**。",
           "像 `head` 这样、签名里用上了空白占位卡的函数，写一遍就能通吃各种类型，在编程里叫做**多态函数（Polymorphic Function）**（更严谨的名字叫**参数多态**，意思是“把类型本身当成可替换的参数”）。`head :: [a] -> a` 其实暗含了两条承诺：第一，不管你传 `[Int]`、`[Char]` 还是 `[(Bool, Double)]`，它都能接；第二，因为箭头前后写的是同一个字母 `a`，你放进去的是什么类型的列表，它交出来的第一个元素就铁定还是同一种类型，绝不会放进去苹果却掏出橘子。",
           "再看从二元组里取左边那一项的函数：`fst :: (a, b) -> a`。这里出现了两张占位卡 `a` 和 `b`。新手很容易误会：“既然用了两个不同的字母，那前后两个东西是不是必须属于不同类型？”**完全不是！** 写成 `a` 和 `b` 只是说“这两个位置**允许**装不一样的类型”，但如果它们碰巧装的都是 `Int`，比如 `fst (1, 2)`，同样完全合法——此时 `a` 和 `b` 只是碰巧都填成了 `Int` 而已。",
           "这种“万能占位卡”的写法还有一个很妙的副产品：有时候你甚至不用点开函数体，光看签名就能猜出它能干嘛、绝对干不了嘛。拿 `fst :: (a, b) -> a` 来说，它对 `a` 和 `b` 里面装的到底是什么一无所知——既不能做加减，也不能比大小，也没法凭空捏造一个 `a` 出来。在不故意报错的前提下，它唯一能交出 `a` 的办法，就是把你传进去的第一个东西原封不动地还给你！这种单靠通用签名就能“白捡”出来的可靠结论，在函数式编程圈子里被形象地称为**免费定理（Theorems for Free）**。"
@@ -1357,9 +1357,9 @@
     "stageLabel": "春 · 看懂",
     "difficulty": "入门",
     "readingMinutes": 22,
-    "summary": "遇到好几层套娃一样的 `if-else`，或者老是要反复调 `head`、`fst` 去硬掏数据，写出来的代码既啰嗦又容易漏判出错。学完这一章，你会像搭按形状匹配一样按形状拆开数据（模式匹配）、用整齐的安检门做区间判断（守卫）、分清 `where` 和 `let` 各自管多宽的地盘，还能在句子中间随手立起 `case ... of` 分流牌。",
+    "summary": "遇到好几层套娃一样的 `if-else`，或者老是要反复调 `head`、`fst` 去硬掏数据，写出来的代码既啰嗦又容易漏判出错。学完这一章，你会像按构造器形状匹配一样拆开数据（模式匹配）、用整齐的安检门做区间判断（守卫）、分清 `where` 和 `let` 各自管多宽的地盘，还能在句子中间随手立起 `case ... of` 分流牌。",
     "epigraph": {
-      "quote": "模式匹配让你直接照着数据的模样来写规则，不用像层层按形状拆开那样，先反复检查箱子空不空、再一个个按编号往外掏东西。",
+      "quote": "模式匹配让你直接照着数据的模样来写规则，不用像层层拆包装那样，先反复检查箱子空不空、再一个个按编号往外掏东西。",
       "source": "Miran Lipovača, Learn You a Haskell for Great Good!"
     },
     "learningGoals": [
@@ -1408,7 +1408,7 @@
         "heading": "一（下）、留住原件的 `@` 别名、避坑指南与模式匹配演练",
         "lead": "学会按数字、元组和列表形状匹配数据后，再掌握既拆局部又留整体的 `@` 别名模式，顺手避开匹配顺序与括号陷阱。",
         "content": [
-          "有时候你既想把列表拆开拿到第一个字符 `x`，又想留着完整的原列表一起打印——就像按形状拆开前先给整箱拍张合影一样。这时可以在模式前面贴个总标签，写作 `all@(x:xs)`，这就是**别名模式（As-Pattern，符号 `@`）**：整个列表归 `all`，头一个字符归 `x`，剩下部分归 `xs`。比如 `capital all@(x:xs) = \"The first letter of \" ++ all ++ \" is \" ++ [x]`。**为什么这样写更划算？** 比起拆完后再手工把 `x:xs` 重新拼回去，`@` 直接沿用原来的列表本身，不费劲造新份，读代码的人在参数处一眼就能看出你“既要整体、又要局部”。"
+          "有时候你既想把列表拆开拿到第一个字符 `x`，又想留着完整的原列表一起打印——就像拆开前先给整份数据拍张合影一样。这时可以在模式前面贴个总标签，写作 `all@(x:xs)`，这就是**别名模式（As-Pattern，符号 `@`）**：整个列表归 `all`，头一个字符归 `x`，剩下部分归 `xs`。比如 `capital all@(x:xs) = \"The first letter of \" ++ all ++ \" is \" ++ [x]`。**为什么这样写更划算？** 比起拆完后再手工把 `x:xs` 重新拼回去，`@` 直接沿用原来的列表本身，不费劲造新份，读代码的人在参数处一眼就能看出你“既要整体、又要局部”。"
         ],
         "imperativeContrast": {
           "title": "描述列表前两项：先量长度再按编号取 vs 直接按形状匹配",
@@ -1639,7 +1639,7 @@
         ],
         "correctIndex": 2,
         "optionNotes": [
-          "这是按形状拆开数据，写 `(_, b, _)` 就行，正是模式匹配擅长的。",
+          "这是按构造器形状匹配，写 `(_, b, _)` 就行，正是模式匹配擅长的。",
           "空和非空是两种形状，两行模式就能分开，不需要写条件。",
           "",
           "`(x:xs)` 这个模式就能直接拆开。"
@@ -3183,19 +3183,19 @@
     "partNumber": "第 08 章",
     "lyahTitle": "Making Our Own Types and Typeclasses",
     "title": "构造自定义类型与类型类",
-    "subtitle": "像设计防呆套餐和按形状传递单一样量身定制数据类型，让荒唐数据根本造不出来，再摸透自定义协议与类型说明书",
+    "subtitle": "像设计防呆套餐和记录单一样量身定制数据类型，让荒唐数据根本造不出来，再摸透自定义协议与类型说明书",
     "stage": "season-assemble",
     "stageLabel": "夏 · 拼装",
     "difficulty": "进阶",
     "readingMinutes": 28,
-    "summary": "只靠 Int、String 和元组去硬凑复杂业务，写着写着就容易忘掉第几个位置是啥意思，甚至拼出「标着圆形却没有半径」的荒唐数据，出错时也说不清到底错在哪。学完这一章，你会用「多选一 + 全都要」的自定义类型、带字段名的按形状传递单语法、类型参数槽位般的类型参数以及双栏回执 Either，把不合法的数据挡在编译门外；还会亲手搭出一棵纯函数式查找树，并看懂自定义协议（Typeclass）、通用加工接口 Functor 以及「Kind 说明」Kind。",
+    "summary": "只靠 Int、String 和元组去硬凑复杂业务，写着写着就容易忘掉第几个位置是啥意思，甚至拼出「标着圆形却没有半径」的荒唐数据，出错时也说不清到底错在哪。学完这一章，你会用「多选一 + 全都要」的自定义类型、带字段名的记录语法、类型参数槽位般的类型参数以及双栏回执 Either，把不合法的数据挡在编译门外；还会亲手搭出一棵纯函数式查找树，并看懂自定义协议（Typeclass）、通用加工接口 Functor 以及「Kind 说明」Kind。",
     "epigraph": {
       "quote": "在 Haskell 里，写好程序的第一步往往不是急着写函数，而是先把数据类型设计得严丝合缝，让荒唐的状态压根造不出来。",
       "source": "Learn You a Haskell for Great Good! · Ch.8"
     },
     "learningGoals": [
       "用「点菜多选一」与「套餐全都要」的直觉掌握代数数据类型（ADT），并明白值构造子其实就是普通的串联小函数",
-      "学会用像按形状传递单一样带字段名的记录语法（Record Syntax），轻松读取单个字段、复印并修改局部信息",
+      "学会用像记录一样带字段名的记录语法（Record Syntax），轻松读取单个字段、复印并修改局部信息",
       "把类型参数（Maybe a、Vector a）想成「类型参数槽位」，并牢记为什么绝不在 data 定义上硬塞类型类约束",
       "会用 deriving 一键配齐常用功能，分清外号别名 type 与独立类型 data 的区别，用 Either 讲清失败原因，并搭出递归二叉搜索树 Tree a",
       "能自己定一套插头协议般的 Typeclass（如 TrafficLight、YesNo），初步认识容器加工协议 Functor，并看懂「Kind 说明」Kind（* 与 * -> *）"
@@ -3243,11 +3243,11 @@
       {
         "id": "record-syntax",
         "heading": "给每个空位贴上名字：记录语法与无痛修改",
-        "lead": "如果一份资料有五六个字段，靠数「第几个下划线」去取值太折磨人了——像填带栏位名的按形状传递单那样写，清爽又不易错。",
+        "lead": "如果一份资料有五六个字段，靠数「第几个下划线」去取值太折磨人了——像填带栏位名的记录那样写，清爽又不易错。",
         "content": [
           "想象你要记录一个人的档案：名、姓、年龄、身高、电话号码、最爱的冰淇淋口味。如果照老办法按位置排成一长串 data Person = Person String String Int Float String String，每次只想拿个电话号码，都得眯着眼数一堆下划线：phoneNumber (Person _ _ _ _ number _) = number。不仅写着烦，哪天在中间加个新字段，全文件数错位的地方能让你修到头大。",
-          "这时就该用「带栏位名的按形状传递单」——记录语法（Record Syntax）。在构造器后面加上花括号，把每个空位的名字和类型写清楚：data Person = Person { firstName :: String, lastName :: String, age :: Int, height :: Float, phoneNumber :: String, flavor :: String } deriving (Show)。写完这一句，编译器立马免费送你两样大礼：第一，自动帮你生成每个栏位对应的取值函数（比如 age :: Person -> Int、firstName :: Person -> String），想拿谁直接叫名字就行；第二，自动配好的打印效果也会带着字段名清清楚楚地展示出来，再也不用猜哪串数字是身高还是电话。",
-          "填这张按形状传递单时，因为每个栏位都有名字，顺序随便打乱都没关系：Person { age = 43, firstName = \"Buddy\", ... }。更贴心的是修改某个字段时的写法——叫不可变更新（Record Update）：写一句 let olderBuddy = buddy { age = age buddy + 1 }，就像把原按形状传递单复印一份，单单把年龄那一栏改大一岁，其余五栏原封不动抄过来，而旧单据 buddy 丝毫不受影响。平时怎么选普通按位写法和记录语法呢？像二维坐标 Point Float Float 或三维向量这样只有两三个字段、顺序一眼就懂的小结构，按位写最利索；一旦一个实体有四五个以上字段（比如用户资料、系统配置），果断上记录语法，读着改着都舒服。"
+          "这时就该用「带栏位名的记录」——记录语法（Record Syntax）。在构造器后面加上花括号，把每个空位的名字和类型写清楚：data Person = Person { firstName :: String, lastName :: String, age :: Int, height :: Float, phoneNumber :: String, flavor :: String } deriving (Show)。写完这一句，编译器立马免费送你两样大礼：第一，自动帮你生成每个栏位对应的取值函数（比如 age :: Person -> Int、firstName :: Person -> String），想拿谁直接叫名字就行；第二，自动配好的打印效果也会带着字段名清清楚楚地展示出来，再也不用猜哪串数字是身高还是电话。",
+          "填这份记录时，因为每个栏位都有名字，顺序随便打乱都没关系：Person { age = 43, firstName = \"Buddy\", ... }。更贴心的是修改某个字段时的写法——叫不可变更新（Record Update）：写一句 let olderBuddy = buddy { age = age buddy + 1 }，就像把原记录复印一份，单单把年龄那一栏改大一岁，其余五栏原封不动抄过来，而旧单据 buddy 丝毫不受影响。平时怎么选普通按位写法和记录语法呢？像二维坐标 Point Float Float 或三维向量这样只有两三个字段、顺序一眼就懂的小结构，按位写最利索；一旦一个实体有四五个以上字段（比如用户资料、系统配置），果断上记录语法，读着改着都舒服。"
         ],
         "keyPoints": [
           "记录语法会为花括号里的每个字段自动生成同名取值函数（例如 age :: Person -> Int）",
@@ -3275,9 +3275,9 @@
         "heading": "把类型做成「空白模具」：类型参数与别乱加约束",
         "lead": "函数能留出空位等以后填数值，类型也能留出空位等以后填别的类型——这就是写一次就能装万物的泛型秘密。",
         "content": [
-          "写函数时，我们用参数 x 代表「待会儿再决定传什么数」；造类型时也一样，可以留出一个「类型空位」（类型参数，Type Parameters），把类型做成一个万能空白模具。你最眼熟的例子就是 data Maybe a = Nothing | Just a：这里的 Maybe 本身还不是一个能直接装东西的成品类型，它是一个「接收一种类型、再造出新类型」的模具——术语叫类型构造子（Type Constructor）。往空位 a 里填进 Int，就压出「可能装着整数的口袋」Maybe Int；填进 String，就压出 Maybe String。只有空空如也的 Nothing 不挑里面装什么，可以随时充当任何一种 Maybe a。",
+          "写函数时，我们用参数 x 代表「待会儿再决定传什么数」；造类型时也一样，可以留出一个「类型空位」（类型参数，Type Parameters），把类型做成一个万能空白模具。你最眼熟的例子就是 data Maybe a = Nothing | Just a：这里的 Maybe 本身还不是一个能直接装东西的成品类型，它是一个「接收一种类型、再造出新类型」的模具——术语叫类型构造子（Type Constructor）。往空位 a 里填进 Int，就压出「可能装着整数的容器」Maybe Int；填进 String，就压出 Maybe String。只有空空如也的 Nothing 不挑里面装什么，可以随时充当任何一种 Maybe a。",
           "再看一个很好懂的例子：三维空间里的箭头（向量），写出来就是 data Vector a = Vector a a a deriving (Show)。不管三个分量是整数 Int 还是小数 Double，全都能套用这同一个空白模具。接着我们就能给它配上向量加法 vplus、放大缩小 vectMult 和点积 scalarMult，而且只在这些真正要做加减乘除的函数签名上，注明「里面的 a 得是数字（Num a =>）」。",
-          "这里有一条 Haskell 社区人人遵守的铁律：千万别把类型类约束直接写在 data 类型声明上（现在的 GHC 甚至默认直接禁止这种老写法）。为啥呢？打个比方，做集合容器的时候，你不该在口袋出厂说明书上硬写「只有能比大小的东西才配放进来」。要是你写成 data (Ord k) => Map k v = ...，那哪怕有个函数只是想「把口袋里所有东西原样倒出来变成列表」，压根用不着比大小，也会被强行逼着在签名上背一个莫名其妙的 Ord k 约束，一路连累所有调用它的人。最干净的规矩是：让 data 模具本身干干净净不带限制，谁真正需要比大小或算加减，谁就在自己的函数或 instance 签名上写约束。"
+          "这里有一条 Haskell 社区人人遵守的铁律：千万别把类型类约束直接写在 data 类型声明上（现在的 GHC 甚至默认直接禁止这种老写法）。为啥呢？打个比方，做集合容器的时候，你不该在容器出厂说明书上硬写「只有能比大小的东西才配放进来」。要是你写成 data (Ord k) => Map k v = ...，那哪怕有个函数只是想「把容器里所有东西原样倒出来变成列表」，压根用不着比大小，也会被强行逼着在签名上背一个莫名其妙的 Ord k 约束，一路连累所有调用它的人。最干净的规矩是：让 data 模具本身干干净净不带限制，谁真正需要比大小或算加减，谁就在自己的函数或 instance 签名上写约束。"
         ],
         "keyPoints": [
           "类型构造子（Maybe、Vector、Either）就像空白模具，填进具体类型参数后才变成成品类型（如 Maybe Int）",
@@ -3401,11 +3401,11 @@
         "content": [
           "前面我们用 deriving 让编译器自动给类型配好 Eq 和 Show，但有时候你想按自己的规矩来定制，或者干脆自己发明一套通用规则。在 Haskell 里，这套规则叫类型类（Typeclass）。千万别被「类」字误导成面向对象里的父类——它更像一套「插头标准协议」：只要你按协议把接线方式写好（声明一个 instance），你的类型就能插进同一套通用插座里干活。看看标准库里的 Eq 协议：class Eq a where (==) :: a -> a -> Bool; (/=) :: a -> a -> Bool。贴心的是，它还在协议内部互相借力给出了默认写法（x /= y = not (x == y)），所以你在写具体接线时，只要实现 == 或 /= 里的任意一个，另一个就自动生效了。",
           "举个看得见的例子：做一个红绿灯 data TrafficLight = Red | Yellow | Green。我们可以亲手写 instance Eq TrafficLight 来定灯色相等的规矩，再手写 instance Show TrafficLight，让红灯打印出来是友好的 \"Red light\"，而不是冷冰冰的 \"Red\"。更好玩的是，你还能自己设计一套像 JavaScript 真假判断那样的协议：class YesNo a where yesno :: a -> Bool——规定整数 0、空列表 []、Nothing 和空树 EmptyTree 都算 False，有内容的都算 True。从此不管手里是什么类型，只要签了这份协议，都能丢进同一套开关判断里。",
-          "顺着这个思路往上走一步，就迎来了贯穿后半本书的明星协议——Functor（函子）。先别被名字唬住，把它想成「不拆口袋就能直接加工里面东西的容器协议」就行！它的定义只有短短两行：class Functor f where fmap :: (a -> b) -> f a -> f b。睁大眼睛看这里的 f：它不再是 Int、Bool 这种具体的成品类型，而是一个「留着一个空位的类型参数槽位」（比如 Maybe、列表 []、我们的 Tree，或者先把左边填好的 Either e）。熟悉列表的 map 吗？map 其实就是列表签了 Functor 协议之后的专属 fmap。"
+          "顺着这个思路往上走一步，就迎来了贯穿后半本书的明星协议——Functor（函子）。先别被名字唬住，把它想成「不打开容器就能加工里面值的协议」就行！它的定义只有短短两行：class Functor f where fmap :: (a -> b) -> f a -> f b。睁大眼睛看这里的 f：它不再是 Int、Bool 这种具体的成品类型，而是一个「留着一个空位的类型参数槽位」（比如 Maybe、列表 []、我们的 Tree，或者先把左边填好的 Either e）。熟悉列表的 map 吗？map 其实就是列表签了 Functor 协议之后的专属 fmap。"
         ],
         "keyPoints": [
           "Typeclass 像一套「插头协议」，instance 是给具体类型接线；即使类型是别人写的，你也能事后帮它接上新协议",
-          "Functor 是「不打开口袋就能加工里面的值」的容器协议，只接纳规格为 * -> * 的单槽构造器，所以 Either 要先固定左参数写成 Functor (Either e)"
+          "Functor 是「不打开容器就能加工里面的值」的容器协议，只接纳规格为 * -> * 的单槽构造器，所以 Either 要先固定左参数写成 Functor (Either e)"
         ],
         "pitfall": {
           "title": "常见小坑：手写 `Eq` 实例时两个方法都没实现",
@@ -3583,7 +3583,7 @@
           "`Ord` 只能用在 `Int` 上，不能用在 `k` 上"
         ],
         "correctIndex": 1,
-        "hint": "想想“只把口袋里所有东西原样倒成列表”的函数，它需要比较键的大小吗？",
+        "hint": "想想“只把容器里所有东西原样倒成列表”的函数，它需要比较键的大小吗？",
         "explanation": "让 `data` 模具本身干干净净不带限制，谁真正需要比大小或做算术，谁就在自己的函数或 `instance` 签名上写约束，这样最灵活干净。",
         "optionNotes": [
           "`data Map k v = ...` 完全可以带类型参数。不建议写的是 `data` 上的类型类约束。",
@@ -3683,7 +3683,7 @@
     "stageLabel": "夏 · 拼装",
     "difficulty": "进阶",
     "readingMinutes": 25,
-    "summary": "前面我们一直强调：纯函数必须“喂同样的材料，永远吐出同样的结果”，而且不能偷偷改动外面的世界。可现实里的程序总要读键盘、打印屏幕、读写文件、摇随机数——这些事每次结果都不一样，Haskell 怎么做到两不误？学完这一章，你会明白为什么 `IO a` 其实是一张「尚未开火的料理食谱」，学会用「中央纯厨房 + 前台服务员」的思路拆分代码，顺手用好 `do` 语法块、`return`、文件自动关门工具 `withFile`、按需放水的 `interact`、串联棒式的纯随机数，以及更省内存的 `ByteString`。",
+    "summary": "前面我们一直强调：纯函数必须“喂同样的材料，永远吐出同样的结果”，而且不能偷偷改动外面的世界。可现实里的程序总要读键盘、打印屏幕、读写文件、摇随机数——这些事每次结果都不一样，Haskell 怎么做到两不误？学完这一章，你会明白为什么 `IO a` 其实是一张「尚未开火的料理食谱」，学会用「中央纯厨房 + 前台服务员」的思路拆分代码，顺手用好 `do` 语法块、`return`、文件自动关门工具 `withFile`、按需放水的 `interact`、状态传递式的纯随机数，以及更省内存的 `ByteString`。",
     "epigraph": {
       "quote": "Haskell 并没有假装外部世界不存在；它只是在干净的纯计算和变幻莫测的现实之间，立起了一道叫 IO 的透明玻璃墙。",
       "source": "Learn You a Haskell for Great Good! · Ch.9"
@@ -3693,7 +3693,7 @@
       "熟练使用 `do` 步骤清单、`<-` 拆箱取结果与 `let` 顺手算纯值，学会「中央纯厨房（纯核心）+ 前台服务员（薄 IO 外壳）」的分工方式",
       "彻底告别把 `return` 当成“提前退出”的旧习惯，会用 `when`、`sequence`、`mapM`、`mapM_`、`forever`、`forM` 优雅串起一串动作",
       "学会像拧水龙头一样用 `getContents` 和 `interact` 按需处理文本流，并用自带自动关门的 `withFile` 安全读写文件",
-      "看懂命令行待办工具的分发结构、像递串联棒一样的纯随机数思路，以及大文件场景为什么要用 `ByteString` 与怎么划分错误处理边界"
+      "看懂命令行待办工具的分发结构、像依次传递状态一样的纯随机数思路，以及大文件场景为什么要用 `ByteString` 与怎么划分错误处理边界"
     ],
     "hackageRefs": [
       "typeclass-functor",
@@ -3886,15 +3886,15 @@
       },
       {
         "id": "cli-todo-and-randomness",
-        "heading": "命令行待办小工具与「串联棒式」纯随机数（System.Random）",
+        "heading": "命令行待办小工具与「状态传递式」纯随机数（System.Random）",
         "lead": "纯函数不能偷偷修改藏在暗处的全局随机数种子，那怎么一次次摇出不一样的骰子？",
         "content": [
           "《Haskell 趣学指南》第九章用不到一百行代码写了一个真实可用的命令行待办清单（支持 `todo add`、`view`、`remove`），非常适合用来看懂真实命令行程序的骨架：先从 `System.Environment` 调用 `getArgs :: IO [String]` 拿到用户在终端敲入的命令词，再准备一张像前台分机表一样的命令对照表 `dispatch :: [(String, [String] -> IO ())]`，把 `\"add\"`、`\"view\"`、`\"remove\"` 分别转接到对应的干活函数。删掉第 `n` 条待办时，先用 `zipWith (\\n line -> show n ++ \" - \" ++ line) [0..]` 给每行贴上从 `0` 开始的编号，用 `delete` 抽掉那一行，再把剩下内容写进临时文件，最后整份替换原文件——这样就算写到一半突然断电，原本的待办本子也不会坏掉。",
           "这一章的另一个精彩话题是随机数（`System.Random`）。在 JavaScript、Python 或 C 里，你反复调用 `rand()` 什么参数都不用传，每次却能吐出不同数字，秘诀是它偷偷修改了藏在内存暗处的“全局起点编号（全局随机种子）”。但在 Haskell 的纯函数世界里，规矩很死：只要传入的原料完全相同，结果就必须永远相同（也就是前面聊过的「引用透明」）。那还怎么摇骰子呢？",
-          "解决办法其实朴素又聪明：把「当前的随机数密码本（生成器状态 `StdGen`）」当成普通参数明明白白传进去，函数干完活后，同时交出两样东西——「摇出来的随机值」和「翻到下一页的新密码本」。所以核心函数长这样：`random :: (RandomGen g, Random a) => g -> (a, g)`。想连抛三枚硬币？第一次拿着初始密码本 `gen` 抛完，顺手把吐出来的新密码本 `gen1` 像递串联棒一样交给第二次，再把 `gen2` 交给第三次。这种「把新旧状态一对一往后传 `(结果, 新状态)`」的手工套路，正是第 13 章要学的 `State Monad` 帮你自动代劳的真正原型！"
+          "解决办法其实朴素又聪明：把「当前的随机数密码本（生成器状态 `StdGen`）」当成普通参数明明白白传进去，函数干完活后，同时交出两样东西——「摇出来的随机值」和「翻到下一页的新密码本」。所以核心函数长这样：`random :: (RandomGen g, Random a) => g -> (a, g)`。想连抛三枚硬币？第一次拿着初始密码本 `gen` 抛完，顺手把吐出来的新密码本 `gen1` 像依次传递状态一样交给第二次，再把 `gen2` 交给第三次。这种「把新旧状态一对一往后传 `(结果, 新状态)`」的手工套路，正是第 13 章要学的 `State Monad` 帮你自动代劳的真正原型！"
         ],
         "imperativeContrast": {
-          "title": "暗箱改全局起点 vs 密码本串联棒（显式传递状态）",
+          "title": "暗箱改全局起点 vs 密码本依次传递（显式传递状态）",
           "imperativeLabel": "C / JS Math.random（隐式全局状态）",
           "imperative": "const c1 = Math.random() < 0.5;\nconst c2 = Math.random() < 0.5;\n// 同样的表达式求值结果不同，破坏引用透明",
           "haskell": "-- 纯函数：传入当前生成器，返回 (结果, 下一个生成器)\nthreeCoins :: StdGen -> (Bool, Bool, Bool)\nthreeCoins gen =\n  let (firstCoin,  newGen)   = random gen\n      (secondCoin, newGen')  = random newGen\n      (thirdCoin,  _)        = random newGen'\n  in (firstCoin, secondCoin, thirdCoin)",
@@ -3962,7 +3962,7 @@
       "你能用“食谱卡 vs 进厨房开火”的比喻讲清楚：`IO a` 只是不可变的动作计划，接进 `main` 才由运行时真正执行。",
       "你能把程序利落地拆成“中央纯厨房（解析、校验、规则、格式化）”和“前台薄 IO 外壳（外部读写与突发系统异常）”。",
       "你在 `do` 块里不会再混淆 `<-` 和 `let`，牢记 `return` 只是打包而非早退，也知道怎么躲开惰性 `readFile` 覆写原文件的锁定坑。",
-      "你能说清纯随机数为何要像传串联棒一样返回 `(随机值, 新生成器)`，以及处理大文件时为何要换用 `ByteString` 或 `Data.Text`。"
+      "你能说清纯随机数为何要像依次传递状态一样返回 `(随机值, 新生成器)`，以及处理大文件时为何要换用 `ByteString` 或 `Data.Text`。"
     ],
     "nextChapterPreview": "学会把纯逻辑和 IO 外壳划清界限后，下一章我们就用两个完整好玩的小项目——逆波兰计算器和希思罗机场最短路径——带你亲手体会纯函数是怎么优雅解实战难题的。",
     "quizzes": [
@@ -4020,7 +4020,7 @@
         ],
         "correctIndex": 2,
         "hint": "想想纯函数的铁律：如果把同一本没翻页的旧密码本 `g` 传进去两次，摇出来的数字必然完全相同。",
-        "explanation": "纯函数没有隐藏的全局变量可以偷偷改动，若重复传入同一个旧生成器 `g` 只会得到一模一样的数字；所以必须像传串联棒一样，把摇出的数值和翻到下一页的新生成器打包成 `(a, g)` 一起返回，供下一次调用接着用。",
+        "explanation": "纯函数没有隐藏的全局变量可以偷偷改动，若重复传入同一个旧生成器 `g` 只会得到一模一样的数字；所以必须像依次传递状态一样，把摇出的数值和翻到下一页的新生成器打包成 `(a, g)` 一起返回，供下一次调用接着用。",
         "codeCheck": "let step s = (s `mod` 10, s * 7 + 3); (a, s1) = step 5; (b, _) = step s1 in (a, b)",
         "optionNotes": [
           "函数可以返回单个值、列表或别的类型。这里成对返回，是因为纯函数必须把更新后的生成器交出来。",
@@ -4548,20 +4548,20 @@
     "partNumber": "第 11 章",
     "lyahTitle": "Functors, Applicative Functors and Monoids",
     "title": "Functors、Applicative Functors 与 Monoids",
-    "subtitle": "先从“不拆口袋加工礼物”“把口袋里的工具和材料凑一起干活”和“带空口袋起点的合并规则”听懂三大核心抽象，再轻松掌握 newtype 与树形归约",
+    "subtitle": "先从“不打开容器加工里面的值”“把容器里的工具和材料凑一起干活”和“带空起点的合并规则”听懂三大核心抽象，再轻松掌握 newtype 与树形归约",
     "stage": "season-abstract",
     "stageLabel": "秋 · 抽象",
     "difficulty": "核心",
     "readingMinutes": 26,
-    "summary": "听到 Functor、Applicative、Monoid 这些像数学论文一样的词先别发怵——它们描述的其实是日常写代码里最朴素的三件事：隔着口袋给里面的东西加工（Functor）、把装在不同口袋里的工具和材料凑到一起干活（Applicative），以及把零碎数据按同一规则一路合并并配一个“空口袋”当起点（Monoid）。学完本章后，你会明白为什么连 IO 动作和普通函数也能当“口袋”来加工，懂得用两条朴素规矩识破偷改口袋包装的“假函子”，会用 newtype 零成本切换合并策略，还能只写两行 foldMap 就把自定义二叉树变成通用可折叠容器。",
+    "summary": "听到 Functor、Applicative、Monoid 这些像数学论文一样的词先别发怵——它们描述的其实是日常写代码里最朴素的三件事：隔着容器给里面的东西加工（Functor）、把装在不同容器里的工具和材料凑到一起干活（Applicative），以及把零碎数据按同一规则一路合并并配一个空起点当单位元（Monoid）。学完本章后，你会明白为什么连 IO 动作和普通函数也能当容器来加工，懂得用两条朴素规矩识破偷改容器包装的“假函子”，会用 newtype 零成本切换合并策略，还能只写两行 foldMap 就把自定义二叉树变成通用可折叠容器。",
     "epigraph": {
       "quote": "函数式编程里的抽象并不是故意造生僻词，而是把生活里随处可见的“同款套路”起个统一名字，写一次就能到处复用。",
       "source": "《Haskell 趣学指南》第十一章导读"
     },
     "learningGoals": [
-      "从“隔口袋加工”扩展到“带条件的结果”，听懂为什么 IO 动作和函数 ((->) r) 都是函子（Functor），且对函数来说 fmap 就是把两道工序首尾相接的组合 (.)",
+      "从“隔着容器加工”扩展到“带条件的结果”，听懂为什么 IO 动作和函数 ((->) r) 都是函子（Functor），且对函数来说 fmap 就是把两道工序首尾相接的组合 (.)",
       "记住函子必须遵守的两条铁律（什么都不改就必须原样不动、两步合一必须等价于分两步做），能一眼识破暗中动手动脚的“假函子”反例",
-      "用同一个算总价的例子走完三步，分清 Functor（改单个口袋里的值）、Applicative（拼多个独立的口袋）与 Monad（下一步怎么走取决于上一步拆出的结果）的能力边界，并熟练使用 pure、<*>、<$>、liftA2、sequenceA 与 ZipList",
+      "用同一个算总价的例子走完三步，分清 Functor（改单个容器里的值）、Applicative（拼多个独立的容器）与 Monad（下一步怎么走取决于上一步拆出的结果）的能力边界，并熟练使用 pure、<*>、<$>、liftA2、sequenceA 与 ZipList",
       "用“起外号 / 戴零重量工牌 / 造新结构”的直觉彻底分清 type、newtype 与 data，明白为什么 newtype 既不占额外内存又比 data 更惰性",
       "掌握现代 GHC（8.4+/9.x）中先写半群 Semigroup (<>)、再写幺半群 Monoid (mempty) 的规范，熟练用 Sum/Product/Any/All/Ordering/First/Last 与 Foldable.foldMap 折叠自定义二叉树"
     ],
@@ -4578,29 +4578,29 @@
     "sections": [
       {
         "id": "ch11-functor-advanced",
-        "heading": "不拆口袋直接加工（上）：IO 提货单与函数函子 ((->) r)",
-        "lead": "先别急着背“函子”这个词——把它想成“不用你亲手拆开口袋，就能直接把里面的礼物加工一遍”的魔法通道，然后再把“口袋”放宽成“还没拿到手的待办单”。",
+        "heading": "不打开容器直接加工（上）：IO 提货单与函数函子 ((->) r)",
+        "lead": "先别急着背“函子”这个词——把它想成“不用你亲手打开容器，就能直接把里面的值加工一遍”的魔法通道，然后再把“容器”放宽成“还没拿到手的待办单”。",
         "content": [
-          "想象你收到一个口袋：里面可能装着一件礼物（Just 礼物），也可能是空口袋（Nothing）；或者是一排并列的小口袋（列表 []）。如果你想给里面的东西刷一层新漆，又不想每次都自己手写“先拆箱、看看是不是空的、加工完再封箱”，这就是我们在第八章见过的**函子（Functor）**和 `fmap` 在做的事。到了第十一章，我们要把这个直觉再拓宽一步：口袋里装的未必是已经躺在那里的现货，也可以是一张**“等会儿会交货的提货单”**——在 Haskell 里叫做**计算语境（Computational Context）**。比如 `IO a` 就像一张“去问用户要一行字”的外卖跑腿单：货还没到手，但你照样能用 `fmap reverse getLine` 给跑腿单贴张便签“拿到那行字后直接倒着念”，连多行 `do` 块都不用写。",
+          "想象你收到一个容器：里面可能装着一件礼物（Just 礼物），也可能是空容器（Nothing）；或者是一排并列的容器（列表 []）。如果你想给里面的东西刷一层新漆，又不想每次都自己手写“先拆箱、看看是不是空的、加工完再封箱”，这就是我们在第八章见过的**函子（Functor）**和 `fmap` 在做的事。到了第十一章，我们要把这个直觉再拓宽一步：容器里装的未必是已经躺在那里的现货，也可以是一张**“等会儿会交货的提货单”**——在 Haskell 里叫做**计算语境（Computational Context）**。比如 `IO a` 就像一张“去问用户要一行字”的外卖跑腿单：货还没到手，但你照样能用 `fmap reverse getLine` 给跑腿单贴张便签“拿到那行字后直接倒着念”，连多行 `do` 块都不用写。",
           "更让人眼前一亮的是，连“等着你给原料才出成品的加工配方”——也就是**函数类型 `((->) r)`**——本身也是一张提货单！把它的输入类型 `r` 固定下来后，它还缺一个输出类型 `a`（Kind 同样是 `* -> *`）。如果你把 `f = ((->) r)` 代进 `fmap :: (a -> b) -> f a -> f b`，签名立刻就长成了 `(a -> b) -> (r -> a) -> (r -> b)`——这不就是我们早就用熟的**函数组合 `(.)`**吗？换句话说，对一个等待原料 `r` 的配方 `g` 做 `fmap f g`，意思就是“等原料 `r` 来了先照着 `g` 做完，再把成品直接递给 `f` 继续加工”，也就是 `f . g`。"
         ],
         "imperativeContrast": {
-          "title": "每种容器各写一套循环 vs 统一“隔口袋加工”接口 fmap",
+          "title": "每种容器各写一套循环 vs 统一“隔着容器加工”接口 fmap",
           "imperativeLabel": "命令式里各自为政的写法",
           "imperative": "// 每种容器/异步/函数各自发明一套转换 API：\nconst list2 = list.map(f);\nconst opt2  = opt !== null ? f(opt) : null;\nconst prom2 = promise.then(f);\nconst fn2   = (r) => f(g(r));",
           "haskell": "-- 统一收敛为同一个 Functor 接口 fmap（中缀写作 <$>）：\nfmap f list\nfmap f maybeVal\nfmap f ioAction\nfmap f g          -- 等价于 f . g",
-          "insight": "不管面对的是一排口袋（列表）、可能为空的口袋（Maybe）、还没回来的异步/IO 跑腿单，还是等着传参的函数配方，在 Functor 眼里全是同一件事：把普通加工函数 `(a -> b)` 升级（提升 / lift）成能隔着包装干活的 `(f a -> f b)`。"
+          "insight": "不管面对的是列表、可能为空的容器（Maybe）、还没回来的异步/IO 跑腿单，还是等着传参的函数配方，在 Functor 眼里全是同一件事：把普通加工函数 `(a -> b)` 升级（提升 / lift）成能隔着包装干活的 `(f a -> f b)`。"
         },
         "derivation": {
           "title": "一步步看懂：为什么给函数用 fmap，结果就是函数组合 (.)？",
           "steps": [
             {
               "expression": "fmap :: Functor f => (a -> b) -> f a -> f b",
-              "note": "先摆出 Functor（隔口袋加工）最通用的类型签名。"
+              "note": "先摆出 Functor（隔着容器加工）最通用的类型签名。"
             },
             {
               "expression": "令 f = ((->) r)，则 f a 即为 (r -> a)，f b 即为 (r -> b)",
-              "note": "把“口袋” f 替换成“等待输入 r 的函数” ((->) r)。"
+              "note": "把容器 f 替换成“等待输入 r 的函数” ((->) r)。"
             },
             {
               "expression": "fmap :: (a -> b) -> (r -> a) -> (r -> b)",
@@ -4613,8 +4613,8 @@
           ]
         },
         "keyPoints": [
-          "(<$>) 就是 fmap 的中缀简写（就像把“加工函数”贴在“口袋”前面），由 Prelude 默认导出，左结合优先级为 4",
-          "换个角度看 fmap :: (a -> b) -> (f a -> f b)：它像一台“工具升级机（Lifting）”，放进去一把普通工具，吐出来一把能直接处理口袋的升级版工具"
+          "(<$>) 就是 fmap 的中缀简写（就像把“加工函数”贴在容器前面），由 Prelude 默认导出，左结合优先级为 4",
+          "换个角度看 fmap :: (a -> b) -> (f a -> f b)：它像一台“工具升级机（Lifting）”，放进去一把普通工具，吐出来一把能直接处理容器的升级版工具"
         ],
         "code": {
           "id": "ch11-functor-fn-laws",
@@ -4627,10 +4627,10 @@
       },
       {
         "id": "ch11-functor-advanced-part2",
-        "heading": "不拆口袋直接加工（下）：Functor 两条铁律、双参陷阱与反例 CMaybe",
+        "heading": "不打开容器直接加工（下）：Functor 两条铁律、双参陷阱与反例 CMaybe",
         "lead": "看懂了 IO 和函数为什么也能当函子，接下来揭晓合格 Functor 必须守住的两条铁律，顺手抓一个偷偷改计数器的“假函子”现行。",
         "content": [
-          "不过，不是随便写个能通过编译的 `fmap` 就配叫合格的函子。想象按形状传递站里的加工员：如果他趁着加工礼物偷偷把口袋撕烂、或者在箱子上乱改按形状传递单号，整个物流系统就会彻底乱套。因此所有合法的 Functor 都必须遵守两条朴素铁律（代数定律）：第一条叫**单位律（Identity）** `fmap id == id`——如果你吩咐加工员“什么都别改（`id`）”，那口袋和里面的东西都必须原封不动；第二条叫**组合律（Composition）** `fmap (f . g) == fmap f . fmap g`——“把两道工序合并成一道一次加工”必须和“先加工一遍、再送回去加工第二遍”结果完全一样。",
+          "不过，不是随便写个能通过编译的 `fmap` 就配叫合格的函子。想象质检站里的加工员：如果他趁着加工礼物偷偷把容器撕烂、或者在箱子上乱改记录单号，整个物流系统就会彻底乱套。因此所有合法的 Functor 都必须遵守两条朴素铁律（代数定律）：第一条叫**单位律（Identity）** `fmap id == id`——如果你吩咐加工员“什么都别改（`id`）”，那容器和里面的东西都必须原封不动；第二条叫**组合律（Composition）** `fmap (f . g) == fmap f . fmap g`——“把两道工序合并成一道一次加工”必须和“先加工一遍、再送回去加工第二遍”结果完全一样。",
           "《Haskell 趣学指南》里给了一个特别经典的“黑心加工员”反例：带计数器的假 Maybe 类型 `data CMaybe a = CNothing | CJust Int a`。如果我们在 `fmap` 里偷偷加了一句 `fmap f (CJust counter x) = CJust (counter + 1) (f x)`，每次加工都把计数器加 1，GHC 编译器虽然会放行，但它同时违背了两条铁律——哪怕你只传了“什么都不干”的 `id`，`fmap id (CJust 0 \"haha\")` 也会变成 `CJust 1 \"haha\"`，跟原值不一样了！一旦代码里混进这种不守规矩的“假函子”，以后你想把两次 `fmap` 合并成一次优化性能时，结果就会悄无声息地变错。"
         ],
         "keyPoints": [
@@ -4638,7 +4638,7 @@
         ],
         "pitfall": {
           "title": "常见误解：带两个空位的类型（如 Either 和二元组），fmap 只会改右边那一个",
-          "body": "Functor 要求类型必须像“单人口袋”一样只留一个空位（Kind 为 `* -> *`）。像 `Either` 本身有两个空位（Kind 为 `* -> * -> *`），必须先把左边的错误类型 `e` 固定住，剩下的 `Either e` 才是函子，所以 `fmap` 只加工 `Right` 里的正常值，碰到 `Left` 直接原样放行。二元组 `(a, b)` 也是一样：它其实固定了左边第一项（`((,) a)`），所以 `fmap (*2) (10, 20)` 只会把右边的 `20` 翻倍成 `(10, 40)`，左边的 `10` 纹丝不动！",
+          "body": "Functor 要求类型必须像“单参数容器”一样只留一个空位（Kind 为 `* -> *`）。像 `Either` 本身有两个空位（Kind 为 `* -> * -> *`），必须先把左边的错误类型 `e` 固定住，剩下的 `Either e` 才是函子，所以 `fmap` 只加工 `Right` 里的正常值，碰到 `Left` 直接原样放行。二元组 `(a, b)` 也是一样：它其实固定了左边第一项（`((,) a)`），所以 `fmap (*2) (10, 20)` 只会把右边的 `20` 翻倍成 `(10, 40)`，左边的 `10` 纹丝不动！",
           "wrongCode": "-- 误以为会把二元组左右两项同时翻倍：\nfmap (*2) (10, 20)  -- 期望 (20, 40)，实际得到 (10, 40)",
           "rightCode": "-- ((,) a) 的 Functor 实例只映射第二分量：\nfmap (*2) (10, 20)  -- 实际结果: (10, 40)"
         },
@@ -4653,12 +4653,12 @@
       },
       {
         "id": "ch11-applicative",
-        "heading": "把口袋里的工具和材料凑一起干活（上）：从 Functor 撞墙到 Applicative 登场",
-        "lead": "如果连“加工工具”本身也被装进了口袋里，fmap 就束手无策了——顺着同一个商品算总价的例子走三步，三层抽象的分工瞬间通透。",
+        "heading": "把容器里的工具和材料凑一起干活（上）：从 Functor 撞墙到 Applicative 登场",
+        "lead": "如果连“加工工具”本身也被装进了容器里，fmap 就束手无策了——顺着同一个商品算总价的例子走三步，三层抽象的分工瞬间通透。",
         "content": [
-          "我们用一个生活里最常见的买菜算账例子，一口气看清三个大名鼎鼎的抽象到底各自管什么。假设你有一张价目表 `prices = [(\"apple\", 10), (\"book\", 30)]`，查一下苹果单价得到 `mPrice = Just 10 :: Maybe Int`（用 `Maybe` 是因为商品可能缺货变成 `Nothing`）。**第一步（Functor 就能搞定）**：如果只想给这单个可能为空的价格加上 5 元固定运费 `(+ 5)`，工具 `(+ 5)` 裸露在外面、口袋只有 `mPrice` 一个，直接 `fmap (+ 5) mPrice` 就能隔口袋算出 `Just 15`（缺货就保持 `Nothing`）。",
-          "**撞上第一堵墙**：现在你手头有两个彼此独立的口袋——单价 `mPrice = Just 10` 和购买数量 `mQty = Just 3`，想用乘法 `(*)` 算总价。如果你试着写 `fmap (*) mPrice`，因为 Haskell 函数默认分步接收参数（柯里化），算出来的结果会变成 `Just (* 10) :: Maybe (Int -> Int)`——**糟糕，乘法工具 `(* 10)` 自己被关进了口袋里！** 这下 `fmap` 彻底干瞪眼了，因为它只认裸露在外的普通工具 `(a -> b)`，根本没办法把“口袋里的工具”拿去加工“另一个口袋里的材料” `mQty`。",
-          "**第二步（Applicative 登场解围）**：把装在口袋里的工具和装在口袋里的材料凑到一起干活，就是**应用函子（Applicative）**（定义在 `Control.Applicative`，以 `Functor` 为超类）的拿手好戏！它只添了两件法宝：`pure :: a -> f a` 负责把一个裸露的普通值装进最朴素的默认口袋（比如 `Just x` 或 `[x]`）；`(<*>) :: f (a -> b) -> f a -> f b` 负责同时拆开左边的“工具口袋”和右边的“材料口袋”，干完活再把结果装回口袋。于是算总价写起来极其顺手：`(*) <$> mPrice <*> mQty`，稳稳算出 `Just 30`，只要单价或数量任意一个缺货（`Nothing`），整笔账自动变成 `Nothing`。现代 GHC（base 4.10+）还把专门对接两个口袋的 `liftA2 :: (a -> b -> c) -> f a -> f b -> f c` 直接收进了 `Applicative`。"
+          "我们用一个生活里最常见的买菜算账例子，一口气看清三个大名鼎鼎的抽象到底各自管什么。假设你有一张价目表 `prices = [(\"apple\", 10), (\"book\", 30)]`，查一下苹果单价得到 `mPrice = Just 10 :: Maybe Int`（用 `Maybe` 是因为商品可能缺货变成 `Nothing`）。**第一步（Functor 就能搞定）**：如果只想给这单个可能为空的价格加上 5 元固定运费 `(+ 5)`，工具 `(+ 5)` 裸露在外面、容器只有 `mPrice` 一个，直接 `fmap (+ 5) mPrice` 就能隔着容器算出 `Just 15`（缺货就保持 `Nothing`）。",
+          "**撞上第一堵墙**：现在你手头有两个彼此独立的容器——单价 `mPrice = Just 10` 和购买数量 `mQty = Just 3`，想用乘法 `(*)` 算总价。如果你试着写 `fmap (*) mPrice`，因为 Haskell 函数默认分步接收参数（柯里化），算出来的结果会变成 `Just (* 10) :: Maybe (Int -> Int)`——**糟糕，乘法工具 `(* 10)` 自己被关进了容器里！** 这下 `fmap` 彻底干瞪眼了，因为它只认裸露在外的普通工具 `(a -> b)`，根本没办法把“容器里的工具”拿去加工“另一个容器里的材料” `mQty`。",
+          "**第二步（Applicative 登场解围）**：把装在容器里的工具和装在容器里的材料凑到一起干活，就是**应用函子（Applicative）**（定义在 `Control.Applicative`，以 `Functor` 为超类）的拿手好戏！它只添了两件法宝：`pure :: a -> f a` 负责把一个裸露的普通值放进最朴素的默认容器（比如 `Just x` 或 `[x]`）；`(<*>) :: f (a -> b) -> f a -> f b` 负责同时拆开左边装工具的容器和右边装材料的容器，干完活再把结果放回容器。于是算总价写起来极其顺手：`(*) <$> mPrice <*> mQty`，稳稳算出 `Just 30`，只要单价或数量任意一个缺货（`Nothing`），整笔账自动变成 `Nothing`。现代 GHC（base 4.10+）还把专门对接两个容器的 `liftA2 :: (a -> b -> c) -> f a -> f b -> f c` 直接收进了 `Applicative`。"
         ],
         "imperativeContrast": {
           "title": "拼装多字段表单：层层判空 if-else vs Applicative 一行提升",
@@ -4681,10 +4681,10 @@
       },
       {
         "id": "ch11-applicative-part2",
-        "heading": "把口袋里的工具和材料凑一起干活（中）：撞上套娃墙，看清 Applicative 到 Monad 的边界",
-        "lead": "刚学会用 (<*>) 把多个独立口袋拼在一起，现在顺着同一笔买菜账继续往下算，看看什么情况会撞上“双层套娃墙”从而自然引出 Monad。",
+        "heading": "把容器里的工具和材料凑一起干活（中）：撞上套娃墙，看清 Applicative 到 Monad 的边界",
+        "lead": "刚学会用 (<*>) 把多个独立容器拼在一起，现在顺着同一笔买菜账继续往下算，看看什么情况会撞上“双层套娃墙”从而自然引出 Monad。",
         "content": [
-          "**撞上第二堵墙（顺理成章引出第十二章 Monad）**：接着算这笔总价 `total = Just 30`，现在要按人数 AA 均摊，需要调用一个自带防除零检查的 `safeDiv :: Int -> Int -> Maybe Int`（除数为 0 返回 `Nothing`）。要是硬拿 Applicative 写 `safeDiv <$> total <*> Just 0`，结果会套成俄罗斯套娃 `Just Nothing :: Maybe (Maybe Int)`，而不是干脆利落的 `Nothing`！更关键的是，如果下一步要做的事**取决于上一步拆出来的具体内容**（比如先查出顾客的会员等级，再拿着这个等级去查对应的折扣表），Applicative 就真的无能为力了——因为 `(<*>)` 左右两边的口袋必须提前各自独立准备好。要想让“上一步拆出的结果动态决定下一步怎么走，顺便把双层口袋拍平”，就得请出第十二章的串联步骤链——**单子（Monad）**和 `(>>=)`！"
+          "**撞上第二堵墙（顺理成章引出第十二章 Monad）**：接着算这笔总价 `total = Just 30`，现在要按人数 AA 均摊，需要调用一个自带防除零检查的 `safeDiv :: Int -> Int -> Maybe Int`（除数为 0 返回 `Nothing`）。要是硬拿 Applicative 写 `safeDiv <$> total <*> Just 0`，结果会套成俄罗斯套娃 `Just Nothing :: Maybe (Maybe Int)`，而不是干脆利落的 `Nothing`！更关键的是，如果下一步要做的事**取决于上一步拆出来的具体内容**（比如先查出顾客的会员等级，再拿着这个等级去查对应的折扣表），Applicative 就真的无能为力了——因为 `(<*>)` 左右两边的容器必须提前各自独立准备好。要想让“上一步拆出的结果动态决定下一步怎么走，顺便把双层容器拍平”，就得请出第十二章的串联步骤链——**单子（Monad）**和 `(>>=)`！"
         ],
         "embedReduction": "applicative-lift",
         "derivation": {
@@ -4692,15 +4692,15 @@
           "steps": [
             {
               "expression": "阶段 1（Functor）：fmap (+ 5) (Just 10)  ==>  Just 15",
-              "note": "只有一个口袋、一把裸露的普通工具 (+ 5)，fmap 隔口袋加工轻松搞定。"
+              "note": "只有一个容器、一把裸露的普通工具 (+ 5)，fmap 隔着容器加工轻松搞定。"
             },
             {
               "expression": "墙 1（双参受阻）：fmap (*) (Just 10)  ==>  Just (10 *) :: Maybe (Int -> Int)",
-              "note": "想算双参乘法时，乘法工具 (10 *) 自己被关进了 Just 口袋里，fmap 对口袋里的工具束手无策。"
+              "note": "想算双参乘法时，乘法工具 (10 *) 自己被关进了 Just 里，fmap 对容器里的工具束手无策。"
             },
             {
               "expression": "阶段 2（Applicative）：(*) <$> Just 10 <*> Just 3  ==>  Just (10 *) <*> Just 3  ==>  Just 30",
-              "note": "(<*>) 把左边口袋里的工具和右边口袋里的材料凑到一起干活，轻松组合两个独立的 Maybe。"
+              "note": "(<*>) 把左边容器里的工具和右边容器里的材料凑到一起干活，轻松组合两个独立的 Maybe。"
             },
             {
               "expression": "墙 2（依赖前值/返回新上下文）：safeDiv <$> Just 30 <*> Just 0  ==>  Just Nothing :: Maybe (Maybe Int)",
@@ -4708,23 +4708,23 @@
             },
             {
               "expression": "阶段 3（第 12 章 Monad 预告）：Just 30 >>= (`safeDiv` 0)  ==>  Nothing :: Maybe Int",
-              "note": "预告第 12 章：(>>=) 能拆出 30 递给 safeDiv 并把双层口袋拍平；而像 ((+) <$> (+3) <*> (*100)) 5 这种互不依赖的分发，用 Applicative 就够了（得 508）。"
+              "note": "预告第 12 章：(>>=) 能拆出 30 递给 safeDiv 并把双层容器拍平；而像 ((+) <$> (+3) <*> (*100)) 5 这种互不依赖的分发，用 Applicative 就够了（得 508）。"
             }
           ]
         },
         "keyPoints": [
-          "三层能力口诀：改一个口袋里的值用 Functor；把多个独立的口袋拼在一起用 Applicative；下一步走向依赖上一步拆出的值，才需要升级到 Monad"
+          "三层能力口诀：改一个容器里的值用 Functor；把多个独立的容器拼在一起用 Applicative；下一步走向依赖上一步拆出的值，才需要升级到 Monad"
         ],
         "pitfall": {
           "title": "踩坑预警：拿 (<*>) 套会返回 Maybe 的函数，会叠出“假装成功”的 Just Nothing",
-          "body": "如果一个函数本身已经返回 `Maybe`（比如防除零的 `safeDiv :: Int -> Int -> Maybe Int`），千万别硬用 `safeDiv <$> Just 30 <*> Just 0`——它不会变成干净的 `Nothing :: Maybe Int`，而是给你一个两层套娃 `Just Nothing :: Maybe (Maybe Int)`！最外层赫然写着 `Just`，下游如果不小心只检查外层是否为空，就会误以为计算成功了。只要函数自身会造新口袋、或者下一步需要依赖上一步的解包结果，就该果断换用第十二章的 `(>>=)`。",
+          "body": "如果一个函数本身已经返回 `Maybe`（比如防除零的 `safeDiv :: Int -> Int -> Maybe Int`），千万别硬用 `safeDiv <$> Just 30 <*> Just 0`——它不会变成干净的 `Nothing :: Maybe Int`，而是给你一个两层套娃 `Just Nothing :: Maybe (Maybe Int)`！最外层赫然写着 `Just`，下游如果不小心只检查外层是否为空，就会误以为计算成功了。只要函数自身会造新容器、或者下一步需要依赖上一步的解包结果，就该果断换用第十二章的 `(>>=)`。",
           "wrongCode": "-- 实际返回 Just Nothing :: Maybe (Maybe Int)，外层不是 Nothing：\nsafeDiv _ 0 = Nothing; safeDiv x y = Just (x `div` y)\nsafeDiv <$> Just 30 <*> Just 0",
           "rightCode": "-- 独立多参纯函数用 Applicative；返回新 Maybe 或依赖前值用 Monad (>>=)：\n(*) <$> Just 10 <*> Just 3                  -- Just 30\nJust 30 >>= (\\total -> safeDiv total 0)     -- Nothing"
         },
         "code": {
           "id": "ch11-fam-progression",
           "title": "一镜到底：买菜算账走完 Functor、Applicative、套娃墙与 Monad 预告",
-          "description": "用同一张水果价目表，亲眼对比 fmap、(<*>)、safeDiv 叠出的双层口袋，以及 (>>=) 一键拍平的清爽效果。",
+          "description": "用同一张水果价目表，亲眼对比 fmap、(<*>)、safeDiv 叠出的双层容器，以及 (>>=) 一键拍平的清爽效果。",
           "code": "let prices = [(\"apple\", 10), (\"book\", 30)]\n    safeDiv _ 0 = Nothing\n    safeDiv x y = Just (x `div` y)\n    step1Functor = fmap (+ 5) (lookup \"apple\" prices)\n    step2Applicative = (*) <$> lookup \"apple\" prices <*> Just 3\n    wallNested = safeDiv <$> step2Applicative <*> Just 0\n    step3MonadFail = step2Applicative >>= (`safeDiv` 0)\n    step3MonadOk = step2Applicative >>= (`safeDiv` 5)\nin (step1Functor, step2Applicative, wallNested, step3MonadFail, step3MonadOk)",
           "displayCode": "let prices = [(\"apple\", 10), (\"book\", 30)]\n    safeDiv _ 0 = Nothing\n    safeDiv x y = Just (x `div` y)\n\n    -- 1. Functor：单上下文纯函数变换\n    step1Functor     = fmap (+ 5) (lookup \"apple\" prices)\n    -- 2. Applicative：组合两个独立的 Maybe\n    step2Applicative = (*) <$> lookup \"apple\" prices <*> Just 3\n    -- 3. Applicative 边界：safeDiv 返回 Maybe，导致 Maybe (Maybe Int)\n    wallNested       = safeDiv <$> step2Applicative <*> Just 0\n    -- 4. Monad 预告：(>>=) 传递解包值并压平嵌套\n    step3MonadFail   = step2Applicative >>= (`safeDiv` 0)\n    step3MonadOk     = step2Applicative >>= (`safeDiv` 5)\nin (step1Functor, step2Applicative, wallNested, step3MonadFail, step3MonadOk)",
           "typeQuery": "(<*>)",
@@ -4733,18 +4733,18 @@
       },
       {
         "id": "ch11-applicative-part3",
-        "heading": "把口袋里的工具和材料凑一起干活（下）：列表全排列、ZipList 与 sequenceA",
-        "lead": "分清了三层抽象的边界，最后来看看 Maybe、列表、函数和 ZipList 各自怎么玩转 (<*>)，并用 sequenceA 把一排口袋收拢成一个大口袋。",
+        "heading": "把容器里的工具和材料凑一起干活（下）：列表全排列、ZipList 与 sequenceA",
+        "lead": "分清了三层抽象的边界，最后来看看 Maybe、列表、函数和 ZipList 各自怎么玩转 (<*>)，并用 sequenceA 把一排容器收拢成一个大容器。",
         "content": [
-          "只要各路口袋彼此独立，不同类型给 `(<*>)` 配的“拼装玩法”各有妙处：`Maybe` 是“缺一不可，有一个 `Nothing` 就全盘返回 `Nothing`”；列表 `[]` 是“全员两两配对（笛卡尔积 `[f x | f <- fs, x <- xs]`）”；函数 `((->) r)` 则是“一份原材料 `r` 同时发给两条支线，算完再汇总”，即 `(f <*> g) r = f r (g r)`。如果你希望两个列表不是两两全排列、而是像拉链一样第 1 个配第 1 个、第 2 个配第 2 个（`zipWith`），就可以换上 `Control.Applicative.ZipList` 包装器，它的 `pure x = ZipList (repeat x)` 会生成无限重复流，保证和任意长度列表对齐。借着 Applicative 还能写出超实用的 `sequenceA :: Applicative f => [f a] -> f [a]`，把“一排各自装进口袋的值”整理成“一个装满整排值的大口袋”——比如把 `[Just 3, Just 2, Just 1]` 收拢成 `Just [3,2,1]`，或者把 `[(+3), (+2), (+1)]` 翻成一个“喂进一个数，同时吐出三个结果列表”的函数。"
+          "只要各路容器彼此独立，不同类型给 `(<*>)` 配的“拼装玩法”各有妙处：`Maybe` 是“缺一不可，有一个 `Nothing` 就全盘返回 `Nothing`”；列表 `[]` 是“全员两两配对（笛卡尔积 `[f x | f <- fs, x <- xs]`）”；函数 `((->) r)` 则是“一份原材料 `r` 同时发给两条支线，算完再汇总”，即 `(f <*> g) r = f r (g r)`。如果你希望两个列表不是两两全排列、而是像拉链一样第 1 个配第 1 个、第 2 个配第 2 个（`zipWith`），就可以换上 `Control.Applicative.ZipList` 包装器，它的 `pure x = ZipList (repeat x)` 会生成无限重复流，保证和任意长度列表对齐。借着 Applicative 还能写出超实用的 `sequenceA :: Applicative f => [f a] -> f [a]`，把“一排各自装在容器里的值”整理成“一个装满整排值的大容器”——比如把 `[Just 3, Just 2, Just 1]` 收拢成 `Just [3,2,1]`，或者把 `[(+3), (+2), (+1)]` 翻成一个“喂进一个数，同时吐出三个结果列表”的函数。"
         ],
         "keyPoints": [
-          "liftA2 (:) x xs 的意思是“隔着口袋把新元素插到列表开头”，正是实现“把一排口袋收拢成一个大口袋” sequenceA 的秘诀",
+          "liftA2 (:) x xs 的意思是“隔着容器把新元素插到列表开头”，正是实现“把一排容器收拢成一个大容器” sequenceA 的秘诀",
           "普通列表的 Applicative 默认做全排列（笛卡尔积），想按位置逐一对齐就用 ZipList——这种“同一数据想换套玩法”的需求，正好引出下一节的 newtype"
         ],
         "code": {
           "id": "ch11-sequencea-ziplist",
-          "title": "把一排口袋收拢成一个大口袋：手写 sequenceA 并对比逐位配对",
+          "title": "把一排容器收拢成一个大容器：手写 sequenceA 并对比逐位配对",
           "description": "用 foldr (liftA2 (:)) (pure []) 写出 sequenceA，顺便对比列表全排列与逐位对齐相加的区别。",
           "code": "let seqA = foldr (liftA2 (:)) (pure [])\n    zipAdd xs ys = zipWith (+) xs ys\n    cartAdd xs ys = (+) <$> xs <*> ys\nin (seqA [Just 3, Just 2, Just 1], seqA [Just 3, Nothing, Just 1], zipAdd [1,2,3] [10,20,30], cartAdd [1,2] [10,20])",
           "displayCode": "let seqA = foldr (liftA2 (:)) (pure [])\n    zipAdd xs ys  = zipWith (+) xs ys\n    cartAdd xs ys = (+) <$> xs <*> ys\nin ( seqA [Just 3, Just 2, Just 1]\n   , seqA [Just 3, Nothing, Just 1]\n   , zipAdd [1, 2, 3] [10, 20, 30]\n   , cartAdd [1, 2] [10, 20]\n   )",
@@ -4797,7 +4797,7 @@
         "heading": "绰号、零重量工牌与全新结构（下）：newtype 的惰性优势与二元组翻面技巧",
         "lead": "弄清了 type、newtype 与 data 的选型分工，再来看看 newtype 在惰性求值上为什么比 data 更抗崩，并动手给二元组翻个面。",
         "content": [
-          "更妙的是，`newtype` 和 `data` 在“偷懒（惰性求值）”这件事上还有一处微妙差别。假设你用 `data CoolBool = CoolBool { getCoolBool :: Bool }` 造了个单字段包装口袋，再写一个不管里面装啥都直接打招呼的函数 `helloMe (CoolBool _) = \"hello\"`。因为 `data` 在内存里真的多包了一层口袋，运行时哪怕你写了通配符 `_`，GHC 还是得先打开外层口袋确认这玩意儿确实是个 `CoolBool`（而不是会爆炸的 `undefined`），结果你一传入 `undefined`，程序立刻崩溃！",
+          "更妙的是，`newtype` 和 `data` 在“偷懒（惰性求值）”这件事上还有一处微妙差别。假设你用 `data CoolBool = CoolBool { getCoolBool :: Bool }` 造了个单字段包装，再写一个不管里面装啥都直接打招呼的函数 `helloMe (CoolBool _) = \"hello\"`。因为 `data` 在内存里真的多包了一层，运行时哪怕你写了通配符 `_`，GHC 还是得先打开外层包装确认这玩意儿确实是个 `CoolBool`（而不是会爆炸的 `undefined`），结果你一传入 `undefined`，程序立刻崩溃！",
           "但如果把 `data` 换成 `newtype CoolBool = CoolBool { getCoolBool :: Bool }`，编译器早在编译阶段就拍胸脯保证：“它永远只有这一种形态，运行时连箱盖都不存在！”于是模式匹配 `CoolBool _` 根本不用去碰参数，直接笑眯眯地返回 `\"hello\"`。既省内存，又更会偷懒，一举两得。"
         ],
         "derivation": {
@@ -4836,20 +4836,20 @@
       },
       {
         "id": "ch11-semigroup-monoid",
-        "heading": "一路合并还带个“空口袋”起点（上）：Semigroup (<>)、Monoid 与包装器工牌",
-        "lead": "先别被“幺半群”三个字吓跑——它讲的不过是“能把一堆零碎东西一路合并、而且有个不碍事的空口袋当起点”的日常拼接规矩。",
+        "heading": "一路合并还带个空起点（上）：Semigroup (<>)、Monoid 与包装器工牌",
+        "lead": "先别被“幺半群”三个字吓跑——它讲的不过是“能把一堆零碎东西一路合并、而且有个不碍事的空起点当单位元”的日常拼接规矩。",
         "content": [
-          "想想生活里这些再普通不过的“合并”操作：把几段购物清单拼在一起（`(++)`）配一张空白纸 `[]`；把几笔账加起来（`(+)`）配起点 `0` 元；把几段倍率乘起来（`(*)`）配起点 `1`；判断“有没有人迟到”（逻辑或 `||`）配默认 `False`；判断“是不是全员到齐”（逻辑与 `&&`）配默认 `True`。它们背后藏着完全相同的两条朴素规矩：第一，**怎么分组括括号，合并结果都一样**（结合律 `(x <> y) <> z == x <> (y <> z)`）——只要满足这条，就叫**半群（Semigroup）**；第二，**存在一个“空口袋”起点**（单位元 `mempty`），不管是空口袋拼东西，还是东西拼空口袋，结果都不变——满足这两条，就叫**幺半群（Monoid）**！",
-          "这里有个现代 GHC 的重要变化要记牢：从 GHC 8.4（base 4.11，Semigroup-Monoid 提案）开始，**半群 `Semigroup` 正式成了 `Monoid` 的前置超类**，而且合并符号 `(<>)` 已经由 `Prelude` 默认自带。现在写代码直接用清爽的 `(<>)` 就行，不用再写老教材里的 `mappend`；想把一整串东西一口气合并完，用 `mconcat :: Monoid a => [a] -> a`（底层其实就是从空口袋 `mempty` 开始一路 `foldr (<>) mempty`）。",
-          "可是问题又来了：同一个数字类型 `Int`，按加法合并是一套合法的幺半群（空口袋是 `0`），按乘法合并又是另一套（空口袋是 `1`），总不能让 `Int` 左右为难吧？刚学过的 `newtype` 立刻派上用场！`Data.Monoid` 用零开销工牌准备了一整套语义清晰的包装器：`Sum`（加法 + 0）、`Product`（乘法 + 1）、`Any`（只要有一个真就真 + False）、`All`（全部为真才真 + True），还有专门挑 `Maybe` 的 `First`（留住第一个出现的 `Just`）和 `Last`（留住最后一个出现的 `Just`）。"
+          "想想生活里这些再普通不过的“合并”操作：把几段购物清单拼在一起（`(++)`）配一张空白纸 `[]`；把几笔账加起来（`(+)`）配起点 `0` 元；把几段倍率乘起来（`(*)`）配起点 `1`；判断“有没有人迟到”（逻辑或 `||`）配默认 `False`；判断“是不是全员到齐”（逻辑与 `&&`）配默认 `True`。它们背后藏着完全相同的两条朴素规矩：第一，**怎么分组括括号，合并结果都一样**（结合律 `(x <> y) <> z == x <> (y <> z)`）——只要满足这条，就叫**半群（Semigroup）**；第二，**存在一个空起点（单位元）**（单位元 `mempty`），不管是空起点拼东西，还是东西拼空起点，结果都不变——满足这两条，就叫**幺半群（Monoid）**！",
+          "这里有个现代 GHC 的重要变化要记牢：从 GHC 8.4（base 4.11，Semigroup-Monoid 提案）开始，**半群 `Semigroup` 正式成了 `Monoid` 的前置超类**，而且合并符号 `(<>)` 已经由 `Prelude` 默认自带。现在写代码直接用清爽的 `(<>)` 就行，不用再写老教材里的 `mappend`；想把一整串东西一口气合并完，用 `mconcat :: Monoid a => [a] -> a`（底层其实就是从空起点 `mempty` 开始一路 `foldr (<>) mempty`）。",
+          "可是问题又来了：同一个数字类型 `Int`，按加法合并是一套合法的幺半群（单位元是 `0`），按乘法合并又是另一套（单位元是 `1`），总不能让 `Int` 左右为难吧？刚学过的 `newtype` 立刻派上用场！`Data.Monoid` 用零开销工牌准备了一整套语义清晰的包装器：`Sum`（加法 + 0）、`Product`（乘法 + 1）、`Any`（只要有一个真就真 + False）、`All`（全部为真才真 + True），还有专门挑 `Maybe` 的 `First`（留住第一个出现的 `Just`）和 `Last`（留住最后一个出现的 `Just`）。"
         ],
         "keyPoints": [
-          "半群规矩（结合律）：(x <> y) <> z == x <> (y <> z)；幺半群再加两条空口袋规矩：mempty <> x == x 且 x <> mempty == x",
+          "半群规矩（结合律）：(x <> y) <> z == x <> (y <> z)；幺半群再加两条单位元规矩：mempty <> x == x 且 x <> mempty == x",
           "常用 newtype 包装器速记：Sum (+, 0)、Product (*, 1)、Any (||, False)、All (&&, True)、First / Last"
         ],
         "pitfall": {
           "title": "现代 GHC 9.x 必避坑：照抄老版教材漏写 Semigroup 会直接编译失败",
-          "body": "《Haskell 趣学指南》写于 GHC 7 时代，书里常常直接写 `instance Monoid Foo where mempty = ...; mappend = ...`。放到现代 GHC 8.4+ / 9.x 里，编译器会立刻亮红灯报错 `No instance for (Semigroup MyLog)`。现在的标准写法非常简单：先把合并规则 `(<>)` 写在 `instance Semigroup` 里，再把空口袋 `mempty` 写在 `instance Monoid` 里（`mappend` 会自动沿用 `(<>)`，不用再手写）。",
+          "body": "《Haskell 趣学指南》写于 GHC 7 时代，书里常常直接写 `instance Monoid Foo where mempty = ...; mappend = ...`。放到现代 GHC 8.4+ / 9.x 里，编译器会立刻亮红灯报错 `No instance for (Semigroup MyLog)`。现在的标准写法非常简单：先把合并规则 `(<>)` 写在 `instance Semigroup` 里，再把空起点 `mempty` 写在 `instance Monoid` 里（`mappend` 会自动沿用 `(<>)`，不用再手写）。",
           "wrongCode": "-- 在 GHC 9.x 中报错：No instance for (Semigroup MyLog)\ninstance Monoid MyLog where\n  mempty = MyLog \"\"\n  mappend (MyLog a) (MyLog b) = MyLog (a ++ b)",
           "rightCode": "-- GHC 9.x 规范写法：先 Semigroup，再 Monoid：\ninstance Semigroup MyLog where\n  MyLog a <> MyLog b = MyLog (a ++ b)\ninstance Monoid MyLog where\n  mempty = MyLog \"\""
         },
@@ -4864,10 +4864,10 @@
       },
       {
         "id": "ch11-semigroup-monoid-part2",
-        "heading": "一路合并还带个“空口袋”起点（下）：Ordering 加时赛排序与 Maybe 自动合并",
-        "lead": "掌握了半群 (<>)、幺半群空口袋和常用工牌包装器，现在来看看实战里最让人拍案叫绝的 Ordering 多条件排序与 Maybe 合并技巧。",
+        "heading": "一路合并还带个空起点（下）：Ordering 加时赛排序与 Maybe 自动合并",
+        "lead": "掌握了半群 (<>)、幺半群单位元和常用工牌包装器，现在来看看实战里最让人拍案叫绝的 Ordering 多条件排序与 Maybe 合并技巧。",
         "content": [
-          "实际写业务时最让人拍案叫绝的，是大小比较结果 `Ordering`（`LT | EQ | GT`）的幺半群玩法！它的“空口袋”是平局 `EQ`，合并规矩就像比赛加时赛：**只要第一局已经分出胜负（不是 `EQ`），直接拍板不用看后面；只有第一局打平（`EQ`），才继续看下一局**（`LT <> _ = LT`，`GT <> _ = GT`，`EQ <> y = y`）。有了这招，写多条件排序（比如先比单词长度、一样长再比元音个数、还一样就按字母表排）再也不用写绕晕人的多层 `if-else`，直接把三个 `compare` 用 `(<>)` 串成一排就完事了！"
+          "实际写业务时最让人拍案叫绝的，是大小比较结果 `Ordering`（`LT | EQ | GT`）的幺半群玩法！它的单位元是平局 `EQ`，合并规矩就像比赛加时赛：**只要第一局已经分出胜负（不是 `EQ`），直接拍板不用看后面；只有第一局打平（`EQ`），才继续看下一局**（`LT <> _ = LT`，`GT <> _ = GT`，`EQ <> y = y`）。有了这招，写多条件排序（比如先比单词长度、一样长再比元音个数、还一样就按字母表排）再也不用写绕晕人的多层 `if-else`，直接把三个 `compare` 用 `(<>)` 串成一排就完事了！"
         ],
         "imperativeContrast": {
           "title": "多条件排序裁判：层层嵌套 if-else vs Ordering (<>) 一串搞定",
@@ -4889,7 +4889,7 @@
             },
             {
               "expression": "EQ <> EQ <> GT",
-              "note": "前两局全是平局（空口袋 EQ），裁判自动把决定权交给下一局。"
+              "note": "前两局全是平局（单位元 EQ），裁判自动把决定权交给下一局。"
             },
             {
               "expression": "EQ <> GT  ==>  GT",
@@ -4916,7 +4916,7 @@
         "lead": "只要教会一棵自定义二叉树怎么用 foldMap 把节点映射成“可合并的小纸条”再拼起来，求和、求积、查找、转列表这一整套本领就全部免费赠送！",
         "content": [
           "我们在第六章已经认识了**可折叠接口 `Data.Foldable`**——像 `foldr`、`length`、`null`、`elem`、`sum`、`product` 这些好用的汇总函数，根本不只给列表用，只要一种容器实现了 `Foldable`，全都能直接拿来用。那如果我们自己定义了一棵二叉搜索树 `data Tree a = Empty | Node a (Tree a) (Tree a)`，怎么最省力地给它开通这套全家桶呢？",
-          "比起费劲手写 `foldr`，更直观的捷径是实现 `Foldable` 的另一把利器：**`foldMap :: (Foldable t, Monoid m) => (a -> m) -> t a -> m`**。它的思路特别像清点仓库货架：先拿着转换函数 `f`，把树上每个节点都换算成一张带合并规则的“小纸条”（某个 Monoid 值），再顺着树枝一路用 `(<>)` 把所有纸条收拢成一个总结果。遇到空树枝 `Empty`？交出一个空口袋 `mempty`！遇到有东西的节点 `Node x l r`？把左子树收拢结果、当前节点纸条、右子树收拢结果按中序一拼：`foldMap f l <> f x <> foldMap f r`！",
+          "比起费劲手写 `foldr`，更直观的捷径是实现 `Foldable` 的另一把利器：**`foldMap :: (Foldable t, Monoid m) => (a -> m) -> t a -> m`**。它的思路特别像清点仓库货架：先拿着转换函数 `f`，把树上每个节点都换算成一张带合并规则的“小纸条”（某个 Monoid 值），再顺着树枝一路用 `(<>)` 把所有纸条收拢成一个总结果。遇到空树枝 `Empty`？交出一个空起点 `mempty`！遇到有东西的节点 `Node x l r`？把左子树收拢结果、当前节点纸条、右子树收拢结果按中序一拼：`foldMap f l <> f x <> foldMap f r`！",
           "最爽的地方在于：**这短短两行代码写完，整棵树就彻底“通电”了！** 你不用再为每种需求重新写一遍树遍历：把纸条换成 `Sum` 就能给整棵树求和；换成 `Product` 就能求乘积；换成 `Any . (== 3)` 就能立刻查出树里有没有数字 3；换成 `(\\x -> [x])` 就能把整棵树按中序摊平成一个干净的列表！"
         ],
         "derivation": {
@@ -4924,7 +4924,7 @@
           "steps": [
             {
               "expression": "foldMap f Empty = mempty; foldMap f (Node x l r) = foldMap f l <> f x <> foldMap f r",
-              "note": "只需交代两句话：空树枝交空口袋 mempty，分支节点把左、中、右三份结果用 (<>) 拼起来。"
+              "note": "只需交代两句话：空树枝交单位元 mempty，分支节点把左、中、右三份结果用 (<>) 拼起来。"
             },
             {
               "expression": "getAny $ foldMap (\\x -> Any (x == 3)) testTree",
@@ -4954,7 +4954,7 @@
     ],
     "pitfallsSummary": [
       {
-        "title": "别写偷改口袋包装的“假 Functor”",
+        "title": "别写偷改容器包装的“假 Functor”",
         "detail": "编译器不会替你检查两条函子铁律，但 fmap 绝不能暗中改变容器结构（比如偷偷反转列表或给隐藏计数器加 1），否则 fmap id /= id，后续合并优化会出离奇 Bug。"
       },
       {
@@ -4971,13 +4971,13 @@
       }
     ],
     "takeaways": [
-      "能用“隔口袋加工 / 提货单”的直觉讲清为什么 IO 和函数 ((->) r) 都是 Functor，并用单位律与组合律一眼识破违规实例。",
-      "能顺着同一个算账场景讲明白 fmap（单口袋改值）、(<*>)（多独立口袋拼接）和 (>>=)（后步依赖前步解包值）的分工，准确判断是否需要升级到 Monad。",
+      "能用“隔着容器加工 / 提货单”的直觉讲清为什么 IO 和函数 ((->) r) 都是 Functor，并用单位律与组合律一眼识破违规实例。",
+      "能顺着同一个算账场景讲明白 fmap（单个容器改值）、(<*>)（多独立容器拼接）和 (>>=)（后步依赖前步解包值）的分工，准确判断是否需要升级到 Monad。",
       "分清绰号 type、零开销工牌 newtype 和新数据结构 data 的适用场景，也理解为什么 newtype 在模式匹配时比 data 更惰性。",
       "按现代 GHC 9.x 规范先写 Semigroup (<>) 再写 Monoid mempty，善用 Ordering、Sum/Product/Any/All 写出清爽的多条件排序与归约。",
       "只需两行 foldMap，就能给自定义树形结构一次性解锁求和、查存、转列表等全套 Foldable 能力。"
     ],
-    "nextChapterPreview": "本章最后留下的第二堵墙——当“下一步能不能成功、该走哪条路”取决于上一步从口袋里拆出来的具体值时，下一章的串联步骤链 Monad 与 (>>=) 将正面出击，还会教你用清爽的 do 记法写出优雅的业务管道！",
+    "nextChapterPreview": "本章最后留下的第二堵墙——当“下一步能不能成功、该走哪条路”取决于上一步从容器里拆出来的具体值时，下一章的串联步骤链 Monad 与 (>>=) 将正面出击，还会教你用清爽的 do 记法写出优雅的业务管道！",
     "quizzes": [
       {
         "id": "ch11-q1",
@@ -4989,7 +4989,7 @@
           "类型错误，普通函数不能拿来用 `<$>`"
         ],
         "correctIndex": 1,
-        "hint": "记住：对函数来说，隔口袋加工 fmap（也就是 <$>）等价于把两道工序串起来的函数组合 (.)，输入 5 先过右边 (*2)，再过左边 (+3)。",
+        "hint": "记住：对函数来说，隔着容器加工 fmap（也就是 <$>）等价于把两道工序串起来的函数组合 (.)，输入 5 先过右边 (*2)，再过左边 (+3)。",
         "explanation": "对函数 ((->) r) 而言，fmap f g 就是 f . g。所以 ((+3) <$> (*2)) 5 等价于 ((+3) . (*2)) 5，先把 5 乘 2 得 10，再加 3 得到 13。",
         "codeCheck": "((+3) <$> (*2)) 5",
         "sectionId": "ch11-functor-advanced",
@@ -5011,7 +5011,7 @@
         ],
         "correctIndex": 2,
         "hint": "普通列表 [] 的 Applicative 默认做的是“全员两两配对（笛卡尔积）”；按位置逐一配对那是 ZipList 的活儿。",
-        "explanation": "(*) <$> [2, 5, 10] 先造出装满三把乘法工具的口袋 [(2*), (5*), (10*)]，再用 <*> 与 [8, 10] 两两配对，算出 [16,20,40,50,80,100]，一共 3 × 2 = 6 个元素。",
+        "explanation": "(*) <$> [2, 5, 10] 先造出装满三把乘法工具的容器 [(2*), (5*), (10*)]，再用 <*> 与 [8, 10] 两两配对，算出 [16,20,40,50,80,100]，一共 3 × 2 = 6 个元素。",
         "codeCheck": "(*) <$> [2, 5, 10] <*> [8, 10]",
         "sectionId": "ch11-applicative-part3",
         "optionNotes": [
@@ -5073,7 +5073,7 @@
         ],
         "correctIndex": 3,
         "hint": "Maybe 的 Applicative 遵循“缺一不可”原则，只要任一侧是 Nothing，结果立刻变 Nothing。",
-        "explanation": "(*) <$> Just 10 先造出口袋里的工具 Just (*10)，再用 <*> 作用到 Just 3 得到 Just 30；若右边是 Nothing，则整笔账直接返回 Nothing。",
+        "explanation": "(*) <$> Just 10 先造出容器里的工具 Just (*10)，再用 <*> 作用到 Just 3 得到 Just 30；若右边是 Nothing，则整笔账直接返回 Nothing。",
         "codeCheck": "((*) <$> Just 10 <*> Just 3, (*) <$> Just 10 <*> Nothing)",
         "optionNotes": [
           "数量变成 `Nothing` 时，结果是 `Nothing`，不会用 `0` 去乘。缺一边就整笔失败。",
@@ -5094,12 +5094,12 @@
         ],
         "correctIndex": 1,
         "hint": "回忆用 (<*>) 套 safeDiv 撞上的“Just Nothing 双层套娃墙”。",
-        "explanation": "Applicative 的各个口袋必须提前各自独立准备好；一旦下一步动作依赖上一步拆出的值，或者函数本身返回新口袋需要压平，就要请出 Monad 的 (>>=)。",
+        "explanation": "Applicative 的各个容器必须提前各自独立准备好；一旦下一步动作依赖上一步拆出的值，或者函数本身返回新容器需要压平，就要请出 Monad 的 (>>=)。",
         "optionNotes": [
           "两个独立的 `Maybe` 相加，用 `<$>` 和 `<*>` 就够了。这正是 Applicative 擅长的事。",
           "",
           "列表长短和要不要 Monad 无关。关键是下一步是否依赖上一步拆出来的值。",
-          "Applicative 要求各个口袋事先独立准备好。下一步依赖上一步结果时，`<*>` 就不够用。"
+          "Applicative 要求各个容器事先独立准备好。下一步依赖上一步结果时，`<*>` 就不够用。"
         ]
       },
       {
@@ -5125,7 +5125,7 @@
       {
         "id": "ch11-q8",
         "sectionId": "ch11-semigroup-monoid",
-        "question": "想用 Monoid 把 [2, 3, 4] 按乘法一路合并，应该给数字戴上哪张 newtype 工牌？它的空口袋 mempty 是什么？",
+        "question": "想用 Monoid 把 [2, 3, 4] 按乘法一路合并，应该给数字戴上哪张 newtype 工牌？它的单位元 mempty 是什么？",
         "options": [
           "戴 `Sum` 工牌，空口袋是 `Sum 0`",
           "戴 `Product` 工牌，空口袋是 `Product 0`",
@@ -5134,9 +5134,9 @@
         ],
         "correctIndex": 2,
         "hint": "乘法合并的单位元必须满足“乘上它结果不变”，也就是 1。",
-        "explanation": "Product 对应乘法合并 (*)，其空口袋 mempty 是 Product 1，这样 Product 1 <> Product x == Product x 才成立。",
+        "explanation": "Product 对应乘法合并 (*)，其单位元 mempty 是 Product 1，这样 Product 1 <> Product x == Product x 才成立。",
         "optionNotes": [
-          "`Sum` 做的是加法合并，空口袋是 `0`。题目要的是乘法。",
+          "`Sum` 做的是加法合并，单位元是 `0`。题目要的是乘法。",
           "`Product 0` 乘任何数都变成 `0`，不能当乘法的单位元。单位元必须是 `1`。",
           "",
           "`All` 做的是逻辑与，不是数字乘法。"
@@ -5175,7 +5175,7 @@
         ],
         "correctIndex": 2,
         "hint": "“只要有一个节点等于 3 就为真”对应逻辑或 (||) 的包装器。",
-        "explanation": "Any 对应逻辑或 (||) 且空口袋为 False，把每个节点变成 Any (x == 3) 再用 foldMap 收拢，只要树里有一个 3 结果就是 True。",
+        "explanation": "Any 对应逻辑或 (||) 且单位元为 False，把每个节点变成 Any (x == 3) 再用 foldMap 收拢，只要树里有一个 3 结果就是 True。",
         "optionNotes": [
           "`All` 对应逻辑与：要每个节点都等于 3 才为真。题目问的是“有没有一个 3”。",
           "`Sum` 会把真假加成数字，而且 `x == 3` 本身不是 `Int`，这样写类型也对不上。",
@@ -5186,8 +5186,8 @@
     ],
     "exercises": [
       {
-        "prompt": "用 Applicative 风格（<$> 和 <*>）把三个可能为空的口袋 Just 10、Just 20、Just 12 里的数加在一起，再试试把其中一个换成 Nothing 看看会发生什么。",
-        "hint": "先把三参数加法函数 (\\x y z -> x + y + z) 用 <$> 放进第一个口袋，再连续用两次 <*> 接上后面两个口袋。",
+        "prompt": "用 Applicative 风格（<$> 和 <*>）把三个可能为空的 Maybe 值 Just 10、Just 20、Just 12 里的数加在一起，再试试把其中一个换成 Nothing 看看会发生什么。",
+        "hint": "先把三参数加法函数 (\\x y z -> x + y + z) 用 <$> 放进第一个容器，再连续用两次 <*> 接上后面两个容器。",
         "solution": "(\\x y z -> x + y + z) <$> Just 10 <*> Just 20 <*> Just 12\n-- 结果: Just 42\n(\\x y z -> x + y + z) <$> Just 10 <*> Nothing <*> Just 12\n-- 结果: Nothing"
       },
       {
@@ -5197,7 +5197,7 @@
       },
       {
         "prompt": "用自己的话解释：为什么 Just (+3) <*> Just 5 必须动用 Applicative，而 fmap (+3) (Just 5) 只用 Functor 就够了？",
-        "hint": "盯紧 (+3) 这把“工具”的位置：它是裸露在口袋外面，还是自己也被关进了 Just 口袋里？",
+        "hint": "盯紧 (+3) 这把“工具”的位置：它是裸露在容器外面，还是自己也被关进了 Just 里？",
         "solution": "fmap (+3) (Just 5) 的第一个参数 (+3) 是普通的纯函数 (a -> b)，Functor 即可胜任；而 Just (+3) <*> Just 5 的函数本身被包裹在上下文 Maybe (a -> b) 中，只有 Applicative 的 (<*>) 才能同时解包函数上下文与值上下文并组合它们。"
       }
     ]
@@ -5213,14 +5213,14 @@
     "stageLabel": "秋 · 抽象",
     "difficulty": "核心",
     "readingMinutes": 30,
-    "summary": "Monad（单子）大概是编程界名声最吓人的词，其实它解决的是一个无比朴素的问题：当一条串联步骤链里，“下一步能不能成功、会分出几条岔路”取决于上一步从口袋里拆出来的具体结果时，怎么把每一步串起来、中途出错自动短路，还不会叠成多层俄罗斯套娃？学完本章后，你会彻底看清 (>>=) 背后“先加工再压平”的本质，掌握把 do 代码块翻译回 (>>=) 的三条固定规则，用 Pierre 走钢索和国际象棋骑士走日玩转 Maybe 与 List 单子，并用三条质保定律放心重构代码。",
+    "summary": "Monad（单子）大概是编程界名声最吓人的词，其实它解决的是一个无比朴素的问题：当一条串联步骤链里，“下一步能不能成功、会分出几条岔路”取决于上一步从容器里拆出来的具体结果时，怎么把每一步串起来、中途出错自动短路，还不会叠成多层俄罗斯套娃？学完本章后，你会彻底看清 (>>=) 背后“先加工再压平”的本质，掌握把 do 代码块翻译回 (>>=) 的三条固定规则，用 Pierre 走钢索和国际象棋骑士走日玩转 Maybe 与 List 单子，并用三条质保定律放心重构代码。",
     "epigraph": {
       "quote": "别被 Monad 的名号吓住：它不过是在 Applicative 上多加了一项串联本领——让下一步怎么走、成不成功，动态取决于上一步拆出来的具体结果。",
       "source": "《Haskell 趣学指南》第十二章导读"
     },
     "learningGoals": [
-      "把 Functor (fmap)、Applicative (<*>) 与 Monad (>>=) 并排对比，亲手验证为什么 m >>= f 就是“先隔口袋加工、再用 join 把双层口袋压平”",
-      "分清现代 GHC 中 Monad（return、>>=、>>）以 Applicative 为超类的结构、return 只是“装进口袋”而非提前退出，以及 MonadFail 独立出来的缘由",
+      "把 Functor (fmap)、Applicative (<*>) 与 Monad (>>=) 并排对比，亲手验证为什么 m >>= f 就是“先隔着容器加工、再用 join 把双层容器压平”",
+      "分清现代 GHC 中 Monad（return、>>=、>>）以 Applicative 为超类的结构、return 只是“放进容器”而非提前退出，以及 MonadFail 独立出来的缘由",
       "顺着走钢索艺人 Pierre（落鸟与踩香蕉皮）的故事，彻底吃透 Maybe Monad 逐步短路、守护中间状态的威力",
       "掌握三条固定翻译规矩，能把任意 do 代码块机械且准确地还原成嵌套的 (>>=)、(>>) 与 let-in 表达式",
       "把 List Monad 理解成“开分身术探索所有岔路”，熟练用 guard 剪除死胡同，搞定国际象棋骑士三步可达搜索",
@@ -5239,11 +5239,11 @@
     "sections": [
       {
         "id": "ch12-why-monad",
-        "heading": "带兜底的串联步骤链（上）：从双层套娃口袋到 join 与 (>>=)",
-        "lead": "把 Functor、Applicative 和 Monad 三个工具摆在同一张工作台上对比，你会发现 Monad 根本不神秘——它就是“串联传值 + 自动把双层口袋压平”。",
+        "heading": "带兜底的串联步骤链（上）：从双层套娃容器到 join 与 (>>=)",
+        "lead": "把 Functor、Applicative 和 Monad 三个工具摆在同一张工作台上对比，你会发现 Monad 根本不神秘——它就是“串联传值 + 自动把双层容器压平”。",
         "content": [
-          "先别急着背数学定义，把三件工具的活儿放在一起看一眼就懂：**Functor** 的 `(<$>) :: (a -> b) -> f a -> f b` 是拿一把裸露的普通工具加工口袋里的值；**Applicative** 的 `(<*>) :: f (a -> b) -> f a -> f b` 是把口袋里的工具和口袋里的材料凑到一起干活；而今天的主角——**单子（Monad）**——带来的核心串联棒 **`(>>=) :: m a -> (a -> m b) -> m b`**（读作 bind，绑定），干的是一条**“带兜底机制的串联步骤链”**：接过上一步装在口袋里的结果 `m a`，如果上一步没出错，就拆出里面的值 `a` 交给下一道工序 `a -> m b`——注意，下一道工序自己也可能失败或分叉，所以它吐出来的又是一个新口袋 `m b`！",
-          "那为什么光用 `fmap` 干不了这活呢？试着写一个“偶数就除以 2，奇数就失败”的函数 `half x = if even x then Just (x `div` 2) else Nothing`，拿 `fmap` 往 `Just 8` 上一套：`fmap half (Just 8)` 算出来的竟然是 **`Just (Just 4) :: Maybe (Maybe Int)`**——口袋里面又套了一层口袋！要是连着做三次，就会套成三层俄罗斯套娃 `Maybe (Maybe (Maybe Int))`。这时候我们需要一台“套娃压扁机” **`join :: Monad m => m (m a) -> m a`**，把 `Just (Just 4)` 压成单层 `Just 4`，把 `Just Nothing` 压成干净的 `Nothing`。把“先隔口袋加工”和“顺手压平”合成一步，就是 `m >>= f == join (fmap f m)`——这就是 Monad 最朴素的秘密！"
+          "先别急着背数学定义，把三件工具的活儿放在一起看一眼就懂：**Functor** 的 `(<$>) :: (a -> b) -> f a -> f b` 是拿一把裸露的普通工具加工容器里的值；**Applicative** 的 `(<*>) :: f (a -> b) -> f a -> f b` 是把容器里的工具和容器里的材料凑到一起干活；而今天的主角——**单子（Monad）**——带来的核心绑定 **`(>>=) :: m a -> (a -> m b) -> m b`**（读作 bind，绑定），干的是一条**“带兜底机制的串联步骤链”**：接过上一步装在容器里的结果 `m a`，如果上一步没出错，就拆出里面的值 `a` 交给下一道工序 `a -> m b`——注意，下一道工序自己也可能失败或分叉，所以它吐出来的又是一个新容器 `m b`！",
+          "那为什么光用 `fmap` 干不了这活呢？试着写一个“偶数就除以 2，奇数就失败”的函数 `half x = if even x then Just (x `div` 2) else Nothing`，拿 `fmap` 往 `Just 8` 上一套：`fmap half (Just 8)` 算出来的竟然是 **`Just (Just 4) :: Maybe (Maybe Int)`**——容器里面又套了一层容器！要是连着做三次，就会套成三层俄罗斯套娃 `Maybe (Maybe (Maybe Int))`。这时候我们需要一台“套娃压扁机” **`join :: Monad m => m (m a) -> m a`**，把 `Just (Just 4)` 压成单层 `Just 4`，把 `Just Nothing` 压成干净的 `Nothing`。把“先隔着容器加工”和“顺手压平”合成一步，就是 `m >>= f == join (fmap f m)`——这就是 Monad 最朴素的秘密！"
         ],
         "embedAnimation": "functor-applicative-monad",
         "derivation": {
@@ -5255,7 +5255,7 @@
             },
             {
               "expression": "fmap half (Just 8)  ==>  Just (half 8)  ==>  Just (Just 4)",
-              "note": "单用 fmap 会在原来的 Just 口袋里再套一个 Just，变成两层套娃 Maybe (Maybe Int)。"
+              "note": "单用 fmap 会在原来的 Just 里再套一个 Just，变成两层套娃 Maybe (Maybe Int)。"
             },
             {
               "expression": "join (Just (Just 4))  ==>  Just 4",
@@ -5277,7 +5277,7 @@
         "code": {
           "id": "ch12-fmap-join-bind",
           "title": "眼见为实：对比 fmap 叠套娃、join 压平与 (>>=) 串联短路",
-          "description": "拿着 Just 20 连续做安全除 2，亲眼看看 fmap 造出的双层口袋、join 的压平效果，以及 (>>=) 遇奇数自动短路的顺畅步骤链。",
+          "description": "拿着 Just 20 连续做安全除 2，亲眼看看 fmap 造出的双层容器、join 的压平效果，以及 (>>=) 遇奇数自动短路的顺畅步骤链。",
           "code": "let half x = if even x then Just (x `div` 2) else Nothing\n    nested = fmap half (Just 20)\n    flattened = join nested\n    chainOk = Just 20 >>= half >>= half\n    chainFail = Just 20 >>= half >>= half >>= half\nin (nested, flattened, chainOk, chainFail)",
           "typeQuery": "join",
           "expectedOutput": "(Just (Just 10),Just 10,Just 5,Nothing)"
@@ -5288,30 +5288,30 @@
         "heading": "带兜底的串联步骤链（下）：Monad 全家福、MonadFail 与 return 避坑",
         "lead": "搞懂了 (>>=) 就是“先加工再把双层套娃压平”，接下来认识现代 GHC 里 Monad 类型类的完整成员，顺便排掉新手最爱踩的 return 雷区。",
         "content": [
-          "再看看现代 GHC 中 `Monad` 类型类的“全家福”（从 GHC 7.10 的 AMP 提案起，`Applicative` 正式成了 `Monad` 的前置超类）：它只有三个核心成员——串联传递并压平的 **`(>>=) :: m a -> (a -> m b) -> m b`**；只关心上一步成没成功、不关心具体值（直接丢掉）的顺序衔接 **`(>>) :: m a -> m b -> m b`**（默认写成 `m >> k = m >>= \\_ -> k`）；以及把一个普通值原样装进最朴素口袋的 **`return :: a -> m a`**（在现代 Haskell 里它和 `pure` 完全等价）。",
+          "再看看现代 GHC 中 `Monad` 类型类的“全家福”（从 GHC 7.10 的 AMP 提案起，`Applicative` 正式成了 `Monad` 的前置超类）：它只有三个核心成员——串联传递并压平的 **`(>>=) :: m a -> (a -> m b) -> m b`**；只关心上一步成没成功、不关心具体值（直接丢掉）的顺序衔接 **`(>>) :: m a -> m b -> m b`**（默认写成 `m >> k = m >>= \\_ -> k`）；以及把一个普通值原样放进最朴素容器的 **`return :: a -> m a`**（在现代 Haskell 里它和 `pure` 完全等价）。",
           "顺手提一个现代 GHC 的贴心改进：老版《Haskell 趣学指南》里，`fail :: String -> m a` 曾经硬塞在 `Monad` 类型类里，导致很多天生不会失败的单子（比如 `Identity`、`Reader`、`State`）被迫用 `error` 暴力崩溃来敷衍交差。从 GHC 8.8（base 4.13）起，`fail` 已经搬家到了专门的 `Control.Monad.Fail.MonadFail` 类型类里——只有真正懂得优雅失败的单子（比如 `Maybe` 返回 `Nothing`、列表返回 `[]`）才会认领它。"
         ],
         "imperativeContrast": {
           "title": "三层工具箱逐级升级：何时用 fmap、何时用 <*>、何时请出 >>=",
           "imperativeLabel": "按实际需求一步步升级",
-          "imperative": "-- 1) 只需要改口袋里面的值，不会新产生失败/分支：\nfmap (*2) (Just 5)                    -- Just 10\n\n-- 2) 多个彼此独立的口袋组合在一起：\n(+) <$> Just 3 <*> Just 5             -- Just 8\n\n-- 3) 错误尝试：用 fmap 套入一个会返回 Maybe 的函数：\nfmap (\\x -> Just (x + 1)) (Just 5)   -- Just (Just 6)  <-- 产生双层嵌套",
+          "imperative": "-- 1) 只需要改容器里面的值，不会新产生失败/分支：\nfmap (*2) (Just 5)                    -- Just 10\n\n-- 2) 多个彼此独立的容器组合在一起：\n(+) <$> Just 3 <*> Just 5             -- Just 8\n\n-- 3) 错误尝试：用 fmap 套入一个会返回 Maybe 的函数：\nfmap (\\x -> Just (x + 1)) (Just 5)   -- Just (Just 6)  <-- 产生双层嵌套",
           "haskell": "-- 4) Monad 的 (>>=) 边映射边压平，支持动态决定下一步是否失败：\nJust 5 >>= (\\x -> if x > 0 then Just (x + 1) else Nothing)\n-- 结果: Just 6\n\n-- 恒等式：\njoin (fmap f m) == (m >>= f)",
           "insight": "工程界有一条黄金省力原则：**能用 Functor 就别动 Applicative，能用 Applicative 就别动 Monad**——抽象越克制，代码结构在运行前暴露得越清晰，也就越容易分析、并行和推理。"
         },
         "keyPoints": [
           "在现代 GHC 里，Applicative 是 Monad 的超类，所以凡是 Monad 天然就已经是 Functor 和 Applicative",
-          "千万记住：Haskell 的 return 只是“把普通值装进默认口袋（和 pure 一样）”，跟 C/Java/Python 里立刻跳出函数的 return 语句半毛钱关系都没有！"
+          "千万记住：Haskell 的 return 只是“把普通值放进默认容器（和 pure 一样）”，跟 C/Java/Python 里立刻跳出函数的 return 语句半毛钱关系都没有！"
         ],
         "pitfall": {
           "title": "新手头号误会：把 Haskell 的 return 当成“立刻退出函数”",
-          "body": "写惯了 Python/Java/C 的同学，看到 `do` 代码块中间有一行 `return \"stop\"`，总以为程序会立马刹车返回 `Just \"stop\"`。大错特错！`return \"stop\"` 仅仅是造了一个装着 `\"stop\"` 的普通口袋；在 `do { return \"stop\"; Just \"still here\" }` 里，它翻译完其实是 `return \"stop\" >> Just \"still here\"`——前面的口袋被 `(>>)` 随手一扔，步骤链照常往下走，最后输出的是 `Just \"still here\"`！",
+          "body": "写惯了 Python/Java/C 的同学，看到 `do` 代码块中间有一行 `return \"stop\"`，总以为程序会立马刹车返回 `Just \"stop\"`。大错特错！`return \"stop\"` 仅仅是造了一个装着 `\"stop\"` 的普通容器；在 `do { return \"stop\"; Just \"still here\" }` 里，它翻译完其实是 `return \"stop\" >> Just \"still here\"`——前面的容器被 `(>>)` 随手一扔，步骤链照常往下走，最后输出的是 `Just \"still here\"`！",
           "wrongCode": "-- 误以为 return \"stop\" 会中断执行：\ndo { return \"stop\"; Just \"still here\" }  -- 实际结果: Just \"still here\"",
           "rightCode": "-- 若想在 Maybe 中中止，应返回 Nothing（或用 if/guard 控制分支）：\ndo { Nothing; Just \"still here\" }        -- 结果: Nothing"
         },
         "code": {
           "id": "ch12-why-monad-part2-demo",
-          "title": "一眼看穿：return 只管装进口袋，(>>) 忽略上一步的值",
-          "description": "亲手验证 return 装进口袋后不会退出计算，而 (>>) 碰到 Nothing 依然会短路。",
+          "title": "一眼看穿：return 只管放进容器，(>>) 忽略上一步的值",
+          "description": "亲手验证 return 放进容器后不会退出计算，而 (>>) 碰到 Nothing 依然会短路。",
           "code": "let add5 x = return (x + 5)\n    keep   = Just 10 >>= add5\n    drop1  = Just \"ignored\" >> Just 99\n    drop2  = Nothing >> Just 99\nin (keep, drop1, drop2)",
           "expectedOutput": "(Just 15,Just 99,Nothing)"
         }
@@ -5404,14 +5404,14 @@
         "lead": "别误会——do 代码块绝不是 Haskell 偷偷开的“命令式后门”，它只是编译器照着三条死规矩自动翻译回 (>>=) 和 (>>) 的省力写法（语法糖）。",
         "content": [
           "刚才走钢索时，每一步只用上一步的结果，写成 `>>=` 链条很顺眼。可一旦某一步需要同时用到前面好几步拆出来的变量，手写嵌套的匿名函数 `Just 3 >>= (\\x -> Just \"!\" >>= (\\y -> Just (show x ++ y)))` 就会迅速长出密密麻麻的括号和向右缩进。为了让人眼读起来像看菜谱一样舒服，Haskell 提供了 **`do` 记法**——它不仅能写第九章的 `IO`，只要是任何 `Monad`（`Maybe`、列表、状态机……）统统都能用！",
-          "彻底看透 `do` 记法，只需要背熟编译器照本宣科的**三条脱糖（Desugaring，即剥掉语法糖还原真相）规矩**：第一条，拆口袋取值的 **`x <- expr; 后面`**，一律翻成 **`expr >>= (\\x -> 后面)`**；第二条，不取值、只管顺序执行的裸行 **`expr; 后面`**，一律翻成 **`expr >> 后面`**；第三条，给纯计算结果起个临时名字的 **`let a = e; 后面`**，翻成普通的 **`let a = e in 后面`**（注意在 `do` 块里的 `let` 不用写 `in`）。"
+          "彻底看透 `do` 记法，只需要背熟编译器照本宣科的**三条脱糖（Desugaring，即剥掉语法糖还原真相）规矩**：第一条，从容器取值的 **`x <- expr; 后面`**，一律翻成 **`expr >>= (\\x -> 后面)`**；第二条，不取值、只管顺序执行的裸行 **`expr; 后面`**，一律翻成 **`expr >> 后面`**；第三条，给纯计算结果起个临时名字的 **`let a = e; 后面`**，翻成普通的 **`let a = e in 后面`**（注意在 `do` 块里的 `let` 不用写 `in`）。"
         ],
         "derivation": {
           "title": "逐行剥糖对照：看看清爽的 do 块怎么一步步变回嵌套的 (>>=)",
           "steps": [
             {
               "expression": "do { x <- Just 3; y <- Just \"!\"; let s = show x ++ y; Just s }",
-              "note": "原始 do 代码块：连续两次用 <- 拆口袋取值，再用纯 let 拼接字符串。"
+              "note": "原始 do 代码块：连续两次用 <- 从容器取值，再用纯 let 拼接字符串。"
             },
             {
               "expression": "Just 3 >>= (\\x -> do { y <- Just \"!\"; let s = show x ++ y; Just s })",
@@ -5432,13 +5432,13 @@
           ]
         },
         "keyPoints": [
-          "三条翻译口诀：拆口袋取值用 <-（变 >>=），不取值只串联用裸行（变 >>），算纯值起名字用 let（变 let-in）",
+          "三条翻译口诀：从容器取值用 <-（变 >>=），不取值只串联用裸行（变 >>），算纯值起名字用 let（变 let-in）",
           "do 代码块的最后一行绝对不能是 <- 绑定，必须交出一个实打实返回目标 Monad 类型 m b 的表达式作为整块结果"
         ],
         "code": {
           "id": "ch12-do-desugaring-demo",
           "title": "三条规矩实测：do 块里的 <-、裸行与 let",
-          "description": "在同一个 Maybe 的 do 块里同时用到拆口袋取值 <-、纯值起名 let，对照脱糖结果。",
+          "description": "在同一个 Maybe 的 do 块里同时用到从容器取值 <-、纯值起名 let，对照脱糖结果。",
           "code": "let total = do\n      price <- Just 20\n      qty   <- Just 3\n      let sub = price * qty\n      return (sub + 5)\nin total",
           "expectedOutput": "Just 65"
         }
@@ -5454,8 +5454,8 @@
           "在 Maybe 的 do 块里单独写一行 Nothing（比如踩到香蕉皮），翻译完就是 ... >> Nothing >> ...，当场短路"
         ],
         "pitfall": {
-          "title": "新手常犯混：给普通纯值用了 <-，或者给口袋动作误用了 let",
-          "body": "`<-` 右边必须是一个跟当前 `do` 块同款的“口袋动作”（比如 `Maybe a`）；如果你把普通数字 `3` 写成 `x <- 3`，GHC 会一脸困惑地报错 `No instance for (Num (Maybe a))`（它以为你想把数字 `3` 当成 `Maybe` 口袋来拆！）。反过来，如果你写 `let x = Just 42`，那就只是给口袋本身起了个名字，`x` 的类型依然是穿着外衣的 `Maybe Int`，而不是拆出来的 `Int`。",
+          "title": "新手常犯混：给普通纯值用了 <-，或者给容器动作误用了 let",
+          "body": "`<-` 右边必须是一个跟当前 `do` 块同款的“容器动作”（比如 `Maybe a`）；如果你把普通数字 `3` 写成 `x <- 3`，GHC 会一脸困惑地报错 `No instance for (Num (Maybe a))`（它以为你想把数字 `3` 当成 `Maybe` 容器来拆！）。反过来，如果你写 `let x = Just 42`，那就只是给容器本身起了个名字，`x` 的类型依然是穿着外衣的 `Maybe Int`，而不是拆出来的 `Int`。",
           "wrongCode": "-- 编译错误：No instance for (Num (Maybe a)) arising from the literal 3\ndo\n  x <- 3\n  y <- Just 5\n  return (x + y)",
           "rightCode": "-- 正确：纯值用 let，Maybe 动作才用 <- 解包\ndo\n  let x = 3\n  y <- Just 5\n  return (x + y)   -- 结果: Just 8"
         },
@@ -5471,7 +5471,7 @@
       {
         "id": "ch12-list-knight",
         "heading": "开分身术探索所有岔路（上）：List Monad 与 guard 关卡剪枝",
-        "lead": "如果说 Maybe 口袋代表“要么空手、要么 1 个结果”，那列表 [] 当起单子来，代表的就是“派出分身同时走遍 0 个、1 个或无数条岔路”！",
+        "lead": "如果说 Maybe 代表“要么空手、要么 1 个结果”，那列表 [] 当起单子来，代表的就是“派出分身同时走遍 0 个、1 个或无数条岔路”！",
         "content": [
           "列表 `[]` 的 Monad 规则短得惊人，却威力无穷：`return x = [x]`（把一个确定的起点放进单人出发名单）；`xs >>= f = concat (map f xs)`（让眼下每个分身各自照着规则 `f` 迈出下一步，裂变出新的一批分身列表，再用 `concat` 把所有分身拍平汇总成同一份大名单）；而失败值 `fail _ = []`（空列表代表“前面是死胡同，这个分身当场撤回”）。",
           "用这个“分身术”视角回头看第二章学过的列表推导式 `[(n, ch) | n <- [1,2], ch <- ['a','b']]`，你会豁然开朗——它底层其实就是 List Monad 的 `do` 记法语法糖！那列表推导式里的过滤条件（比如 `x > 5`）在 `do` 块里对应什么呢？就是专门负责把守关卡的保安 **`Control.Monad.guard :: Alternative f => Bool -> f ()`**！",
@@ -5543,18 +5543,18 @@
         "heading": "放心重构的三份质保书（上）：左单位元、右单位元与结合律",
         "lead": "和 Functor、Monoid 一样，不是随便写个能通过编译的 (>>=) 就是合格的 Monad——它必须签下三条“质保书”，你重构代码时才不会踩暗雷。",
         "content": [
-          "**第一份质保书：左单位元律（Left Identity）** `return x >>= f == f x`。用大白话说就是：“把普通值 `x` 装进最朴素的默认口袋，再立刻交给下一道工序 `f`”，结果必须和“直接把 `x` 交给 `f`”一模一样。这保证了 `return` 老老实实只管装进口袋，绝不会偷偷夹带额外副作用（比如对列表 `[x] >>= f == f x ++ [] == f x`，对 `Maybe` 则是 `Just x >>= f == f x`）。",
-          "**第二份质保书：右单位元律（Right Identity）** `m >>= return == m`。大白话就是：“把口袋里的值拆出来，什么也不干马上用 `return` 原样装回口袋”，结果必须和原来的口袋丝毫不差——绝不允许在拆装过程中弄丢数据、或者偷偷把列表倒个个儿。",
+          "**第一份质保书：左单位元律（Left Identity）** `return x >>= f == f x`。用大白话说就是：“把普通值 `x` 放进最朴素的默认容器，再立刻交给下一道工序 `f`”，结果必须和“直接把 `x` 交给 `f`”一模一样。这保证了 `return` 老老实实只管放进容器，绝不会偷偷夹带额外副作用（比如对列表 `[x] >>= f == f x ++ [] == f x`，对 `Maybe` 则是 `Just x >>= f == f x`）。",
+          "**第二份质保书：右单位元律（Right Identity）** `m >>= return == m`。大白话就是：“把容器里的值拆出来，什么也不干马上用 `return` 原样放回容器”，结果必须和原来的容器丝毫不差——绝不允许在拆装过程中弄丢数据、或者偷偷把列表倒个个儿。",
           "**第三份质保书：结合律（Associativity）** `(m >>= f) >>= g == m >>= (\\x -> f x >>= g)`。这条定律在日常写代码时最救命！它保证了你在 `do` 代码块里，**无论是把连续几行抽出去封装成一个小辅助函数，还是把嵌套的子 `do` 块拆开拍平回外层**，程序跑出来的行为永远 100% 等价，绝不会因为拆函数而引入灵异 Bug。"
         ],
         "keyPoints": [
-          "左单位元：return x >>= f == f x（装进口袋再交接 = 直接交接）",
+          "左单位元：return x >>= f == f x（放进容器再交接 = 直接交接）",
           "右单位元：m >>= return == m（拆完原样装回 = 没动过）",
           "结合律：(m >>= f) >>= g == m >>= (\\x -> f x >>= g)（怎么拆分子函数都不改行为）"
         ],
         "pitfall": {
           "title": "手误预警：把结合律误写成 (m >>= f) >>= g == m >>= (f >>= g)",
-          "body": "一定要看清 `(>>=)` 的接头规格：左边插的是**口袋值 `m a`**，右边插的是**工序函数 `a -> m b`**。如果你图省事写成 `m >>= (f >>= g)`，括号里 `f` 是个函数而不是口袋 `m a`，GHC 会立马拦住你报类型错（`Couldn't match expected type 'm b' with actual type 'a -> m b'`）。正确写法要么用 Lambda 包一层 `m >>= (\\x -> f x >>= g)`，要么干脆用专门拼接两道工序的 Kleisli 算子 `(>=>)` 或 `(<=<)`！",
+          "body": "一定要看清 `(>>=)` 的接头规格：左边插的是**容器值 `m a`**，右边插的是**工序函数 `a -> m b`**。如果你图省事写成 `m >>= (f >>= g)`，括号里 `f` 是个函数而不是容器 `m a`，GHC 会立马拦住你报类型错（`Couldn't match expected type 'm b' with actual type 'a -> m b'`）。正确写法要么用 Lambda 包一层 `m >>= (\\x -> f x >>= g)`，要么干脆用专门拼接两道工序的 Kleisli 算子 `(>=>)` 或 `(<=<)`！",
           "wrongCode": "-- 编译错误：f 的类型是 a -> m b，不能直接放到 >>= 左侧：\nm >>= (f >>= g)",
           "rightCode": "-- 正确写法（Lambda 形式或 Kleisli 算子）：\nm >>= (\\x -> f x >>= g)\n-- 或：m >>= (f >=> g)"
         },
@@ -5571,14 +5571,14 @@
         "heading": "放心重构的三份质保书（下）：用 Kleisli 串联算子 (<=<) 看穿定律对称美",
         "lead": "三条质保定律听起来有点绕？换上 Kleisli 工序串联算子 (<=<) 重写一遍，你会发现它们其实就是幺半群规则，再亲手跑代码验算一遍。",
         "content": [
-          "如果觉得结合律里那个 Lambda 括号有点拗口，换个更美的视角来看！引入专门把两道“带口袋输出的工序”首尾焊在一起的 **Kleisli 串联算子** `(<=<) :: Monad m => (b -> m c) -> (a -> m b) -> a -> m c`（定义就是 `(f <=< g) x = g x >>= f`，就像普通函数组合 `(.)` 的单子升级版）。拿它重写上面三条定律，你会惊呆：`return <=< f == f`、`f <=< return == f`、`(f <=< g) <=< h == f <=< (g <=< h)`！这不就是第十一章刚学过的“左空口袋、右空口袋、结合律（幺半群 Monoid）”吗？江湖上常拿来吓唬人的那句名言——“Monad 不过是自函子范畴上的一个幺半群”——落到日常写代码里，就是这么个明明白白的串联组合规矩！"
+          "如果觉得结合律里那个 Lambda 括号有点拗口，换个更美的视角来看！引入专门把两道“带容器输出的工序”首尾焊在一起的 **Kleisli 串联算子** `(<=<) :: Monad m => (b -> m c) -> (a -> m b) -> a -> m c`（定义就是 `(f <=< g) x = g x >>= f`，就像普通函数组合 `(.)` 的单子升级版）。拿它重写上面三条定律，你会惊呆：`return <=< f == f`、`f <=< return == f`、`(f <=< g) <=< h == f <=< (g <=< h)`！这不就是第十一章刚学过的“左单位元、右单位元、结合律（幺半群 Monoid）”吗？江湖上常拿来吓唬人的那句名言——“Monad 不过是自函子范畴上的一个幺半群”——落到日常写代码里，就是这么个明明白白的串联组合规矩！"
         ],
         "derivation": {
           "title": "豁然开朗：用 Kleisli 串联算子 (<=<) 一眼看穿三条定律的对称美",
           "steps": [
             {
               "expression": "左单位元：return x >>= f  ==  f x   <==>   f <=< return == f",
-              "note": "先过一遍 return 再干活，跟直接干活没区别——return 就是串联组合里的“空口袋”。"
+              "note": "先过一遍 return 再干活，跟直接干活没区别——return 就是串联组合里的单位元。"
             },
             {
               "expression": "右单位元：m >>= return  ==  m   <==>   return <=< f == f",
@@ -5606,11 +5606,11 @@
     ],
     "pitfallsSummary": [
       {
-        "title": "return 只是“装进口袋”，不会提前退出 do 块",
+        "title": "return 只是“放进容器”，不会提前退出 do 块",
         "detail": "Haskell 里的 return 等价于 pure，只负责把普通值放进默认上下文；把它写在 do 块中间不会中断执行，后面几行照样会跑。"
       },
       {
-        "title": "在 do 块里分清纯计算用 let，拆口袋才用 <-",
+        "title": "在 do 块里分清纯计算用 let，从容器取值才用 <-",
         "detail": "别给普通数值硬写 return 再用 <- 拆出来；纯计算直接写 let x = expr，只有右边本身是同款 Monad 动作时才用 <-。"
       },
       {
@@ -5619,7 +5619,7 @@
       },
       {
         "title": "分清“把值送进工序 (>>=)”和“把两道工序焊一起 (>=> / <=<)”",
-        "detail": "(>>=) 左边接口袋值 m a、右边接函数 a -> m b；而 (>=>) 与 (<=<) 直接把两个函数 (a -> m b) 和 (b -> m c) 接成一道复合工序。"
+        "detail": "(>>=) 左边接容器值 m a、右边接函数 a -> m b；而 (>=>) 与 (<=<) 直接把两个函数 (a -> m b) 和 (b -> m c) 接成一道复合工序。"
       }
     ],
     "takeaways": [
@@ -5645,7 +5645,7 @@
         "codeCheck": "Just 3 >>= (\\x -> Just 4 >>= (\\y -> return (x + y)))",
         "sectionId": "ch12-do-desugaring",
         "optionNotes": [
-          "`>>=` 右边必须是函数，不能直接接 `Just 4`。后面虽然写了 `\\x`、`\\y`，这两个值也不是从前面的口袋里取出来的。",
+          "`>>=` 右边必须是函数，不能直接接 `Just 4`。后面虽然写了 `\\x`、`\\y`，这两个值也不是从前面的容器里取出来的。",
           "",
           "括号把第一步先算完了，内层的 `x` 出了作用域。最后一行 `return (x + y)` 必须同时看得到 `x` 和 `y`。",
           "`>>` 会丢掉左边的结果。后面的 `\\x`、`\\y` 没有接到任何取出的值，相加还被写死成了 `3 + 4`。"
@@ -5695,7 +5695,7 @@
       {
         "id": "ch12-q4",
         "sectionId": "ch12-why-monad",
-        "question": "为什么串联棒 (>>=) 可以用一句话概括为 m >>= f == join (fmap f m)？",
+        "question": "为什么绑定 (>>=) 可以用一句话概括为 m >>= f == join (fmap f m)？",
         "options": [
           "`>>=` 根本不会去调用传进来的函数 `f`",
           "`join` 会把单层盒子再包成双层盒子",
@@ -5704,9 +5704,9 @@
         ],
         "correctIndex": 3,
         "hint": "想想 fmap half (Just 8) 算出来的 Just (Just 4) 怎么变成 Just 4。",
-        "explanation": "fmap 把返回口袋的工序 f 套到口袋 m 上会叠出双层套娃 m (m b)，join 负责把两层压成一层 m b，合起来正是 (>>=) 的本质。",
+        "explanation": "fmap 把返回容器的工序 f 套到容器 m 上会叠出双层套娃 m (m b)，join 负责把两层压成一层 m b，合起来正是 (>>=) 的本质。",
         "optionNotes": [
-          "`>>=` 的核心就是把口袋里的值交给 `f`。不调用 `f`，就没有下一步结果。",
+          "`>>=` 的核心就是把容器里的值交给 `f`。不调用 `f`，就没有下一步结果。",
           "`join` 的方向正好相反：它把 `m (m b)` 压回 `m b`，不是再包一层。",
           "`Maybe` 也是 `Functor`，`fmap` 完全能用。提示里的 `fmap half (Just 8)` 就是例子。",
           ""
@@ -5724,7 +5724,7 @@
         ],
         "correctIndex": 1,
         "hint": "回忆“新手头号误会”：return 和命令式语言的提前返回语句毫无关系。",
-        "explanation": "Haskell 的 return :: a -> m a 和 pure 完全等价，作用仅仅是把纯值装进最小口袋，不会中断后面的步骤链。",
+        "explanation": "Haskell 的 return :: a -> m a 和 pure 完全等价，作用仅仅是把纯值放进最小容器，不会中断后面的步骤链。",
         "optionNotes": [
           "这是命令式语言里的 `return`。`Haskell` 的 `return` 只是装箱，后面的计算还会继续。",
           "",
@@ -5743,8 +5743,8 @@
           "`landLeft` 只接受 `return` 造出来的盒子值"
         ],
         "correctIndex": 0,
-        "hint": "return 的类型是 Monad m => a -> m a，不绑定死具体是哪一种口袋。",
-        "explanation": "return 根据上下文自动装进对应的 Monad 口袋，不把起点锁死在 Maybe 上，切换成 Either 等单子时复用性更好。",
+        "hint": "return 的类型是 Monad m => a -> m a，不绑定死具体是哪一种容器。",
+        "explanation": "return 根据上下文自动放进对应的 Monad 容器，不把起点锁死在 Maybe 上，切换成 Either 等单子时复用性更好。",
         "optionNotes": [
           "",
           "`Just (0,0) >>= landLeft 1` 类型完全合法。换成 `return` 是为了不把起点锁死在 `Maybe`。",
@@ -5823,8 +5823,8 @@
           "可以反复改写内部状态的一种循环结构"
         ],
         "correctIndex": 0,
-        "hint": "对照第十一章的“空口袋单位元 + 结合律”。",
-        "explanation": "把 return 当作空口袋单位元、把 (<=<) 当作组合运算，Monad 三定律立刻展现出和幺半群完全一致的简洁对称美。",
+        "hint": "对照第十一章的“单位元 + 结合律”。",
+        "explanation": "把 return 当作单位元、把 (<=<) 当作组合运算，Monad 三定律立刻展现出和幺半群完全一致的简洁对称美。",
         "optionNotes": [
           "",
           "幺半群要单位元和结合律，并不要求交换。`Kleisli` 串联一般也不能对调顺序。",
@@ -5857,7 +5857,7 @@
     "partNumber": "第 13 章",
     "lyahTitle": "For a Few Monads More",
     "title": "再来看看更多 Monad",
-    "subtitle": "用“记累加器”Writer、“公告栏”Reader、“串联棒”State 和“带说明书的退件单”Either 告别手工传参，再解锁一整箱通用单子工具",
+    "subtitle": "用“累加器”Writer、“公告栏”Reader、“状态传递”State 和“带说明书的退件单”Either 告别手工传参，再解锁一整箱通用单子工具",
     "stage": "season-abstract",
     "stageLabel": "秋 · 抽象",
     "difficulty": "核心",
@@ -5868,7 +5868,7 @@
       "source": "《Haskell 趣学指南》第十三章导读"
     },
     "learningGoals": [
-      "用“只出不进的记累加器 / 只进不出的公告栏 / 既进又出的串联棒”一秒分清 Writer w a、Reader r a 与 State s a 的数据流方向与适用场景",
+      "用“只出不进的累加器 / 只进不出的公告栏 / 既进又出的状态传递”一秒分清 Writer w a、Reader r a 与 State s a 的数据流方向与适用场景",
       "用 Writer 给欧几里得求最大公约数 gcd' 记下每一步推导日志，并看懂差分列表（Difference List, [a] -> [a]）如何把 O(n²) 慢拼接救回 O(1) 追加",
       "熟练运用 Reader（原型就是函数 (->) r）的 ask、asks、local、runReader，以及 State 的 get、put、modify、runState",
       "分清 Either e a 和 Maybe a 的异同：两者的短路开关一模一样，但 Either 用 Left e 把第一现场的详细报错原因原封不动带到终点",
@@ -5903,7 +5903,7 @@
           "insight": "Writer 把“核心算账逻辑”和“顺手留审计记录”拆得干干净净：算法依然是随时可测、并发安全的纯函数，而累加器怎么合并完全交给 Monoid 实例自动搞定。"
         },
         "keyPoints": [
-          "Writer w a 就像“只出不进（Out-only）”的记累加器，只管用 tell 追加满足 Monoid 的记录 w，用 runWriter 取出 (结果, 总账)",
+          "Writer w a 就像“只出不进（Out-only）”的累加器，只管用 tell 追加满足 Monoid 的记录 w，用 runWriter 取出 (结果, 总账)",
           "累加器 w 不一定非得是 [String]，换成 Sum Int、Product Double、DiffList String 或 Seq Text 等任意 Monoid 都行"
         ],
         "code": {
@@ -6016,11 +6016,11 @@
       },
       {
         "id": "ch13-state",
-        "heading": "自动交接的串联棒（上）：State Monad 原理与纯函数栈操作",
+        "heading": "自动交接的状态传递（上）：State Monad 原理与纯函数栈操作",
         "lead": "State s a 就像一场纯函数的“状态串联赛”——把 Writer、Reader 和 State 放进同一笔订单算账任务里一比，三者怎么选再也不会迷糊！",
         "content": [
-          "第九章用纯函数生成一串随机数时，我们吃过手动传状态的苦：`let (c1, g1) = random g0; (c2, g2) = random g1; (c3, g3) = random g2`。这种人工给状态编号递串联棒的写法（状态线程化 State Threading）又长又危险——哪天手滑把 `g2` 打成了 `g1`，编译器连哼都不会哼一声，程序却偷偷拿旧状态算出了错结果！",
-          "**State Monad** 用一个巧得不能再巧的模型彻底堵死了这个漏洞：`newtype State s a = State { runState :: s -> (a, s) }`。先转个弯：**一个 `State s a` 的值并不是“眼下的状态”，而是一段“接过旧状态 `s`，干完活吐出 `(业务结果 a, 更新后的新状态 s)` 的串联动作”**！它的 `(>>=)` 就像裁判自动帮你递串联棒：先拿初始状态 `s` 跑完第一棒 `h` 拿到 `(a, newState)`，再把结果 `a` 交给下一棒 `f`，同时**自动把 `newState` 塞进下一棒手里**。标准库配了三件极简按钮：`get = state (\\s -> (s, s))`（偷看当前状态）、`put newState = state (\\_ -> ((), newState))`（把状态换成新值）、`modify f = state (\\s -> ((), f s))`（按函数改造当前状态）。",
+          "第九章用纯函数生成一串随机数时，我们吃过手动传状态的苦：`let (c1, g1) = random g0; (c2, g2) = random g1; (c3, g3) = random g2`。这种人工给状态编号、依次传递的写法（状态线程化 State Threading）又长又危险——哪天手滑把 `g2` 打成了 `g1`，编译器连哼都不会哼一声，程序却偷偷拿旧状态算出了错结果！",
+          "**State Monad** 用一个巧得不能再巧的模型彻底堵死了这个漏洞：`newtype State s a = State { runState :: s -> (a, s) }`。先转个弯：**一个 `State s a` 的值并不是“眼下的状态”，而是一段“接过旧状态 `s`，干完活吐出 `(业务结果 a, 更新后的新状态 s)` 的串联动作”**！它的 `(>>=)` 就像裁判自动帮你把状态交到下一棒：先拿初始状态 `s` 跑完第一棒 `h` 拿到 `(a, newState)`，再把结果 `a` 交给下一棒 `f`，同时**自动把 `newState` 塞进下一棒手里**。标准库配了三件极简按钮：`get = state (\\s -> (s, s))`（偷看当前状态）、`put newState = state (\\_ -> ((), newState))`（把状态换成新值）、`modify f = state (\\s -> ((), f s))`（按函数改造当前状态）。",
           "拿一个栈（`type Stack = [Int]`）来试手：`pop` 弹出栈顶并交出剩下的栈，`push a` 把元素压回栈顶。套上 State Monad 后，“先压入 3 → 弹一次 → 再弹一次”直接写进三行清爽的 `do` 块，最后调用 `runState stackManip [5, 8, 2]` 递进初始栈，稳稳拿到 `(弹出的值, 剩下的栈)`。"
         ],
         "embedReduction": "state-monad-threading",
@@ -6047,10 +6047,10 @@
       },
       {
         "id": "ch13-state-part2",
-        "heading": "自动交接的串联棒（下）：Writer / Reader / State 三者大对照与避坑",
+        "heading": "自动交接的状态传递（下）：Writer / Reader / State 三者大对照与避坑",
         "lead": "搭通了 State 的状态单参数函数，现在把 Writer、Reader 和 State 三位大将摆在同一张桌子上同题竞技，一眼看穿它们的数据流方向与选型规矩。",
         "content": [
-          "现在把今天三位大将摆在同一张桌子上对比它们各自“带着啥跑”：**Writer `w a = (a, w)` 只出不进**（随手追加的记累加器，只写不读）；**Reader `r a = r -> a` 只进不出**（贴在墙上的公告栏，只读不改）；**State `s a = s -> (a, s)` 既进又出**（逐棒交接的串联棒，边读旧状态边递新状态）。拿同一笔“原价 100 元，先满减 20 得 80，再加 10% 税得 88”的计价任务一对照就彻底明白了：用 Writer，边算边记账，吐出 `(88, [\"discount -> 80\", \"tax -> 88\"])`；用 Reader，从只读配置 `(20, 10)` 里查出折扣和税率，原样不动算出 `88`；用 State，把 `(当前金额, 已算步数)` 从 `(100, 0)` 一棒棒串联改成 `(80, 1)` 再到 `(88, 2)`，同时交出最终价格 `88` 和终态 `(88, 2)`！"
+          "现在把今天三位大将摆在同一张桌子上对比它们各自“带着啥跑”：**Writer `w a = (a, w)` 只出不进**（随手追加的累加器，只写不读）；**Reader `r a = r -> a` 只进不出**（贴在墙上的公告栏，只读不改）；**State `s a = s -> (a, s)` 既进又出**（逐棒交接的状态传递，边读旧状态边递新状态）。拿同一笔“原价 100 元，先满减 20 得 80，再加 10% 税得 88”的计价任务一对照就彻底明白了：用 Writer，边算边记账，吐出 `(88, [\"discount -> 80\", \"tax -> 88\"])`；用 Reader，从只读配置 `(20, 10)` 里查出折扣和税率，原样不动算出 `88`；用 State，把 `(当前金额, 已算步数)` 从 `(100, 0)` 一棒棒串联改成 `(80, 1)` 再到 `(88, 2)`，同时交出最终价格 `88` 和终态 `(88, 2)`！"
         ],
         "derivation": {
           "title": "一张图看懂：Writer / Reader / State 数据流方向与 State 串联规则",
@@ -6099,7 +6099,7 @@
       {
         "id": "ch13-either-error",
         "heading": "贴着故障说明书的退件单（上）：Either e 短路机制与 Maybe 选型对比",
-        "lead": "Maybe 就像按形状传递只冷冰冰盖个“退件”红章，你摸不着头脑为啥失败；Either e a 用完全一样的短路开关，却把具体的报错原因原封不动带到终点！",
+        "lead": "Maybe 失败时就像只冷冰冰盖个“退件”红章，你摸不着头脑为啥失败；Either e a 用完全一样的短路开关，却把具体的报错原因原封不动带到终点！",
         "content": [
           "把 `Maybe a` 和 `Either e a` 并排摆在一起看，它们的短路机制几乎是一个模子刻出来的：`Nothing` 对应 `Left err`，`Just x` 对应 `Right x`。在 `Maybe` 里，`Nothing >>= _ = Nothing`；在 `Either e` 里，`Left err >>= _ = Left err`。只要整条步骤链里有一道工序亮红灯，两者都会立刻按下急停开关，跳过后面所有工序，把失败结果直送终点。",
           "真正的区别在于**“到底留不留故障现场报告”**。`Maybe` 的失败分支只有一个光秃秃的 `Nothing`，不管一条业务链里有多少种可能翻车的理由（除以零、负数开方、字段漏填、权限不够），最后全被压扁成同一个 `Nothing`，调用方根本无从下手排查。而 **`Either e a`** 的左边分支 **`Left e`** 就像贴在退件单上的详细故障说明书——里面可以装字符串说明，更推荐装自定义的业务错误类型（如 `AppError`）。短路发生时，最先出错那一步写下的 `Left err` 会一路畅通无阻抵达终点，后面的步骤既不会执行，也不会把原始案发现场给覆盖掉！"
@@ -6200,8 +6200,8 @@
           "现代 base 里 filterM 的要求已经放宽到只需要 Applicative m =>，适用面更广"
         ],
         "pitfall": {
-          "title": "跨界报错：拿 join 去压平两种不一样的口袋（比如 Maybe 里装着列表）",
-          "body": "盯紧 `join` 的类型签名：`Monad m => m (m a) -> m a`——**里外两层必须是同一种口袋**！如果你对着 `Just [1, 2, 3]` 调用 `join`，GHC 会立马抗议 `Couldn't match type '[]' with 'Maybe'`（一个是 Maybe 口袋，一个是列表口袋，压不到一块去！）。想把两种不同种类的 Monad 叠在一起协同工作，请移步第 15 章的 Monad Transformers（如 `MaybeT`、`StateT`）或者手写模式匹配。",
+          "title": "跨界报错：拿 join 去压平两种不一样的容器（比如 Maybe 里装着列表）",
+          "body": "盯紧 `join` 的类型签名：`Monad m => m (m a) -> m a`——**里外两层必须是同一种容器**！如果你对着 `Just [1, 2, 3]` 调用 `join`，GHC 会立马抗议 `Couldn't match type '[]' with 'Maybe'`（一个是 Maybe，一个是列表，压不到一块去！）。想把两种不同种类的 Monad 叠在一起协同工作，请移步第 15 章的 Monad Transformers（如 `MaybeT`、`StateT`）或者手写模式匹配。",
           "wrongCode": "-- 编译错误：Couldn't match type '[]' with 'Maybe'\njoin (Just [1, 2, 3])",
           "rightCode": "-- 内外同构才可 join：\njoin (Just (Just [1, 2, 3]))  -- Just [1, 2, 3]\njoin [[1, 2], [3]]           -- [1, 2, 3]"
         },
@@ -6248,7 +6248,7 @@
           "本章压轴彩蛋会彻底颠覆“Monad 只用来处理副作用”的刻板印象：我们自己造一个**离散概率分布单子 `newtype Prob a = Prob { getProb :: [(a, Rational)] }`**！想想看，如果“大概率分布里嵌套着小概率分布”（比如先 50% 概率选普通硬币、50% 概率选作弊硬币，再看各自抛正反面的概率），怎么把两层分布压平（`join`）？只需把**外层分支的概率乘以内层事件的概率**——这正是概率论里的全概率公式！写完这个规则，你就能直接在 `do` 块里优雅模拟多枚硬币的联合分布，让 Monad 自动替你算出每种结局的精确分数概率！"
         ],
         "keyPoints": [
-          "概率分布 Prob a 证明了 Monad 远不止模拟副作用——只要一种计算模型支持“装进口袋”与“把两层压平”（概率树、解析器、并发任务），就能借用全套 Monad 生态"
+          "概率分布 Prob a 证明了 Monad 远不止模拟副作用——只要一种计算模型支持“放进容器”与“把两层压平”（概率树、解析器、并发任务），就能借用全套 Monad 生态"
         ],
         "code": {
           "id": "ch13-safe-rpn-and-prob",
@@ -6281,12 +6281,12 @@
         "detail": "Functor 和 Monad 只认最右边那个参数，写反顺序会让报错信息和正常数据完全颠倒。"
       },
       {
-        "title": "join 只能压平里外同款的双层口袋",
+        "title": "join 只能压平里外同款的双层容器",
         "detail": "m (m a) -> m a 要求内外两层是完全相同的 Monad；混合两种不同 Monad（如 Maybe 和 List 或 IO）需要第 15 章的 Monad Transformer。"
       }
     ],
     "takeaways": [
-      "能用“只出不进记累加器 / 只进不出公告栏 / 既进又出串联棒”一秒分清 Writer (a, w)、Reader (r -> a) 与 State (s -> (a, s))，按场景精准选型。",
+      "能用“只出不进的累加器 / 只进不出公告栏 / 既进又出的状态传递”一秒分清 Writer (a, w)、Reader (r -> a) 与 State (s -> (a, s))，按场景精准选型。",
       "讲得明白为什么左结合拼链表会掉进 O(n²) 性能坑，以及差分列表如何用函数组合 (.) 做到 O(1) 追加、O(n) 一次性还原。",
       "清楚 Either e a 和 Maybe a 短路机制一致，但 Either 把第一现场的故障说明（Left e）原封不动带到终点，最适合多错误分支的业务校验。",
       "能熟练用 join、filterM、foldM 和 Kleisli 算子 (<=<) 把普通高阶函数升级成带上下文的安全步骤链（如防崩溃 RPN 和任意步数骑士搜索）。",
@@ -6526,13 +6526,13 @@
     "stageLabel": "秋 · 抽象",
     "difficulty": "核心",
     "readingMinutes": 24,
-    "summary": "在不可变的世界里，树节点既不能原地改写，也没有指回父节点的可变指针；如果每次改一片深处叶子都要从树根重新走一遍，不仅慢还麻烦。本章带你用“折叠地图 + 返程票口袋”的直觉建立 Zipper（拉链结构）模型：只翻开眼前这一页（焦点 Focus）做 O(1) 修改，把走过的岔路口折成面包屑（Breadcrumbs）装进口袋，改完再无缝拼回整棵树；你还会把它轻松套用到列表光标、多叉文件系统，并配上 Maybe Monad 彻底消除越界崩溃。",
+    "summary": "在不可变的世界里，树节点既不能原地改写，也没有指回父节点的可变指针；如果每次改一片深处叶子都要从树根重新走一遍，不仅慢还麻烦。本章带你用“折叠地图 + 返程面包屑”的直觉建立 Zipper（拉链结构）模型：只翻开眼前这一页（焦点 Focus）做 O(1) 修改，把走过的岔路口折成面包屑（Breadcrumbs）收起来，改完再无缝拼回整棵树；你还会把它轻松套用到列表光标、多叉文件系统，并配上 Maybe Monad 彻底消除越界崩溃。",
     "epigraph": {
-      "quote": "在不可变的世界里，想随时退回上一层，不必在节点里偷偷塞可变指针；只需把沿途经过的路口折成返程票放进口袋，合上地图时按原路一步步拼回就行。",
+      "quote": "在不可变的世界里，想随时退回上一层，不必在节点里偷偷塞可变指针；只需把沿途经过的路口折成返程票收进面包屑栈，合上地图时按原路一步步拼回就行。",
       "source": "《Haskell 趣学指南》第十四章导读"
     },
     "learningGoals": [
-      "看懂不可变树做深层局部修改为什么棘手，建立“打开眼前一页（焦点 Focus）+ 沿途返程票口袋（面包屑 Breadcrumbs）”的直觉模型",
+      "看懂不可变树做深层局部修改为什么棘手，建立“打开眼前一页（焦点 Focus）+ 沿途返程面包屑（面包屑 Breadcrumbs）”的直觉模型",
       "亲手写出完整的二叉树 Zipper：定义 LeftCrumb / RightCrumb，实现 goLeft、goRight、goUp、modify、attach、topMost 与从左到右连写的 (-:) 管道",
       "掌握 List Zipper ([a], [a]) 把列表掰成两半的 O(1) 双向移动技巧，看懂纯函数式文本编辑器光标的底层原理",
       "把 Zipper 推广到包含任意多子项的文件系统目录树（FSItem），并结合 Maybe Monad 与 (>>=) 写出绝不越界崩溃的安全导航链"
@@ -6553,7 +6553,7 @@
         "content": [
           "在 C、Java 或 Python 里，想修改一棵百万节点二叉树深处的某片叶子非常简单：顺着引用走到那儿，直接覆写 `node.value = 'P'`，想回到上一层再沿着 `node.parent` 指针往上爬就行。但在纯函数式的 Haskell 里，所有数据都是“写定即封存”的不可变值（Immutable）：一旦建好就不能原地涂改，子节点也没法存一个双向互指的可变父指针——否则只要改动最底下的一个小节点，相互牵扯的引用就会迫使整棵树从头推倒重造。",
           "最朴素的纯函数做法，是每次都递给函数一张“从树根出发的路线条”（比如 `[L, R, L]`），让它从根节点一层层往下找，找到改完后再沿途拼出一条新路径。但如果你的光标正停在第 50 层，只想顺手改改左右邻居这十个相邻节点，每次都退回树根重新走 50 步，不仅效率掉到每次 O(depth)，代码写起来也非常绕。",
-          "不妨换个生活画面来想：假设你手里有一张巨大的折叠地图，你现在只想修改深处某一页上的地名。你根本不需要每次都把整张地图重新铺满整张桌子——只要把**眼前正在看的这一页**摊在最上面，每经过一个岔路口，就把“刚才往哪边拐、路口叫什么、没进去的那一大片地图”折成一张**返程票**放进口袋。等你在眼前这一页画完修改，只需从口袋里一张张掏出返程票，就能顺着原路把整张地图无缝合拢！1997 年，法国计算机科学家 Gerard Huet 把这套绝妙思路正式命名为 **Zipper（拉链结构）**：眼前摊开的当前子树叫 **焦点（Focus）**，口袋里按先后顺序叠放的返程票栈叫 **面包屑（Breadcrumbs）**。",
+          "不妨换个生活画面来想：假设你手里有一张巨大的折叠地图，你现在只想修改深处某一页上的地名。你根本不需要每次都把整张地图重新铺满整张桌子——只要把**眼前正在看的这一页**摊在最上面，每经过一个岔路口，就把“刚才往哪边拐、路口叫什么、没进去的那一大片地图”折成一张**返程票**收进面包屑栈。等你在眼前这一页画完修改，只需从面包屑栈里一张张掏出返程票，就能顺着原路把整张地图无缝合拢！1997 年，法国计算机科学家 Gerard Huet 把这套绝妙思路正式命名为 **Zipper（拉链结构）**：眼前摊开的当前子树叫 **焦点（Focus）**，按先后顺序叠放的返程票栈叫 **面包屑（Breadcrumbs）**。",
           "这套设计同时保住了不可变数据的全部好处和指针般的顺手体验：你没走进过的那些兄弟分支连一个字节都不用复制，新旧两棵树直接共用它们（这就是 **结构共享 Structural Sharing**）；而且无论当前停在树里多深的位置，向左下潜、向右下潜、退回父节点、修改当前值或替换整棵子树，全都只需动最外层一点点数据，时间复杂度严格是 O(1)。"
         ],
         "imperativeContrast": {
@@ -6564,23 +6564,23 @@
           "insight": "打个几何比方：把一整棵树挖掉“眼前正在看的那个空洞（焦点）”，剩下的残缺外壳就是面包屑上下文（类型理论里称作 One-Hole Context，带洞上下文）；改完焦点再填回洞里，整棵树立刻完整复原。"
         },
         "derivation": {
-          "title": "一步步看清：往下走、改个值再退回来，地图和口袋怎么同步变？",
+          "title": "一步步看清：往下走、改个值再退回来，地图和面包屑栈怎么同步变？",
           "steps": [
             {
               "expression": "初始状态：(Node 'P' leftTree rightTree, [])",
-              "note": "刚站在树根门口，眼前是整棵树，返程票口袋还是空的 []。"
+              "note": "刚站在树根门口，眼前是整棵树，返程面包屑还是空的 []。"
             },
             {
               "expression": "执行 goLeft  ==>  (leftTree, [LeftCrumb 'P' rightTree])",
-              "note": "迈进左子树，眼前换成了 leftTree；把路口名 'P' 和没进去的右子树 rightTree 打包成一张 LeftCrumb 返程票压进口袋顶部。"
+              "note": "迈进左子树，眼前换成了 leftTree；把路口名 'P' 和没进去的右子树 rightTree 打包成一张 LeftCrumb 返程票压进面包屑栈顶部。"
             },
             {
               "expression": "执行 modify (const 'X')  ==>  (Node 'X' ll lr, [LeftCrumb 'P' rightTree])",
-              "note": "直接把眼前焦点的根值改成 'X'（O(1)），口袋里的 rightTree 和所有未访问分支零拷贝共享。"
+              "note": "直接把眼前焦点的根值改成 'X'（O(1)），面包屑栈里的 rightTree 和所有未访问分支零拷贝共享。"
             },
             {
               "expression": "执行 goUp  ==>  (Node 'P' (Node 'X' ll lr) rightTree, [])",
-              "note": "从口袋顶掏出 LeftCrumb 'P' rightTree，把改好的焦点放回左边、rightTree 放回右边，瞬间拼回父节点。"
+              "note": "从面包屑栈顶掏出 LeftCrumb 'P' rightTree，把改好的焦点放回左边、rightTree 放回右边，瞬间拼回父节点。"
             }
           ]
         },
@@ -6600,11 +6600,11 @@
       {
         "id": "ch14-tree-zipper",
         "heading": "亲手打造二叉树 Zipper（上）：Crumb 返程票与 goLeft / goRight / goUp",
-        "lead": "只需几十行代数数据类型和模式匹配，就能把“折叠地图 + 返程票口袋”变成完全可逆的纯函数树光标。",
+        "lead": "只需几十行代数数据类型和模式匹配，就能把“折叠地图 + 返程面包屑”变成完全可逆的纯函数树光标。",
         "content": [
-          "要是返程票上只写个方向（比如只记 `data Direction = L | R`），你一路往下走没问题，想往回退却傻眼了——因为你忘了刚才那个路口叫什么名字，也扔掉了没走进去的另一侧子树。所以一张能原路拼回的返程票，必须把当时留在身后的全部现场记下来：`data Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a)`，接着用列表当口袋 `type Breadcrumbs a = [Crumb a]`，再把眼前子树和口袋合起来就是 `type Zipper a = (Tree a, Breadcrumbs a)`。",
-          "细看这两个构造子的“反向默契”，非常容易记牢：当你对 `(Node x l r, bs)` 执行 `goLeft` 走进**左**子树 `l` 时，被留在身后的其实是父节点值 `x` 和没进去的**右**子树 `r`，所以往口袋顶压入 `LeftCrumb x r`，新状态变成 `(l, LeftCrumb x r : bs)`；反过来，执行 `goRight` 走进**右**子树 `r` 时，留在身后的是父值 `x` 和没进去的**左**子树 `l`，所以压入 `RightCrumb x l`，新状态变成 `(r, RightCrumb x l : bs)`。",
-          "往回退的 `goUp` 正好是下潜的倒放电影：掏出口袋顶的返程票，如果是 `LeftCrumb x r`，说明眼前子树 `t` 当初来自左边，于是拼回 `(Node x t r, bs)`；如果是 `RightCrumb x l`，说明眼前子树 `t` 当初来自右边，于是必须把存着的 `l` 放左、当前焦点 `t` 放右，拼回 `(Node x l t, bs)`。想要把整条拉链一路合回树根？只需让 `topMost` 反复调用 `goUp`，直到口袋清空为 `[]`。"
+          "要是返程票上只写个方向（比如只记 `data Direction = L | R`），你一路往下走没问题，想往回退却傻眼了——因为你忘了刚才那个路口叫什么名字，也扔掉了没走进去的另一侧子树。所以一张能原路拼回的返程票，必须把当时留在身后的全部现场记下来：`data Crumb a = LeftCrumb a (Tree a) | RightCrumb a (Tree a)`，接着用列表当面包屑栈 `type Breadcrumbs a = [Crumb a]`，再把眼前子树和面包屑栈合起来就是 `type Zipper a = (Tree a, Breadcrumbs a)`。",
+          "细看这两个构造子的“反向默契”，非常容易记牢：当你对 `(Node x l r, bs)` 执行 `goLeft` 走进**左**子树 `l` 时，被留在身后的其实是父节点值 `x` 和没进去的**右**子树 `r`，所以往面包屑栈顶压入 `LeftCrumb x r`，新状态变成 `(l, LeftCrumb x r : bs)`；反过来，执行 `goRight` 走进**右**子树 `r` 时，留在身后的是父值 `x` 和没进去的**左**子树 `l`，所以压入 `RightCrumb x l`，新状态变成 `(r, RightCrumb x l : bs)`。",
+          "往回退的 `goUp` 正好是下潜的倒放电影：掏出面包屑栈顶的返程票，如果是 `LeftCrumb x r`，说明眼前子树 `t` 当初来自左边，于是拼回 `(Node x t r, bs)`；如果是 `RightCrumb x l`，说明眼前子树 `t` 当初来自右边，于是必须把存着的 `l` 放左、当前焦点 `t` 放右，拼回 `(Node x l t, bs)`。想要把整条拉链一路合回树根？只需让 `topMost` 反复调用 `goUp`，直到面包屑栈清空为 `[]`。"
         ],
         "embedReduction": "adt-zipper",
         "derivation": {
@@ -6612,11 +6612,11 @@
           "steps": [
             {
               "expression": "goLeft  (Node x l r, bs) = (l, LeftCrumb x r : bs)",
-              "note": "走进左子树 l，把留在身后的 (父值 x, 右兄弟 r) 塞进口袋顶（O(1)）。"
+              "note": "走进左子树 l，把留在身后的 (父值 x, 右兄弟 r) 塞进面包屑栈顶（O(1)）。"
             },
             {
               "expression": "goRight (Node x l r, bs) = (r, RightCrumb x l : bs)",
-              "note": "走进右子树 r，把留在身后的 (父值 x, 左兄弟 l) 塞进口袋顶（O(1)）。"
+              "note": "走进右子树 r，把留在身后的 (父值 x, 左兄弟 l) 塞进面包屑栈顶（O(1)）。"
             },
             {
               "expression": "goUp (t, LeftCrumb x r : bs) = (Node x t r, bs)",
@@ -6628,7 +6628,7 @@
             },
             {
               "expression": "modify f (Node x l r, bs) = (Node (f x) l r, bs);  attach t (_, bs) = (t, bs)",
-              "note": "改焦点值或整体换子树都完全不用碰口袋里的面包屑，严格 O(1)。"
+              "note": "改焦点值或整体换子树都完全不用碰面包屑栈，严格 O(1)。"
             }
           ]
         },
@@ -6656,7 +6656,7 @@
         ],
         "pitfall": {
           "title": "最容易手滑的笔误：在 goUp 还原 RightCrumb 时把左右槽位拼反",
-          "body": "记住哪边是你刚才走进去的：压入 `LeftCrumb x r` 代表你去了左边，回来拼节点时焦点 `t` 在左、`r` 在右（`Node x t r`）；压入 `RightCrumb x l` 代表你去了右边，回来拼节点时口袋里存的 `l` 必须在左、焦点 `t` 必须在右（`Node x l t`）。如果不小心写成 `Node x t l`，对 `(Node 'P' Empty Empty, [RightCrumb 'B' (Node 'D' Empty Empty)])` 调用 `goUp` 会把 `'D'` 和 `'P'` 镜像互换，整棵树的左右结构就悄悄错乱了。",
+          "body": "记住哪边是你刚才走进去的：压入 `LeftCrumb x r` 代表你去了左边，回来拼节点时焦点 `t` 在左、`r` 在右（`Node x t r`）；压入 `RightCrumb x l` 代表你去了右边，回来拼节点时面包屑栈里存的 `l` 必须在左、焦点 `t` 必须在右（`Node x l t`）。如果不小心写成 `Node x t l`，对 `(Node 'P' Empty Empty, [RightCrumb 'B' (Node 'D' Empty Empty)])` 调用 `goUp` 会把 `'D'` 和 `'P'` 镜像互换，整棵树的左右结构就悄悄错乱了。",
           "wrongCode": "-- 错把 RightCrumb 的左右顺序拼反，结果把 'D' 和 'P' 左右互换：\ngoUp (t, RightCrumb x l : bs) = (Node x t l, bs)",
           "rightCode": "-- 正确：l 是原本的左子树，当前焦点 t 是原本的右子树：\ngoUp (t, RightCrumb x l : bs) = (Node x l t, bs)"
         },
@@ -6676,7 +6676,7 @@
         "lead": "普通单向列表就像一棵永远只往右分叉的“独木树”——把它的 Zipper 写出来，恰好就是纯函数式文本编辑器的双栈光标。",
         "content": [
           "搞懂了二叉树 Zipper，再看最熟悉的单向列表 `[a]`，你会立刻眼前一亮：列表里的每个非空节点 `(x:xs)` 只有一条路往前走，根本没有左右分叉。所以每当你顺着列表往前挪一格，返程票不需要记“左拐还是右拐”，只要把刚刚跨过去的元素 `x` 记下来就行了。",
-          "这样一来，列表的拉链结构（**List Zipper**）简洁得令人惊喜，类型定义只有短短一行：`type ListZipper a = ([a], [a])`。第一个列表放的是“光标所在位置及右边剩下的所有元素”，第二个列表充当面包屑口袋，把“光标左边已经走过的元素”**倒序叠放**起来。",
+          "这样一来，列表的拉链结构（**List Zipper**）简洁得令人惊喜，类型定义只有短短一行：`type ListZipper a = ([a], [a])`。第一个列表放的是“光标所在位置及右边剩下的所有元素”，第二个列表充当面包屑栈，把“光标左边已经走过的元素”**倒序叠放**起来。",
           "为什么左边偏要倒序放？想象手里有两摞扑克牌，光标夹在两摞牌中间：整张列表是 `[1, 2, 3, 4]`，光标正停在 `3` 上，于是状态是 `([3, 4], [2, 1])`。注意紧挨在光标左边的 `2` 正好露在左边牌堆的最顶上！这样无论往右走一格（`goForward (x:xs, bs) = (xs, x:bs)`，从右堆翻一张扣到左堆），还是往左退一格（`goBack (xs, b:bs) = (b:xs, bs)`，从左堆翻一张放回右堆），或者直接在光标处插入、删除、改值，全都是单链表表头 `(:)` 的一步拆装，耗时严格 O(1)。",
           "别以为这只是纸上玩具：在真实工程里，著名的纯函数式平铺窗口管理器 XMonad 就是靠多层嵌套的 List Zipper（叫做 `StackSet`）来秒切多屏幕与焦点窗口；而许多文本编辑器用来支持快速输入和移动的 Gap Buffer（间隙缓冲区）与双栈光标模型，本质上也和 List Zipper 完全同构。"
         ],
@@ -6767,7 +6767,7 @@
         "heading": "把 Zipper 搬进文件夹（下）：告别偏函数崩溃，系上 Maybe 防越界安全绳",
         "lead": "多叉树文件夹的拉链已经跑通，但眼下的导航函数一旦越界就会当场报错——现在请出第十二章的 Maybe Monad，把它们升级成永不崩溃的安全链。",
         "content": [
-          "不过先别急着庆祝——回头看看前面写的 `goLeft`、`goRight`、`goUp` 和 `fsTo`，它们都藏着一颗定时炸弹：它们只处理了“路走得通”的情况，在函数式编程里把这种对部分合法输入会直接报错崩溃的函数叫作**偏函数（Partial Functions）**。只要你对着空树 `Empty` 继续 `goLeft`，或者已经站在树根（口袋为空 `[]`）还强行 `goUp`，又或者 `fsTo` 了一个根本不存在的文件名，程序就会立刻抛出 `Non-exhaustive patterns` 异常当场崩溃。",
+          "不过先别急着庆祝——回头看看前面写的 `goLeft`、`goRight`、`goUp` 和 `fsTo`，它们都藏着一颗定时炸弹：它们只处理了“路走得通”的情况，在函数式编程里把这种对部分合法输入会直接报错崩溃的函数叫作**偏函数（Partial Functions）**。只要你对着空树 `Empty` 继续 `goLeft`，或者已经站在树根（面包屑栈为空 `[]`）还强行 `goUp`，又或者 `fsTo` 了一个根本不存在的文件名，程序就会立刻抛出 `Non-exhaustive patterns` 异常当场崩溃。",
           "怎么系上安全绳？第十二章学过的 `Maybe` Monad 这时就派上大用场了！把所有导航函数的返回类型升级成 `Maybe (Zipper a)`：路走得通就返回 `Just newZipper`，撞到边界（空子树、根目录再往上、找不到文件）就平静地返回 `Nothing`，让它们变成对任何输入都有交代的**全函数（Total Functions）**。接着把管道算子 `(-:)` 换成 Monad 的 `(>>=)`，整条导航链就变成 `return (tree, []) >>= goLeft >>= goRight >>= goUp`——只要半路任何一步越界，整条链自动短路停在 `Nothing`，再也不会崩溃。到这里，代数数据类型、模式匹配、高阶函数、Zipper 与 Monad 终于在同一个实战例子里严丝合缝地扣成了一个闭环。"
         ],
         "keyPoints": [
@@ -6804,7 +6804,7 @@
       }
     ],
     "takeaways": [
-      "能够用“眼前一页（Focus）+ 返程票口袋（Breadcrumbs）”的折叠地图模型，说清 Zipper 如何在零可变指针下做到 O(1) 局部修改与结构共享。",
+      "能够用“眼前一页（Focus）+ 返程面包屑（Breadcrumbs）”的折叠地图模型，说清 Zipper 如何在零可变指针下做到 O(1) 局部修改与结构共享。",
       "能够独立写出二叉树 Zipper 的 LeftCrumb / RightCrumb 与全套操作（goLeft / goRight / goUp / modify / topMost），不把 RightCrumb 拼反。",
       "看懂 List Zipper ([a], [a]) 左侧倒序叠牌的巧思，明白为何前进、后退、插删都是 O(1) 以及还原时为何必须 reverse。",
       "能够把 Zipper 推广到多叉目录树（用 FSCrumb 记父名和左右兄弟），并套上 Maybe Monad 与 (>>=) 杜绝越界异常。"
@@ -6813,7 +6813,7 @@
     "quizzes": [
       {
         "id": "ch14-q1",
-        "question": "在二叉树 Zipper 里，对 (Node x l r, bs) 执行 goLeft 走进左子树后，塞进面包屑口袋顶部的返程票是什么？",
+        "question": "在二叉树 Zipper 里，对 (Node x l r, bs) 执行 goLeft 走进左子树后，塞进面包屑栈顶部的返程票是什么？",
         "options": [
           "`LeftCrumb x l`：记下父节点值和刚刚走进的左子树",
           "`LeftCrumb x r`：记下父节点值和留在身后的右子树",
@@ -6847,9 +6847,9 @@
         "sectionId": "ch14-navigation-and-list",
         "optionNotes": [
           "",
-          "`goBack` 翻出来的是 `20`，加 5 应得到 `25`，不是 `15`。左边口袋这时只剩 `[10]`。",
+          "`goBack` 翻出来的是 `20`，加 5 应得到 `25`，不是 `15`。左边面包屑这时只剩 `[10]`。",
           "这像是没先 `goBack`，却把原来的焦点 `30` 加成了 `35`。左退之后焦点应是 `20`。",
-          "`modifyCur` 改的是右边列表的当前焦点，不是左边口袋里的数。"
+          "`modifyCur` 改的是右边列表的当前焦点，不是左边面包屑里的数。"
         ]
       },
       {
@@ -6883,13 +6883,13 @@
           "这种结构只能用在节点数少于一百的小型树上"
         ],
         "correctIndex": 0,
-        "hint": "眼前摊开的焦点和口袋顶的返程票都在最外层，拆装只需一步。",
+        "hint": "眼前摊开的焦点和面包屑栈顶的返程票都在最外层，拆装只需一步。",
         "explanation": "Zipper 把光标位置翻到最外层，进退改值都是 O(1) 模式匹配；没走过的子树直接复用原引用（结构共享），且旧版本完好无损。",
         "optionNotes": [
           "",
           "那是每次拿路线条从根重找的做法。`Zipper` 把焦点翻到最外层，不必每次回到树根。",
           "`Haskell` 的树不可变。`Zipper` 每步都给出新值，旧焦点和旧树都还在。",
-          "复杂度和树的大小无关。深树同样只动最外层的焦点和口袋顶。"
+          "复杂度和树的大小无关。深树同样只动最外层的焦点和面包屑栈顶。"
         ]
       },
       {
@@ -6936,7 +6936,7 @@
     "exercises": [
       {
         "prompt": "给 List Zipper 补上两个实用小函数：O(1) 删除当前光标元素的 deleteCur，以及一路向左退回列表最开头的 goToStart。",
-        "hint": "deleteCur 匹配 (x:xs, bs) 直接丢掉 x 返回 (xs, bs)（别忘了处理空右侧）；goToStart 以左侧口袋为空 (xs, []) 作为递归终点。",
+        "hint": "deleteCur 匹配 (x:xs, bs) 直接丢掉 x 返回 (xs, bs)（别忘了处理空右侧）；goToStart 以左侧面包屑为空 (xs, []) 作为递归终点。",
         "solution": "deleteCur :: ListZipper a -> ListZipper a\ndeleteCur (_:xs, bs) = (xs, bs)\ndeleteCur ([], bs)   = ([], bs)\n\ngoToStart :: ListZipper a -> ListZipper a\ngoToStart (xs, []) = (xs, [])\ngoToStart z        = goToStart (goBack z)"
       },
       {
@@ -6988,9 +6988,9 @@
       {
         "id": "ch15-why-transformers",
         "heading": "两套独立步骤链为什么硬拼不上？（上）：从嵌套瓶颈到 Transformer 拆壳本质",
-        "lead": "两个只做简单包装的口袋（Functor / Applicative）随手一嵌套就能合体，但两条能按结果动态变道的 Monad 步骤链，却没法靠一个万能胶水直接焊死。",
+        "lead": "两个只做简单包装的容器（Functor / Applicative）随手一嵌套就能合体，但两条能按结果动态变道的 Monad 步骤链，却没法靠一个万能胶水直接焊死。",
         "content": [
-          "你可能会想：既然我学会了读配置的 `Reader`、会报错的 `Either` 和做副作用的 `IO`，把它们套在一起 `m (n a)` 不就完事了吗？如果只是做简单映射（`Functor`），两层口袋只需 `fmap (fmap h)` 就能里外打通；如果只是并行组合（`Applicative`），用 `liftA2 (<*>)` 也能自动拼好。但到了 `Monad` 就卡壳了：Monad 的核心在于上一步算出的结果会决定下一步走哪条步骤链，想把两套完全未知的步骤链 `m` 和 `n` 通用地压平（写出 `join :: m (n (m (n a))) -> m (n a)`），就得把夹在中间的 `n` 和 `m` 强行对调位置（也就是交换 `n (m b) -> m (n b)`）——可惜对任意未知的 Monad，这种通用交换法则压根不存在。",
+          "你可能会想：既然我学会了读配置的 `Reader`、会报错的 `Either` 和做副作用的 `IO`，把它们套在一起 `m (n a)` 不就完事了吗？如果只是做简单映射（`Functor`），两层容器只需 `fmap (fmap h)` 就能里外打通；如果只是并行组合（`Applicative`），用 `liftA2 (<*>)` 也能自动拼好。但到了 `Monad` 就卡壳了：Monad 的核心在于上一步算出的结果会决定下一步走哪条步骤链，想把两套完全未知的步骤链 `m` 和 `n` 通用地压平（写出 `join :: m (n (m (n a))) -> m (n a)`），就得把夹在中间的 `n` 和 `m` 强行对调位置（也就是交换 `n (m b) -> m (n b)`）——可惜对任意未知的 Monad，这种通用交换法则压根不存在。",
           "既然两套黑箱步骤链没法直接硬拼，Haskell 给出了一个非常务实的工程办法：做成**带标准接口的套娃扩展模块**，也就是 **Monad Transformer（单子转换器）**。做法很干脆：把**外层那套能力的壳子定死**，同时在肚子里留出一个标准插槽 `m`，让任意内层 Monad 都能插进来！比如 `ReaderT r m a` 拆开看其实就是 `r -> m a`（拿一份配置，给你一个内层动作）；`ExceptT e m a` 就是 `m (Either e a)`（在内层动作里包一层可能失败的结果）；`StateT s m a` 就是 `s -> m (a, s)`（传进旧状态，在内层算出结果和新状态）。因为外层结构一清二楚，`(>>=)` 就能针对任何内层 `Monad m` 写得严丝合缝。"
         ],
         "keyPoints": [
@@ -7042,8 +7042,8 @@
         "lead": "Transformer 堆叠就像先穿袜子再穿鞋——顺序绝不能随便换！把 StateT 和 ExceptT 对调一下，业务语义立刻天差地别。",
         "content": [
           "新手最容易把 Transformer 栈当成往购物车里随便扔插件，觉得顺序无所谓。其实只要把它们还原成最朴素的函数类型，谁包在外面、谁包在里面，出错时到底会发生什么，一秒就能看得明明白白：",
-          "套法 A：`StateT s (Either e) a` 拆开看是 `s -> Either e (a, s)`。注意整个二元组 `(结果, 新状态)` 全被关在 `Either` 口袋里！一旦半路报错返回 `Left err`，整个二元组连同中途改过的状态一起消失——相当于数据库事务里的**整单撤回（自动回滚）**，就像什么都没发生过。",
-          "套法 B：`ExceptT e (State s) a` 拆开看是 `s -> (Either e a, s)`。注意这次报错口袋 `Either` 只包住了结果 `a`，最新状态 `s` 稳稳坐在最外层！所以就算半路炸出 `Left err`，出错前已经写入的新状态（比如失败计数、审计日志游标）依然完好无损地交到你手里——相当于**留下半截修改记录（状态保留）**。"
+          "套法 A：`StateT s (Either e) a` 拆开看是 `s -> Either e (a, s)`。注意整个二元组 `(结果, 新状态)` 全被关在 `Either` 容器里！一旦半路报错返回 `Left err`，整个二元组连同中途改过的状态一起消失——相当于数据库事务里的**整单撤回（自动回滚）**，就像什么都没发生过。",
+          "套法 B：`ExceptT e (State s) a` 拆开看是 `s -> (Either e a, s)`。注意这次报错容器 `Either` 只包住了结果 `a`，最新状态 `s` 稳稳坐在最外层！所以就算半路炸出 `Left err`，出错前已经写入的新状态（比如失败计数、审计日志游标）依然完好无损地交到你手里——相当于**留下半截修改记录（状态保留）**。"
         ],
         "derivation": {
           "title": "拆壳对照表：一秒看穿内外顺序对失败语义的影响",
@@ -7161,7 +7161,7 @@
       "用 mtl 能力清单配 Has 细粒度小工牌，既能告别层层手写 lift，又能让单元测试脱离庞大生产环境独立运行。",
       "生产后端首选扁平轻快的 ReaderT AppEnv IO（或 effectful），只读配置发工作证、共享可变状态用 TVar/IORef 保险柜，彻底兼容并发与异步异常。"
     ],
-    "nextChapterPreview": "搭好了清晰稳健的服务架构后，第 16 章我们掀开 GHC 运行时的引擎盖：用“写欠条（Thunk）”和“按形状拆开箱（WHNF）”的直觉彻底搞懂惰性求值与空间泄漏，写出既优雅又内存稳如泰山的 Haskell 代码。",
+    "nextChapterPreview": "搭好了清晰稳健的服务架构后，第 16 章我们掀开 GHC 运行时的引擎盖：用“写欠条（Thunk）”和“打开最外层口袋（WHNF）”的直觉彻底搞懂惰性求值与空间泄漏，写出既优雅又内存稳如泰山的 Haskell 代码。",
     "quizzes": [
       {
         "id": "ch15-q1",
@@ -7288,18 +7288,18 @@
     "partNumber": "第 16 章",
     "lyahTitle": "Laziness, Thunks & Space Leaks",
     "title": "惰性求值、Thunk 与空间泄漏实战",
-    "subtitle": "从“先打欠条按需结账”和“只拆最外层按形状传递箱”看懂 GHC 内存模型：分清 WHNF 与 NF、根治 foldl 空间泄漏，驾驭 BangPatterns 与高性能容器",
+    "subtitle": "从“先打欠条按需结账”和“只拆最外层口袋”看懂 GHC 内存模型：分清 WHNF 与 NF、根治 foldl 空间泄漏，驾驭 BangPatterns 与高性能容器",
     "stage": "season-steer",
     "stageLabel": "冬 · 驾驭",
     "difficulty": "驾驭",
     "readingMinutes": 28,
-    "summary": "Haskell 的惰性求值就像“先打一张写着算式的欠条，真正要看结果时才照着算”，这让无限列表和优雅组合成为可能；可如果一路只叠欠条不结账，桌子上堆成山的欠条就会瞬间撑爆内存（空间泄漏）。本章用“按形状拆开箱”的直觉带你彻底分清弱头范式（WHNF）与完全范式（NF），揪出空间泄漏的四大经典元凶，并手把手掌握严格左折叠 foldl'、BangPatterns、StrictData、UNPACK、deepseq、差异列表（DList）以及 Text / ByteString / Vector 选型法则，让你写出既有表达力又内存稳如泰山的工业级 Haskell 代码。",
+    "summary": "Haskell 的惰性求值就像“先打一张写着算式的欠条，真正要看结果时才照着算”，这让无限列表和优雅组合成为可能；可如果一路只叠欠条不结账，桌子上堆成山的欠条就会瞬间撑爆内存（空间泄漏）。本章用“只拆最外层口袋”的直觉带你彻底分清弱头范式（WHNF）与完全范式（NF），揪出空间泄漏的四大经典元凶，并手把手掌握严格左折叠 foldl'、BangPatterns、StrictData、UNPACK、deepseq、差异列表（DList）以及 Text / ByteString / Vector 选型法则，让你写出既有表达力又内存稳如泰山的工业级 Haskell 代码。",
     "epigraph": {
       "quote": "既不必把惰性求值当成洪水猛兽，也别盲目把所有地方改成严格——真正的高手知道哪里该靠惰性做流式拼接，哪里该果断当场结账锁死常数内存。",
       "source": "Don Stewart · Real World Haskell 性能篇"
     },
     "learningGoals": [
-      "用“按形状拆开外箱 vs 全拆到底”的直觉分清弱头范式（WHNF）与完全范式（NF），准确判断 seq 与 ($!) 会在哪里停手",
+      "用“只拆最外层 vs 全拆到底”的直觉分清弱头范式（WHNF）与完全范式（NF），准确判断 seq 与 ($!) 会在哪里停手",
       "一眼揪出四大空间泄漏元凶：一路攒欠条的惰性 foldl、套着外箱的惰性元组累加器、Data.Map.Lazy 计数与攥着长列表表头不放",
       "熟练运用 BangPatterns (!x)、StrictData、{-# UNPACK #-} 与 NFData/deepseq 管住内存布局与垃圾回收（GC）开销",
       "掌握差异列表 DList 的 O(1) 拼接原理，以及 String vs Text、List vs Unboxed Vector 等生产容器选型铁律"
@@ -7320,10 +7320,10 @@
       {
         "id": "ch16-whnf-vs-nf",
         "heading": "先打欠条再拆箱：彻底搞懂 Thunk、WHNF 与 NF",
-        "lead": "Haskell 计算一个值时，默认只拆开按形状传递最外层纸箱看一眼标签就停手——这就是理解一切严格性工具的钥匙。",
+        "lead": "Haskell 计算一个值时，默认只拆开最外层口袋看一眼标签就停手——这就是理解一切严格性工具的钥匙。",
         "content": [
           "在大多数语言里，写下 `let x = 1 + 2` 就会当场算出 `3`。但采用**惰性求值（Laziness）**的 Haskell 不会急着动手：GHC 会在堆内存里先打一张写着算式和所需原料地址的**“欠条”**，等后面真的有人要看 `x` 的结果时，才照着欠条现算并把算出的答案贴回原处——这张堆上的待办欠条，就叫 **Thunk**（在 GHC 底层的 STG 图归约模型里，它就是一个装着代码指针与自由变量指针的闭包）。",
-          "可当模式匹配、`case` 分支或 `seq` 催促 GHC “快给我算出来！”时，GHC 其实非常“省力”：它就像**只拆开按形状传递最外层纸箱看里面是什么，绝不急着把里面嵌套的小口袋全拆完**！只要剥开最外层后露出了以下三样之一，GHC 立刻停手，这种状态就叫**弱头范式（Weak Head Normal Form，简称 WHNF）**：① 最外层已经是数据构造子（比如 `(1+2, 3+4)`、`Just (error \"boom\")`、`x : xs`），哪怕里面装的依然是未算的欠条；② 最外层是 Lambda 函数（比如 `\\x -> 1 + 2`）；③ 部分应用的内建函数或原始字面量（比如 `(+ 1)`、`42`）。",
+          "可当模式匹配、`case` 分支或 `seq` 催促 GHC “快给我算出来！”时，GHC 其实非常“省力”：它就像**只拆开最外层口袋看里面是什么，绝不急着把里面嵌套的小口袋全拆完**！只要剥开最外层后露出了以下三样之一，GHC 立刻停手，这种状态就叫**弱头范式（Weak Head Normal Form，简称 WHNF）**：① 最外层已经是数据构造子（比如 `(1+2, 3+4)`、`Just (error \"boom\")`、`x : xs`），哪怕里面装的依然是未算的欠条；② 最外层是 Lambda 函数（比如 `\\x -> 1 + 2`）；③ 部分应用的内建函数或原始字面量（比如 `(+ 1)`、`42`）。",
           "与之相对，把大纸箱连同里面每一层小口袋从头到尾全拆开、直到最深处连一张未算的欠条都不剩，才叫**完全范式（Normal Form，简称 NF）**。分清这两个概念能救你无数次：`seq (1+2, 3+4) ()` 一眼看到外层已经是二元组构造子 `(,)` 就立刻放行，压根不会算 `1+2`；只有调用 `Control.DeepSeq.deepseq`（或者给数据类型字段加上严格标记），才会一层层拆进去把内部欠条全部结清。"
         ],
         "derivation": {
@@ -7367,7 +7367,7 @@
         "lead": "所谓空间泄漏（Space Leak），说白了就是一路只叠欠条不结账——把本来只需 O(1) 常数内存的活，硬生生堆成 O(n) 甚至撑爆内存（OOM）。",
         "content": [
           "元凶一：**一路只叠欠条的惰性 `foldl`**。对一千万个整数跑 `foldl (+) 0 [1..10^7]`，它每扫过一个数都不算加法，而是在堆里越叠越厚地写下 `(((0+1)+2)+...+10^7)` 这座一千万层的欠条高塔，直到最后打印结果时才一口气结算，动辄吃掉几 GB 内存甚至爆栈。根治办法：只要做左折叠累加，永远用每走一步就当场结账的严格左折叠 `Data.Foldable.foldl'`！",
-          "元凶二：**`foldl'` 里面藏了惰性元组或普通记录**。很多人把平均数写成 `foldl' (\\(s, c) x -> (s + x, c + 1)) (0, 0) xs` 以为高枕无忧，跑一千万个数照样 OOM！原因就在上一节的“按形状拆开箱”：`foldl'` 每步只把最外层的二元组 `(,)` 拆到 WHNF，而藏在纸箱里面的两个小口袋 `s + x` 和 `c + 1` 压根没人拆，照旧叠出一千万层欠条！根治办法：定义一个带严格感叹号字段的专用累加器 `data MeanAcc = MeanAcc !Double !Int`，逼它每次装箱前把两个数先算清。",
+          "元凶二：**`foldl'` 里面藏了惰性元组或普通记录**。很多人把平均数写成 `foldl' (\\(s, c) x -> (s + x, c + 1)) (0, 0) xs` 以为高枕无忧，跑一千万个数照样 OOM！原因就在上一节的“只拆最外层口袋”：`foldl'` 每步只把最外层的二元组 `(,)` 拆到 WHNF，而藏在纸箱里面的两个小口袋 `s + x` 和 `c + 1` 压根没人拆，照旧叠出一千万层欠条！根治办法：定义一个带严格感叹号字段的专用累加器 `data MeanAcc = MeanAcc !Double !Int`，逼它每次装箱前把两个数先算清。",
           "元凶三：**用 `Data.Map.Lazy` 做词频或金额累加**。拿 `Lazy.insertWith (+) k 1 m` 往字典里累计数，每次碰到重复的键，字典只往格子里塞一张 `1 + (1 + (1 + ...))` 的欠条，根本不加。根治办法：生产代码 99% 的场景直接导入 `Data.Map.Strict` 与 `Data.HashMap.Strict`，让字典在写入时顺手结账。",
           "元凶四：**攥着长列表排头不放手（Holding onto the Head）**。写成 `mean xs = sum xs / fromIntegral (length xs)` 看上去很优雅，但算 `sum xs` 的同时，`length xs` 还死死攥着列表表头 `xs` 等着下一趟用，垃圾回收器一个元素都不敢回收，整条千万级列表被迫同时挤在内存里！根治办法：改成单趟严格 `foldl'`，边走边同时累加总和与个数，走过一个元素就让它立刻被回收。"
         ],
@@ -7396,7 +7396,7 @@
         "content": [
           "**`{-# LANGUAGE BangPatterns #-}`（感叹号进门先结账）**：在函数参数或 `let` 变量前面加上一个感叹号 `!acc`，效果就等于进入函数体前先执行 ``acc `seq` ...``。比起手写绕口的 `seq`，感叹号一眼就能看出“这个累加器进门之前必须先结清欠条”，写尾递归循环时格外顺手。",
           "**`{-# LANGUAGE StrictData #-}`（数据口袋默认拒收欠条）**：现代生产 Haskell 模块几乎人手必备的语言扩展！开启它之后，本模块里所有 `data` 类型的字段自动变成严格的（个别真需要惰性的字段显式加波浪号 `~` 即可），从根源上杜绝“配置结构体或业务实体里偷偷藏着一堆未算欠条”的隐患，同时完全不影响普通函数和局部 `let` 的惰性组合能力。",
-          "**`{-# UNPACK #-}`（拆掉内包装直接平铺）**：对于加了严格标记的基础数值字段（如 `Int`、`Double`、`Word64`、`Bool`），正常情况下父对象里还是存了一个指向小数值口袋的指针；加上 `{-# UNPACK #-}`（或在 `-O2` 下配合 `-funbox-small-strict-fields`）就能把这几个字节直接嵌进父对象的连续内存块里，省掉一次堆分配和一次指针跳转，让 CPU 缓存更友好、GC 停顿大幅缩短。"
+          "**`{-# UNPACK #-}`（拆掉内包装直接平铺）**：对于加了严格标记的基础数值字段（如 `Int`、`Double`、`Word64`、`Bool`），正常情况下父对象里还是存了一个指向小数值闭包的指针；加上 `{-# UNPACK #-}`（或在 `-O2` 下配合 `-funbox-small-strict-fields`）就能把这几个字节直接嵌进父对象的连续内存块里，省掉一次堆分配和一次指针跳转，让 CPU 缓存更友好、GC 停顿大幅缩短。"
         ],
         "code": {
           "id": "ch16-code-strictdata-unpack",
@@ -7450,7 +7450,7 @@
     "pitfallsSummary": [
       {
         "title": "以为 seq 会把口袋里面全算完",
-        "detail": "seq 只拆最外层按形状传递箱（WHNF），看到构造子就立刻停手；对 (1+2, 3+4) 或 Just (error \"x\") 调用 seq 根本不会触发内部计算。"
+        "detail": "seq 只拆最外层口袋（WHNF），看到构造子就立刻停手；对 (1+2, 3+4) 或 Just (error \"x\") 调用 seq 根本不会触发内部计算。"
       },
       {
         "title": "对同一条大列表来回扫两趟，内存被锁死",
@@ -7462,7 +7462,7 @@
       }
     ],
     "takeaways": [
-      "能用“只拆最外层按形状传递箱”和“从里到外全拆清”的直觉准确区分 WHNF 与 NF，一眼判断 seq 与 deepseq 各自在哪里停手。",
+      "能用“只拆最外层口袋”和“从里到外全拆清”的直觉准确区分 WHNF 与 NF，一眼判断 seq 与 deepseq 各自在哪里停手。",
       "能迅速揪出并根治四大空间泄漏：惰性 foldl、foldl' 里的惰性元组、Data.Map.Lazy 计数，以及攥着长列表排头不放手。",
       "养成在数据模型模块开启 StrictData、配合 BangPatterns (!x) 与 UNPACK 的工程习惯，稳稳锁住常数内存与低 GC 停顿。",
       "能按场景选对高性能容器：Data.Text、Data.ByteString、Data.Map.Strict、Data.Sequence、DList 与 Data.Vector.Unboxed。"
@@ -7479,7 +7479,7 @@
           "这段代码连类型检查都通不过，根本无法拿去真正运行"
         ],
         "correctIndex": 1,
-        "hint": "想想“按形状拆开外箱”的比喻：看到最外层已经露出 Just 标签，seq 还会伸手拆里面藏着的 1 `div` 0 吗？",
+        "hint": "想想“只拆最外层”的比喻：看到最外层已经露出 Just 标签，seq 还会伸手拆里面藏着的 1 `div` 0 吗？",
         "explanation": "Just (1 `div` 0) 的最外层已经是数据构造子 Just，早就满足 WHNF 了！seq 检查完外层立刻放行并返回 \"ok\"，里面那张会炸掉的除零欠条压根没被触碰。",
         "sectionId": "ch16-whnf-vs-nf",
         "optionNotes": [
@@ -7545,7 +7545,7 @@
         "optionNotes": [
           "`StrictData` 和 `!` 是让字段进门就结账，不是把它们改回惰性。",
           "这会改变运行时布局：严格字段不再藏欠条，`UNPACK` 还会改内存怎么摆。",
-          "`UNPACK` 不会改数字的类型。`Int` 还是机器字大小的 `Int`，只是不再单独装进一个堆口袋。",
+          "`UNPACK` 不会改数字的类型。`Int` 还是机器字大小的 `Int`，只是不再单独装进一个堆上的闭包。",
           ""
         ]
       }
@@ -7634,7 +7634,7 @@
         "heading": "银行柜台式的原子转账：无死锁、可组合的 STM 事务内存",
         "lead": "不用手动加一把锁，却能让两段各自安全的并发操作直接用 do 拼成一个更大的“要么全成、要么重来”的整体事务，彻底告别死锁！",
         "content": [
-          "想想银行柜台办转账时的理想体验：从甲账户扣 100 元、往乙账户存 100 元，这两步必须捆绑成一个不可分割的整体——**要么一起成功落账，要么发现中途有人动过同一本账簿，就悄悄撕掉草稿重算一遍**，绝不会出现“扣了一半钱不见了”，更不会因为谁先抢到哪本账簿而卡死锁。这就是 Haskell 的**软件事务内存（STM, Software Transactional Memory）**。它把共享数据放进受事务保护的累加器口袋 **`TVar a`** 中，所有读写动作都写在 `STM` 类型里，最后用 **`atomically`** 一次性提交。最关键的一条规矩是：**编译器严格禁止在 `STM` 事务里夹带任意 `IO` 副作用**（比如发网络请求、写文件或扣第三方接口）。",
+          "想想银行柜台办转账时的理想体验：从甲账户扣 100 元、往乙账户存 100 元，这两步必须捆绑成一个不可分割的整体——**要么一起成功落账，要么发现中途有人动过同一本账簿，就悄悄撕掉草稿重算一遍**，绝不会出现“扣了一半钱不见了”，更不会因为谁先抢到哪本账簿而卡死锁。这就是 Haskell 的**软件事务内存（STM, Software Transactional Memory）**。它把共享数据放进受事务保护的变量 **`TVar a`** 中，所有读写动作都写在 `STM` 类型里，最后用 **`atomically`** 一次性提交。最关键的一条规矩是：**编译器严格禁止在 `STM` 事务里夹带任意 `IO` 副作用**（比如发网络请求、写文件或扣第三方接口）。",
           "为什么这条“看似严格”的限制反而是 STM 的超能力？因为 GHC 运行时采取的是**乐观执行策略**：跑一段 `atomically` 事务时，它先不加锁，而是在一张私有草稿纸（事务日志）上默默记录读过哪些 `TVar`、打算改写哪些值。到了提交那一刻，如果检查发现别人中途改过你读过的累加器，运行时只需**静默作废草稿、自动重跑一遍事务**。正因为类型系统从源头保证了事务里没有任何“发出去收不回来的外部 IO”，重跑十遍也绝不会重复发邮件或重复扣款！",
           "更让人拍案叫绝的是 **`retry`** 和 **`orElse`** 两个组合子。比如取款时发现余额不够，你只需调用 `retry`（或更简洁的 `check (bal >= amt)`），并不是让 CPU 傻傻死循环空转，而是 GHC 自动把当前线程挂到本事务读过的所有 `TVar` 的“到账提醒名单”上安心休眠（零 CPU 消耗）；一旦任何线程往相关累加器存了钱，它立刻被精准叫醒重跑！而 ``tx1 `orElse` tx2`` 则像“先看 VIP 窗口有没有单，没单就原子切去普通窗口；两个窗口都没单再一起打盹”，轻松写出丝滑的多路复用。"
         ],
@@ -7737,7 +7737,7 @@
       "`async` 库用结构化并发让所有并发助手“同生共死、及时善后”，配合 `bracket` 确保哪怕遇到异步取消也能安全归还资源。",
       "牢记并发（应对多路事件）与确定性并行（多核加速纯计算）的区别，跨线程传值前永远记得用 `force` 或 `rdeepseq` 彻底求值。"
     ],
-    "nextChapterPreview": "第 18 章，我们将推开 Haskell 类型级建模与生产工程的大门：用“安检通行证”般的 Parse Don't Validate、“自带出厂质检单的口袋” GADTs、“编译期查表” Type Families、“防误拆封条” newtype/DerivingVia，以及拧开深层嵌套套娃的 Optics 与现代性质测试，把 Bug 拦在编译阶段。",
+    "nextChapterPreview": "第 18 章，我们将推开 Haskell 类型级建模与生产工程的大门：用“安检通行证”般的 Parse Don't Validate、“自带出厂质检单的容器” GADTs、“编译期查表” Type Families、“防误拆封条” newtype/DerivingVia，以及拧开深层嵌套套娃的 Optics 与现代性质测试，把 Bug 拦在编译阶段。",
     "quizzes": [
       {
         "id": "ch17-q1",
@@ -7844,19 +7844,19 @@
     "partNumber": "第 18 章",
     "lyahTitle": "Type-Level & Production Haskell",
     "title": "类型级编程与生产级工程模式",
-    "subtitle": "用“安检通行证”Parse Don't Validate、“自带质检单的口袋”GADTs、“编译期查表”Type Families 与“套娃专用扳手”Optics，把业务规则直接焊进编译器",
+    "subtitle": "用“安检通行证”Parse Don't Validate、“自带质检单的容器”GADTs、“编译期查表”Type Families 与“套娃专用扳手”Optics，把业务规则直接焊进编译器",
     "stage": "season-steer",
     "stageLabel": "冬 · 驾驭",
     "difficulty": "驾驭",
     "readingMinutes": 28,
-    "summary": "很多人以为强类型只是束手束脚的条条框框，但在 Haskell 里，类型系统更像一套帮你自动盯紧业务规则的超级建模语言，能把整类运行时 Bug 直接消灭在上线前。本章带你系统掌握现代工业级 Haskell 的王牌工具箱：从把检查变成“永久通行证”的 Parse, Don't Validate 与防误拆封条（newtype / Phantom Type / DataKinds），到“自带出厂质检单的口袋” GADTs 与“编译期查表规则” Type Families，再到零成本的 DerivingVia / Coerce、拧开深层嵌套套娃的 Optics、类型级 Web API（Servant）与自动找反例的性质测试（Hedgehog）。",
+    "summary": "很多人以为强类型只是束手束脚的条条框框，但在 Haskell 里，类型系统更像一套帮你自动盯紧业务规则的超级建模语言，能把整类运行时 Bug 直接消灭在上线前。本章带你系统掌握现代工业级 Haskell 的王牌工具箱：从把检查变成“永久通行证”的 Parse, Don't Validate 与防误拆封条（newtype / Phantom Type / DataKinds），到“自带出厂质检单的容器” GADTs 与“编译期查表规则” Type Families，再到零成本的 DerivingVia / Coerce、拧开深层嵌套套娃的 Optics、类型级 Web API（Servant）与自动找反例的性质测试（Hedgehog）。",
     "epigraph": {
       "quote": "解析，而不是校验：只要数据在系统大门口通过了安检，就立刻换发一张更精确的“类型通行证”把这份证明永久留下来，别检查完随手扔掉、逼着后面的每个部门一遍遍重复盘查。",
       "source": "Alexis King · Parse, Don't Validate"
     },
     "learningGoals": [
       "吃透 Parse, Don't Validate 与 Smart Constructor，学会用精确类型与“防误拆封条”让非法状态在代码里根本写不出来",
-      "用“自带出厂质检单的定制口袋”理解 GADTs，用“编译期自动查表配对规则”掌握 Type Families",
+      "用“自带出厂质检单的定制容器”理解 GADTs，用“编译期自动查表配对规则”掌握 Type Families",
       "熟练组合 newtype、Data.Coerce 与 DerivingVia，做到既给数据贴满清晰标签、又在运行时实现零性能开销与零样板代码",
       "建立现代生产级 Haskell 生态全景图：拧开嵌套套娃的 Optics/Lens、边界解析 Aeson/Megaparsec、Servant 与 Hedgehog/QuickCheck 性质测试"
     ],
@@ -7903,10 +7903,10 @@
       },
       {
         "id": "ch18-gadts-type-families",
-        "heading": "自带质检单的口袋与编译期查表：GADTs 与 Type Families",
-        "lead": "普通数据类型像统一纹样的口袋，而 GADT 给每个构造子盖上专属质检章，Type Families 则像一张贴在编译器桌上的自动配对规则表。",
+        "heading": "自带质检单的容器与编译期查表：GADTs 与 Type Families",
+        "lead": "普通数据类型像统一样式的容器，而 GADT 给每个构造子盖上专属质检章，Type Families 则像一张贴在编译器桌上的自动配对规则表。",
         "content": [
-          "在普通的代数数据类型（ADT）里，一个类型的所有构造子必须返回一模一样的结果类型。但开启 `{-# LANGUAGE GADTs #-}`（广义代数数据类型）后，它就像**“自带出厂质检单的定制口袋”**：编译器在装进口袋那一刻就给每个构造子盖章标明里面只能装什么！比如定义表达式树 `Expr a` 时，可以给 `LitInt`、`LitBool`、`Add`、`If` 分别盖章限定返回类型（见下方代码）。这样像 `Add (LitInt 1) (LitBool True)` 这种“数字加布尔”的错误在编译期就会当场被拒；写 `eval :: Expr a -> a` 时拆箱即知准确返回类型，无需再塞满运行时报错分支 `Either TypeError Value`！",
+          "在普通的代数数据类型（ADT）里，一个类型的所有构造子必须返回一模一样的结果类型。但开启 `{-# LANGUAGE GADTs #-}`（广义代数数据类型）后，它就像**“自带出厂质检单的定制容器”**：编译器在放进容器那一刻就给每个构造子盖章标明里面只能装什么！比如定义表达式树 `Expr a` 时，可以给 `LitInt`、`LitBool`、`Add`、`If` 分别盖章限定返回类型（见下方代码）。这样像 `Add (LitInt 1) (LitBool True)` 这种“数字加布尔”的错误在编译期就会当场被拒；写 `eval :: Expr a -> a` 时拆箱即知准确返回类型，无需再塞满运行时报错分支 `Either TypeError Value`！",
           "那 **`{-# LANGUAGE TypeFamilies #-}`（类型族）**又是什么呢？别被名字吓到，它其实就是**“编译期自动查表配对规则”**（也就是“运行在类型层面的函数”）。平时我们给不同类型的容器写统一接口时常犯愁：列表 `[a]` 装的是多态元素 `a`，可文本 `Text` 装的是 `Char`，字节串 `ByteString` 装的却是 `Word8`，它们没法直接共用一套简单的容器类型参数。有了 `type family Elem c`，我们就能提前给编译器写好一张对照表：`Elem Text = Char`、`Elem ByteString = Word8`、`Elem [a] = a`。编译时编译器自动按表配对，帮我们为形态各异的容器统一抽象出零运行时开销的通用接口。"
         ],
         "code": {
@@ -8095,7 +8095,7 @@
         "solution": "{-# LANGUAGE DerivingStrategies #-}\n{-# LANGUAGE DerivingVia #-}\nmodule Positive (PositiveInt, mkPositive, getPositive) where\nimport Data.Monoid (Sum(..))\n\nnewtype PositiveInt = UnsafePos { getPositive :: Int }\n  deriving stock (Eq, Ord, Show)\n  deriving Semigroup via (Sum Int)\n\nmkPositive :: Int -> Maybe PositiveInt\nmkPositive n = if n > 0 then Just (UnsafePos n) else Nothing\n-- 注意：正整数集合不含 0，因此只有 Semigroup 而无 Monoid！"
       },
       {
-        "prompt": "给本章的 GADT 表达式口袋 `Expr a` 添两个新成员：`Pair :: Expr a -> Expr b -> Expr (a, b)`（把两个表达式打包成二元组）和 `Fst :: Expr (a, b) -> Expr a`（取出二元组的第一个值），并补全 `eval` 中对应的两条求值分支。",
+        "prompt": "给本章的 GADT 表达式类型 `Expr a` 添两个新成员：`Pair :: Expr a -> Expr b -> Expr (a, b)`（把两个表达式打包成二元组）和 `Fst :: Expr (a, b) -> Expr a`（取出二元组的第一个值），并补全 `eval` 中对应的两条求值分支。",
         "hint": "拆开 `Pair x y` 时，编译器自动知道返回类型 `a ~ (t1, t2)`；拆开 `Fst p` 时，`p` 的类型是 `Expr (a, b)`，直接 `fst (eval p)` 即可。",
         "solution": "-- 在 Expr a 中新增：\n  Pair :: Expr a -> Expr b -> Expr (a, b)\n  Fst  :: Expr (a, b) -> Expr a\n\n-- 在 eval 中新增：\neval (Pair x y) = (eval x, eval y)\neval (Fst p)    = fst (eval p)"
       },
@@ -8144,7 +8144,7 @@
         "heading": "一（上）、为什么要升级架构？mtl 套娃栈的 O(n²) 穿透样板",
         "lead": "在第 15 章我们见识了 Monad Transformer 和 mtl 的灵活；可一旦服务膨胀到五六层以上的能力叠加，这套经典“套娃”就开始力不从心。",
         "content": [
-          "所谓“效应（Effect）”，说白了就是业务代码除了纯算术之外，需要打交道的各种能力——比如读配置、记状态、打日志、抛业务错误。经典 `mtl` 的做法是把每种能力做成一个类型类（如 `MonadReader`、`MonadState`、`MonadError`、`MonadLog`），再用 `ReaderT`、`StateT`、`ExceptT`、`LoggingT` 像穿多层外套一样一层层套起来。麻烦很快就来了：每多穿一件自定义外套，你都得在外套上把里层所有口袋的入口一个个手动开洞转发一遍（写 `lift` 穿透实例）。如果有 N 种能力类、M 层外套，就要维护 N × M 份机械样板——这就是业界闻名的 **O(n²) 实例爆炸问题**。"
+          "所谓“效应（Effect）”，说白了就是业务代码除了纯算术之外，需要打交道的各种能力——比如读配置、记状态、打日志、抛业务错误。经典 `mtl` 的做法是把每种能力做成一个类型类（如 `MonadReader`、`MonadState`、`MonadError`、`MonadLog`），再用 `ReaderT`、`StateT`、`ExceptT`、`LoggingT` 像穿多层外套一样一层层套起来。麻烦很快就来了：每多穿一件自定义外套，你都得在外套上把里层所有能力入口一个个手动开洞转发一遍（写 `lift` 穿透实例）。如果有 N 种能力类、M 层外套，就要维护 N × M 份机械样板——这就是业界闻名的 **O(n²) 实例爆炸问题**。"
         ],
         "imperativeContrast": {
           "title": "显式传依赖对象（TypeScript）vs mtl 隐式能力约束",
@@ -8474,7 +8474,7 @@
           "N 种能力配 M 层转换器，要写 N×M 份转发"
         ],
         "correctIndex": 3,
-        "hint": "每多穿一件新外套，都要给里层所有能力口袋重新开洞转发。",
+        "hint": "每多穿一件新外套，都要给里层所有能力入口重新开洞转发。",
         "explanation": "N 个能力类与 M 个 Transformer 两两配对，就需要维护 N × M 即 O(n²) 份乏味的 lift 转发实例，维护成本随架构膨胀迅速上升。",
         "optionNotes": [
           "这里的 O(n²) 说的是实例份数，不是循环跑多久。",
@@ -8647,7 +8647,7 @@
         "heading": "一（下）、Core 车间的拆箱魔法：Worker/Wrapper 与零分配寄存器循环",
         "lead": "看懂了 Core 这张精简工程草图和降噪查看方式，接下来揭秘优化车间里最神奇的 Worker/Wrapper 自动拆箱，写出零堆分配的纯函数循环。",
         "content": [
-          "Core 优化车间里最神奇的一道魔法叫 **Worker / Wrapper 拆箱变换**：平时 Haskell 里的 `Int` 为了兼容惰性求值，默认是装在堆口袋里的（`I# 42#`）。可一旦严格性分析器（Demand Analyser）算明白 `sumTo :: Int -> Int` 这个函数铁定会立刻用到里面的真实整数，GHC 就会把函数劈成两半——外层轻量的“接待员（Wrapper）”负责一次性拆开口袋拿出裸整数，内层干重活的“车间工人（Worker，如 `$wsumTo :: Int# -> Int#`）”则全程在 CPU 寄存器里直接徒手计算未装箱原语 `Int#`，整个循环里**一字节堆内存都不分配**！"
+          "Core 优化车间里最神奇的一道魔法叫 **Worker / Wrapper 拆箱变换**：平时 Haskell 里的 `Int` 为了兼容惰性求值，默认是装在堆口袋里的（`I# 42#`）。可一旦严格性分析器（Demand Analyser）算明白 `sumTo :: Int -> Int` 这个函数铁定会立刻用到里面的真实整数，GHC 就会把函数劈成两半——外层轻量的“接待员（Wrapper）”负责一次性打开包装拿出裸整数，内层干重活的“车间工人（Worker，如 `$wsumTo :: Int# -> Int#`）”则全程在 CPU 寄存器里直接徒手计算未装箱原语 `Int#`，整个循环里**一字节堆内存都不分配**！"
         ],
         "imperativeContrast": {
           "title": "表面多态 Haskell vs GHC Core 拆箱后的纯寄存器循环",
@@ -8662,7 +8662,7 @@
         "code": {
           "id": "ch20-core-worker-wrapper",
           "title": "写出让 GHC 自动触发 Worker/Wrapper 拆箱的尾递归循环",
-          "description": "给累加器和计数器加上严格标记 `!` 并指定具体类型 `Int`，GHC 优化车间就会自动把循环里的装箱口袋全部拆光。",
+          "description": "给累加器和计数器加上严格标记 `!` 并指定具体类型 `Int`，GHC 优化车间就会自动把循环里的装箱闭包全部拆光。",
           "code": "{-# LANGUAGE BangPatterns #-}\nmodule FastLoop (sumSquares) where\n\n-- GHC -O2 严格性分析会自动生成 Worker：$wsumSquares :: Int# -> Int#\n-- 整个循环仅用 CPU 寄存器，零堆分配、零 GC 压力！\nsumSquares :: Int -> Int\nsumSquares n = go 0 1\n  where\n    go :: Int -> Int -> Int\n    go !acc !i\n      | i > n     = acc\n      | otherwise = go (acc + i * i) (i + 1)",
           "expectedOutput": "sumSquares 10000  ==>  333383335000  （Core 中循环体 0 bytes allocated）"
         }
@@ -8764,7 +8764,7 @@
         "heading": "三（下）、StrictData 与 UNPACK 扁平货架：消灭指针追逐",
         "lead": "认清了堆上的 CON、THUNK、FUN、PAP 四大工位，现在记住“let 分配、case 求值”的铁律，用 StrictData 与 UNPACK 把分散对象焊成连续货架。",
         "content": [
-          "看 STG 代码只需记住一条超好用的操作铁律：**遇到 `let` 就在堆上新开一个工位（分配闭包），遇到 `case` 就立刻动工求值并把后续步骤压入栈**！想省内存、消除 CPU 到处跳转找货（Pointer Chasing，指针追逐）的开销，最强组合就是 **`StrictData`** 配 **`{-# UNPACK #-}`**：默认 `data Point = Point Int Int` 会在堆上散落着开 3 个工位（1 个主口袋加 2 个装整数的小口袋），而加上 `{-# UNPACK #-} !Int` 后，两个 64 位裸整数直接并排焊进 `Point` 自己的连续货架里——内存瞬间砍掉三分之二，CPU 缓存命中率直接起飞！"
+          "看 STG 代码只需记住一条超好用的操作铁律：**遇到 `let` 就在堆上新开一个工位（分配闭包），遇到 `case` 就立刻动工求值并把后续步骤压入栈**！想省内存、消除 CPU 到处跳转找货（Pointer Chasing，指针追逐）的开销，最强组合就是 **`StrictData`** 配 **`{-# UNPACK #-}`**：默认 `data Point = Point Int Int` 会在堆上散落着开 3 个工位（1 个主闭包加 2 个装整数的小闭包），而加上 `{-# UNPACK #-} !Int` 后，两个 64 位裸整数直接并排焊进 `Point` 自己的连续货架里——内存瞬间砍掉三分之二，CPU 缓存命中率直接起飞！"
         ],
         "imperativeContrast": {
           "title": "默认分散装箱工位 vs StrictData + {-# UNPACK #-} 连续扁平货架",
@@ -8874,7 +8874,7 @@
     "takeaways": [
       "你能沿着“去糖精简草图 Core → 内存工位 STG → 机器码”的处理步骤，讲清楚类型类字典参数、`newtype` 零成本擦除与 Worker/Wrapper 自动拆箱。",
       "你能推导 `foldr k z (build g) = g k z` 如何把多道列表管道合并成不洗中间盘子的单趟零分配循环，并避开融合破坏者。",
-      "你认得清 STG 的四大内存工位（`CON` / `THUNK` / `FUN` / `PAP`），懂得用 `StrictData` + `{-# UNPACK #-}` 把分散口袋拍扁成连续货架。",
+      "你认得清 STG 的四大内存工位（`CON` / `THUNK` / `FUN` / `PAP`），懂得用 `StrictData` + `{-# UNPACK #-}` 把分散闭包拍扁成连续货架。",
       "你掌握了 `-ddump-simpl`、`+RTS -s`、堆类型剖析以及 `nf`/`whnf` 基准测试这套科学性能工程闭环。"
     ],
     "nextChapterPreview": "热烈祝贺你走完这 20 章从纯函数思维、代数抽象、并发与现代效应架构一路直抵 GHC 编译管线底层的完整 Haskell 旅程！接下来不妨常回「归约步进实验室」「类型类图谱与 Typed Holes」「Hackage 生态索引」与「闪卡与工程模式手册」温故知新，用 Cabal 亲手打造你的下一座既类型安全又疾如闪电的真实系统吧！",
@@ -9011,7 +9011,7 @@
         ],
         "correctIndex": 3,
         "hint": "想想还没算出来的“待办欠条”能不能直接塞进一个固定 8 字节的 Int# 格子里。",
-        "explanation": "只有严格字段保证了装箱前就已是成品值，GHC 才能放心去掉外层口袋把裸字节直接嵌进父构造子的连续内存块。",
+        "explanation": "只有严格字段保证了装箱前就已是成品值，GHC 才能放心去掉外层包装把裸字节直接嵌进父构造子的连续内存块。",
         "optionNotes": [
           "惰性字段默认不拆箱。没有严格保证，GHC 不能把裸值嵌进父对象。",
           "GHC 能解析这些注释。`!` 管的是字段严格性，不是注释语法。",
