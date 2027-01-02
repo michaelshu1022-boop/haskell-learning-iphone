@@ -675,6 +675,8 @@ public final class AppStateStore {
     public var debugShowHudDemo: Bool = false
     /// DEBUG only: force today's practice variant id (e.g. "let-sharing").
     public var debugForceDailyPracticeVariantId: String? = nil
+    /// One-shot practice variant override for system entry「今天拆一个」(Release-safe).
+    @ObservationIgnored public var _pendingForcePracticeVariantId: String? = nil
     /// DEBUG only: present the first-pocket cover even after completion.
     public var debugForceFirstPocketExperience: Bool = false
     /// DEBUG only: never present the first-pocket cover (regression launches).
@@ -1480,6 +1482,12 @@ public final class AppStateStore {
     public func consumeDailyLessonLaunchRequest(id: UUID) {
         guard dailySessionLaunchRequest?.id == id else { return }
         dailySessionLaunchRequest = nil
+        // Keep pendingForcePracticeVariantId until the session closes so
+        // fullScreenCover re-builds still see the forced pocket variant.
+    }
+
+    public func clearPendingForcePracticeVariant() {
+        pendingForcePracticeVariantId = nil
     }
 
     // MARK: - Typeclass Node Learning Progress Resolver (Single Primary State; Zero XP)

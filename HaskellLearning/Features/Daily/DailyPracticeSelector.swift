@@ -185,8 +185,20 @@ extension DailyLessonPlan {
         // swaps it for another one while its result is still on screen.
         let doneToday = course.practicesDone(on: dateKey, chapterId: chapter.id)
 
-        #if DEBUG
-        if let forcedId = store.debugForceDailyPracticeVariantId {
+        let forcedVariantId: String? = {
+            if let pending = store.pendingForcePracticeVariantId, !pending.isEmpty {
+                return pending
+            }
+            #if DEBUG
+            if let debugId = store.debugForceDailyPracticeVariantId, !debugId.isEmpty {
+                return debugId
+            }
+            #endif
+            return nil
+        }()
+        if let forcedId = forcedVariantId {
+            // Do not clear here: Today home may rebuild the plan before the launch
+            // request is handled. Cleared in `consumeDailyLessonLaunchRequest`.
             if let forced = variants.first(where: { $0.variant.id == forcedId }) {
                 return DailyPracticeTask(
                     taskId: "daily::practice::ch\(chapter.id)",
@@ -208,7 +220,6 @@ extension DailyLessonPlan {
                 )
             }
         }
-        #endif
 
         let variantPick = DailyPracticeSelector.pick(
             from: variants.map {

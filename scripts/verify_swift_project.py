@@ -57,6 +57,7 @@ ALLOWED_IMPORTS: Set[str] = {
     "AppIntents",
     "AVFoundation",
     "AVKit",
+    "CoreSpotlight",
     "Combine",
     "CoreGraphics",
     "Foundation",
