@@ -1118,8 +1118,9 @@ struct TypeclassCompactMobileCameraBar: View {
         let bevelTint = effectiveDark
             ? Color(red: 0.145, green: 0.165, blue: 0.285)
             : Color(red: 0.855, green: 0.835, blue: 0.935)
-        let tapHeight: CGFloat = slimLandscape ? 34 : 42
-        let iconBtnWidth: CGFloat = slimLandscape ? 34 : 42
+        // Visual chrome may stay compact; hit boxes always meet HIG ≥44pt.
+        let tapHeight: CGFloat = EditorialMetrics.minTapTarget
+        let iconBtnWidth: CGFloat = EditorialMetrics.minTapTarget
 
         HStack(spacing: 4) {
             // Cluster 1: Zoom controls ([−] [zoom%] [+])

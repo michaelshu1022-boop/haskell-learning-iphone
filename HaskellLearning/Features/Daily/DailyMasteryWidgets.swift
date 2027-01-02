@@ -274,7 +274,7 @@ struct DailyChapterMasteryMatrixView: View {
         VStack(alignment: .leading, spacing: isCompactLandscape ? 6 : 8) {
             if showHeader {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("20 章掌握脉络")
+                    Text("四季 · 20 章掌握脉络")
                         .font(EditorialFonts.scaled(isCompactLandscape ? 11.5 : 12.5, weight: .semibold, scale: fontScale))
                         .foregroundStyle(palette.ink)
                         .lineLimit(1)

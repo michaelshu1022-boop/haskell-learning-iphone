@@ -65,6 +65,7 @@ public struct StudioResetButton: View {
             }
         }
         .buttonStyle(EditorialOutlineButtonStyle(compact: true, tint: tint))
+        .editorialMinTapTarget()
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.42 : 1.0)
         .accessibilityLabel(accessibilityLabelText ?? ((title?.isEmpty == false) ? title! : "重置"))
