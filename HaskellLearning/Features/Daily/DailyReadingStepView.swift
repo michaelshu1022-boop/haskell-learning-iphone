@@ -372,7 +372,7 @@ struct DailyReadingStepView: View {
                 EditorialDisclosureChevron(isExpanded: showDockExplanation, tint: tint)
             }
             .frame(minHeight: 30, alignment: .leading)
-            .contentShape(Rectangle())
+            .editorialMinTapTarget(alignment: .leading)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibleText)

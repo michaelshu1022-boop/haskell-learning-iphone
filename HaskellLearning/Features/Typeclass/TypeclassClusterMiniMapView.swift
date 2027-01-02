@@ -265,13 +265,14 @@ struct TypeclassNodeStateRingView: View {
         ZStack {
             switch state {
             case .todayRelevant:
-                Circle()
+                // Square pin — shape differs from circles/rings.
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                     .fill(palette.accentTint)
-                    .frame(width: 18, height: 18)
-                Circle()
+                    .frame(width: 16, height: 16)
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                     .strokeBorder(palette.accent.opacity(0.55), lineWidth: 1.2)
-                    .frame(width: 18, height: 18)
-                Circle()
+                    .frame(width: 16, height: 16)
+                RoundedRectangle(cornerRadius: 1.2, style: .continuous)
                     .fill(palette.accent)
                     .frame(width: 7, height: 7)
 
@@ -284,20 +285,19 @@ struct TypeclassNodeStateRingView: View {
                     .foregroundStyle(palette.jade)
 
             case .chapterRead:
-                Circle()
+                // Horizontal book-bar — not a round fill alone.
+                Capsule(style: .continuous)
                     .fill(palette.jadeTint.opacity(0.85))
-                    .frame(width: 18, height: 18)
-                Circle()
+                    .frame(width: 16, height: 10)
+                Capsule(style: .continuous)
                     .fill(palette.jade)
-                    .frame(width: 7, height: 7)
+                    .frame(width: 10, height: 4)
 
             case .dueReview:
+                // Hollow ring — outline only.
                 Circle()
-                    .fill(palette.warnTint)
-                    .frame(width: 18, height: 18)
-                Circle()
-                    .fill(palette.warn)
-                    .frame(width: 7, height: 7)
+                    .strokeBorder(palette.warn, lineWidth: 2.0)
+                    .frame(width: 15, height: 15)
 
             case .notStarted:
                 Circle()

@@ -1217,6 +1217,24 @@ public struct ReductionStepperView: View {
                 .accessibilityIdentifier("reduction_compact_overflow_menu")
             }
             .frame(maxWidth: .infinity)
+            .reductionTransportVoiceOverActions(
+                isAtFirstStep: isAtFirstStep,
+                isAtLastStep: isAtLastStep,
+                isAutoPlaying: isAutoPlaying,
+                isPredictMode: isPredictModeActive,
+                onReset: { resetSteps(fireHaptics: false) },
+                onPrevious: stepBackward,
+                onTogglePlay: toggleAutoPlay,
+                onNext: {
+                    if isPredictChallengeStep, solvedCurrentStepInSession {
+                        advanceAfterSolvedPrediction()
+                    } else if isPredictChallengeStep {
+                        stepForward()
+                    } else {
+                        stepForwardFromRedexTap()
+                    }
+                }
+            )
         }
         .padding(.horizontal, viewportHorizontalPadding)
         .padding(.vertical, isLandscape ? 5 : 6)

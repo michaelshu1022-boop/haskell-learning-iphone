@@ -14,6 +14,9 @@ struct DailyInlineReductionCardView: View {
     let estimatedMinutes: Int
     @Binding var reductionStepIndex: Int
     let reductionSolved: Bool
+    /// Non-nil only for the `lazy-sharing` / `let-sharing` pocket prototype.
+    var lazySharingPocket: Binding<DailyLazySharingPocketProgress>?
+    var onLazySharingUnpack: (() -> Void)?
 
     @State private var maxVisitedStepIndex: Int = 0
 
@@ -22,13 +25,21 @@ struct DailyInlineReductionCardView: View {
         variant: ReductionVariant,
         estimatedMinutes: Int,
         reductionStepIndex: Binding<Int>,
-        reductionSolved: Bool
+        reductionSolved: Bool,
+        lazySharingPocket: Binding<DailyLazySharingPocketProgress>? = nil,
+        onLazySharingUnpack: (() -> Void)? = nil
     ) {
         self.scenario = scenario
         self.variant = variant
         self.estimatedMinutes = estimatedMinutes
         self._reductionStepIndex = reductionStepIndex
         self.reductionSolved = reductionSolved
+        self.lazySharingPocket = lazySharingPocket
+        self.onLazySharingUnpack = onLazySharingUnpack
+    }
+
+    private var usesLazySharingPocket: Bool {
+        DailyLazySharingPocketGate.applies(scenario: scenario, variant: variant)
     }
 
     private var isRegularWidth: Bool {
@@ -67,8 +78,29 @@ struct DailyInlineReductionCardView: View {
                 }
             }
 
+            if usesLazySharingPocket, let pocketBinding = lazySharingPocket {
+                DailyLazySharingPocketView(
+                    progress: pocketBinding,
+                    expression: variant.expression,
+                    onUnpack: { onLazySharingUnpack?() },
+                    onJudgmentResolved: { _ in }
+                )
+            }
+
             if steps.indices.contains(safeIndex) {
                 let step = steps[safeIndex]
+                let pocketUnpacked = lazySharingPocket?.wrappedValue.hasUnpacked == true
+                let hideSealedExpression = usesLazySharingPocket
+                    && !pocketUnpacked
+                    && safeIndex == 0
+                let displayedCopy = usesLazySharingPocket
+                    ? DailyLazySharingPocketCatalog.displayStepCopy(
+                        rule: step.rule,
+                        explanation: step.explanation,
+                        heapNote: step.heapNote,
+                        hasUnpacked: pocketUnpacked
+                    )
+                    : (rule: step.rule, explanation: step.explanation, heapNote: step.heapNote)
 
                 // Stage 2: Interactive Reduction Track + Single-Layer Expression Plate
                 VStack(alignment: .leading, spacing: MicroLessonRhythm.blockSpacing) {
@@ -109,7 +141,7 @@ struct DailyInlineReductionCardView: View {
                                     .accessibilityHidden(true)
                             }
 
-                            Text(step.rule)
+                            Text(displayedCopy.rule)
                                 .font(MicroLessonTypography.metaCode(scale: fontScale))
                                 .foregroundStyle(isNormalForm ? palette.mutedInk : palette.secondaryInk)
                                 .lineLimit(1)
@@ -118,15 +150,22 @@ struct DailyInlineReductionCardView: View {
                             Spacer(minLength: 4)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel(isNormalForm ? "已达最简范式，\(step.rule)" : "第 \(safeIndex + 1) 态，共 \(steps.count) 态，\(step.rule)")
+                        .accessibilityLabel(isNormalForm ? "已达最简范式，\(displayedCopy.rule)" : "第 \(safeIndex + 1) 态，共 \(steps.count) 态，\(displayedCopy.rule)")
 
                         HairlineDivider()
 
-                        reductionExpressionText(step: step, isNormalForm: isNormalForm)
-                            .font(EditorialFonts.scaledCode(15, weight: .medium, scale: fontScale))
-                            .lineSpacing(6)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if hideSealedExpression {
+                            Text("表达式封在上方待算小包里，猜对次数后再拆开。")
+                                .font(MicroLessonTypography.compactBody(scale: fontScale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            reductionExpressionText(step: step, isNormalForm: isNormalForm)
+                                .font(EditorialFonts.scaledCode(15, weight: .medium, scale: fontScale))
+                                .lineSpacing(6)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     .padding(MicroLessonRhythm.surfacePadding)
                     .microLessonTintedSurface(
@@ -136,17 +175,19 @@ struct DailyInlineReductionCardView: View {
                         cornerRadius: StudioRadius.md
                     )
 
-                    EditorialInlineText(
-                        step.explanation,
-                        font: MicroLessonTypography.compactBody(scale: fontScale),
-                        color: palette.ink,
-                        codePointSize: fontScale.scaledCodePoints(13.5),
-                        lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
-                        scalesWithEnvironment: false
-                    )
+                    if !hideSealedExpression {
+                        EditorialInlineText(
+                            displayedCopy.explanation,
+                            font: MicroLessonTypography.compactBody(scale: fontScale),
+                            color: palette.ink,
+                            codePointSize: fontScale.scaledCodePoints(13.5),
+                            lineSpacing: MicroLessonTypography.compactBodyLineSpacing(for: fontScale),
+                            scalesWithEnvironment: false
+                        )
 
-                    if let heap = step.heapNote, !heap.isEmpty {
-                        heapStatusCallout(step: step, heapNote: heap, isNormalForm: isNormalForm)
+                        if let heap = displayedCopy.heapNote, !heap.isEmpty {
+                            heapStatusCallout(step: step, heapNote: heap, isNormalForm: isNormalForm)
+                        }
                     }
                 }
 

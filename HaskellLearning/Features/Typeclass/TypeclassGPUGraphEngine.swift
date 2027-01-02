@@ -126,7 +126,7 @@ struct TypeclassCanvasViewport: View {
             )
             .accessibilityLabel("Haskell Typeclassopedia 代数图谱，共 \(layout.nodes.count) 个类型类节点")
             .accessibilityValue(selectedValue)
-            .accessibilityHint("轻点节点查看超类与子类谱系，双击节点打开定律与定义，双指缩放或拖动浏览，双击空白恢复全景")
+            .accessibilityHint("轻点节点查看超类与子类谱系，双击节点打开定律与定义，双指缩放或拖动浏览，双击空白恢复全景；可用转子按进度或簇浏览")
             .accessibilityChildren {
                 ForEach(layout.nodes) { item in
                     Button(item.node.id) {
@@ -136,6 +136,14 @@ struct TypeclassCanvasViewport: View {
                     .accessibilityAddTraits(item.node.id == selectedId ? .isSelected : [])
                 }
             }
+            .typeclassGraphVoiceOverRotors(
+                nodes: layout.nodes,
+                nodeProgressStates: nodeProgressStates,
+                clusterLabel: { clusterId in
+                    repository.typeclassCluster(id: clusterId)?.labelZh ?? clusterId
+                },
+                onSelect: onTapNode
+            )
         } else {
             // Strictly 0 GPU texture updates and 0 background work while off-tab!
             Color.clear

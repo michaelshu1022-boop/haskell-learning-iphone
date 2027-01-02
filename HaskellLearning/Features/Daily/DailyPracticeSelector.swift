@@ -95,13 +95,34 @@ public enum DailyPracticeSelector {
         }
     }
 
-    /// Shows whichever kind has the better exercise today, alternating by day when they tie.
-    public static func preferredKind(reduction: Pick?, typedHole: Pick?, daySeed: Int) -> DailyPracticeKind {
-        guard let typedHole else { return .reduction }
-        guard let reduction else { return .typedHole }
-        if reduction.rank < typedHole.rank { return .reduction }
-        if typedHole.rank < reduction.rank { return .typedHole }
-        return daySeed.isMultiple(of: 2) ? .reduction : .typedHole
+    /// Shows whichever kind has the better exercise today, rotating tied kinds by day seed.
+    public static func preferredKind(
+        reduction: Pick?,
+        typedHole: Pick?,
+        predictOutput: Pick?,
+        orderSteps: Pick?,
+        daySeed: Int
+    ) -> DailyPracticeKind {
+        var options: [(DailyPracticeKind, Pick)] = []
+        if let reduction { options.append((.reduction, reduction)) }
+        if let typedHole { options.append((.typedHole, typedHole)) }
+        if let predictOutput { options.append((.predictOutput, predictOutput)) }
+        if let orderSteps { options.append((.orderSteps, orderSteps)) }
+        guard let best = options.min(by: { lhs, rhs in
+            if lhs.1.rank < rhs.1.rank { return true }
+            if rhs.1.rank < lhs.1.rank { return false }
+            return lhs.0.rawValue < rhs.0.rawValue
+        }) else {
+            return .reduction
+        }
+
+        let tied = options.filter { option in
+            !(option.1.rank < best.1.rank) && !(best.1.rank < option.1.rank)
+        }
+        let rotation: [DailyPracticeKind] = [.reduction, .typedHole, .predictOutput, .orderSteps]
+            .filter { kind in tied.contains(where: { $0.0 == kind }) }
+        guard !rotation.isEmpty else { return best.0 }
+        return rotation[abs(daySeed) % rotation.count]
     }
 
     // MARK: Reference cards
@@ -156,10 +177,49 @@ extension DailyLessonPlan {
             scenario.variants.filter { $0.steps.count >= 2 }.map { (scenario: scenario, variant: $0) }
         }
         let holes = repository.typeclassGraph.typedHoles
+        let drills = repository.sectionDrills
+        let predictDrills = drills.filter { $0.kind == .predictOutput }
+        let orderDrills = drills.filter { $0.kind == .orderSteps }
 
         // Whatever was already done today for this chapter stays put, so finishing an exercise never
         // swaps it for another one while its result is still on screen.
         let doneToday = course.practicesDone(on: dateKey, chapterId: chapter.id)
+
+        let forcedVariantId: String? = {
+            if let pending = store.pendingForcePracticeVariantId, !pending.isEmpty {
+                return pending
+            }
+            #if DEBUG
+            if let debugId = store.debugForceDailyPracticeVariantId, !debugId.isEmpty {
+                return debugId
+            }
+            #endif
+            return nil
+        }()
+        if let forcedId = forcedVariantId {
+            // Do not clear here: Today home may rebuild the plan before the launch
+            // request is handled. Cleared in `consumeDailyLessonLaunchRequest`.
+            if let forced = variants.first(where: { $0.variant.id == forcedId }) {
+                return DailyPracticeTask(
+                    taskId: "daily::practice::ch\(chapter.id)",
+                    defaultKind: .reduction,
+                    reductionScenario: forced.scenario,
+                    reductionVariant: forced.variant,
+                    typedHole: nil,
+                    sectionDrill: nil
+                )
+            }
+            if let forcedDrill = drills.first(where: { $0.id == forcedId }) {
+                return DailyPracticeTask(
+                    taskId: "daily::practice::ch\(chapter.id)",
+                    defaultKind: forcedDrill.kind.practiceKind,
+                    reductionScenario: nil,
+                    reductionVariant: nil,
+                    typedHole: nil,
+                    sectionDrill: forcedDrill
+                )
+            }
+        }
 
         let variantPick = DailyPracticeSelector.pick(
             from: variants.map {
@@ -182,18 +242,59 @@ extension DailyLessonPlan {
             },
             scope: scope
         )
+        let predictPick = DailyPracticeSelector.pick(
+            from: predictDrills.map {
+                .init(
+                    id: $0.id,
+                    unlockSectionId: $0.unlockSectionId,
+                    lastDoneDateKey: course.lastPracticeDateKey(.predictOutput, id: $0.id)
+                )
+            },
+            scope: scope
+        )
+        let orderPick = DailyPracticeSelector.pick(
+            from: orderDrills.map {
+                .init(
+                    id: $0.id,
+                    unlockSectionId: $0.unlockSectionId,
+                    lastDoneDateKey: course.lastPracticeDateKey(.orderSteps, id: $0.id)
+                )
+            },
+            scope: scope
+        )
 
         let variantId = doneToday.last { $0.kind == .reduction }?.id ?? variantPick?.id
         let holeId = doneToday.last { $0.kind == .typedHole }?.id ?? holePick?.id
+        let predictId = doneToday.last { $0.kind == .predictOutput }?.id ?? predictPick?.id
+        let orderId = doneToday.last { $0.kind == .orderSteps }?.id ?? orderPick?.id
         let chosenVariant = variants.first { $0.variant.id == variantId }
+        let chosenPredict = predictDrills.first { $0.id == predictId }
+        let chosenOrder = orderDrills.first { $0.id == orderId }
+        let stickyKind = doneToday.last?.kind
+        let defaultKind = stickyKind
+            ?? DailyPracticeSelector.preferredKind(
+                reduction: variantPick,
+                typedHole: holePick,
+                predictOutput: predictPick,
+                orderSteps: orderPick,
+                daySeed: daySeed
+            )
+        let chosenDrill: SectionDrill? = {
+            switch defaultKind {
+            case .orderSteps: return chosenOrder ?? chosenPredict
+            case .predictOutput: return chosenPredict ?? chosenOrder
+            case .reduction, .typedHole: return nil
+            }
+        }()
 
+        let usesDrill = defaultKind == .predictOutput || defaultKind == .orderSteps
         return DailyPracticeTask(
             taskId: "daily::practice::ch\(chapter.id)",
-            defaultKind: doneToday.last?.kind
-                ?? DailyPracticeSelector.preferredKind(reduction: variantPick, typedHole: holePick, daySeed: daySeed),
-            reductionScenario: chosenVariant?.scenario,
-            reductionVariant: chosenVariant?.variant,
-            typedHole: holes.first { $0.id == holeId }
+            defaultKind: defaultKind,
+            reductionScenario: usesDrill ? nil : chosenVariant?.scenario,
+            reductionVariant: usesDrill ? nil : chosenVariant?.variant,
+            typedHole: usesDrill ? nil : holes.first { $0.id == holeId },
+            sectionDrill: usesDrill ? chosenDrill : nil
         )
     }
 
