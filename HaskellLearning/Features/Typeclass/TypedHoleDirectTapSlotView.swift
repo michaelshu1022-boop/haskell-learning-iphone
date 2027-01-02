@@ -45,8 +45,8 @@ struct TypedHoleFirstTimeHintBar: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 10.5, weight: .bold))
                     .foregroundStyle(palette.mutedInk)
-                    .frame(minWidth: 28, minHeight: 28)
-                    .contentShape(Rectangle())
+                    .frame(width: 28, height: 28)
+                    .editorialMinTapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("关闭首次提示")

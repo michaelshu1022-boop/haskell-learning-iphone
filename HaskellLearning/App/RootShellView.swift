@@ -37,6 +37,7 @@ struct RootShellView: View {
                 .modifier(LiveStudioAppearanceProvider())
             }
         }
+        .firstPocketExperiencePresenter()
         .background {
             // Isolated zero-layout observer: keeps `store.activeMode` out of `RootShellView.body`
             // so switching modes NEVER invalidates `NavigationSplitView` or the toolbar.
@@ -81,14 +82,14 @@ struct RootShellView: View {
                 }
             }
             let initialPalette = EditorialPalette.forTheme(
-                store.readerAppearance.theme,
+                store.resolvedTheme,
                 highContrast: colorSchemeContrast == .increased
             )
-            sidebarFontScaleHost.syncImmediatelyIfUnset(store.readerFontScale)
+            sidebarFontScaleHost.syncImmediatelyIfUnset(store.effectiveFontScale)
             slotLatchStore.syncMode(
                 store.activeMode,
                 palette: initialPalette,
-                fontScale: store.readerFontScale
+                fontScale: store.effectiveFontScale
             )
             keepAliveCoordinator.ensureMounted(store.activeMode)
             #if DEBUG
@@ -178,7 +179,7 @@ struct RootShellView: View {
             TypeclassIdlePrewarmObserver(coordinator: keepAliveCoordinator)
         }
         .onAppear {
-            sidebarFontScaleHost.syncImmediatelyIfUnset(store.readerFontScale)
+            sidebarFontScaleHost.syncImmediatelyIfUnset(store.effectiveFontScale)
             keepAliveCoordinator.ensureMounted(store.activeMode)
         }
         .onDisappear {
@@ -262,10 +263,10 @@ struct RootShellView: View {
         StudioHaptics.selection()
         showRegularDailyWorkspace = false
         let livePalette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: colorSchemeContrast == .increased
         )
-        slotLatchStore.syncMode(.reader, palette: livePalette, fontScale: store.readerFontScale)
+        slotLatchStore.syncMode(.reader, palette: livePalette, fontScale: store.effectiveFontScale)
         keepAliveCoordinator.ensureMounted(.reader)
         if let sectionId, !sectionId.isEmpty {
             store.jumpToSection(chapterId: chapterId, sectionId: sectionId)
@@ -278,10 +279,10 @@ struct RootShellView: View {
         StudioHaptics.selection()
         showRegularDailyWorkspace = false
         let livePalette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: colorSchemeContrast == .increased
         )
-        slotLatchStore.syncMode(mode, palette: livePalette, fontScale: store.readerFontScale)
+        slotLatchStore.syncMode(mode, palette: livePalette, fontScale: store.effectiveFontScale)
         keepAliveCoordinator.ensureMounted(mode)
         if store.activeMode != mode {
             store.activeMode = mode

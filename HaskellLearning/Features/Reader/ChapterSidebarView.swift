@@ -128,7 +128,7 @@ private enum ChapterSidebarPreparedIndexCache {
         isHighContrast: Bool
     ) {
         guard !stageGroups.isEmpty else { return }
-        for scale in ReaderFontScale.allCases where scale != activeFontScale {
+        for scale in ReaderFontScale.allCases.map(activeFontScale.withStep) where scale != activeFontScale {
             let key = ChapterSidebarIndexKey(
                 chapterCount: chapterCount,
                 fontScale: scale,
@@ -1658,7 +1658,7 @@ private struct ChapterSidebarChapterRow: View, Equatable {
                         .foregroundStyle(palette.accent)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .frame(width: 30, height: EditorialMetrics.minTapTarget)
-                        .contentShape(Rectangle())
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .accessibilityLabel(isExpanded ? "折叠本章小节目录" : "展开本章小节目录")

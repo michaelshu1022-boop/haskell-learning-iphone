@@ -30,6 +30,17 @@ enum CompactRootTab: String, CaseIterable, Identifiable, Hashable {
         case .reference: return .reference
         }
     }
+
+    /// The large content viewer only accepts a plain image, so it can't show the layered tab icon.
+    var largeContentSymbol: String {
+        switch self {
+        case .daily: return "star.fill"
+        case .reader: return "book.fill"
+        case .reduction: return "arrow.triangle.2.circlepath"
+        case .typeclass: return "point.3.connected.trianglepath.dotted"
+        case .reference: return "text.magnifyingglass"
+        }
+    }
 }
 
 // MARK: - Compact Root Tab Content & Chrome Builders

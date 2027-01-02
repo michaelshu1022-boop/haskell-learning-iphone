@@ -107,9 +107,6 @@ struct TypedHolesWorkbenchView: View {
     @State private var showVerificationLottie: Bool = false
     @State private var verificationLottieToken: Int = 0
     @State private var verificationLottieDismissTask: Task<Void, Never>? = nil
-    @State private var showCelebrationOverlay: Bool = false
-    @State private var celebrationTitle: String = ""
-    @State private var celebrationSubtitle: String = ""
     @State private var holeMismatchShakeTrigger: Int = 0
     @State private var dismissedNextStepHoleIds: Set<String> = []
 
@@ -159,40 +156,16 @@ struct TypedHolesWorkbenchView: View {
         isCompactPhone || stageWidth == 0 || stageWidth < 600
     }
 
-    private func triggerValidUnificationCelebration(candidate: TypedHoleCandidate, hole: TypedHoleChallenge) {
-        let feedback = CompanionVoice.typedHoleSuccess(
-            key: "\(hole.id)::\(candidate.id)",
-            typeText: hole.inferredHoleType
-        )
-        triggerVerificationLottieFlourish()
-        celebrationTitle = feedback.title
-        if let evalResult = candidate.evalResult, !evalResult.isEmpty {
-            celebrationSubtitle = "⇒ \(evalResult)"
-        } else {
-            celebrationSubtitle = feedback.subtitle
-        }
-        showCelebrationOverlay = true
-        store.showHud(
-            icon: "checkmark.seal.fill",
-            message: feedback.toast,
-            badge: feedback.badge,
-            tone: .jade
-        )
-    }
-
     private func commitCandidateVerification(_ candidate: TypedHoleCandidate, for hole: TypedHoleChallenge) {
         if candidate.isValid {
             if !firstTimeHintDismissed {
                 firstTimeHintDismissed = true
             }
             dismissedNextStepHoleIds.remove(hole.id)
-            triggerValidUnificationCelebration(candidate: candidate, hole: hole)
+            triggerVerificationLottieFlourish()
         } else {
             holeMismatchShakeTrigger &+= 1
             cancelVerificationLottieFlourish()
-            if showCelebrationOverlay {
-                showCelebrationOverlay = false
-            }
         }
         onSelectCandidate(candidate, hole)
     }
@@ -367,17 +340,8 @@ struct TypedHolesWorkbenchView: View {
                             )
                         }
                     }
-                    .studioCelebrationOverlay(
-                        isPresented: $showCelebrationOverlay,
-                        kind: .verification,
-                        title: celebrationTitle.isEmpty ? "严丝合缝！类型检查秒过" : celebrationTitle,
-                        subtitle: celebrationSubtitle.isEmpty ? nil : celebrationSubtitle
-                    )
                     .onChange(of: hole.id) { _, _ in
                         cancelVerificationLottieFlourish()
-                        if showCelebrationOverlay {
-                            showCelebrationOverlay = false
-                        }
                         scrollViewBox.cancelPendingScroll()
                         var tx = Transaction()
                         tx.disablesAnimations = true
@@ -415,9 +379,6 @@ struct TypedHolesWorkbenchView: View {
                     }
                     .onDisappear {
                         cancelVerificationLottieFlourish()
-                        if showCelebrationOverlay {
-                            showCelebrationOverlay = false
-                        }
                         scrollViewBox.cancelPendingScroll()
                     }
                 }
@@ -453,7 +414,6 @@ struct TypedHolesWorkbenchView: View {
             holeMismatchShakeTrigger: holeMismatchShakeTrigger,
             onTapResetHole: {
                 cancelVerificationLottieFlourish()
-                showCelebrationOverlay = false
                 onResetHole(hole)
                 if !isCompactPhone {
                     scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
@@ -581,6 +541,7 @@ struct TypedHolesWorkbenchView: View {
                 )
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("候选表达式")
     }
@@ -657,6 +618,10 @@ struct TypedHolesWorkbenchView: View {
                         .fill(tactileBevelColor)
                         .offset(y: 2)
 
+                    // The verdict tints are translucent and would pick up the bevel without an opaque base.
+                    RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
+                        .fill(palette.folio)
+
                     RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous)
                         .fill(surfaceColor)
                         .overlay(
@@ -703,7 +668,6 @@ struct TypedHolesWorkbenchView: View {
                             onAdvanceToNextHole()
                         } else {
                             cancelVerificationLottieFlourish()
-                            showCelebrationOverlay = false
                             dismissedNextStepHoleIds.remove(hole.id)
                             onResetHole(hole)
                         }
@@ -742,7 +706,6 @@ struct TypedHolesWorkbenchView: View {
                         identifier: "typed_holes_overflow_menu"
                     ) {
                         cancelVerificationLottieFlourish()
-                        showCelebrationOverlay = false
                         dismissedNextStepHoleIds.remove(hole.id)
                         onResetHole(hole)
                         scheduleAutoFollowScroll(proxy: scrollProxy, targetId: "typed-hole-top", anchor: .top)
@@ -800,7 +763,7 @@ struct TypedHolesWorkbenchView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.secondaryInk)
-                .frame(width: EditorialMetrics.minTapTarget, height: 38)
+                .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
                 .background(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(palette.folio)
@@ -816,21 +779,6 @@ struct TypedHolesWorkbenchView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func compactDetailedErrorExplanation(for candidate: TypedHoleCandidate, hole: TypedHoleChallenge) -> String {
-        var parts: [String] = []
-        if let ghcError = candidate.ghcError?.trimmingCharacters(in: .whitespacesAndNewlines), !ghcError.isEmpty {
-            parts.append("GHC 诊断：`\(ghcError)`")
-        }
-        let explanation = candidate.explanation.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !explanation.isEmpty {
-            parts.append(explanation)
-        }
-        if parts.isEmpty {
-            return "空洞期待的类型为 `\(hole.inferredHoleType)`，而候选 `\(candidate.code)` 的签名是 `\(candidate.typeSignature)`。"
-        }
-        return parts.joined(separator: "\n\n")
-    }
-
     private func candidateVerificationPanel(
         preparedCandidate: PreparedTypedHoleCandidate,
         hole: TypedHoleChallenge
@@ -838,18 +786,16 @@ struct TypedHolesWorkbenchView: View {
         let candidate = preparedCandidate.candidate
         let accent = candidate.isValid ? palette.jade : palette.vermilion
         let feedbackKey = "\(hole.id)::\(candidate.id)"
-        let successFeedback = CompanionVoice.typedHoleSuccess(key: feedbackKey, typeText: hole.inferredHoleType)
-        let missNudge = CompanionVoice.typedHoleMiss(key: feedbackKey)
+        let successTitle = CompanionVoice.typedHoleSuccess(key: feedbackKey)
 
         return VStack(alignment: .leading, spacing: 14) {
             if isCompactPhone && !candidate.isValid {
                 // Conversational Vermilion short-cue feedback with collapsible "为什么？" explanation
                 CompactInlineFeedbackCallout(
                     tone: .error,
-                    shortMessage: missNudge.headline,
-                    whyTitle: "为什么？",
-                    detailedExplanation: "\(missNudge.hint)\n\n\(compactDetailedErrorExplanation(for: candidate, hole: hole))",
-                    initiallyExpanded: false
+                    shortMessage: candidate.explanation,
+                    whyTitle: "GHC 报错原文",
+                    detailedExplanation: candidate.ghcError
                 )
                 .id("compact-error-\(hole.id)-\(candidate.id)")
             } else if isCompactPhone && candidate.isValid {
@@ -863,7 +809,7 @@ struct TypedHolesWorkbenchView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         verificationStatusHeader(
-                            title: successFeedback.title,
+                            title: successTitle,
                             isValid: true,
                             accent: palette.jade
                         )
@@ -920,7 +866,7 @@ struct TypedHolesWorkbenchView: View {
 
                     VStack(alignment: .leading, spacing: 12) {
                         verificationStatusHeader(
-                            title: candidate.isValid ? successFeedback.title : missNudge.headline,
+                            title: candidate.isValid ? successTitle : CompanionVoice.typedHoleMissTitle,
                             isValid: candidate.isValid,
                             accent: accent
                         )
@@ -1117,8 +1063,8 @@ struct TypedHolesWorkbenchView: View {
                             Image(systemName: isComplete ? "arrow.counterclockwise" : "list.bullet.indent")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(activeInk)
-                                .frame(minWidth: 32, minHeight: 32)
-                                .contentShape(Rectangle())
+                                .frame(width: 32, height: 32)
+                                .editorialMinTapTarget()
                         } else {
                             Label(
                                 isComplete ? "重看" : "全展开",

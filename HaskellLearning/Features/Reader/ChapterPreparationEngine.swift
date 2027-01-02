@@ -28,18 +28,15 @@ struct PreparedChapterCacheKey: Hashable, Sendable {
     let chapterId: Int
     let isHighContrast: Bool
     let fontScale: ReaderFontScale
-    let dynamicTypeBucket: Int
 
     init(
         chapterId: Int,
         isHighContrast: Bool,
-        fontScale: ReaderFontScale,
-        dynamicTypeBucket: Int = 100
+        fontScale: ReaderFontScale
     ) {
         self.chapterId = chapterId
         self.isHighContrast = isHighContrast
         self.fontScale = fontScale
-        self.dynamicTypeBucket = dynamicTypeBucket
     }
 }
 
@@ -509,9 +506,9 @@ enum ProseTypographyStyle: UInt8, Hashable, Sendable {
         case .body, .bodyTight:
             return scale.bodyPointSize
         case .lead:
-            return round(18.5 * scale.scaleFactor)
+            return scale.readerPoints(18.5)
         case .sectionHeading:
-            return round(22 * scale.scaleFactor)
+            return scale.readerPoints(22)
         case .keyPoint:
             return scale.scaledPoints(16)
         case .caption, .captionAiry:
@@ -521,9 +518,9 @@ enum ProseTypographyStyle: UInt8, Hashable, Sendable {
         case .cardTitle:
             return scale.scaledPoints(16.5)
         case .epigraphWide:
-            return round(16.5 * scale.scaleFactor)
+            return scale.readerPoints(16.5)
         case .epigraphNarrow:
-            return round(16.0 * scale.scaleFactor)
+            return scale.readerPoints(16.0)
         }
     }
 
@@ -590,7 +587,6 @@ struct PreparedProseSurface: Equatable, Sendable {
     let inkTone: ProseInkTone
     let background: ProseBackgroundKind
     let fontScale: ReaderFontScale
-    let dynamicTypeMultiplier: CGFloat
     let codePointSize: CGFloat
     let isHighContrast: Bool
     let isHeaderTrait: Bool
@@ -602,17 +598,9 @@ struct PreparedProseSurface: Equatable, Sendable {
         lhs.cacheId == rhs.cacheId
     }
 
-    var effectivePointSize: CGFloat {
-        let base = style.basePointSize(for: fontScale)
-        guard dynamicTypeMultiplier != 1.0 else { return base }
-        return (base * dynamicTypeMultiplier * 2.0).rounded() / 2.0
-    }
+    var effectivePointSize: CGFloat { style.basePointSize(for: fontScale) }
 
-    var effectiveLineSpacing: CGFloat {
-        let base = style.lineSpacing(for: fontScale)
-        guard dynamicTypeMultiplier != 1.0 else { return base }
-        return (base * (1.0 + (dynamicTypeMultiplier - 1.0) * 0.65) * 2.0).rounded() / 2.0
-    }
+    var effectiveLineSpacing: CGFloat { style.lineSpacing(for: fontScale) }
 
     func estimatedHeight(forColumnWidth columnWidth: CGFloat = 700) -> CGFloat {
         let usableWidth = max(160, columnWidth - widthInset)
@@ -646,7 +634,6 @@ struct PreparedProseSurface: Equatable, Sendable {
         inkTone: ProseInkTone,
         background: ProseBackgroundKind,
         fontScale: ReaderFontScale,
-        dynamicTypeMultiplier: CGFloat = 1.0,
         codePointSize: CGFloat,
         isHighContrast: Bool,
         isHeaderTrait: Bool = false,
@@ -681,10 +668,7 @@ struct PreparedProseSurface: Equatable, Sendable {
             h2 = ((h2 << 5) &+ h2) ^ UInt64(byte)
         }
         let codeBucket = Int((codePointSize * 2).rounded())
-        let dtBucket = Int((dynamicTypeMultiplier * 100.0).rounded())
-        let scaleIdx: UInt8 = UInt8(fontScale.stepIndex)
-        let dtSuffix = dtBucket == 100 ? "" : "_dt\(dtBucket)"
-        let cacheId = "p_\(rawText.utf8.count)_\(String(h1, radix: 16))_\(String(h2, radix: 16))_\(style.rawValue)_\(inkTone.rawValue)_\(background.rawValue)_\(scaleIdx)_\(codeBucket)_\(isHighContrast ? 1 : 0)\(dtSuffix)"
+        let cacheId = "p_\(rawText.utf8.count)_\(String(h1, radix: 16))_\(String(h2, radix: 16))_\(style.rawValue)_\(inkTone.rawValue)_\(background.rawValue)_\(fontScale.rawValue)_\(codeBucket)_\(isHighContrast ? 1 : 0)"
 
         return PreparedProseSurface(
             cacheId: cacheId,
@@ -695,7 +679,6 @@ struct PreparedProseSurface: Equatable, Sendable {
             inkTone: inkTone,
             background: background,
             fontScale: fontScale,
-            dynamicTypeMultiplier: dynamicTypeMultiplier,
             codePointSize: codePointSize,
             isHighContrast: isHighContrast,
             isHeaderTrait: isHeaderTrait,
@@ -1047,6 +1030,7 @@ struct PreparedQuizOption: Identifiable, Equatable, Sendable {
     let text: AttributedString
     let surface: PreparedProseSurface
     let rawText: String
+    let missReason: String
 }
 
 struct PreparedQuiz: Equatable, Sendable {
@@ -1769,7 +1753,6 @@ final class ReaderChapterPreparationCache {
 /// Pure off-main-thread builder producing flat pre-rendered `AttributedString` blocks.
 /// Zero UIKit/MainActor access; safe inside `Task.detached(priority: .userInitiated)`.
 enum PreparedChapterBuilder {
-    private static let quizLetters = ["A", "B", "C", "D", "E", "F"]
 
     struct Snapshot: Sendable {
         let chapter: Chapter
@@ -1781,7 +1764,6 @@ enum PreparedChapterBuilder {
         let hackageItems: [HackageSignature]
         let isHighContrast: Bool
         let fontScale: ReaderFontScale
-        let dynamicTypeSize: DynamicTypeSize
     }
 
     static func build(from snapshot: Snapshot) -> PreparedChapterContent {
@@ -1793,9 +1775,6 @@ enum PreparedChapterBuilder {
         let chapter: Chapter
         let isHighContrast: Bool
         let fontScale: ReaderFontScale
-        let dynamicTypeSize: DynamicTypeSize
-        let dynamicTypeMultiplier: CGFloat
-        let dynamicTypeBucket: Int
 
         let bodyCodeSize: CGFloat
         let smallCodeSize: CGFloat
@@ -1820,21 +1799,17 @@ enum PreparedChapterBuilder {
             self.chapter = snapshot.chapter
             self.isHighContrast = snapshot.isHighContrast
             self.fontScale = snapshot.fontScale
-            self.dynamicTypeSize = snapshot.dynamicTypeSize
-            self.dynamicTypeMultiplier = ReaderFontScale.dynamicTypeMultiplier(for: snapshot.dynamicTypeSize)
-            self.dynamicTypeBucket = ReaderFontScale.dynamicTypeBucket(for: snapshot.dynamicTypeSize)
-
-            let bodyCodeSize = snapshot.fontScale.codePointSize(for: snapshot.dynamicTypeSize)
+            let bodyCodeSize = snapshot.fontScale.codePointSize
             self.bodyCodeSize = bodyCodeSize
             self.smallCodeSize = max(12.5, bodyCodeSize - 1.0)
-            self.headingCodeSize = round(18 * snapshot.fontScale.scaleFactor * dynamicTypeMultiplier)
-            self.titleCodeSize = round(24 * snapshot.fontScale.scaleFactor * dynamicTypeMultiplier)
-            self.cardTitleCodeSize = snapshot.fontScale.scaledCodePoints(14, dynamicTypeSize: snapshot.dynamicTypeSize)
-            self.bridgeTitleCodeSize = snapshot.fontScale.scaledCodePoints(14.5, dynamicTypeSize: snapshot.dynamicTypeSize)
-            self.plateTitleCodeSize = snapshot.fontScale.scaledCodePoints(12, dynamicTypeSize: snapshot.dynamicTypeSize)
-            self.hintCodeSize = snapshot.fontScale.scaledCodePoints(12.5, dynamicTypeSize: snapshot.dynamicTypeSize)
-            self.navTitleCodeSize = snapshot.fontScale.scaledCodePoints(13, dynamicTypeSize: snapshot.dynamicTypeSize)
-            self.outputCodeSize = snapshot.fontScale.scaledCodePoints(12.5, dynamicTypeSize: snapshot.dynamicTypeSize)
+            self.headingCodeSize = snapshot.fontScale.readerPoints(18)
+            self.titleCodeSize = snapshot.fontScale.readerPoints(24)
+            self.cardTitleCodeSize = snapshot.fontScale.scaledCodePoints(14)
+            self.bridgeTitleCodeSize = snapshot.fontScale.scaledCodePoints(14.5)
+            self.plateTitleCodeSize = snapshot.fontScale.scaledCodePoints(12)
+            self.hintCodeSize = snapshot.fontScale.scaledCodePoints(12.5)
+            self.navTitleCodeSize = snapshot.fontScale.scaledCodePoints(13)
+            self.outputCodeSize = snapshot.fontScale.scaledCodePoints(12.5)
 
             self.allChapterQuizIds = snapshot.chapter.quizzes.map(\.id)
             self.inlineFirstQuiz = (snapshot.chapter.sections.count >= 2 && !snapshot.chapter.quizzes.isEmpty)
@@ -1904,7 +1879,6 @@ enum PreparedChapterBuilder {
                 inkTone: inkTone,
                 background: background,
                 fontScale: fontScale,
-                dynamicTypeMultiplier: dynamicTypeMultiplier,
                 codePointSize: codeSize,
                 isHighContrast: isHighContrast,
                 isHeaderTrait: isHeaderTrait,
@@ -2195,12 +2169,12 @@ enum PreparedChapterBuilder {
             nextScrollAnchorId: String?,
             nextScrollLabel: String?
         ) -> PreparedQuiz {
-            let options = quiz.options.enumerated().map { optIdx, optText in
-                let letter = optIdx < PreparedChapterBuilder.quizLetters.count ? PreparedChapterBuilder.quizLetters[optIdx] : "\(optIdx + 1)"
+            let options = quiz.displayOptions.map { option in
+                let optText = option.text
                 let optCodeSize = max(13, bodyCodeSize)
                 return PreparedQuizOption(
-                    id: optIdx,
-                    letter: letter,
+                    id: option.originalIndex,
+                    letter: option.label,
                     text: inline(optText, codeSize: optCodeSize),
                     surface: registerProse(
                         optText,
@@ -2211,7 +2185,8 @@ enum PreparedChapterBuilder {
                         usesBreakoutWidth: true,
                         widthInset: 116.5
                     ),
-                    rawText: optText
+                    rawText: optText,
+                    missReason: quiz.missReason(for: option.originalIndex)
                 )
             }
             let trimmedCheck = quiz.codeCheck?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2574,7 +2549,7 @@ enum PreparedChapterBuilder {
                             PreparedReductionHandoff(
                                 scenarioId: scenario.id,
                                 num: scenario.num,
-                                totalSteps: primary?.steps.count ?? 0,
+                                totalSteps: primary?.rewriteCount ?? 0,
                                 title: inline(scenario.title, codeSize: bridgeTitleCodeSize, showBackground: false),
                                 rawTitle: scenario.title,
                                 tagline: scenario.tagline.isEmpty ? nil : inline(scenario.tagline, codeSize: smallCodeSize),
@@ -3034,11 +3009,10 @@ enum PreparedChapterBuilder {
             let cacheKey = PreparedChapterCacheKey(
             chapterId: chapter.id,
             isHighContrast: isHighContrast,
-            fontScale: fontScale,
-            dynamicTypeBucket: dynamicTypeBucket
+            fontScale: fontScale
         )
 
-        let scaleFactor = fontScale.scaleFactor * dynamicTypeMultiplier
+        let scaleFactor = fontScale.scaleFactor
         var blockIndexById: [String: Int] = [:]
         blockIndexById.reserveCapacity(blocks.count)
         var cumulativeOffsets: [CGFloat] = []

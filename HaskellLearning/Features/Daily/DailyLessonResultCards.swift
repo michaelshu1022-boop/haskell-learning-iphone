@@ -99,7 +99,7 @@ struct DailyResultSummaryCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(step.shortTitle)：\(detail)，\(isDone ? "已完成" : "未完成，轻点回顾")")
+        .accessibilityLabel("\(step.shortTitle)：\(detail.withoutInlineCodeMarks)，\(isDone ? "已完成" : "未完成，轻点回顾")")
     }
 
     private func regularTaskRow(step: DailyLessonStep, title: String, isDone: Bool) -> some View {
@@ -118,10 +118,14 @@ struct DailyResultSummaryCard: View {
                     Text(step.shortTitle)
                         .font(MicroLessonTypography.meta(scale: fontScale))
                         .foregroundStyle(palette.mutedInk)
-                    Text(title)
-                        .font(MicroLessonTypography.compactBody(scale: fontScale))
-                        .foregroundStyle(palette.ink)
-                        .lineLimit(1)
+                    EditorialInlineText(
+                        title,
+                        font: MicroLessonTypography.compactBody(scale: fontScale),
+                        codePointSize: fontScale.scaledCodePoints(13.5),
+                        lineLimit: 1,
+                        showCodeBackground: false,
+                        scalesWithEnvironment: false
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -133,7 +137,7 @@ struct DailyResultSummaryCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(step.title)：\(title)，\(isDone ? "已完成" : "去完成")")
+        .accessibilityLabel("\(step.title)：\(title.withoutInlineCodeMarks)，\(isDone ? "已完成" : "去完成")")
     }
 
     private func tomorrowPreviewStrip(tomorrow: DailyTomorrowSlice) -> some View {
@@ -156,15 +160,19 @@ struct DailyResultSummaryCard: View {
                     .foregroundStyle(palette.mutedInk)
             }
 
-            Text(tomorrow.section.heading)
-                .font(MicroLessonTypography.subheading(scale: fontScale))
-                .foregroundStyle(palette.ink)
-                .lineLimit(2)
+            EditorialInlineText(
+                tomorrow.section.heading,
+                font: MicroLessonTypography.subheading(scale: fontScale),
+                codePointSize: fontScale.scaledCodePoints(15),
+                lineLimit: 2,
+                showCodeBackground: false,
+                scalesWithEnvironment: false
+            )
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("明日切片：第 \(tomorrow.chapter.formattedNumber) 章第 \(tomorrow.sectionIndex) 节，\(tomorrow.section.heading)，约 \(tomorrow.estimatedTotalMinutes) 分钟")
+        .accessibilityLabel("明日切片：第 \(tomorrow.chapter.formattedNumber) 章第 \(tomorrow.sectionIndex) 节，\(tomorrow.section.heading.withoutInlineCodeMarks)，约 \(tomorrow.estimatedTotalMinutes) 分钟")
         .accessibilityIdentifier("dailyResultTomorrowSliceCard")
     }
 

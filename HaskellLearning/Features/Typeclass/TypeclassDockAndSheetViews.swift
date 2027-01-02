@@ -115,11 +115,11 @@ enum TypeclassProgressResolver {
         let curated = todayCuratedNodes(
             dataset: dataset,
             repository: repository,
-            activeChapterId: store.activeChapterId
+            activeChapterId: store.course.chapterId
         )
         let todayIds = Set(curated.nodes.map(\.id))
         let signature = store.typeclassProgressSignature(
-            todayChapterId: store.activeChapterId,
+            todayChapterId: store.course.chapterId,
             todayNodeIds: todayIds
         )
         var states: [String: TypeclassNodeProgressState] = [:]
@@ -130,7 +130,7 @@ enum TypeclassProgressResolver {
         for node in dataset.nodes {
             states[node.id] = store.typeclassProgressState(
                 for: node,
-                todayChapterId: store.activeChapterId,
+                todayChapterId: store.course.chapterId,
                 todayNodeIds: todayIds,
                 chapters: chapters,
                 typedHoles: holes,
@@ -1118,8 +1118,9 @@ struct TypeclassCompactMobileCameraBar: View {
         let bevelTint = effectiveDark
             ? Color(red: 0.145, green: 0.165, blue: 0.285)
             : Color(red: 0.855, green: 0.835, blue: 0.935)
-        let tapHeight: CGFloat = slimLandscape ? 34 : 42
-        let iconBtnWidth: CGFloat = slimLandscape ? 34 : 42
+        // Visual chrome may stay compact; hit boxes always meet HIG ≥44pt.
+        let tapHeight: CGFloat = EditorialMetrics.minTapTarget
+        let iconBtnWidth: CGFloat = EditorialMetrics.minTapTarget
 
         HStack(spacing: 4) {
             // Cluster 1: Zoom controls ([−] [zoom%] [+])
@@ -1483,14 +1484,14 @@ struct TypeclassCompactCuratedNodesView: View {
     }
 
     private var activeChapter: Chapter? {
-        repository.chapter(id: store.activeChapterId)
+        repository.chapter(id: store.course.chapterId)
     }
 
     private var curatedResult: (nodes: [TypeclassNode], matchedActiveChapter: Bool) {
         TypeclassProgressResolver.todayCuratedNodes(
             dataset: dataset,
             repository: repository,
-            activeChapterId: store.activeChapterId
+            activeChapterId: store.course.chapterId
         )
     }
 

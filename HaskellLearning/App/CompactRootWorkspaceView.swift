@@ -34,7 +34,7 @@ struct CompactRootWorkspaceView: View {
             activeCompactTabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                .overlay(alignment: .bottom) {
+                .overlay(alignment: .top) {
                     RootHudToastOverlayView(extraBottom: 0, isCompactWorkspace: true)
                         .modifier(LiveStudioPaletteProvider())
                 }
@@ -111,7 +111,7 @@ struct CompactRootWorkspaceView: View {
             })
             .presentationDetents(verticalSizeClass == .compact ? [.large] : [.medium, .large])
             .presentationBackground(palette.sidebarBackground)
-            .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+            .preferredColorScheme(store.resolvedColorScheme)
             .tint(palette.accent)
             .onChange(of: store.activeChapterId) { _, _ in
                 if mode == .reader, compactSidebarMode != nil { compactSidebarMode = nil }

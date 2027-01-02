@@ -27,11 +27,14 @@ public final class CurriculumRepository {
     public private(set) var chapters: [Chapter] = []
     public private(set) var chapterKnowledge: [ChapterKnowledge] = []
     public private(set) var reductionScenarios: [ReductionScenario] = []
+    public private(set) var sectionDrills: [SectionDrill] = []
     public private(set) var typeclassGraph: TypeclassGraphDataset = .empty
     public private(set) var hackageSignatures: [HackageSignature] = []
     public private(set) var fpPatterns: [FPPatternItem] = []
     public private(set) var animationsManifest: [AnimationManifestItem] = []
     public private(set) var flashcards: [FlashcardItem] = []
+    /// Additive end-of-season mini projects (never replace drills / daily paths).
+    public private(set) var seasonProjects: [SeasonProject] = []
 
     // Pre-derived collections (computed once off the main thread)
     public private(set) var chapterStageGroups: [ChapterStageGroup] = []
@@ -57,6 +60,7 @@ public final class CurriculumRepository {
     @ObservationIgnored var chaptersById: [Int: Chapter] = [:]
     @ObservationIgnored var knowledgeByChapterId: [Int: ChapterKnowledge] = [:]
     @ObservationIgnored var reductionsById: [String: ReductionScenario] = [:]
+    @ObservationIgnored var sectionDrillsById: [String: SectionDrill] = [:]
     @ObservationIgnored var typeclassNodesById: [String: TypeclassNode] = [:]
     @ObservationIgnored var typeclassClustersById: [String: TypeclassCluster] = [:]
     @ObservationIgnored var typeclassAncestorsById: [String: Set<String>] = [:]
@@ -162,6 +166,7 @@ public final class CurriculumRepository {
             self.chapters = loaded.chapters
             self.chapterKnowledge = loaded.chapterKnowledge
             self.reductionScenarios = loaded.reductionScenarios
+            self.sectionDrills = loaded.sectionDrills
             self.hackageSignatures = loaded.hackageSignatures
             self.animationsManifest = loaded.animationsManifest
             self.flashcards = loaded.flashcards
@@ -174,6 +179,7 @@ public final class CurriculumRepository {
             self.chaptersById = loaded.chaptersById
             self.knowledgeByChapterId = loaded.knowledgeByChapterId
             self.reductionsById = loaded.reductionsById
+            self.sectionDrillsById = loaded.sectionDrillsById
             self.hackageSignaturesById = loaded.hackageSignaturesById
             self.curatedHackageByExactSymbol = loaded.curatedHackageByExactSymbol
             self.curatedHackageByExactSymbolBucket = loaded.curatedHackageByExactSymbolBucket
@@ -187,6 +193,12 @@ public final class CurriculumRepository {
             self.conceptAnimationsByReductionId = loaded.conceptAnimationsByReductionId
             self.flashcardsById = loaded.flashcardsById
             self.flashcardsByChapterId = loaded.flashcardsByChapterId
+
+            let seasonLoad = SeasonProjectLoader.load(from: targetBundle)
+            self.seasonProjects = seasonLoad.projects
+            if let seasonWarning = seasonLoad.warning {
+                self.loadWarnings.append(seasonWarning)
+            }
 
             if !loaded.warnings.isEmpty {
                 self.loadWarnings.append(contentsOf: loaded.warnings)
@@ -269,10 +281,11 @@ public final class CurriculumRepository {
         guard isCoreLoaded, isCoreSecondaryLoaded, !didScheduleFirstLaunchPrewarm else { return }
         didScheduleFirstLaunchPrewarm = true
 
-        let resolvedFontScale = activeFontScale
+        let storedFontScale = activeFontScale
             ?? preferredPrewarmFontScale
             ?? UserDefaults.standard.string(forKey: "haskell.readerFontScale").map(ReaderFontScale.fromStored)
             ?? .standard
+        let resolvedFontScale = storedFontScale.applying(UIApplication.shared.preferredContentSizeCategory)
 
         scheduleBackgroundTypeclassPrewarm(activeFontScale: resolvedFontScale)
         // On iPhone, keep the 2.7 MB `hackage_index.json` + 13,336-entry search index strictly

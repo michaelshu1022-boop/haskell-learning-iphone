@@ -76,16 +76,13 @@ public enum DailyLessonStep: Int, CaseIterable, Identifiable, Hashable, Sendable
 }
 
 /// Interactive practice modality for Step 2 (alternates cleanly by chapter/day and supports quick toggle).
-public enum DailyPracticeKind: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case reduction
-    case typedHole
-
-    public var id: String { rawValue }
-
+extension DailyPracticeKind {
     public var title: String {
         switch self {
         case .reduction: return "短归约"
         case .typedHole: return "Typed Hole"
+        case .predictOutput: return "先猜输出"
+        case .orderSteps: return "排好序"
         }
     }
 
@@ -93,6 +90,7 @@ public enum DailyPracticeKind: String, CaseIterable, Identifiable, Hashable, Sen
         switch self {
         case .reduction: return .reduction
         case .typedHole: return .graph
+        case .predictOutput, .orderSteps: return .workshop
         }
     }
 }
@@ -271,35 +269,42 @@ public struct DailyPracticeTask: Equatable, Sendable {
     public let reductionScenario: ReductionScenario?
     public let reductionVariant: ReductionVariant?
     public let typedHole: TypedHoleChallenge?
+    public let sectionDrill: SectionDrill?
 
     public init(
         taskId: String,
         defaultKind: DailyPracticeKind,
         reductionScenario: ReductionScenario?,
         reductionVariant: ReductionVariant?,
-        typedHole: TypedHoleChallenge?
+        typedHole: TypedHoleChallenge?,
+        sectionDrill: SectionDrill? = nil
     ) {
         self.taskId = taskId
         self.defaultKind = defaultKind
         self.reductionScenario = reductionScenario
         self.reductionVariant = reductionVariant
         self.typedHole = typedHole
+        self.sectionDrill = sectionDrill
+    }
+
+    public var availableKinds: [DailyPracticeKind] {
+        var kinds: [DailyPracticeKind] = []
+        if reductionScenario != nil && reductionVariant != nil { kinds.append(.reduction) }
+        if typedHole != nil { kinds.append(.typedHole) }
+        if let drill = sectionDrill {
+            kinds.append(drill.kind.practiceKind)
+        }
+        return kinds
     }
 
     public var canSwitchModality: Bool {
-        reductionScenario != nil && reductionVariant != nil && typedHole != nil
+        availableKinds.count > 1
     }
 
     public func effectiveKind(preferred: DailyPracticeKind?) -> DailyPracticeKind {
         let candidate = preferred ?? defaultKind
-        switch candidate {
-        case .reduction:
-            if reductionScenario != nil && reductionVariant != nil { return .reduction }
-            return typedHole != nil ? .typedHole : .reduction
-        case .typedHole:
-            if typedHole != nil { return .typedHole }
-            return .reduction
-        }
+        if availableKinds.contains(candidate) { return candidate }
+        return availableKinds.first ?? .reduction
     }
 
     public var primaryTitle: String {
@@ -308,19 +313,28 @@ public struct DailyPracticeTask: Equatable, Sendable {
             return reductionScenario?.shortTitle ?? reductionScenario?.title ?? "等式归约步进"
         case .typedHole:
             return typedHole?.title ?? "Typed Hole 类型推导"
+        case .predictOutput:
+            return sectionDrill?.title?.nilIfBlank ?? "先猜输出"
+        case .orderSteps:
+            return sectionDrill?.title?.nilIfBlank ?? "把步骤排好序"
         }
     }
 
     public var primarySubtitle: String {
         switch effectiveKind(preferred: nil) {
         case .reduction:
-            let stepCount = max((reductionVariant?.steps.count ?? 1) - 1, 1)
-            return "\(stepCount) 步等式归约 · \(reductionVariant?.shortLabel ?? "短路径")"
+            guard let variant = reductionVariant else { return "等式归约" }
+            return "\(variant.rewriteCount) 步等式归约 · \(variant.shortLabel)"
         case .typedHole:
             if let tc = typedHole?.relatedTypeclass, !tc.isEmpty {
                 return "\(tc) · GHC 类型统一推导"
             }
             return "GHC Typed Hole 类型推导"
+        case .predictOutput:
+            return "对照本节代码，先猜会得到什么"
+        case .orderSteps:
+            let count = sectionDrill?.steps.count ?? 0
+            return count > 0 ? "把 \(count) 步推导排成正确顺序" : "把推导步骤排成正确顺序"
         }
     }
 
@@ -334,8 +348,11 @@ public struct DailyPracticeTask: Equatable, Sendable {
         case .reduction:
             let stepCount = reductionVariant?.steps.count ?? 4
             return stepCount <= 5 ? 1.5 : 2.5
-        case .typedHole:
+        case .typedHole, .predictOutput:
             return 1.5
+        case .orderSteps:
+            let stepCount = sectionDrill?.steps.count ?? 4
+            return stepCount <= 4 ? 1.5 : 2.0
         }
     }
 
@@ -345,9 +362,19 @@ public struct DailyPracticeTask: Equatable, Sendable {
         case .reduction:
             let stepCount = reductionVariant?.steps.count ?? 4
             return stepCount <= 5 ? 2 : 3
-        case .typedHole:
+        case .typedHole, .predictOutput:
             return 2
+        case .orderSteps:
+            let stepCount = sectionDrill?.steps.count ?? 4
+            return stepCount <= 4 ? 2 : 3
         }
+    }
+}
+
+private extension String {
+    var nilIfBlank: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 
@@ -443,14 +470,14 @@ public struct DailyLessonPlan: Equatable, Sendable {
         readingTask.rawEstimatedMinutes + practiceTask.rawEstimatedMinutes + referenceTask.rawEstimatedMinutes
     }
 
-    /// Honest rounded 5–8 minute total daily session estimate derived from the three active steps.
+    /// Rounded total for the three active steps. Nine minutes only when a long reduction meets a long section.
     public var estimatedTotalMinutes: Int {
         min(
             max(
                 readingTask.estimatedMinutes + practiceTask.estimatedMinutes + referenceTask.estimatedMinutes,
                 5
             ),
-            8
+            9
         )
     }
 

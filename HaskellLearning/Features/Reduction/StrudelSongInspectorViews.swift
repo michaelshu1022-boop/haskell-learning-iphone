@@ -310,7 +310,7 @@ extension StrudelSongStudioView {
                         RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
                             .fill(isMuted ? palette.vermilion : palette.linen)
                     )
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget()
             }
             .buttonStyle(StudioTactileButtonStyle())
             .accessibilityLabel(isMuted ? "取消静音 \(instrument.shortName)" : "静音 \(instrument.shortName)")
@@ -330,7 +330,7 @@ extension StrudelSongStudioView {
                         RoundedRectangle(cornerRadius: StudioRadius.xs, style: .continuous)
                             .strokeBorder(isSoloed ? palette.tintedSelectionBorder : Color.clear, lineWidth: 1.0)
                     )
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget()
             }
             .buttonStyle(StudioTactileButtonStyle())
             .accessibilityLabel(isSoloed ? "取消独奏 \(instrument.shortName)" : "独奏 \(instrument.shortName)")

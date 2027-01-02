@@ -103,7 +103,10 @@ struct CompactDuolingoTabBar: View {
                         }
                     }
                     .padding(.horizontal, 6)
+                    // Landscape bar is `landscapeBarHeight` 40pt — keep label ≤34 so the bar
+                    // is neither stretched nor clipped. Full-width contentShape covers the slot.
                     .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                    .contentShape(Rectangle())
                 } else {
                     VStack(spacing: 2.5) {
                         DuolingoTactileIconView(
@@ -164,6 +167,10 @@ struct CompactDuolingoTabBar: View {
         .accessibilityLabel(referenceCue.map { "\(tab.title) · \($0)" } ?? tab.title)
         .accessibilityIdentifier("compactDuolingoTab_\(tab.rawValue)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
+        .accessibilityShowsLargeContentViewer {
+            Image(systemName: tab.largeContentSymbol)
+            Text(tab.title)
+        }
         .accessibilityHint(
             (tab == .reference && isSelected && activeReferenceMode != nil)
                 ? "再次轻点返回速查入口"

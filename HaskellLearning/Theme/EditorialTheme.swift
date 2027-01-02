@@ -1,4 +1,5 @@
 import QuartzCore
+import os
 import SwiftUI
 import UIKit
 
@@ -7,21 +8,18 @@ import UIKit
 /// User-selected appearance preference persisted in `AppStateStore`.
 /// Strictly 2 curated studio surfaces (`柔白` alabaster & `墨夜` obsidian) with graceful legacy migration.
 public enum ReaderAppearance: String, CaseIterable, Codable, Sendable, Identifiable {
+    case system
     case light
     case dark
 
     public var id: String { rawValue }
 
-    /// The 2 curated studio surfaces shown in `StudioAppearancePopover`.
-    public static let studioSwatches: [ReaderAppearance] = [.light, .dark]
-
-    /// Gracefully decodes/migrates any legacy persisted value (`"paper"`, `"system"`, `"ink"`, etc.).
+    /// Decodes stored and legacy values (`"paper"`, `"ink"`, etc.).
     public static func fromStored(_ raw: String) -> ReaderAppearance {
         switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "dark", "ink":
-            return .dark
-        default:
-            return .light
+        case "system": return .system
+        case "dark", "ink": return .dark
+        default: return .light
         }
     }
 
@@ -33,38 +31,18 @@ public enum ReaderAppearance: String, CaseIterable, Codable, Sendable, Identifia
 
     public var displayName: String {
         switch self {
+        case .system: return "跟随系统"
         case .light: return "柔白"
         case .dark: return "墨夜"
         }
     }
 
-    public var shortName: String { displayName }
-
     public var iconName: String {
         switch self {
+        case .system: return "circle.lefthalf.filled"
         case .light: return "sun.max"
         case .dark: return "moon.stars"
         }
-    }
-
-    /// Explicit `ColorScheme` override for the selected studio surface.
-    public var preferredColorScheme: ColorScheme {
-        self == .dark ? .dark : .light
-    }
-
-    /// Concrete resolved `ReaderTheme`.
-    public var theme: ReaderTheme {
-        self == .dark ? .dark : .light
-    }
-
-    /// Resolves this preference into a concrete `ReaderTheme`.
-    public func resolvedTheme(for _: ColorScheme = .light) -> ReaderTheme {
-        theme
-    }
-
-    /// Toggles directly between the 2 curated studio surfaces (`柔白 <-> 墨夜`).
-    public mutating func cycle() {
-        self = (self == .dark) ? .light : .dark
     }
 }
 
@@ -76,7 +54,7 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
     public var id: String { rawValue }
 
     public static func fromStored(_ raw: String) -> ReaderTheme {
-        ReaderAppearance.fromStored(raw).theme
+        ReaderAppearance.fromStored(raw) == .dark ? .dark : .light
     }
 
     public init(from decoder: Decoder) throws {
@@ -114,227 +92,6 @@ public enum ReaderTheme: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var isDark: Bool {
         self == .dark
-    }
-}
-
-/// Unified 5-step typography scale shared across Reader & Studio controls (`小 / 标准 / 偏大 / 大 / 特大`).
-public enum ReaderFontScale: String, CaseIterable, Codable, Sendable, Identifiable {
-    case compact
-    case standard
-    case comfortable
-    case large
-    case extraLarge
-
-    public var id: String { rawValue }
-
-    /// Zero-based index (`0...4`) used by segmented controls and layout cache keys.
-    public var stepIndex: Int {
-        switch self {
-        case .compact: return 0
-        case .standard: return 1
-        case .comfortable: return 2
-        case .large: return 3
-        case .extraLarge: return 4
-        }
-    }
-
-    /// Gracefully decodes persisted and legacy values (`"small"`, `"comfortable"`, `"xl"`, etc.).
-    public static func fromStored(_ raw: String) -> ReaderFontScale {
-        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "compact", "small": return .compact
-        case "comfortable", "mediumlarge", "medium_large": return .comfortable
-        case "large", "big": return .large
-        case "extralarge", "extra_large", "xlarge", "xl", "huge": return .extraLarge
-        default: return .standard
-        }
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let raw = (try? container.decode(String.self)) ?? "standard"
-        self = Self.fromStored(raw)
-    }
-
-    public var displayName: String {
-        switch self {
-        case .compact: return "小"
-        case .standard: return "标准"
-        case .comfortable: return "偏大"
-        case .large: return "大"
-        case .extraLarge: return "特大"
-        }
-    }
-
-    public var bodyPointSize: CGFloat {
-        switch self {
-        case .compact: return 15.0
-        case .standard: return 17.0
-        case .comfortable: return 19.0
-        case .large: return 21.0
-        case .extraLarge: return 23.0
-        }
-    }
-
-    public var codePointSize: CGFloat {
-        switch self {
-        case .compact: return 13.0
-        case .standard: return 14.5
-        case .comfortable: return 15.5
-        case .large: return 16.5
-        case .extraLarge: return 17.5
-        }
-    }
-
-    public var lineSpacing: CGFloat {
-        switch self {
-        case .compact: return 7.0
-        case .standard: return 9.0
-        case .comfortable: return 10.5
-        case .large: return 11.5
-        case .extraLarge: return 12.5
-        }
-    }
-
-    /// Calibrated global typography multiplier shared across all 5 studio modules (`小 / 标准 / 偏大 / 大 / 特大`).
-    public var scaleMultiplier: CGFloat {
-        switch self {
-        case .compact: return 0.88
-        case .standard: return 1.00
-        case .comfortable: return 1.12
-        case .large: return 1.22
-        case .extraLarge: return 1.32
-        }
-    }
-
-    /// Calibrated monospace / code typography multiplier (`小 / 标准 / 偏大 / 大 / 特大`).
-    public var codeScaleMultiplier: CGFloat {
-        switch self {
-        case .compact: return 0.90
-        case .standard: return 1.00
-        case .comfortable: return 1.08
-        case .large: return 1.15
-        case .extraLarge: return 1.22
-        }
-    }
-
-    /// Scales a base UI/prose point size and aligns to crisp 0.5pt Retina increments.
-    public func scaledPoints(_ baseSize: CGFloat) -> CGFloat {
-        (baseSize * scaleMultiplier * 2.0).rounded() / 2.0
-    }
-
-    /// Scales a base monospace/code point size and aligns to crisp 0.5pt Retina increments.
-    public func scaledCodePoints(_ baseSize: CGFloat) -> CGFloat {
-        (baseSize * codeScaleMultiplier * 2.0).rounded() / 2.0
-    }
-
-    /// Clamped system Dynamic Type multiplier for prose (`0.92...1.36`, default `.large` = `1.00`).
-    /// Preserves the user's `小 / 标准 / 大` preference as primary baseline while smoothly honoring
-    /// iPadOS Accessibility Extra-Large sizes via `UIFontMetrics`.
-    public static func dynamicTypeMultiplier(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        switch dynamicTypeSize {
-        case .xSmall: return 0.92
-        case .small: return 0.95
-        case .medium: return 0.97
-        case .large: return 1.00
-        case .xLarge: return 1.06
-        case .xxLarge: return 1.12
-        case .xxxLarge: return 1.18
-        case .accessibility1: return 1.24
-        case .accessibility2: return 1.28
-        case .accessibility3: return 1.32
-        case .accessibility4: return 1.34
-        case .accessibility5: return 1.36
-        @unknown default: return 1.00
-        }
-    }
-
-    /// Clamped system Dynamic Type multiplier for monospace code plates (`0.94...1.26`, default `.large` = `1.00`).
-    public static func dynamicCodeTypeMultiplier(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        let prose = dynamicTypeMultiplier(for: dynamicTypeSize)
-        if prose == 1.00 { return 1.00 }
-        let dampened = 1.0 + (prose - 1.0) * 0.72
-        return min(max((dampened * 100.0).rounded() / 100.0, 0.94), 1.26)
-    }
-
-    /// Clamped `UIFontMetrics`-backed multiplier for UIKit/rasterized surfaces (default `.large` = `1.00`).
-    public static func dynamicTypeMultiplier(
-        for contentSizeCategory: UIContentSizeCategory,
-        maxMultiplier: CGFloat = 1.36
-    ) -> CGFloat {
-        if contentSizeCategory == .large || contentSizeCategory == .unspecified {
-            return 1.00
-        }
-        let traits = UITraitCollection(preferredContentSizeCategory: contentSizeCategory)
-        let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: 17.0, compatibleWith: traits)
-        let raw = scaled / 17.0
-        return min(max(raw, 0.92), maxMultiplier)
-    }
-
-    /// Stable quantized integer bucket (`100` at default `.large`) for off-main-thread layout/raster caches.
-    public static func dynamicTypeBucket(for dynamicTypeSize: DynamicTypeSize) -> Int {
-        Int((dynamicTypeMultiplier(for: dynamicTypeSize) * 100.0).rounded())
-    }
-
-    public func bodyPointSize(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        let m = Self.dynamicTypeMultiplier(for: dynamicTypeSize)
-        guard m != 1.0 else { return bodyPointSize }
-        return (bodyPointSize * m * 2.0).rounded() / 2.0
-    }
-
-    public func codePointSize(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        let m = Self.dynamicCodeTypeMultiplier(for: dynamicTypeSize)
-        guard m != 1.0 else { return codePointSize }
-        return (codePointSize * m * 2.0).rounded() / 2.0
-    }
-
-    public func lineSpacing(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        let m = Self.dynamicTypeMultiplier(for: dynamicTypeSize)
-        guard m != 1.0 else { return lineSpacing }
-        return (lineSpacing * (1.0 + (m - 1.0) * 0.65) * 2.0).rounded() / 2.0
-    }
-
-    public func scaledPoints(_ baseSize: CGFloat, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        let m = Self.dynamicTypeMultiplier(for: dynamicTypeSize)
-        guard m != 1.0 else { return scaledPoints(baseSize) }
-        return (baseSize * scaleMultiplier * m * 2.0).rounded() / 2.0
-    }
-
-    public func scaledCodePoints(_ baseSize: CGFloat, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        let m = Self.dynamicCodeTypeMultiplier(for: dynamicTypeSize)
-        guard m != 1.0 else { return scaledCodePoints(baseSize) }
-        return (baseSize * codeScaleMultiplier * m * 2.0).rounded() / 2.0
-    }
-
-    public var scaleFactor: CGFloat {
-        bodyPointSize / 17.0
-    }
-
-    public var canStepDown: Bool {
-        self != .compact
-    }
-
-    public var canStepUp: Bool {
-        self != .extraLarge
-    }
-
-    public func steppedDown() -> ReaderFontScale {
-        switch self {
-        case .compact: return .compact
-        case .standard: return .compact
-        case .comfortable: return .standard
-        case .large: return .comfortable
-        case .extraLarge: return .large
-        }
-    }
-
-    public func steppedUp() -> ReaderFontScale {
-        switch self {
-        case .compact: return .standard
-        case .standard: return .comfortable
-        case .comfortable: return .large
-        case .large: return .extraLarge
-        case .extraLarge: return .extraLarge
-        }
     }
 }
 
@@ -751,14 +508,6 @@ public struct EditorialPalette: Sendable, Equatable {
         case (.dark, false): return .dark
         case (.dark, true): return .darkHighContrast
         }
-    }
-
-    public static func forAppearance(
-        _ appearance: ReaderAppearance,
-        systemScheme: ColorScheme = .light,
-        highContrast: Bool = false
-    ) -> EditorialPalette {
-        forTheme(appearance.resolvedTheme(for: systemScheme), highContrast: highContrast)
     }
 
     private static func dynamicPair(
@@ -1816,12 +1565,12 @@ public enum EditorialFonts {
             self.codeInline = ci
             self.codeCaption = cc
 
-            self.readerTitleSerif = .system(size: round(34 * scale.scaleFactor), weight: .semibold, design: .serif)
-            self.readerTitleDefault = .system(size: round(34 * scale.scaleFactor), weight: .semibold, design: .default)
-            self.readerHeadingSerif = .system(size: round(22 * scale.scaleFactor), weight: .semibold, design: .serif)
-            self.readerHeadingDefault = .system(size: round(22 * scale.scaleFactor), weight: .semibold, design: .default)
-            self.readerLeadSerif = .system(size: round(18.5 * scale.scaleFactor), weight: .regular, design: .serif)
-            self.readerLeadDefault = .system(size: round(18.5 * scale.scaleFactor), weight: .regular, design: .default)
+            self.readerTitleSerif = .system(size: scale.readerPoints(34), weight: .semibold, design: .serif)
+            self.readerTitleDefault = .system(size: scale.readerPoints(34), weight: .semibold, design: .default)
+            self.readerHeadingSerif = .system(size: scale.readerPoints(22), weight: .semibold, design: .serif)
+            self.readerHeadingDefault = .system(size: scale.readerPoints(22), weight: .semibold, design: .default)
+            self.readerLeadSerif = .system(size: scale.readerPoints(18.5), weight: .regular, design: .serif)
+            self.readerLeadDefault = .system(size: scale.readerPoints(18.5), weight: .regular, design: .default)
             self.readerBodySerif = .system(size: scale.bodyPointSize, weight: .regular, design: .serif)
             self.readerBodyDefault = .system(size: scale.bodyPointSize, weight: .regular, design: .default)
             self.readerCode = .system(size: scale.codePointSize, weight: .regular, design: .monospaced)
@@ -1852,20 +1601,14 @@ public enum EditorialFonts {
         }
     }
 
-    private static let compactTable = ScaledFontTable(scale: .compact)
-    private static let standardTable = ScaledFontTable(scale: .standard)
-    private static let comfortableTable = ScaledFontTable(scale: .comfortable)
-    private static let largeTable = ScaledFontTable(scale: .large)
-    private static let extraLargeTable = ScaledFontTable(scale: .extraLarge)
+    /// One table per rendered size. Only a handful exist: the system size rarely changes while the app runs.
+    private static let tables = OSAllocatedUnfairLock<[ReaderFontScale: ScaledFontTable]>(initialState: [:])
 
     private static func table(for scale: ReaderFontScale) -> ScaledFontTable {
-        switch scale {
-        case .compact: return compactTable
-        case .standard: return standardTable
-        case .comfortable: return comfortableTable
-        case .large: return largeTable
-        case .extraLarge: return extraLargeTable
-        }
+        if let cached = tables.withLock({ $0[scale] }) { return cached }
+        let table = ScaledFontTable(scale: scale)
+        tables.withLock { $0[scale] = table }
+        return table
     }
 
     // MARK: Global Scaled Studio Typography Helpers
@@ -1879,40 +1622,12 @@ public enum EditorialFonts {
         .system(size: scale.scaledPoints(baseSize), weight: weight, design: design)
     }
 
-    public static func scaled(
-        _ baseSize: CGFloat,
-        weight: Font.Weight = .regular,
-        design: Font.Design = .default,
-        scale: ReaderFontScale,
-        dynamicTypeSize: DynamicTypeSize
-    ) -> Font {
-        .system(size: scale.scaledPoints(baseSize, dynamicTypeSize: dynamicTypeSize), weight: weight, design: design)
-    }
-
     public static func scaledCode(
         _ baseSize: CGFloat,
         weight: Font.Weight = .regular,
         scale: ReaderFontScale
     ) -> Font {
         .system(size: scale.scaledCodePoints(baseSize), weight: weight, design: .monospaced)
-    }
-
-    public static func scaledCode(
-        _ baseSize: CGFloat,
-        weight: Font.Weight = .regular,
-        scale: ReaderFontScale,
-        dynamicTypeSize: DynamicTypeSize
-    ) -> Font {
-        .system(size: scale.scaledCodePoints(baseSize, dynamicTypeSize: dynamicTypeSize), weight: weight, design: .monospaced)
-    }
-
-    /// Clamped `UIFontMetrics` scale factor for UIKit views respecting Accessibility Dynamic Type.
-    public static func uiFontMetricMultiplier(
-        for traitCollection: UITraitCollection? = nil,
-        maxMultiplier: CGFloat = 1.36
-    ) -> CGFloat {
-        let category = traitCollection?.preferredContentSizeCategory ?? .large
-        return ReaderFontScale.dynamicTypeMultiplier(for: category, maxMultiplier: maxMultiplier)
     }
 
     public static func scaledTitle(_ scale: ReaderFontScale, design: Font.Design = .serif) -> Font {

@@ -75,7 +75,7 @@ struct MonographNotesSectionView: View {
                                     lineWidth: palette.isHighContrast ? 1.25 : 0.5
                                 )
                         )
-                        .contentShape(Capsule())
+                        .editorialMinTapTarget()
                     }
                     .buttonStyle(StudioLiteTactileButtonStyle())
                     .hoverEffect(.highlight)

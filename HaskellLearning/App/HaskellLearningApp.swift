@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 #if DEBUG
 import Foundation
@@ -14,10 +15,20 @@ struct HaskellLearningApp: App {
     @State private var repository = CurriculumRepository()
 
     init() {
+        #if DEBUG
+        Self.resetProgressIfRequestedForUITesting()
+        #endif
         let initialStore = AppStateStore()
         #if DEBUG
         Self.applyDebugLaunchArguments(to: initialStore)
         #endif
+        // Best-effort iCloud progress merge; no-ops when signed out / entitlement missing.
+        _ = initialStore.syncProgressWithiCloud()
+        ProgressCloudSyncCoordinator.shared.startObservingExternalChanges(
+            defaults: initialStore.persistenceDefaults
+        ) {
+            initialStore.reloadSyncedProgressFromDefaults()
+        }
         _store = State(initialValue: initialStore)
     }
 
@@ -29,6 +40,16 @@ struct HaskellLearningApp: App {
             }
             .onOpenURL { url in
                 handleIncomingURL(url)
+            }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                _ = SystemEntrySpotlightIndexer.handleUserActivity(activity, store: store)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .systemEntryPendingLaunchChanged)) { _ in
+                SystemEntryPendingLaunch.consumeIfNeeded(into: store)
+            }
+            .task {
+                SystemEntrySpotlightIndexer.reindex()
+                SystemEntryPendingLaunch.consumeIfNeeded(into: store)
             }
         }
 
@@ -187,19 +208,28 @@ struct HaskellLearningApp: App {
 
         case "hackage":
             let rawTarget = args.isEmpty ? queryValue("id", "q", "query") : args.joined(separator: "/")
-            guard let target = rawTarget?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !target.isEmpty else { return }
+            let target = rawTarget?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             Task { @MainActor in
                 await repository.loadCoreDatasetsIfNeeded()
-                let curatedMatch = repository.hackageSignature(id: target)
-                    ?? repository.hackageSignatures.first(where: { $0.id.caseInsensitiveCompare(target) == .orderedSame })
                 performInstant {
+                    if target.isEmpty {
+                        store.openHackageFunctionSearch(query: "", source: SystemEntryLaunchSource.hackageSearch)
+                        return
+                    }
+                    let curatedMatch = repository.hackageSignature(id: target)
+                        ?? repository.hackageSignatures.first(where: { $0.id.caseInsensitiveCompare(target) == .orderedSame })
                     if let curatedMatch {
                         store.jumpToHackageCurated(id: curatedMatch.id)
                     } else {
                         store.jumpToHackage(query: target)
                     }
                 }
+            }
+
+        case "pocket", "today-pocket", "unpack":
+            // System entry「今天拆一个」: no chapter query → learning chapter stays put.
+            performInstant {
+                store.openTodayPocketUnpack(source: SystemEntryLaunchSource.todayPocket)
             }
 
         case "pattern", "patterns":
@@ -239,6 +269,22 @@ struct HaskellLearningApp: App {
     ///   -reductionPredictMode
     ///   -scrollToCheckpoint
     ///   -showHudDemo
+    ///   -forceDailyPracticeVariant <variantId>  (e.g. let-sharing)
+    ///   -openDailyPractice
+    ///   -forceFirstPocketExperience
+    ///   -skipFirstPocketExperience
+    ///   -uiTestResetProgress  (UITest-only: wipe UserDefaults before AppStateStore loads)
+    @MainActor
+    private static func resetProgressIfRequestedForUITesting() {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-uiTestResetProgress") else { return }
+        guard let bundleId = Bundle.main.bundleIdentifier else { return }
+        UserDefaults.standard.removePersistentDomain(forName: bundleId)
+        UserDefaults.standard.synchronize()
+        // Prevent startup/external iCloud merge from restoring wiped UITest state.
+        ProgressCloudSyncEngine.suppressCloudApply = true
+    }
+
     @MainActor
     private static func applyDebugLaunchArguments(to store: AppStateStore) {
         let args = ProcessInfo.processInfo.arguments
@@ -322,6 +368,33 @@ struct HaskellLearningApp: App {
         if args.contains("-showHudDemo") {
             store.debugShowHudDemo = true
         }
+
+        if let forceIndex = args.firstIndex(of: "-forceDailyPracticeVariant"), forceIndex + 1 < args.count {
+            let raw = args[forceIndex + 1].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !raw.isEmpty {
+                store.debugForceDailyPracticeVariantId = raw
+            }
+        }
+
+        if args.contains("-forceFirstPocketExperience") {
+            store.debugForceFirstPocketExperience = true
+            store.debugSkipFirstPocketExperience = false
+        } else if args.contains("-skipFirstPocketExperience") {
+            store.debugSkipFirstPocketExperience = true
+            store.debugForceFirstPocketExperience = false
+            if !store.firstPocketExperienceCompleted {
+                store.markFirstPocketExperienceCompleted(choice: .skipped)
+            }
+        }
+
+        // Avoid stacking the daily practice sheet under the first-pocket cover.
+        if args.contains("-openDailyPractice"), !store.debugForceFirstPocketExperience {
+            store.triggerDailyLesson(
+                preferredChapterId: store.activeChapterId,
+                preferredStep: "practice",
+                source: "debug_launch"
+            )
+        }
     }
     #endif
 }
@@ -359,6 +432,7 @@ private struct EditorialSceneContainer<Content: View>: View {
             .environment(store)
             .environment(repository)
             .tint(EditorialAdaptiveColors.accent)
+            .cappingNativeTextStyles()
             .modifier(ScenePreferredColorSchemeModifier(store: store))
             .task {
                 StudySessionActivityController.shared.cleanupStaleOrExpiredActivities()
@@ -381,6 +455,7 @@ private struct EditorialSceneContainer<Content: View>: View {
                     if !store.liveActivitiesEnabled {
                         StudySessionActivityController.shared.endAllActivities(immediate: true)
                     }
+                    _ = store.syncProgressWithiCloud()
                 } else {
                     store.flushPendingSaves()
                 }
@@ -431,13 +506,13 @@ private struct EditorialSceneContainer<Content: View>: View {
     #endif
 }
 
-/// Isolated single-pass preferredColorScheme synchronizer: observes ONLY `store.readerAppearance`
-/// (never `readerFontScale`) so font-size toggles never touch the root window's colorScheme.
+/// Isolated single-pass preferredColorScheme synchronizer: observes ONLY the resolved theme
+/// (never the font scale) so font-size toggles never touch the root window's colorScheme.
 private struct ScenePreferredColorSchemeModifier: ViewModifier {
     let store: AppStateStore
 
     func body(content: Content) -> some View {
-        content.preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        content.preferredColorScheme(store.readerAppearance == .system ? nil : store.resolvedColorScheme)
     }
 }
 
@@ -456,7 +531,7 @@ struct StandaloneChapterWindowView: View {
 
     private var palette: EditorialPalette {
         EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: colorSchemeContrast == .increased
         )
     }
@@ -512,7 +587,7 @@ struct StandaloneChapterWindowView: View {
             }
         }
         .environment(\.editorialPalette, activePalette)
-        .environment(\.studioFontScale, store.readerFontScale)
+        .environment(\.studioFontScale, store.effectiveFontScale)
     }
 }
 

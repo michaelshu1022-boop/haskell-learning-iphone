@@ -133,7 +133,7 @@ struct MonographContrastLeaf: View, Equatable {
                     .font(MicroLessonTypography.subheading(scale: fontScale))
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(isCompactWidth ? "范式对照：\(String(contrast.title.characters))" : String(contrast.title.characters))
+                    .accessibilityLabel(isCompactWidth ? "范式对照：\(String(contrast.title.characters).withoutInlineCodeMarks)" : String(contrast.title.characters))
             }
 
             if isWideDetail {
@@ -241,7 +241,7 @@ struct MonographDerivationHeaderLeaf: View, Equatable {
                     .font(MicroLessonTypography.subheading(scale: fontScale))
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(isCompactWidth ? "等式推导：\(String(header.title.characters))" : String(header.title.characters))
+                    .accessibilityLabel(isCompactWidth ? "等式推导：\(String(header.title.characters).withoutInlineCodeMarks)" : String(header.title.characters))
             }
         }
         .padding(.top, 4)

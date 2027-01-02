@@ -429,20 +429,11 @@ struct PreparedReductionVariant: Equatable, Identifiable, Sendable {
 
         // Deterministic stable sort using FNV-1a hash so option order is evenly distributed across A/B/C with zero flicker
         return rawOptions.sorted { lhs, rhs in
-            let lh = fnv1a64("\(variant.id)::\(stepIndex)::\(lhs.expression)")
-            let rh = fnv1a64("\(variant.id)::\(stepIndex)::\(rhs.expression)")
+            let lh = StableHash.fnv1a64("\(variant.id)::\(stepIndex)::\(lhs.expression)")
+            let rh = StableHash.fnv1a64("\(variant.id)::\(stepIndex)::\(rhs.expression)")
             if lh != rh { return lh < rh }
             return lhs.expression < rhs.expression
         }
-    }
-
-    private static func fnv1a64(_ string: String) -> UInt64 {
-        var hash: UInt64 = 14695981039346656037
-        for byte in string.utf8 {
-            hash ^= UInt64(byte)
-            hash &*= 1099511628211
-        }
-        return hash
     }
 
     private static func extractLetBinding(from expr: String) -> (name: String, rhs: String, body: String)? {

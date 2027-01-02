@@ -330,9 +330,13 @@ enum ReductionScenarioClassifier {
     }
 
     /// Concise single-line Chinese/bilingual micro-tags (<= 11 chars) guaranteeing ZERO `...`
-    /// truncation across all 18 scenarios in the 296pt iPad sidebar at every font scale.
+    /// truncation across every scenario in the 296pt iPad sidebar at every font scale.
     static func compactSubtitle(for scenario: ReductionScenario) -> String {
         switch scenario.id {
+        case "substitution-basics": return "等号左右互换"
+        case "first-expressions": return "运算与列表入门"
+        case "types-in-motion": return "签名逐步对照"
+        case "branches-and-recursion": return "匹配与停手条件"
         case "lazy-sharing": return "按需共享 · Thunk"
         case "fold-comparison": return "右折与严格左折"
         case "monad-desugar": return "do 语法去糖"
@@ -352,7 +356,7 @@ enum ReductionScenarioClassifier {
         case "reader-env-threading": return "隐式环境与 local"
         case "cps-tree-sum": return "续体尾递归求值"
         default:
-            let steps = scenario.variants.first?.steps.count ?? 0
+            let steps = scenario.variants.first?.rewriteCount ?? 0
             return steps > 0 ? "等式推导 · \(steps) 步" : "等式归约模型"
         }
     }
@@ -369,7 +373,8 @@ enum ReductionScenarioClassifier {
 
     static func suggestedTypeclass(for id: String) -> String? {
         switch id {
-        case "lazy-sharing", "whnf-seq-deepseq":
+        case "lazy-sharing", "whnf-seq-deepseq",
+             "substitution-basics", "first-expressions", "types-in-motion", "branches-and-recursion":
             return "Eq"
         case "fold-comparison", "foldr-infinite-any", "foldr-build-fusion":
             return "Foldable"

@@ -173,13 +173,15 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
     public let question: String
     public let options: [String]
     public let correctIndex: Int
+    /// Why each wrong option is wrong, parallel to `options`; the correct entry is empty.
+    public let optionNotes: [String]
     public let hint: String
     public let explanation: String
     public let codeCheck: String?
     public let sectionId: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, question, options, correctIndex, hint, explanation, codeCheck, sectionId
+        case id, question, options, correctIndex, optionNotes, hint, explanation, codeCheck, sectionId
     }
 
     public init(
@@ -187,6 +189,7 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         question: String,
         options: [String],
         correctIndex: Int,
+        optionNotes: [String] = [],
         hint: String,
         explanation: String,
         codeCheck: String? = nil,
@@ -196,6 +199,7 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         self.question = question
         self.options = options
         self.correctIndex = correctIndex
+        self.optionNotes = optionNotes
         self.hint = hint
         self.explanation = explanation
         self.codeCheck = codeCheck
@@ -208,12 +212,19 @@ public struct QuizQuestion: Codable, Hashable, Sendable, Identifiable {
         self.question = try c.decode(String.self, forKey: .question)
         self.options = try c.decode([String].self, forKey: .options)
         self.correctIndex = try c.decode(Int.self, forKey: .correctIndex)
+        self.optionNotes = try c.decodeIfPresent([String].self, forKey: .optionNotes) ?? []
         self.hint = try c.decodeIfPresent(String.self, forKey: .hint) ?? ""
         self.explanation = try c.decodeIfPresent(String.self, forKey: .explanation) ?? ""
         self.codeCheck = try c.decodeIfPresent(String.self, forKey: .codeCheck)
         let rawSectionId = try c.decodeIfPresent(String.self, forKey: .sectionId)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         self.sectionId = (rawSectionId?.isEmpty == false) ? rawSectionId : nil
+    }
+
+    /// Shown after a wrong pick: the reason for that option, or the question's hint when none is written.
+    public func missReason(for optionIndex: Int) -> String {
+        let note = optionNotes.indices.contains(optionIndex) ? optionNotes[optionIndex] : ""
+        return (note.isEmpty ? hint : note).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -364,10 +375,15 @@ public struct ReductionVariant: Codable, Hashable, Sendable, Identifiable {
     public let expression: String
     public let summary: String
     public let relatedChapterId: Int
+    /// Section after which this exercise only uses material the learner has met.
+    public let unlockSectionId: String?
     public let steps: [ReductionStep]
 
+    /// `steps` lists expression states, so N states are N - 1 rewrites. The UI counts rewrites as "步".
+    public var rewriteCount: Int { max(steps.count - 1, 0) }
+
     private enum CodingKeys: String, CodingKey {
-        case id, label, shortLabel, expression, summary, relatedChapterId, steps
+        case id, label, shortLabel, expression, summary, relatedChapterId, unlockSectionId, steps
     }
 
     public init(from decoder: Decoder) throws {
@@ -378,6 +394,7 @@ public struct ReductionVariant: Codable, Hashable, Sendable, Identifiable {
         self.expression = try c.decode(String.self, forKey: .expression)
         self.summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
         self.relatedChapterId = try c.decodeIfPresent(Int.self, forKey: .relatedChapterId) ?? 1
+        self.unlockSectionId = try c.decodeIfPresent(String.self, forKey: .unlockSectionId)
         self.steps = try c.decodeIfPresent([ReductionStep].self, forKey: .steps) ?? []
     }
 }
@@ -612,6 +629,7 @@ public struct TypedHoleChallenge: Codable, Hashable, Sendable, Identifiable {
     public let title: String
     public let conceptTag: String
     public let relatedTypeclass: String?
+    public let unlockSectionId: String?
     public let exprBefore: String
     public let exprAfter: String
     public let holeDisplay: String
@@ -622,7 +640,7 @@ public struct TypedHoleChallenge: Codable, Hashable, Sendable, Identifiable {
     public let candidates: [TypedHoleCandidate]
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, conceptTag, relatedTypeclass, exprBefore, exprAfter
+        case id, title, conceptTag, relatedTypeclass, unlockSectionId, exprBefore, exprAfter
         case holeDisplay, fullTemplate, inferredHoleType, ghcHoleDiagnostic
         case unificationSteps, candidates
     }
@@ -743,7 +761,7 @@ public enum PreparedTypedHoleBuilder {
         let inferredType = HaskellSyntaxHighlighter.highlight(hole.inferredHoleType, onDarkWell: onDark)
         let diagnostic = AttributedString(hole.ghcHoleDiagnostic)
 
-        let preparedCandidates = hole.candidates.map { candidate in
+        let preparedCandidates = hole.displayCandidates.map { candidate in
             PreparedTypedHoleCandidate(
                 candidate: candidate,
                 highlightedCode: HaskellSyntaxHighlighter.highlight(candidate.code, onDarkWell: onDark),
@@ -2004,6 +2022,7 @@ public struct HackageSignature: Codable, Hashable, Sendable, Identifiable {
     public let signature: String
     public let hackageUrl: String
     public let category: String
+    public let unlockSectionId: String?
     public let summary: String
     public let laws: [TypeclassLaw]?
     public let complexity: String?
@@ -2143,12 +2162,13 @@ public struct FPPatternItem: Codable, Hashable, Sendable, Identifiable {
     public let antiPatternCode: String
     public let idiomaticCode: String
     public let relatedChapterIds: [Int]
+    public let unlockSectionId: String?
     public let keyTakeaways: [String]
 
     private enum CodingKeys: String, CodingKey {
         case id, num, title, enTitle, category, difficulty, summary
         case problemStatement, solutionExplanation, antiPatternCode, idiomaticCode
-        case relatedChapterIds, keyTakeaways
+        case relatedChapterIds, unlockSectionId, keyTakeaways
     }
 
     public init(from decoder: Decoder) throws {
@@ -2165,6 +2185,7 @@ public struct FPPatternItem: Codable, Hashable, Sendable, Identifiable {
         self.antiPatternCode = try c.decodeIfPresent(String.self, forKey: .antiPatternCode) ?? ""
         self.idiomaticCode = try c.decodeIfPresent(String.self, forKey: .idiomaticCode) ?? ""
         self.relatedChapterIds = try c.decodeIfPresent([Int].self, forKey: .relatedChapterIds) ?? []
+        self.unlockSectionId = try c.decodeIfPresent(String.self, forKey: .unlockSectionId)
         self.keyTakeaways = try c.decodeIfPresent([String].self, forKey: .keyTakeaways) ?? []
     }
 }
@@ -2174,6 +2195,7 @@ public struct FPPatternItem: Codable, Hashable, Sendable, Identifiable {
 public struct FlashcardItem: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public let chapterId: Int
+    public let unlockSectionId: String?
     public let stageLabel: String
     public let category: String
     public let frontTitle: String
@@ -2184,7 +2206,7 @@ public struct FlashcardItem: Codable, Hashable, Sendable, Identifiable {
     public let intuitionNote: String
 
     private enum CodingKeys: String, CodingKey {
-        case id, chapterId, stageLabel, category, frontTitle, frontPrompt
+        case id, chapterId, unlockSectionId, stageLabel, category, frontTitle, frontPrompt
         case frontCode, backAnswer, backCode, intuitionNote
     }
 }

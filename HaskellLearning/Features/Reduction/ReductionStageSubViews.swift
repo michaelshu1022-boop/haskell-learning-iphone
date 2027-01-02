@@ -97,26 +97,7 @@ struct ReductionHeroStage: View, Equatable {
             && lhs.reduceMotion == rhs.reduceMotion
     }
 
-    /// Calibrated 5-step studio monospace progression (`19 -> 21 -> 22.5 -> 24 -> 25.5`, compact: `15 -> 16.5 -> 18 -> 19 -> 20.5`).
-    private var expressionPointSize: CGFloat {
-        if compact {
-            switch fontScale {
-            case .compact: return 15.0
-            case .standard: return 16.5
-            case .comfortable: return 18.0
-            case .large: return 19.0
-            case .extraLarge: return 20.5
-            }
-        } else {
-            switch fontScale {
-            case .compact: return 19.0
-            case .standard: return 21.0
-            case .comfortable: return 22.5
-            case .large: return 24.0
-            case .extraLarge: return 25.5
-            }
-        }
-    }
+    private var expressionPointSize: CGFloat { fontScale.scaledCodePoints(compact ? 16.5 : 21) }
 
     private var expressionFont: Font {
         .system(size: expressionPointSize, weight: .regular, design: .monospaced)
@@ -827,15 +808,7 @@ private struct ReductFadingMicroPill: View, Equatable {
             && lhs.fillAvailableWidth == rhs.fillAvailableWidth
     }
 
-    private var controlWidth: CGFloat {
-        switch fontScale {
-        case .compact: return 188
-        case .standard: return 202
-        case .comfortable: return 214
-        case .large: return 226
-        case .extraLarge: return 238
-        }
-    }
+    private var controlWidth: CGFloat { (202 * fontScale.codeScaleMultiplier).rounded() }
 
     var body: some View {
         StudioLiquidSegmentedControl(
@@ -1322,7 +1295,7 @@ struct ReductionProgressScrubber: View, Equatable {
                         barHeight: 6,
                         spacing: count > 8 ? 3 : 5,
                         onSelectIndex: { onJump($0) },
-                        accessibilityText: "归约进度，第 \(currentIndex + 1) 步，共 \(count) 步"
+                        accessibilityText: "归约进度，第 \(currentIndex + 1) 个状态，共 \(count) 个状态"
                     )
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: compactHeight)
@@ -1369,8 +1342,8 @@ struct ReductionProgressScrubber: View, Equatable {
                             .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
                             .accessibilityLabel(
                                 hideRuleSpoiler && step.index >= currentIndex
-                                    ? "跳转至第 \(step.index + 1) 步"
-                                    : "跳转至第 \(step.index + 1) 步：\(step.rule)"
+                                    ? "跳转至第 \(step.index + 1) 个状态"
+                                    : "跳转至第 \(step.index + 1) 个状态：\(step.rule)"
                             )
                         }
                     }
@@ -1414,12 +1387,18 @@ struct ReductionProgressScrubber: View, Equatable {
                         .foregroundStyle(isAtLastStep ? palette.verified : palette.mutedInk)
                         .contentTransition(.numericText())
                         .animation(EditorialMotion.resolve(EditorialMotion.snappy, reduceMotion: reduceMotion), value: currentIndex)
-                        .accessibilityLabel("当前第 \(currentIndex + 1) 步，共 \(count) 步")
+                        .accessibilityLabel("当前第 \(currentIndex + 1) 个状态，共 \(count) 个状态")
 
                     Spacer(minLength: 8)
                 }
             }
         }
+        .reductionStepVoiceOverRotor(
+            steps: steps,
+            currentIndex: currentIndex,
+            hideRuleSpoiler: hideRuleSpoiler,
+            onJump: onJump
+        )
     }
 }
 
@@ -1456,11 +1435,23 @@ struct ReductionTransportBar: View, Equatable {
     }
 
     var body: some View {
-        if isCompactPhoneLayout {
-            compactPhoneTransportRow
-        } else {
-            regularTransportRow
+        Group {
+            if isCompactPhoneLayout {
+                compactPhoneTransportRow
+            } else {
+                regularTransportRow
+            }
         }
+        .reductionTransportVoiceOverActions(
+            isAtFirstStep: isAtFirstStep,
+            isAtLastStep: isAtLastStep,
+            isAutoPlaying: isAutoPlaying,
+            isPredictMode: isPredictMode,
+            onReset: onReset,
+            onPrevious: onPrevious,
+            onTogglePlay: onTogglePlay,
+            onNext: onNext
+        )
     }
 
     /// Compact iPhone transport dock: fits cleanly inside <= 350pt with ZERO `.fixedSize()` overflow
@@ -2056,8 +2047,8 @@ private struct ReductionLedgerRow: View, Equatable {
         .opacity(isMasked ? 0.65 : 1.0)
         .accessibilityLabel(
             isMasked
-                ? "第 \(step.index + 1) 步，尚未解锁"
-                : "第 \(step.index + 1) 步，\(step.rule)，表达式 \(step.fullExpression)"
+                ? "第 \(step.index + 1) 个状态，尚未解锁"
+                : "第 \(step.index + 1) 个状态，\(step.rule)，表达式 \(step.fullExpression)"
         )
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : [.isButton])
     }

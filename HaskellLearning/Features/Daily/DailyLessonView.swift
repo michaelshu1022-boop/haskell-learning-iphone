@@ -36,7 +36,6 @@ public struct DailyLessonHomeView: View {
     public let onOpenChapterInReader: (Int, String?) -> Void
     public let onOpenStudioTab: (AppMode) -> Void
 
-    @State private var selectedChapterOverride: Int? = nil
     @State private var activeSession: DailySessionPresentation? = nil
     @State private var activeSessionStep: DailyLessonStep? = nil
     @State private var showReviewSheet: Bool = false
@@ -67,8 +66,7 @@ public struct DailyLessonHomeView: View {
     private var activePlan: DailyLessonPlan? {
         DailyLessonPlan.build(
             repository: repository,
-            store: store,
-            preferredChapterId: selectedChapterOverride
+            store: store
         )
     }
 
@@ -130,7 +128,7 @@ public struct DailyLessonHomeView: View {
             if let sessionPlan = DailyLessonPlan.build(
                 repository: repository,
                 store: store,
-                preferredChapterId: presentation.preferredChapterId ?? selectedChapterOverride
+                preferredChapterId: presentation.preferredChapterId
             ) {
                 DailyLessonSessionView(
                     plan: sessionPlan,
@@ -138,15 +136,18 @@ public struct DailyLessonHomeView: View {
                     onClose: {
                         activeSession = nil
                         activeSessionStep = nil
+                        store.clearPendingForcePracticeVariant()
                     },
                     onOpenChapterInReader: { chapterId, sectionId in
                         activeSession = nil
                         activeSessionStep = nil
+                        store.clearPendingForcePracticeVariant()
                         onOpenChapterInReader(chapterId, sectionId)
                     },
                     onOpenStudioTab: { mode in
                         activeSession = nil
                         activeSessionStep = nil
+                        store.clearPendingForcePracticeVariant()
                         onOpenStudioTab(mode)
                     },
                     onStepChanged: { step in
@@ -157,7 +158,8 @@ public struct DailyLessonHomeView: View {
                 .environment(repository)
                 .environment(\.editorialPalette, palette)
                 .environment(\.studioFontScale, fontScale)
-                .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+                .preferredColorScheme(store.resolvedColorScheme)
+                .cappingNativeTextStyles()
                 .tint(palette.accent)
             }
         }
@@ -188,7 +190,8 @@ public struct DailyLessonHomeView: View {
         .environment(repository)
         .environment(\.editorialPalette, palette)
         .environment(\.studioFontScale, fontScale)
-        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        .preferredColorScheme(store.resolvedColorScheme)
+        .cappingNativeTextStyles()
         .tint(palette.accent)
     }
 
@@ -215,7 +218,7 @@ public struct DailyLessonHomeView: View {
                             plan: plan,
                             completedCount: completedCount,
                             isRegularWidth: false,
-                            selectedChapterOverride: $selectedChapterOverride
+                            onSelectChapter: selectCourseChapter
                         )
 
                         HStack(alignment: .top, spacing: 12) {
@@ -226,9 +229,7 @@ public struct DailyLessonHomeView: View {
                                 firstUnfinished: firstUnfinished,
                                 isRegularWidth: false,
                                 compactLandscape: true,
-                                onLaunchSession: { step, chapterId in
-                                    launchSession(at: step, chapterId: chapterId)
-                                }
+                                onLaunchSession: startLessonFromHome
                             )
                             .frame(maxWidth: .infinity, alignment: .topLeading)
 
@@ -250,19 +251,14 @@ public struct DailyLessonHomeView: View {
                                     firstUnfinished: firstUnfinished,
                                     isRegularWidth: false,
                                     compactLandscape: true,
-                                    onLaunchSession: { step, chapterId in
-                                        launchSession(at: step, chapterId: chapterId)
-                                    }
+                                    onLaunchSession: startLessonFromHome
                                 )
 
                                 DailyHomeMasteryDisclosureView(
                                     plan: plan,
                                     isRegularWidth: false,
                                     compactLandscape: true,
-                                    onSelectChapter: { chapterId in
-                                        StudioHaptics.selection()
-                                        selectedChapterOverride = chapterId
-                                    }
+                                    onSelectChapter: selectCourseChapter
                                 )
 
                                 DailyHomeQuickLinksCardView(
@@ -284,7 +280,7 @@ public struct DailyLessonHomeView: View {
                             plan: plan,
                             completedCount: completedCount,
                             isRegularWidth: isRegularWidth,
-                            selectedChapterOverride: $selectedChapterOverride
+                            onSelectChapter: selectCourseChapter
                         )
 
                         DailyHomeHeroCardView(
@@ -294,9 +290,7 @@ public struct DailyLessonHomeView: View {
                             firstUnfinished: firstUnfinished,
                             isRegularWidth: isRegularWidth,
                             compactLandscape: false,
-                            onLaunchSession: { step, chapterId in
-                                launchSession(at: step, chapterId: chapterId)
-                            }
+                            onLaunchSession: startLessonFromHome
                         )
 
                         DailyHomeReviewEntryCardView(
@@ -316,19 +310,14 @@ public struct DailyLessonHomeView: View {
                             firstUnfinished: firstUnfinished,
                             isRegularWidth: isRegularWidth,
                             compactLandscape: false,
-                            onLaunchSession: { step, chapterId in
-                                launchSession(at: step, chapterId: chapterId)
-                            }
+                            onLaunchSession: startLessonFromHome
                         )
 
                         DailyHomeMasteryDisclosureView(
                             plan: plan,
                             isRegularWidth: isRegularWidth,
                             compactLandscape: false,
-                            onSelectChapter: { chapterId in
-                                StudioHaptics.selection()
-                                selectedChapterOverride = chapterId
-                            }
+                            onSelectChapter: selectCourseChapter
                         )
 
                         DailyHomeQuickLinksCardView(
@@ -348,6 +337,17 @@ public struct DailyLessonHomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func selectCourseChapter(_ chapterId: Int) {
+        StudioHaptics.selection()
+        store.course.selectChapter(chapterId, dateKey: AppStateStore.todayDateKey())
+    }
+
+    private func startLessonFromHome(at step: DailyLessonStep, chapterId: Int) {
+        store.clearPendingForcePracticeVariant()
+        store.course.advance(to: chapterId)
+        launchSession(at: step, chapterId: chapterId)
+    }
+
     private func launchSession(at step: DailyLessonStep, chapterId: Int) {
         activeSessionStep = step
         activeSession = DailySessionPresentation(
@@ -360,9 +360,6 @@ public struct DailyLessonHomeView: View {
         guard let request, repository.isCoreLoaded else { return }
         guard lastHandledLaunchRequestId != request.id else { return }
         lastHandledLaunchRequestId = request.id
-        if let preferred = request.preferredChapterId {
-            selectedChapterOverride = preferred
-        }
 
         let normalizedCardId: String? = {
             guard let raw = request.preferredCardId?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -376,7 +373,8 @@ public struct DailyLessonHomeView: View {
             let hadActiveSession = activeSession != nil
             activeSession = nil
             activeSessionStep = nil
-            activeReviewChapterId = request.preferredChapterId ?? selectedChapterOverride ?? activePlan?.targetChapter.id
+            store.clearPendingForcePracticeVariant()
+            activeReviewChapterId = request.preferredChapterId ?? activePlan?.targetChapter.id
             activeReviewCardId = normalizedCardId
             onConsumeLaunchRequest(request.id)
             if hadActiveSession {
@@ -393,7 +391,8 @@ public struct DailyLessonHomeView: View {
         if let plan = DailyLessonPlan.build(
             repository: repository,
             store: store,
-            preferredChapterId: request.preferredChapterId ?? selectedChapterOverride
+            // The Live Activity link names no chapter; keep the one the open session was started for.
+            preferredChapterId: request.preferredChapterId ?? activeSession?.preferredChapterId
         ) {
             let requestedStep = DailyLessonStep.from(stepIdentifier: request.preferredStep)
             let targetStep = requestedStep ?? plan.firstUnfinishedStep(completedTaskIds: store.todayCompletedTaskIds())

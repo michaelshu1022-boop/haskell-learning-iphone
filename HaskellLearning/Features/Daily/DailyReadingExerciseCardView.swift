@@ -16,7 +16,6 @@ struct DailyReadingExerciseCard: View {
     let isExercisePassed: Bool
     let gateNudgeActive: Bool
     @Binding var exerciseVerified: Bool
-    let onCelebration: (StudioCelebrationKind, String, String?) -> Void
 
     @State private var showBonusExercise: Bool = false
     @State private var showExerciseHint: Bool = false
@@ -29,8 +28,7 @@ struct DailyReadingExerciseCard: View {
         isMasteryGate: Bool,
         isExercisePassed: Bool,
         gateNudgeActive: Bool,
-        exerciseVerified: Binding<Bool>,
-        onCelebration: @escaping (StudioCelebrationKind, String, String?) -> Void
+        exerciseVerified: Binding<Bool>
     ) {
         self.task = task
         self.exercise = exercise
@@ -39,7 +37,6 @@ struct DailyReadingExerciseCard: View {
         self.isExercisePassed = isExercisePassed
         self.gateNudgeActive = gateNudgeActive
         self._exerciseVerified = exerciseVerified
-        self.onCelebration = onCelebration
     }
 
     var body: some View {
@@ -266,21 +263,6 @@ struct DailyReadingExerciseCard: View {
             store.markCheckpointSolved(checkpointId)
             store.markExerciseCompleted(exercise.id)
             StudioHaptics.success()
-            let feedback = CompanionVoice.exerciseSuccess(
-                key: exercise.id,
-                context: "第 \(task.chapter.formattedNumber) 章微挑战已攻克"
-            )
-            onCelebration(
-                .verification,
-                feedback.title,
-                feedback.subtitle
-            )
-            store.showHud(
-                icon: "checkmark.circle.fill",
-                message: feedback.toast,
-                badge: feedback.badge,
-                tone: .jade
-            )
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: verified ? "checkmark.circle.fill" : "checkmark.shield")

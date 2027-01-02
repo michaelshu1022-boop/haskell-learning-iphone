@@ -54,10 +54,12 @@ public struct DailyLessonSessionView: View {
         )
     }
 
+    private var readSectionCount: Int {
+        store.completedSectionCount(for: plan.targetChapter.id, sectionIds: plan.targetChapter.sections.map(\.id))
+    }
+
     private var areAllChapterSectionsCompleted: Bool {
-        let allIds = plan.targetChapter.sections.map(\.id)
-        guard !allIds.isEmpty else { return false }
-        return store.completedSectionCount(for: plan.targetChapter.id, sectionIds: allIds) >= allIds.count
+        !plan.targetChapter.sections.isEmpty && readSectionCount >= plan.targetChapter.sections.count
     }
 
     public var body: some View {
@@ -79,9 +81,6 @@ public struct DailyLessonSessionView: View {
                         onOpenInReader: {
                             onOpenChapterInReader(plan.targetChapter.id, plan.readingTask.section.id)
                         },
-                        onCelebration: { kind, title, subtitle in
-                            triggerCelebration(kind: kind, title: title, subtitle: subtitle)
-                        },
                         onComplete: {
                             handleReadingStepCompleted()
                         }
@@ -94,15 +93,30 @@ public struct DailyLessonSessionView: View {
                                 store.jumpToReduction(scenario.id)
                             } else if mode == .typeclass, let hole = plan.practiceTask.typedHole {
                                 store.jumpToTypedHole(hole.id)
+                            } else if mode == .reader {
+                                store.activeChapterId = plan.targetChapter.id
                             }
                             onOpenStudioTab(mode)
                         },
-                        onCelebration: { kind, title, subtitle in
-                            triggerCelebration(kind: kind, title: title, subtitle: subtitle)
+                        onSolved: { kind, exerciseId in
+                            store.course.recordPractice(
+                                kind,
+                                id: exerciseId,
+                                chapterId: plan.targetChapter.id,
+                                dateKey: plan.dateKey
+                            )
                         },
                         onComplete: {
+                            let isFirstTime = !store.isDailyTaskCompleted(plan.practiceTask.taskId)
                             store.markDailyTaskCompleted(plan.practiceTask.taskId)
                             advanceStep(to: .reference)
+                            if isFirstTime {
+                                triggerCelebration(
+                                    kind: .verification,
+                                    title: "第 2 步完成",
+                                    subtitle: "最后一步是速查卡，可以跳过"
+                                )
+                            }
                         }
                     )
                 case .reference:
@@ -118,12 +132,6 @@ public struct DailyLessonSessionView: View {
                         },
                         onComplete: {
                             store.markDailyTaskCompleted(plan.referenceTask.taskId)
-                            store.showHud(
-                                icon: "sparkles",
-                                message: "今日三步全通关！围巾袋熊为你鼓掌",
-                                badge: "3/3",
-                                tone: .jade
-                            )
                             advanceStep(to: .result)
                         },
                         onSkipToResult: {
@@ -205,17 +213,10 @@ public struct DailyLessonSessionView: View {
             if areAllChapterSectionsCompleted && !store.isChapterCompleted(plan.targetChapter.id) {
                 showChapterCompletionPrompt = true
             }
-            let sectionToast = CompanionVoice.sectionCheckedToast(key: plan.readingTask.taskId)
             triggerCelebration(
                 kind: .verification,
-                title: "精读切片拿下！",
-                subtitle: "第 \(plan.targetChapter.formattedNumber) 章进度已同步"
-            )
-            store.showHud(
-                icon: "checkmark.circle.fill",
-                message: sectionToast,
-                badge: "1/3",
-                tone: .jade
+                title: "第 1 步完成",
+                subtitle: "第 \(plan.targetChapter.formattedNumber) 章已读 \(readSectionCount)/\(plan.targetChapter.sections.count) 节"
             )
         }
         advanceStep(to: .practice)
@@ -237,7 +238,8 @@ public struct DailyLessonSessionView: View {
         .environment(repository)
         .environment(\.editorialPalette, palette)
         .environment(\.studioFontScale, fontScale)
-        .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+        .preferredColorScheme(store.resolvedColorScheme)
+        .cappingNativeTextStyles()
         .tint(palette.accent)
     }
 
@@ -278,7 +280,7 @@ public struct DailyLessonSessionView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.mutedInk)
                     .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("稍后再标记")
@@ -300,13 +302,11 @@ public struct DailyLessonSessionView: View {
     }
 
     private func celebrateChapterCompletion() {
-        let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: plan.targetChapter.formattedNumber)
         triggerCelebration(
             kind: .chapterComplete,
             title: "第 \(plan.targetChapter.formattedNumber) 章通关！",
             subtitle: plan.targetChapter.title
         )
-        store.showHud(icon: "checkmark.seal.fill", message: completeToast, badge: "通关", tone: .jade)
     }
 
     private var sessionTopBar: some View {

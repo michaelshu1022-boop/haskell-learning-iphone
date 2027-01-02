@@ -105,7 +105,7 @@ public struct InteractivePlaygroundsDetailView: View {
                         .font(EditorialFonts.scaledHeading(fontScale, design: .serif))
                         .foregroundStyle(palette.ink)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.86)
+                        .minimumScaleFactor(0.6)
 
                     if !isCompactHorizontal {
                         Text(intro)

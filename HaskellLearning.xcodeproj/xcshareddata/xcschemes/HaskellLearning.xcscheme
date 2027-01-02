@@ -29,6 +29,28 @@
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
       shouldAutocreateTestPlan = "YES">
+      <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "258E701C2898ABAB672D54EB"
+               BuildableName = "HaskellLearningTests.xctest"
+               BlueprintName = "HaskellLearningTests"
+               ReferencedContainer = "container:HaskellLearning.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "0F647AF03CF40346F7E8FCBE"
+               BuildableName = "HaskellLearningUITests.xctest"
+               BlueprintName = "HaskellLearningUITests"
+               ReferencedContainer = "container:HaskellLearning.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+      </Testables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"

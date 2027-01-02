@@ -30,13 +30,17 @@ struct DailyReadingPitfallCard: View {
                     .foregroundStyle(palette.vermilion)
                     .accessibilityHidden(true)
 
-                Text(pitfall.title)
-                    .font(MicroLessonTypography.subheading(scale: fontScale))
-                    .foregroundStyle(palette.ink)
+                EditorialInlineText(
+                    pitfall.title,
+                    font: MicroLessonTypography.subheading(scale: fontScale),
+                    codePointSize: fontScale.scaledCodePoints(15),
+                    showCodeBackground: false,
+                    scalesWithEnvironment: false
+                )
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("避坑提醒：\(pitfall.title)")
+            .accessibilityLabel("避坑提醒：\(pitfall.title.withoutInlineCodeMarks)")
 
             if !explanation.isEmpty {
                 Button {

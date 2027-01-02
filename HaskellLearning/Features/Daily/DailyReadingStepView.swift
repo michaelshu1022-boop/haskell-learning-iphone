@@ -12,7 +12,6 @@ struct DailyReadingStepView: View {
 
     let task: DailyReadingTask
     let onOpenInReader: () -> Void
-    let onCelebration: (StudioCelebrationKind, String, String?) -> Void
     let onComplete: () -> Void
 
     @State private var showExtraParagraphs: Bool = false
@@ -28,12 +27,10 @@ struct DailyReadingStepView: View {
     init(
         task: DailyReadingTask,
         onOpenInReader: @escaping () -> Void,
-        onCelebration: @escaping (StudioCelebrationKind, String, String?) -> Void,
         onComplete: @escaping () -> Void
     ) {
         self.task = task
         self.onOpenInReader = onOpenInReader
-        self.onCelebration = onCelebration
         self.onComplete = onComplete
     }
 
@@ -119,10 +116,14 @@ struct DailyReadingStepView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("步骤 1 / 3，第 \(task.chapter.formattedNumber) 章，第 \(task.sectionIndex)/\(task.totalSections) 节，约 \(task.estimatedMinutes) 分钟")
 
-                Text(task.section.heading)
-                    .font(MicroLessonTypography.title(scale: fontScale, serif: true))
-                    .lineSpacing(MicroLessonTypography.titleLineSpacing(for: fontScale))
-                    .foregroundStyle(palette.ink)
+                EditorialInlineText(
+                    task.section.heading,
+                    font: MicroLessonTypography.title(scale: fontScale, serif: true),
+                    codePointSize: fontScale.scaledCodePoints(20),
+                    lineSpacing: MicroLessonTypography.titleLineSpacing(for: fontScale),
+                    showCodeBackground: false,
+                    scalesWithEnvironment: false
+                )
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -197,8 +198,7 @@ struct DailyReadingStepView: View {
                 selectedOptionIndex: $selectedOptionIndex,
                 takeawayConfirmed: $takeawayConfirmed,
                 wrongShakeCount: $wrongShakeCount,
-                showDockExplanation: $showDockExplanation,
-                onCelebration: onCelebration
+                showDockExplanation: $showDockExplanation
             )
 
             if let exercise = task.exercise, let exerciseIndex = task.exerciseIndex {
@@ -209,8 +209,7 @@ struct DailyReadingStepView: View {
                     isMasteryGate: task.takeawayQuiz == nil,
                     isExercisePassed: isExercisePassed,
                     gateNudgeActive: gateNudgeActive,
-                    exerciseVerified: $exerciseVerified,
-                    onCelebration: onCelebration
+                    exerciseVerified: $exerciseVerified
                 )
                 .id(task.takeawayQuiz == nil ? Self.masteryGateAnchorId : "dailyReadingExerciseCard")
             }
@@ -280,14 +279,14 @@ struct DailyReadingStepView: View {
 
     @ViewBuilder
     private func correctQuizFeedback(quiz: QuizQuestion) -> some View {
-        let feedback = CompanionVoice.quizSuccess(key: quiz.id, context: "核心直觉抓得稳稳的！")
+        let feedback = CompanionVoice.quizSuccess(key: quiz.id)
         let explanation = quiz.explanation.trimmingCharacters(in: .whitespacesAndNewlines)
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 9) {
                 StudioVerificationLottieBadge(size: 28, isPlaying: !reduceMotion)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(feedback.title)
+                    Text(feedback)
                         .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                         .foregroundStyle(palette.verified)
                         .lineLimit(1)
@@ -312,10 +311,7 @@ struct DailyReadingStepView: View {
 
     @ViewBuilder
     private func wrongQuizFeedback(quiz: QuizQuestion, chosen: Int) -> some View {
-        let nudge = CompanionVoice.quizMiss(key: "\(quiz.id)-\(chosen)")
-        let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
         let explanation = quiz.explanation.trimmingCharacters(in: .whitespacesAndNewlines)
-        let shortNudge = hintLine.isEmpty ? nudge.hint : "提示：\(hintLine)"
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 9) {
@@ -326,19 +322,19 @@ struct DailyReadingStepView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(nudge.headline)
+                    Text(CompanionVoice.quizMissTitle)
                         .font(MicroLessonTypography.sectionLabel(scale: fontScale))
                         .foregroundStyle(palette.vermilion)
                         .lineLimit(1)
-                    dockInlineCopy(shortNudge, color: palette.ink, lineLimit: showDockExplanation ? nil : 2)
+                    dockInlineCopy(quiz.missReason(for: chosen), color: palette.ink, lineLimit: nil)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if !explanation.isEmpty {
                 dockExplanationToggle(
-                    title: "为什么？",
-                    accessibleText: showDockExplanation ? "收起解析" : "为什么？展开解析",
+                    title: "看解析",
+                    accessibleText: showDockExplanation ? "收起解析" : "看解析",
                     tint: palette.vermilion,
                     identifier: "dailyReadingDockWhyToggle"
                 )
@@ -376,7 +372,7 @@ struct DailyReadingStepView: View {
                 EditorialDisclosureChevron(isExpanded: showDockExplanation, tint: tint)
             }
             .frame(minHeight: 30, alignment: .leading)
-            .contentShape(Rectangle())
+            .editorialMinTapTarget(alignment: .leading)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibleText)
@@ -387,7 +383,7 @@ struct DailyReadingStepView: View {
     private func dockPrimaryActionButton(hasCorrectQuiz: Bool, scrollProxy: ScrollViewProxy) -> some View {
         if isCheckSatisfied {
             Button {
-                StudioHaptics.success()
+                StudioHaptics.impact()
                 onComplete()
             } label: {
                 HStack(spacing: 7) {

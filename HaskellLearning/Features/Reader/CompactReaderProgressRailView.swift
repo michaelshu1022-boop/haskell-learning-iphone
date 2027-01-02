@@ -93,7 +93,8 @@ struct CompactReaderTopProgressBar: View {
                     .environment(repository)
                     .environment(\.editorialPalette, palette)
                     .environment(\.studioFontScale, fontScale)
-                    .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+                    .preferredColorScheme(store.resolvedColorScheme)
+                    .cappingNativeTextStyles()
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                 }
@@ -163,7 +164,7 @@ struct CompactReaderProgressRailView: View {
             )
         }
         .padding(.horizontal, 16)
-        .frame(height: 34)
+        .frame(minHeight: EditorialMetrics.minTapTarget)
         .background(palette.canvas)
     }
 
@@ -186,12 +187,13 @@ struct CompactReaderProgressRailView: View {
                         .fill(fillColor)
                         .frame(maxWidth: .infinity)
                         .frame(height: isCurrent ? 6.5 : 4.5)
-                        .frame(height: 34)
-                        .contentShape(Rectangle())
+                        // Height ≥44; width stays a flexible share — never force minWidth 44
+                        // (10 sections × 44 overflows iPhone portrait beside the 1/N capsule).
+                        .editorialMinTapHeight()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(
-                    "第 \(section.index + 1) 节：\(section.rawHeading)\(isCompleted ? "，已完成" : (isCurrent ? "，当前位置" : ""))"
+                    "第 \(section.index + 1) 节：\(section.rawHeading.withoutInlineCodeMarks)\(isCompleted ? "，已完成" : (isCurrent ? "，当前位置" : ""))"
                 )
                 .accessibilityHint("轻点跳转到本节")
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])

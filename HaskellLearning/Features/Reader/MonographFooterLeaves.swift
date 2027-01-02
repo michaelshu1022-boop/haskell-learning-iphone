@@ -256,17 +256,10 @@ struct MonographChapterFooterView: View {
             sealTask?.cancel()
             showCompleteSeal = true
             let chapterTag = String(format: "%02d", footer.chapterId)
-            let completeToast = CompanionVoice.chapterCompleteToast(chapterNumber: chapterTag)
             actionRouter.celebrate(
                 kind: .chapterComplete,
                 title: "第 \(chapterTag) 章通关！",
                 subtitle: footer.chapterTitle
-            )
-            store.showHud(
-                icon: "checkmark.seal.fill",
-                message: completeToast,
-                badge: "通关",
-                tone: .jade
             )
             sealTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 1_600_000_000)

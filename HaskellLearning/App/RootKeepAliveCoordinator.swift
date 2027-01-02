@@ -69,10 +69,10 @@ final class RootKeepAliveCoordinator {
         }
 
         let currentPalette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: isHighContrast
         )
-        let currentFontScale = store.readerFontScale
+        let currentFontScale = store.effectiveFontScale
 
         guard store.activeMode != targetMode else {
             latchStore.syncMode(targetMode, palette: currentPalette, fontScale: currentFontScale)
@@ -101,10 +101,10 @@ final class RootKeepAliveCoordinator {
             guard !Task.isCancelled, let self, let store, let latchStore else { return }
 
             let livePalette = EditorialPalette.forTheme(
-                store.readerAppearance.theme,
+                store.resolvedTheme,
                 highContrast: isHighContrast
             )
-            latchStore.syncMode(targetMode, palette: livePalette, fontScale: store.readerFontScale)
+            latchStore.syncMode(targetMode, palette: livePalette, fontScale: store.effectiveFontScale)
 
             // Frame N: Mount target Sidebar cleanly if not yet mounted.
             if !self.mountedSidebarModes.contains(targetMode) {
@@ -139,10 +139,10 @@ final class RootKeepAliveCoordinator {
             cancelPendingColdSwitch()
         }
         let livePalette = EditorialPalette.forTheme(
-            store.readerAppearance.theme,
+            store.resolvedTheme,
             highContrast: isHighContrast
         )
-        latchStore.syncMode(newMode, palette: livePalette, fontScale: store.readerFontScale)
+        latchStore.syncMode(newMode, palette: livePalette, fontScale: store.effectiveFontScale)
         if !isFullyMounted(oldMode) || !isFullyMounted(newMode) {
             var instant = Transaction()
             instant.disablesAnimations = true
@@ -171,7 +171,7 @@ final class RootKeepAliveCoordinator {
 /// Plain non-`@Observable` per-slot cache storing the last `(EditorialPalette, ReaderFontScale)`
 /// rendered by a keep-alive sidebar or detail slot.
 /// When a slot is inactive (`store.activeMode != mode`), `KeepAliveSlotAppearanceProvider` takes the
-/// `else` branch and NEVER touches `store.readerAppearance` or `store.readerFontScale` — so Swift
+/// `else` branch and NEVER touches `store.readerAppearance` or `store.effectiveFontScale` — so Swift
 /// Observation unsubscribes hidden tabs completely (0.00ms work during Dark Mode or Font Size toggles!).
 @MainActor
 final class KeepAliveSlotAppearanceLatch {

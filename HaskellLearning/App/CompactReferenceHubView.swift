@@ -260,7 +260,7 @@ struct CompactReferenceHubView: View {
                                         )
                                 }
 
-                                Text("魔方群作用、音乐循环、递归画布——边拨滑块边看纯函数怎么运转！")
+                                Text("拼函数流水线、看数据在哪一步短路、用纯函数编一段节奏。")
                                     .font(EditorialFonts.scaledFootnote(fontScale))
                                     .foregroundStyle(palette.secondaryInk)
                                     .fixedSize(horizontal: false, vertical: true)

@@ -135,7 +135,8 @@ public struct DailyLessonResultView: View {
             .environment(repository)
             .environment(\.editorialPalette, palette)
             .environment(\.studioFontScale, fontScale)
-            .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+            .preferredColorScheme(store.resolvedColorScheme)
+            .cappingNativeTextStyles()
             .tint(palette.accent)
         }
         .onAppear {
@@ -145,12 +146,6 @@ public struct DailyLessonResultView: View {
             guard !didAnnounceResult else { return }
             didAnnounceResult = true
             StudioHaptics.success()
-            store.showHud(
-                icon: isFullComplete ? "checkmark.seal.fill" : "checkmark.circle.fill",
-                message: isFullComplete ? "今日三步全拿下！" : "先记一功！今日进度已存好",
-                badge: "\(completedCount)/3",
-                tone: .jade
-            )
         }
     }
 
@@ -182,7 +177,12 @@ public struct DailyLessonResultView: View {
             Text(
                 CompanionVoice.dailyResultSubtitle(
                     isFullComplete: isFullComplete,
-                    chapterNumber: plan.targetChapter.formattedNumber
+                    chapterNumber: plan.targetChapter.formattedNumber,
+                    readSections: store.completedSectionCount(
+                        for: plan.targetChapter.id,
+                        sectionIds: plan.targetChapter.sections.map(\.id)
+                    ),
+                    totalSections: plan.targetChapter.sections.count
                 )
             )
             .font(MicroLessonTypography.compactBody(scale: fontScale))
@@ -276,12 +276,6 @@ public struct DailyLessonResultView: View {
                     }
                     store.recordStudyActivity()
                     StudioHaptics.success()
-                    store.showHud(
-                        icon: "checkmark.seal.fill",
-                        message: CompanionVoice.chapterCompleteToast(chapterNumber: plan.targetChapter.formattedNumber),
-                        badge: "通关",
-                        tone: .jade
-                    )
                 }
             } label: {
                 HStack(spacing: 6) {

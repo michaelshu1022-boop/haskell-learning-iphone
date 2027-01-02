@@ -264,9 +264,8 @@ public struct ReductionStepperView: View {
     }
 
     private var showTransportButtonTitles: Bool {
-        let isLargeText = (fontScale == .large || fontScale == .extraLarge)
         return !compact && !isCompactPhoneLayout && !isPhoneLandscapeWorkbench
-            && (isLargeText ? stageColumnWidth >= 500 : stageColumnWidth >= 440)
+            && (fontScale.isLargeText ? stageColumnWidth >= 500 : stageColumnWidth >= 440)
     }
 
     // MARK: - Body
@@ -980,7 +979,7 @@ public struct ReductionStepperView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityValue("当前第 \(safeStepIndex + 1) 步，共 \(totalSteps) 步")
+        .accessibilityValue("当前第 \(safeStepIndex + 1) 个状态，共 \(totalSteps) 个状态")
     }
 
     private func compactCollapsibleDetailsSection(
@@ -1218,6 +1217,24 @@ public struct ReductionStepperView: View {
                 .accessibilityIdentifier("reduction_compact_overflow_menu")
             }
             .frame(maxWidth: .infinity)
+            .reductionTransportVoiceOverActions(
+                isAtFirstStep: isAtFirstStep,
+                isAtLastStep: isAtLastStep,
+                isAutoPlaying: isAutoPlaying,
+                isPredictMode: isPredictModeActive,
+                onReset: { resetSteps(fireHaptics: false) },
+                onPrevious: stepBackward,
+                onTogglePlay: toggleAutoPlay,
+                onNext: {
+                    if isPredictChallengeStep, solvedCurrentStepInSession {
+                        advanceAfterSolvedPrediction()
+                    } else if isPredictChallengeStep {
+                        stepForward()
+                    } else {
+                        stepForwardFromRedexTap()
+                    }
+                }
+            )
         }
         .padding(.horizontal, viewportHorizontalPadding)
         .padding(.vertical, isLandscape ? 5 : 6)
@@ -1267,7 +1284,7 @@ public struct ReductionStepperView: View {
                     Button {
                         selectVariant(idx, fireHaptics: true)
                     } label: {
-                        let rowLabel = "\(item.shortLabel)（\(item.steps.count) 步）"
+                        let rowLabel = "\(item.shortLabel)（\(max(item.steps.count - 1, 0)) 步）"
                         if idx == safeVariantIndex {
                             Label(rowLabel, systemImage: "checkmark")
                         } else {
@@ -1386,12 +1403,6 @@ public struct ReductionStepperView: View {
         } else {
             showCelebration = true
         }
-        store?.showHud(
-            icon: "checkmark.seal.fill",
-            message: feedback.toast,
-            badge: variant.shortLabel,
-            tone: .jade
-        )
     }
 
     private func scrubberAndTransportView(
@@ -1572,7 +1583,7 @@ public struct ReductionStepperView: View {
                     Button {
                         selectVariant(idx, fireHaptics: true)
                     } label: {
-                        let rowLabel = "\(item.shortLabel)（\(item.steps.count) 步）"
+                        let rowLabel = "\(item.shortLabel)（\(max(item.steps.count - 1, 0)) 步）"
                         if idx == safeVariantIndex {
                             Label(rowLabel, systemImage: "checkmark")
                         } else {
@@ -1637,15 +1648,7 @@ public struct ReductionStepperView: View {
         }
     }
 
-    private var modeToggleWidth: CGFloat {
-        switch fontScale {
-        case .compact: return 176
-        case .standard: return 188
-        case .comfortable: return 198
-        case .large: return 208
-        case .extraLarge: return 218
-        }
-    }
+    private var modeToggleWidth: CGFloat { (188 * fontScale.codeScaleMultiplier).rounded() }
 
     private var modeTogglePicker: some View {
         StudioLiquidSegmentedControl(
@@ -1848,23 +1851,6 @@ public struct ReductionStepperView: View {
         if option.isCorrect {
             StudioHaptics.success()
             cancelAutoAdvance()
-
-            if !compact {
-                let feedback = CompanionVoice.quizSuccess(
-                    key: "\(scenario.id)::\(variant.id)::\(step.index)",
-                    context: step.rule
-                )
-                celebrationKind = .verification
-                celebrationTitle = feedback.title
-                celebrationSubtitle = step.rule
-                showCelebration = true
-                store?.showHud(
-                    icon: "checkmark.seal.fill",
-                    message: feedback.toast,
-                    badge: feedback.badge,
-                    tone: .jade
-                )
-            }
 
             let markSolved = {
                 solvedCurrentStepInSession = true

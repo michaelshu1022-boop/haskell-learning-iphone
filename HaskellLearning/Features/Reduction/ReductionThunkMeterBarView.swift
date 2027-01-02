@@ -102,7 +102,7 @@ struct ReductionThunkMeterBarView: View, Equatable {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(isNoteExpanded ? palette.accent : palette.mutedInk)
                                 .frame(width: 28, height: 28)
-                                .contentShape(Rectangle())
+                                .editorialMinTapTarget()
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(isNoteExpanded ? "收起堆状态说明" : "查看堆状态详情")
@@ -250,6 +250,10 @@ struct CompactReductFadingIconToggle: View, Equatable {
                         .foregroundStyle(isSelected ? palette.accent : palette.mutedInk)
                         .frame(width: 30, height: 26)
                         .background(Capsule(style: .continuous).fill(isSelected ? palette.elevatedSurface : Color.clear))
+                        .frame(
+                            minWidth: EditorialMetrics.minTapTarget,
+                            minHeight: EditorialMetrics.minTapTarget
+                        )
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

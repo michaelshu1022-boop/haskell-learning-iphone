@@ -2864,6 +2864,9 @@ final class MonographProseSurfaceUIView: UIView {
         if currentWidthBucket != clamped {
             currentWidthBucket = clamped
             lastAppliedRenderKey = nil
+            // SwiftUI also probes widths it never uses. When the final bounds stay the same, as after a text size
+            // change, nothing else would bring the bucket back to them.
+            setNeedsLayout()
         }
         refreshRasterizedContent(forceSyncOnMiss: false)
     }

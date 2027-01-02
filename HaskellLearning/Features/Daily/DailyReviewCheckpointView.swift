@@ -26,7 +26,6 @@ struct DailyReviewCheckpointStageView: View {
     let onAdvance: () -> Void
     let onOpenChapterInReader: ((Int) -> Void)?
 
-    private static let optionLabels: [String] = ["A", "B", "C", "D", "E", "F"]
 
     internal init(
         entry: DailyReviewCheckpointEntry,
@@ -120,8 +119,8 @@ struct DailyReviewCheckpointStageView: View {
             }
 
             VStack(spacing: 10) {
-                ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
-                    optionRow(optionIndex: idx, optionText: optionText)
+                ForEach(quiz.displayOptions) { option in
+                    optionRow(option)
                 }
             }
             .modifier(EditorialShakeEffect(animatableData: wrongShakeCount))
@@ -173,7 +172,8 @@ struct DailyReviewCheckpointStageView: View {
         }
     }
 
-    private func optionRow(optionIndex: Int, optionText: String) -> some View {
+    private func optionRow(_ option: DisplayedQuizOption) -> some View {
+        let optionIndex = option.originalIndex
         let isSelected = selectedOptionIndex == optionIndex
         let isCorrectOption = optionIndex == entry.quiz.correctIndex
         let wasRuledOut = wrongAttemptedIndices.contains(optionIndex)
@@ -191,7 +191,6 @@ struct DailyReviewCheckpointStageView: View {
             ? palette.verified
             : (isWrongHighlight ? palette.vermilion : palette.folio)
 
-        let labelChar = optionIndex < Self.optionLabels.count ? Self.optionLabels[optionIndex] : "\(optionIndex + 1)"
 
         return Button { onSelectOption(optionIndex) } label: {
             HStack(alignment: .top, spacing: 11) {
@@ -210,7 +209,7 @@ struct DailyReviewCheckpointStageView: View {
                     } else if isWrongHighlight {
                         Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.white)
                     } else {
-                        Text(labelChar)
+                        Text(option.label)
                             .font(EditorialFonts.scaledCode(12, weight: .bold, scale: fontScale))
                             .foregroundStyle(palette.secondaryInk)
                     }
@@ -219,7 +218,7 @@ struct DailyReviewCheckpointStageView: View {
                 .padding(.top, 1)
 
                 EditorialInlineText(
-                    optionText,
+                    option.text,
                     font: EditorialFonts.scaled(14.5, scale: fontScale),
                     color: (wasRuledOut && !isSelected) ? palette.secondaryInk : palette.ink,
                     codePointSize: 13.5,
@@ -242,7 +241,7 @@ struct DailyReviewCheckpointStageView: View {
         }
         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.985, pressedOpacity: 0.92))
         .disabled(isSolved)
-        .accessibilityLabel("选项 \(labelChar)：\(optionText)")
+        .accessibilityLabel("选项 \(option.label)：\(option.text)")
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityIdentifier("dailyReviewCheckpointOption-\(optionIndex)")
     }
@@ -293,14 +292,14 @@ struct DailyReviewCheckpointStageView: View {
     }
 
     private func solvedFeedbackSection(quiz: QuizQuestion, trimmedExplanation: String) -> some View {
-        let feedback = CompanionVoice.quizSuccess(key: quiz.id, context: "这个概念检查点已经稳稳拿下了！")
+        let feedback = CompanionVoice.quizSuccess(key: quiz.id)
         let needsExpandToggle = trimmedExplanation.count > 36
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 9) {
                 StudioVerificationLottieBadge(size: 28, isPlaying: !reduceMotion)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(feedback.title)
+                    Text(feedback)
                         .font(EditorialFonts.scaled(14.5, weight: .bold, scale: fontScale))
                         .foregroundStyle(palette.verified)
                         .lineLimit(1)
@@ -328,7 +327,7 @@ struct DailyReviewCheckpointStageView: View {
                         EditorialDisclosureChevron(isExpanded: showDockExplanation, tint: palette.verified)
                     }
                     .frame(minHeight: 30, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget(alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(showDockExplanation ? "收起完整解析" : "展开完整解析")
@@ -338,10 +337,6 @@ struct DailyReviewCheckpointStageView: View {
     }
 
     private func wrongFeedbackSection(quiz: QuizQuestion, chosenIndex: Int, trimmedExplanation: String) -> some View {
-        let nudge = CompanionVoice.quizMiss(key: "\(quiz.id)-\(chosenIndex)")
-        let hintLine = quiz.hint.trimmingCharacters(in: .whitespacesAndNewlines)
-        let shortNudge = hintLine.isEmpty ? nudge.hint : hintLine
-
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: "xmark.circle.fill")
@@ -351,17 +346,16 @@ struct DailyReviewCheckpointStageView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(nudge.headline)
+                    Text(CompanionVoice.quizMissTitle)
                         .font(EditorialFonts.scaled(14.5, weight: .bold, scale: fontScale))
                         .foregroundStyle(palette.vermilion)
                         .lineLimit(1)
                     EditorialInlineText(
-                        shortNudge,
+                        quiz.missReason(for: chosenIndex),
                         font: EditorialFonts.scaled(12.5, scale: fontScale),
                         color: palette.ink,
                         codePointSize: 12,
-                        lineSpacing: 2.5,
-                        lineLimit: showDockExplanation ? nil : 2
+                        lineSpacing: 2.5
                     )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -377,7 +371,7 @@ struct DailyReviewCheckpointStageView: View {
                         EditorialDisclosureChevron(isExpanded: showDockExplanation, tint: palette.vermilion)
                     }
                     .frame(minHeight: 30, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget(alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(showDockExplanation ? "收起解析" : "查看为什么")

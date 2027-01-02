@@ -16,7 +16,7 @@ struct MonographQuizBlockView: View {
 
     @State private var wrongAttemptOptionIds: Set<Int> = []
     @State private var wrongShakeTriggers: [Int: Int] = [:]
-    @State private var lastAttemptWasWrong: Bool = false
+    @State private var lastWrongOption: PreparedQuizOption?
     @State private var showHint: Bool = false
     @State private var showCodeCheck: Bool = false
     @State private var showSolveFlourish: Bool = false
@@ -68,7 +68,7 @@ struct MonographQuizBlockView: View {
                     quiz: quiz,
                     solved: solved,
                     showSolveFlourish: showSolveFlourish,
-                    lastAttemptWasWrong: lastAttemptWasWrong,
+                    lastAttemptWasWrong: lastWrongOption != nil,
                     solvedIndices: solvedIndices,
                     totalCheckpoints: totalCheckpoints,
                     fontScale: fontScale,
@@ -133,7 +133,7 @@ struct MonographQuizBlockView: View {
                             showSolveFlourish = false
                             toggleAnimated {
                                 wrongAttemptOptionIds.removeAll()
-                                lastAttemptWasWrong = false
+                                lastWrongOption = nil
                                 showHint = false
                                 store.quizAnswers.removeValue(forKey: quiz.quizId)
                                 store.solvedCheckpointIds.remove(quiz.quizId)
@@ -143,22 +143,19 @@ struct MonographQuizBlockView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if horizontalSizeClass == .compact && lastAttemptWasWrong && !solved {
-                    let nudge = CompanionVoice.quizMiss(key: "\(quiz.quizId)-\(wrongAttemptOptionIds.count)")
+                if let lastWrongOption, !solved {
                     CompactInlineFeedbackCallout(
                         tone: .error,
-                        shortMessage: nudge.headline,
-                        whyTitle: "为什么？",
-                        detailedExplanation: "\(nudge.hint)\n\n\(String(quiz.hint.characters))",
-                        initiallyExpanded: false
+                        shortMessage: lastWrongOption.missReason
                     )
                     .id("\(quiz.quizId)-miss-\(wrongAttemptOptionIds.count)")
                     .padding(.top, 4)
                     .transition(.opacity)
-                } else if showHint && !solved {
+                }
+
+                if showHint && !solved {
                     MonographQuizHintLeaf(
                         hint: quiz.hint,
-                        lastAttemptWasWrong: lastAttemptWasWrong,
                         fontScale: fontScale,
                         palette: palette
                     )
@@ -216,27 +213,11 @@ struct MonographQuizBlockView: View {
         if option.id == quiz.correctIndex {
             StudioHaptics.success()
             toggleAnimated {
-                lastAttemptWasWrong = false
+                lastWrongOption = nil
                 showHint = false
                 store.recordQuizAnswer(option.id, for: quiz.quizId, isCorrect: nil)
                 store.markCheckpointSolved(quiz.quizId)
             }
-            let totalCheckpoints = max(quiz.chapterQuizIds.count, 1)
-            let feedback = CompanionVoice.quizSuccess(
-                key: quiz.quizId,
-                context: "检查点 \(quiz.quizIndex + 1)/\(totalCheckpoints) 已拿下"
-            )
-            actionRouter.celebrate(
-                kind: .verification,
-                title: feedback.title,
-                subtitle: feedback.subtitle
-            )
-            store.showHud(
-                icon: "checkmark.seal.fill",
-                message: feedback.toast,
-                badge: "\(quiz.quizIndex + 1)/\(totalCheckpoints)",
-                tone: .jade
-            )
             flourishTask?.cancel()
             showSolveFlourish = true
             flourishTask = Task { @MainActor in
@@ -249,8 +230,7 @@ struct MonographQuizBlockView: View {
             wrongAttemptOptionIds.insert(option.id)
             wrongShakeTriggers[option.id, default: 0] += 1
             toggleAnimated {
-                lastAttemptWasWrong = true
-                showHint = horizontalSizeClass != .compact
+                lastWrongOption = option
             }
         }
     }

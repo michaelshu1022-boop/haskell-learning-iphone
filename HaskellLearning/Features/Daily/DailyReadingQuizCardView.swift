@@ -17,9 +17,6 @@ struct DailyReadingTakeawayCheckCard: View {
     @Binding var takeawayConfirmed: Bool
     @Binding var wrongShakeCount: CGFloat
     @Binding var showDockExplanation: Bool
-    let onCelebration: (StudioCelebrationKind, String, String?) -> Void
-
-    private static let optionLabels: [String] = ["A", "B", "C", "D", "E", "F"]
 
     init(
         task: DailyReadingTask,
@@ -29,8 +26,7 @@ struct DailyReadingTakeawayCheckCard: View {
         selectedOptionIndex: Binding<Int?>,
         takeawayConfirmed: Binding<Bool>,
         wrongShakeCount: Binding<CGFloat>,
-        showDockExplanation: Binding<Bool>,
-        onCelebration: @escaping (StudioCelebrationKind, String, String?) -> Void
+        showDockExplanation: Binding<Bool>
     ) {
         self.task = task
         self.isQuizPassed = isQuizPassed
@@ -40,7 +36,6 @@ struct DailyReadingTakeawayCheckCard: View {
         self._takeawayConfirmed = takeawayConfirmed
         self._wrongShakeCount = wrongShakeCount
         self._showDockExplanation = showDockExplanation
-        self.onCelebration = onCelebration
     }
 
     var body: some View {
@@ -88,8 +83,8 @@ struct DailyReadingTakeawayCheckCard: View {
             )
 
             VStack(spacing: MicroLessonRhythm.compactSpacing) {
-                ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
-                    quizOptionRow(quiz: quiz, idx: idx, optionText: optionText)
+                ForEach(quiz.displayOptions) { option in
+                    quizOptionRow(quiz: quiz, option: option)
                 }
             }
             .modifier(EditorialShakeEffect(animatableData: wrongShakeCount))
@@ -104,7 +99,8 @@ struct DailyReadingTakeawayCheckCard: View {
     }
 
     @ViewBuilder
-    private func quizOptionRow(quiz: QuizQuestion, idx: Int, optionText: String) -> some View {
+    private func quizOptionRow(quiz: QuizQuestion, option: DisplayedQuizOption) -> some View {
+        let idx = option.originalIndex
         let isChosen = selectedOptionIndex == idx
         let isCorrect = idx == quiz.correctIndex
         let fillColor: Color = {
@@ -125,14 +121,14 @@ struct DailyReadingTakeawayCheckCard: View {
             handleOptionSelection(quiz: quiz, idx: idx, isCorrect: isCorrect)
         } label: {
             HStack(alignment: .top, spacing: 10) {
-                Text(idx < Self.optionLabels.count ? Self.optionLabels[idx] : "\(idx + 1)")
+                Text(option.label)
                     .font(MicroLessonTypography.metaCode(scale: fontScale))
                     .foregroundStyle(badgeInk)
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(badgeFill))
 
                 EditorialInlineText(
-                    optionText,
+                    option.text,
                     font: MicroLessonTypography.compactBody(scale: fontScale),
                     color: palette.ink,
                     codePointSize: fontScale.scaledCodePoints(13.5),
@@ -163,6 +159,7 @@ struct DailyReadingTakeawayCheckCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("dailyReadingQuizOption-\(idx)")
     }
 
     private func handleOptionSelection(quiz: QuizQuestion, idx: Int, isCorrect: Bool) {
@@ -174,21 +171,6 @@ struct DailyReadingTakeawayCheckCard: View {
         if isCorrect {
             store.markCheckpointSolved(quiz.id)
             StudioHaptics.success()
-            let feedback = CompanionVoice.quizSuccess(
-                key: quiz.id,
-                context: "第 \(task.chapter.formattedNumber) 章随堂检验已拿下"
-            )
-            onCelebration(
-                .verification,
-                feedback.title,
-                feedback.subtitle
-            )
-            store.showHud(
-                icon: "checkmark.circle.fill",
-                message: feedback.toast,
-                badge: feedback.badge,
-                tone: .jade
-            )
         } else {
             StudioHaptics.softError()
             if !reduceMotion {

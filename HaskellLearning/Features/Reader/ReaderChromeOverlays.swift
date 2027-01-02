@@ -332,7 +332,7 @@ struct ReaderSymbolInspectorCard: View {
                         .foregroundStyle(palette.mutedInk)
                         .frame(width: 28, height: 28)
                         .background(palette.linen, in: Circle())
-                        .contentShape(Circle())
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .hoverEffect(.highlight)
@@ -644,7 +644,8 @@ struct AppleBooksReadingFolioLivePill: View, Equatable {
             .environment(repository)
             .environment(\.editorialPalette, palette)
             .environment(\.studioFontScale, fontScale)
-            .preferredColorScheme(store.readerAppearance.preferredColorScheme)
+            .preferredColorScheme(store.resolvedColorScheme)
+            .cappingNativeTextStyles()
             .presentationCompactAdaptation(.popover)
         }
         .padding(.trailing, 20)
@@ -867,12 +868,12 @@ struct AppleBooksSectionScrubberPopover: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 6)
                         .scaleEffect(x: 1.0, y: isCurrent ? 1.32 : 1.0, anchor: .center)
-                        .frame(minHeight: 28)
-                        .contentShape(Rectangle())
+                        // Height ≥44; equal-width shares — no minWidth 44 (same overflow risk as progress rail).
+                        .editorialMinTapHeight()
                 }
                 .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.94, pressedOpacity: 0.85))
                 .hoverEffect(.highlight)
-                .accessibilityLabel("跳转第 \(section.index + 1) 节：\(section.rawHeading)")
+                .accessibilityLabel("跳转第 \(section.index + 1) 节：\(section.rawHeading.withoutInlineCodeMarks)")
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
         }
@@ -976,7 +977,7 @@ struct AppleBooksSectionScrubberPopover: View {
                         }
                         .buttonStyle(StudioTactileButtonStyle(pressedScale: 0.98, pressedOpacity: 0.86))
                         .hoverEffect(.highlight)
-                        .accessibilityLabel("第 \(section.index + 1) 节：\(section.rawHeading)\(isSectionDone ? "，已完成" : "")")
+                        .accessibilityLabel("第 \(section.index + 1) 节：\(section.rawHeading.withoutInlineCodeMarks)\(isSectionDone ? "，已完成" : "")")
                         .accessibilityAddTraits(isCurrent ? .isSelected : [])
                     }
                 }

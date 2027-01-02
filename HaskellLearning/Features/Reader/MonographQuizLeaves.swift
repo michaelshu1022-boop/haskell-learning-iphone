@@ -308,14 +308,13 @@ struct MonographQuizOptionRow: View {
 
 struct MonographQuizHintLeaf: View {
     let hint: AttributedString
-    let lastAttemptWasWrong: Bool
     let fontScale: ReaderFontScale
     let palette: EditorialPalette
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    init(hint: AttributedString, lastAttemptWasWrong: Bool, fontScale: ReaderFontScale, palette: EditorialPalette) {
-        self.hint = hint; self.lastAttemptWasWrong = lastAttemptWasWrong; self.fontScale = fontScale; self.palette = palette
+    init(hint: AttributedString, fontScale: ReaderFontScale, palette: EditorialPalette) {
+        self.hint = hint; self.fontScale = fontScale; self.palette = palette
     }
 
     var body: some View {
@@ -386,7 +385,7 @@ struct MonographQuizDebriefLeaf: View {
                     } else {
                         Image(systemName: "checkmark.seal.fill").font(.caption).accessibilityHidden(true)
                     }
-                    Text(CompanionVoice.quizSuccess(key: quiz.quizId, context: "").title)
+                    Text(CompanionVoice.quizSuccess(key: quiz.quizId))
                         .font(EditorialFonts.scaled(14.5, weight: .semibold, scale: fontScale))
                 }
                 .foregroundStyle(palette.jade)

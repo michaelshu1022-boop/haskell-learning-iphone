@@ -347,7 +347,7 @@ struct MonographPlaygroundBridgeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if isWideDetail && fontScale.stepIndex < ReaderFontScale.large.stepIndex {
+                if isWideDetail && !fontScale.isLargeText {
                     HStack(alignment: .center, spacing: 12) {
                         expressionPreviewPlate(allowWrap: false)
                         workshopCtaButton

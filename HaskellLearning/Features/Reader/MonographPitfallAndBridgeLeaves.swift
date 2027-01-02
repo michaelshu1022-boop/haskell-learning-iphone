@@ -155,7 +155,7 @@ struct MonographPitfallLeaf: View, Equatable {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("易错点：\(String(pitfall.title.characters))")
+                .accessibilityLabel("易错点：\(String(pitfall.title.characters).withoutInlineCodeMarks)")
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 4) {

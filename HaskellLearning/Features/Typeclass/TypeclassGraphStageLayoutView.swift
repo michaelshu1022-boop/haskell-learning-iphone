@@ -283,7 +283,7 @@ extension TypeclassGraphStageHost {
         } else {
             // iPad Regular Workspace (100% preserved)
             let availableWidth = max(stageWidth - 32, 240)
-            let isLargeScale = (fontScale == .large || fontScale == .extraLarge)
+            let isLargeScale = fontScale.isLargeText
             let cameraPillBudget: CGFloat = isLargeScale ? 366 : 344
             let wideCardCeiling: CGFloat = isLargeScale ? 548 : 504
             let wideCardMax: CGFloat = min(wideCardCeiling, max(isLargeScale ? 464 : 420, availableWidth - cameraPillBudget - 16))
