@@ -645,6 +645,8 @@ public final class AppStateStore {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
+    /// Exposed for progress sync / tests. Prefer store APIs for mutations.
+    public var persistenceDefaults: UserDefaults { defaults }
     /// Daily course position, independent of the chapter open in the reader.
     public let course: DailyCourseProgress
     @ObservationIgnored private var hudDismissTask: Task<Void, Never>?
@@ -675,6 +677,8 @@ public final class AppStateStore {
     public var debugShowHudDemo: Bool = false
     /// DEBUG only: force today's practice variant id (e.g. "let-sharing").
     public var debugForceDailyPracticeVariantId: String? = nil
+    /// One-shot practice variant override for system entry「今天拆一个」(Release-safe).
+    @ObservationIgnored public var _pendingForcePracticeVariantId: String? = nil
     /// DEBUG only: present the first-pocket cover even after completion.
     public var debugForceFirstPocketExperience: Bool = false
     /// DEBUG only: never present the first-pocket cover (regression launches).
@@ -1480,6 +1484,12 @@ public final class AppStateStore {
     public func consumeDailyLessonLaunchRequest(id: UUID) {
         guard dailySessionLaunchRequest?.id == id else { return }
         dailySessionLaunchRequest = nil
+        // Keep pendingForcePracticeVariantId until the session closes so
+        // fullScreenCover re-builds still see the forced pocket variant.
+    }
+
+    public func clearPendingForcePracticeVariant() {
+        pendingForcePracticeVariantId = nil
     }
 
     // MARK: - Typeclass Node Learning Progress Resolver (Single Primary State; Zero XP)
@@ -2285,7 +2295,7 @@ public final class AppStateStore {
         return true
     }
 
-    private static func normalizedStudyActiveDateKeys(
+    static func normalizedStudyActiveDateKeys(
         _ keys: [String],
         maxDays: Int = 365
     ) -> [String] {
@@ -2318,7 +2328,7 @@ public final class AppStateStore {
         return count
     }
 
-    private static func prunedDailyCompletedTasks(
+    static func prunedDailyCompletedTasks(
         _ map: [String: [String]],
         maxDays: Int = 14
     ) -> [String: [String]] {
@@ -2385,10 +2395,16 @@ public final class AppStateStore {
 
         let commits = pendingSaveCommits
         pendingSaveCommits.removeAll()
+        let stampTime = ProgressCloudSyncEngine.now()
+        for key in commits.keys where ProgressCloudSyncCatalog.syncableLocalKeys.contains(key) {
+            ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key, at: stampTime)
+        }
         for (key, commit) in commits {
             saveGenerationByKey[key] = (saveGenerationByKey[key] ?? 0) &+ 1
             commit()
         }
+        // Best-effort iCloud push; never clears local when unavailable.
+        _ = ProgressCloudSyncCoordinator.shared.syncNow(defaults: defaults)
     }
 
     private func scheduleSaveBool(
@@ -2411,6 +2427,7 @@ public final class AppStateStore {
             }
             guard !Task.isCancelled, let self, self.saveGenerationByKey[key] == generation else { return }
             userDefaults.set(value, forKey: key)
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
         }
@@ -2436,6 +2453,7 @@ public final class AppStateStore {
             }
             guard !Task.isCancelled, let self, self.saveGenerationByKey[key] == generation else { return }
             userDefaults.set(value, forKey: key)
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
         }
@@ -2469,6 +2487,7 @@ public final class AppStateStore {
             } else {
                 userDefaults.removeObject(forKey: key)
             }
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
         }
@@ -2486,6 +2505,11 @@ public final class AppStateStore {
         let userDefaults = defaults
         pendingSaveCommits[key] = {
             if let encoded = try? JSONEncoder().encode(value) {
+                Self.noteCloudMembershipDiffBeforeWrite(
+                    defaults: userDefaults,
+                    key: key,
+                    newEncoded: encoded
+                )
                 userDefaults.set(encoded, forKey: key)
             }
         }
@@ -2502,9 +2526,43 @@ public final class AppStateStore {
                   let self,
                   self.saveGenerationByKey[key] == generation,
                   let encoded else { return }
+            Self.noteCloudMembershipDiffBeforeWrite(
+                defaults: userDefaults,
+                key: key,
+                newEncoded: encoded
+            )
             userDefaults.set(encoded, forKey: key)
+            self.noteSyncedKeyWritten(key)
             self.pendingSaveTasks.removeValue(forKey: key)
             self.pendingSaveCommits.removeValue(forKey: key)
+        }
+    }
+
+    private func noteSyncedKeyWritten(_ key: String) {
+        guard ProgressCloudSyncCatalog.syncableLocalKeys.contains(key) else { return }
+        ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: key)
+    }
+
+    private static func noteCloudMembershipDiffBeforeWrite(
+        defaults: UserDefaults,
+        key: String,
+        newEncoded: Data
+    ) {
+        switch ProgressCloudSyncCatalog.mergeStyle(for: key) {
+        case .identifierSet:
+            ProgressCloudTombstoneStore.noteIdentifierSetWrite(
+                defaults: defaults,
+                localKey: key,
+                newEncoded: newEncoded
+            )
+        case .dictionaryEntries:
+            ProgressCloudTombstoneStore.noteDictionaryWrite(
+                defaults: defaults,
+                localKey: key,
+                newEncoded: newEncoded
+            )
+        default:
+            break
         }
     }
 

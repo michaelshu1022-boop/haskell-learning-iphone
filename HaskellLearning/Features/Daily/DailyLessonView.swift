@@ -136,15 +136,18 @@ public struct DailyLessonHomeView: View {
                     onClose: {
                         activeSession = nil
                         activeSessionStep = nil
+                        store.clearPendingForcePracticeVariant()
                     },
                     onOpenChapterInReader: { chapterId, sectionId in
                         activeSession = nil
                         activeSessionStep = nil
+                        store.clearPendingForcePracticeVariant()
                         onOpenChapterInReader(chapterId, sectionId)
                     },
                     onOpenStudioTab: { mode in
                         activeSession = nil
                         activeSessionStep = nil
+                        store.clearPendingForcePracticeVariant()
                         onOpenStudioTab(mode)
                     },
                     onStepChanged: { step in
@@ -340,6 +343,7 @@ public struct DailyLessonHomeView: View {
     }
 
     private func startLessonFromHome(at step: DailyLessonStep, chapterId: Int) {
+        store.clearPendingForcePracticeVariant()
         store.course.advance(to: chapterId)
         launchSession(at: step, chapterId: chapterId)
     }
@@ -369,6 +373,7 @@ public struct DailyLessonHomeView: View {
             let hadActiveSession = activeSession != nil
             activeSession = nil
             activeSessionStep = nil
+            store.clearPendingForcePracticeVariant()
             activeReviewChapterId = request.preferredChapterId ?? activePlan?.targetChapter.id
             activeReviewCardId = normalizedCardId
             onConsumeLaunchRequest(request.id)

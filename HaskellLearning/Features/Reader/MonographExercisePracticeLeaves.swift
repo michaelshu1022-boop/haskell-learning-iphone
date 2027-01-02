@@ -170,7 +170,7 @@ struct MonographExercisePracticeLeaf: View {
                                     lineWidth: isUsed ? 0.5 : 0.6
                                 )
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: StudioRadius.sm, style: .continuous))
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
                 .disabled(isUsed || verificationState == .verified)
@@ -346,7 +346,7 @@ struct MonographExercisePracticeLeaf: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .contentShape(slotShape)
+                .editorialMinTapTarget()
         }
         .buttonStyle(StudioLiteTactileButtonStyle(reduceMotion: reduceMotion))
         .disabled(filledText == nil)

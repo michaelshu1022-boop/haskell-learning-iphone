@@ -1,0 +1,111 @@
+name: Build Content Tests
+
+on:
+  push:
+    branches:
+      - main
+      - "cursor/**"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  content-gates:
+    name: Content & static gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Regenerate Xcode project (deterministic)
+        run: python3 scripts/generate_xcodeproj.py
+
+      - name: Verify Swift project
+        run: python3 scripts/verify_swift_project.py
+
+      - name: Verify curriculum contracts
+        run: python3 scripts/verify_curriculum_contracts.py
+
+      - name: Verify Lottie style (strict)
+        run: python3 scripts/verify_lottie_style.py --strict
+
+      - name: Verify daily pacing
+        run: python3 scripts/verify_daily_pacing.py
+
+      - name: Lottie linter self-test
+        run: python3 scripts/verify_lottie_style.py --self-test
+
+  ios-tests:
+    name: xcodebuild unit + UI tests
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          ls /Applications/Xcode*.app || true
+          # Prefer newest installed Xcode; fall back to the runner default.
+          newest=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "${newest}" ]; then
+            sudo xcode-select -s "${newest}/Contents/Developer"
+          fi
+          xcode-select -p
+          xcodebuild -version
+
+      - name: Regenerate Xcode project
+        run: python3 scripts/generate_xcodeproj.py
+
+      - name: Show destinations
+        run: xcodebuild -scheme HaskellLearning -showdestinations | head -80
+
+      - name: Resolve simulator destination
+        id: dest
+        run: |
+          set -euo pipefail
+          DEST=$(xcodebuild -scheme HaskellLearning -showdestinations 2>/dev/null \
+            | awk -F'id:' '/platform:iOS Simulator/ && /name:iPhone/ {print $2; exit}' \
+            | cut -d',' -f1 | tr -d ' ')
+          echo "Using destination id=${DEST}"
+          test -n "${DEST}"
+          echo "id=${DEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -scheme HaskellLearning \
+            -destination "platform=iOS Simulator,id=${{ steps.dest.outputs.id }}" \
+            -only-testing:HaskellLearningTests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath UnitTestResults.xcresult
+
+      - name: Run UI tests
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -scheme HaskellLearning \
+            -destination "platform=iOS Simulator,id=${{ steps.dest.outputs.id }}" \
+            -only-testing:HaskellLearningUITests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath UITestResults.xcresult
+
+      - name: Upload xcresult
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: |
+            UnitTestResults.xcresult
+            UITestResults.xcresult
+          if-no-files-found: ignore

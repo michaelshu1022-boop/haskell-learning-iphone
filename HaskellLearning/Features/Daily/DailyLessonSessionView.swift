@@ -280,7 +280,7 @@ public struct DailyLessonSessionView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.mutedInk)
                     .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("稍后再标记")

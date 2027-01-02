@@ -138,8 +138,8 @@ struct DailyOrderStepsCardView: View {
             Image(systemName: systemName)
                 .font(.caption.weight(.bold))
                 .foregroundStyle(disabled ? palette.mutedInk.opacity(0.45) : palette.secondaryInk)
-                .frame(width: EditorialMetrics.minTapTarget - 8, height: 28)
-                .contentShape(Rectangle())
+                .frame(width: 28, height: 28)
+                .editorialMinTapTarget()
         }
         .buttonStyle(.plain)
         .disabled(disabled || isSolved)

@@ -66,6 +66,7 @@ public final class DailyCourseProgress {
         practiceRecords.append(PracticeRecord(kind: kind, id: id, chapterId: chapterId, dateKey: dateKey))
         if let data = try? JSONEncoder().encode(practiceRecords) {
             defaults.set(data, forKey: StorageKey.practiceRecords)
+            ProgressCloudSyncEngine.bumpLocalStamp(defaults: defaults, localKey: StorageKey.practiceRecords)
         }
     }
 
@@ -75,6 +76,15 @@ public final class DailyCourseProgress {
 
     public func practicesDone(on dateKey: String, chapterId: Int) -> [PracticeRecord] {
         practiceRecords.filter { $0.dateKey == dateKey && $0.chapterId == chapterId }
+    }
+
+    /// Reloads practice history from UserDefaults without touching `chapterId` / pin.
+    public func reloadPracticeRecordsFromDefaults() {
+        guard let data = defaults.data(forKey: StorageKey.practiceRecords),
+              let records = try? JSONDecoder().decode([PracticeRecord].self, from: data) else {
+            return
+        }
+        practiceRecords = records
     }
 
     private func setChapter(_ id: Int) {
