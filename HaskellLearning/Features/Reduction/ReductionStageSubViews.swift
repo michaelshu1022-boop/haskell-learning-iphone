@@ -1393,6 +1393,12 @@ struct ReductionProgressScrubber: View, Equatable {
                 }
             }
         }
+        .reductionStepVoiceOverRotor(
+            steps: steps,
+            currentIndex: currentIndex,
+            hideRuleSpoiler: hideRuleSpoiler,
+            onJump: onJump
+        )
     }
 }
 
@@ -1429,11 +1435,23 @@ struct ReductionTransportBar: View, Equatable {
     }
 
     var body: some View {
-        if isCompactPhoneLayout {
-            compactPhoneTransportRow
-        } else {
-            regularTransportRow
+        Group {
+            if isCompactPhoneLayout {
+                compactPhoneTransportRow
+            } else {
+                regularTransportRow
+            }
         }
+        .reductionTransportVoiceOverActions(
+            isAtFirstStep: isAtFirstStep,
+            isAtLastStep: isAtLastStep,
+            isAutoPlaying: isAutoPlaying,
+            isPredictMode: isPredictMode,
+            onReset: onReset,
+            onPrevious: onPrevious,
+            onTogglePlay: onTogglePlay,
+            onNext: onNext
+        )
     }
 
     /// Compact iPhone transport dock: fits cleanly inside <= 350pt with ZERO `.fixedSize()` overflow

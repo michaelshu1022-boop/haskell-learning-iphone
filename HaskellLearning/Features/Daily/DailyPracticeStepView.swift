@@ -72,23 +72,42 @@ struct DailyPracticeStepView: View {
                 return true
             }
             return holeSolved
+        case .predictOutput, .orderSteps:
+            return false
         }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollViewReader { scrollProxy in
-                ScrollView {
-                    lessonContent
-                }
-                .onChange(of: verifiedCandidateId) { _, candidateId in
-                    guard let candidateId else { return }
-                    scrollToFeedback(for: candidateId, proxy: scrollProxy)
-                }
+        switch activeKind {
+        case .predictOutput, .orderSteps:
+            if let drill = task.sectionDrill {
+                DailySectionDrillHostView(
+                    drill: drill,
+                    kind: activeKind,
+                    estimatedMinutes: task.estimatedMinutes,
+                    onSolved: { onSolved(activeKind, drill.id) },
+                    onComplete: onComplete,
+                    onOpenReader: { onOpenFullStudio(.reader) }
+                )
+            } else {
+                fallbackEmptyPractice
+                    .padding(18)
             }
+        case .reduction, .typedHole:
+            VStack(spacing: 0) {
+                ScrollViewReader { scrollProxy in
+                    ScrollView {
+                        lessonContent
+                    }
+                    .onChange(of: verifiedCandidateId) { _, candidateId in
+                        guard let candidateId else { return }
+                        scrollToFeedback(for: candidateId, proxy: scrollProxy)
+                    }
+                }
 
-            // ONE prominent tactile primary CTA at the bottom
-            pinnedPracticeBottomBar
+                // ONE prominent tactile primary CTA at the bottom
+                pinnedPracticeBottomBar
+            }
         }
     }
 
@@ -135,6 +154,8 @@ struct DailyPracticeStepView: View {
                     } else {
                         fallbackEmptyPractice
                     }
+                case .predictOutput, .orderSteps:
+                    EmptyView()
                 }
             }
 
@@ -170,7 +191,7 @@ struct DailyPracticeStepView: View {
     }
 
     private var practiceHeader: some View {
-        let modeTitle = activeKind == .reduction ? "等式归约" : "Typed Hole"
+        let modeTitle = activeKind.title
         let headerMeta = isRegularWidth
             ? "\(modeTitle) · 约 \(task.estimatedMinutes) 分钟"
             : modeTitle
@@ -187,7 +208,7 @@ struct DailyPracticeStepView: View {
 
             if task.canSwitchModality {
                 Menu {
-                    ForEach(DailyPracticeKind.allCases) { kind in
+                    ForEach(task.availableKinds) { kind in
                         Button {
                             StudioHaptics.selection()
                             EditorialMotion.perform(EditorialMotion.snappy, reduceMotion: reduceMotion) {
@@ -252,6 +273,8 @@ struct DailyPracticeStepView: View {
                     reductionPrimaryCTA
                 case .typedHole:
                     typedHolePrimaryCTA
+                case .predictOutput, .orderSteps:
+                    EmptyView()
                 }
             }
             .dailyAdaptiveColumn(isRegular: isRegularWidth)

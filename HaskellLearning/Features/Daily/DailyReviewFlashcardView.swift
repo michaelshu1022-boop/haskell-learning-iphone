@@ -310,7 +310,7 @@ struct DailyReviewFlashcardStageView: View {
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: 32)
-                .contentShape(Rectangle())
+                .editorialMinTapTarget(alignment: .leading)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(showPromptReferenceOnBack ? "收起题面" : "查看题面")

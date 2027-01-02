@@ -290,8 +290,8 @@ public struct StudioSidebarSearchField: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.footnote)
                         .foregroundStyle(palette.mutedInk)
-                        .frame(minWidth: 28, minHeight: 28)
-                        .contentShape(Rectangle())
+                        .frame(width: 28, height: 28)
+                        .editorialMinTapTarget()
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)

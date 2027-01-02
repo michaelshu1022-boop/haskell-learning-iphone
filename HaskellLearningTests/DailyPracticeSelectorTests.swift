@@ -16,7 +16,25 @@ final class DailyPracticeSelectorTests: XCTestCase {
     }
 
     private func exerciseId(_ task: DailyPracticeTask) -> String? {
-        task.defaultKind == .reduction ? task.reductionVariant?.id : task.typedHole?.id
+        switch task.defaultKind {
+        case .reduction:
+            return task.reductionVariant?.id
+        case .typedHole:
+            return task.typedHole?.id
+        case .predictOutput, .orderSteps:
+            return task.sectionDrill?.id
+        }
+    }
+
+    private func unlockSectionId(_ task: DailyPracticeTask) -> String? {
+        switch task.effectiveKind(preferred: nil) {
+        case .reduction:
+            return task.reductionVariant?.unlockSectionId
+        case .typedHole:
+            return task.typedHole?.unlockSectionId
+        case .predictOutput, .orderSteps:
+            return task.sectionDrill?.unlockSectionId
+        }
     }
 
     private func finish(_ plan: DailyLessonPlan, in store: AppStateStore, now: Date) throws {
@@ -54,6 +72,7 @@ final class DailyPracticeSelectorTests: XCTestCase {
                 let unlocks = [
                     practice.reductionVariant.map(\.unlockSectionId),
                     practice.typedHole.map(\.unlockSectionId),
+                    practice.sectionDrill.map(\.unlockSectionId),
                     reference.hackageSignature.map(\.unlockSectionId),
                     reference.fpPattern.map(\.unlockSectionId)
                 ].compactMap { $0 }
@@ -65,11 +84,29 @@ final class DailyPracticeSelectorTests: XCTestCase {
         }
     }
 
-    func testWholeCourseCoversTheCatalogueWithoutBackToBackRepeats() async throws {
+    /// Each section prefers its own dedicated Step-2 practice on a fresh path day.
+    func testEverySectionGetsDedicatedPracticeOnPath() async throws {
         let repository = await CurriculumFixture.repository()
         let store = AppStateStore(defaults: defaults)
-        let all = repository.reductionScenarios.flatMap(\.variants).map(\.id)
-            + repository.typeclassGraph.typedHoles.map(\.id)
+        var day = Date(timeIntervalSince1970: 1_767_243_600)
+        var coveredDedicated = 0
+
+        for _ in 0..<139 {
+            let plan = try XCTUnwrap(DailyLessonPlan.build(repository: repository, store: store, now: day))
+            let todayId = plan.readingTask.section.id
+            let unlock = try XCTUnwrap(unlockSectionId(plan.practiceTask))
+            XCTAssertEqual(unlock, todayId, "section \(todayId) should get its own practice, got \(unlock)")
+            if unlock == todayId { coveredDedicated += 1 }
+            try finish(plan, in: store, now: day)
+            day = day.addingTimeInterval(86_400)
+        }
+
+        XCTAssertEqual(coveredDedicated, 139)
+    }
+
+    func testWholeCourseHasNoBackToBackRepeats() async throws {
+        let repository = await CurriculumFixture.repository()
+        let store = AppStateStore(defaults: defaults)
         var day = Date(timeIntervalSince1970: 1_767_243_600)
         var done: [String] = []
 
@@ -80,8 +117,7 @@ final class DailyPracticeSelectorTests: XCTestCase {
             day = day.addingTimeInterval(86_400)
         }
 
-        let missed = Set(all).subtracting(done)
-        XCTAssertLessThanOrEqual(missed.count, 2, "never shown: \(missed)")
+        XCTAssertEqual(Set(done).count, 139)
         for (previous, next) in zip(done, done.dropFirst()) {
             XCTAssertNotEqual(previous, next)
         }
@@ -92,6 +128,7 @@ final class DailyPracticeSelectorTests: XCTestCase {
         let plan = try XCTUnwrap(DailyLessonPlan.build(repository: repository, store: AppStateStore(defaults: defaults)))
         XCTAssertEqual(plan.practiceTask.reductionVariant?.id, "discount-substitution")
         XCTAssertNil(plan.practiceTask.typedHole)
+        XCTAssertNil(plan.practiceTask.sectionDrill)
         XCTAssertFalse(plan.practiceTask.canSwitchModality)
         XCTAssertNil(plan.referenceTask.fpPattern)
     }
@@ -128,5 +165,14 @@ final class DailyPracticeSelectorTests: XCTestCase {
             DailyPracticeSelector.Candidate(id: "b", unlockSectionId: "x", lastDoneDateKey: nil)
         ]
         XCTAssertNil(DailyPracticeSelector.pick(from: candidates, scope: scope))
+    }
+
+    func testSectionDrillsDecodeAndCoverOrphans() async throws {
+        let repository = await CurriculumFixture.repository()
+        XCTAssertEqual(repository.sectionDrills.count, 88)
+        XCTAssertTrue(repository.sectionDrills.contains { $0.kind == .predictOutput })
+        XCTAssertTrue(repository.sectionDrills.contains { $0.kind == .orderSteps })
+        let unlocks = Set(repository.sectionDrills.map(\.unlockSectionId))
+        XCTAssertEqual(unlocks.count, 88)
     }
 }

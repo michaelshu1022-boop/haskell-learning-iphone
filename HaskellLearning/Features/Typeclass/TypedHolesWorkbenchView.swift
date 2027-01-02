@@ -763,7 +763,7 @@ struct TypedHolesWorkbenchView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(palette.secondaryInk)
-                .frame(width: EditorialMetrics.minTapTarget, height: 38)
+                .frame(width: EditorialMetrics.minTapTarget, height: EditorialMetrics.minTapTarget)
                 .background(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(palette.folio)
@@ -1063,8 +1063,8 @@ struct TypedHolesWorkbenchView: View {
                             Image(systemName: isComplete ? "arrow.counterclockwise" : "list.bullet.indent")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(activeInk)
-                                .frame(minWidth: 32, minHeight: 32)
-                                .contentShape(Rectangle())
+                                .frame(width: 32, height: 32)
+                                .editorialMinTapTarget()
                         } else {
                             Label(
                                 isComplete ? "重看" : "全展开",

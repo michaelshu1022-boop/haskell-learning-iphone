@@ -57,6 +57,7 @@ ALLOWED_IMPORTS: Set[str] = {
     "AppIntents",
     "AVFoundation",
     "AVKit",
+    "CoreSpotlight",
     "Combine",
     "CoreGraphics",
     "Foundation",
@@ -75,6 +76,7 @@ ALLOWED_IMPORTS: Set[str] = {
 EXPECTED_DEVELOPMENT_TEAM = "4ZRVZ43YDX"
 EXPECTED_WIDGET_TARGET = "HaskellLearningWidgetExtension"
 EXPECTED_TEST_TARGET = "HaskellLearningTests"
+EXPECTED_UITEST_TARGET = "HaskellLearningUITests"
 EXPECTED_WIDGET_BUNDLE_ID = "com.michaelshu.haskelllearning.ipad.DailyCardWidget"
 
 REQUIRED_WIDGET_FILES: List[str] = [
@@ -615,6 +617,24 @@ def audit_xcodeproj(
             report.error(f"{EXPECTED_TEST_TARGET} PBXSourcesBuildPhase does not match the files on disk")
         total_sources_registered += len(test_src_names)
 
+    if EXPECTED_UITEST_TARGET not in targets_by_name:
+        report.error(f"project.pbxproj missing PBXNativeTarget '{EXPECTED_UITEST_TARGET}'")
+    else:
+        _, uitest_body = targets_by_name[EXPECTED_UITEST_TARGET]
+        if 'productType = "com.apple.product-type.bundle.ui-testing"' not in uitest_body:
+            report.error(f"{EXPECTED_UITEST_TARGET} must be product-type.bundle.ui-testing")
+        uitest_src_names = [
+            name
+            for pid in extract_target_phase_ids(uitest_body)
+            for name in source_phases.get(pid, [])
+        ]
+        disk_uitest_sources = [p.name for p in (repo_root / EXPECTED_UITEST_TARGET).glob("*.swift")]
+        if not disk_uitest_sources:
+            report.error(f"{EXPECTED_UITEST_TARGET} has no .swift files on disk")
+        if sorted(uitest_src_names) != sorted(disk_uitest_sources):
+            report.error(f"{EXPECTED_UITEST_TARGET} PBXSourcesBuildPhase does not match the files on disk")
+        total_sources_registered += len(uitest_src_names)
+
     # Verify Embed Foundation Extensions CopyFilesBuildPhase details
     if not copy_files_section_match:
         report.error("project.pbxproj missing PBXCopyFilesBuildPhase section (Embed Foundation Extensions)")
@@ -633,8 +653,10 @@ def audit_xcodeproj(
             re.DOTALL,
         )
     )
-    if len(config_blocks) < 8:
-        report.error(f"Expected >= 8 XCBuildConfiguration blocks (Project + App + Widget + Tests), found {len(config_blocks)}")
+    if len(config_blocks) < 10:
+        report.error(
+            f"Expected >= 10 XCBuildConfiguration blocks (Project + App + Widget + Tests + UITests), found {len(config_blocks)}"
+        )
     for cb in config_blocks:
         cfg_uuid, cfg_name, cfg_body = cb.group(1), cb.group(2), cb.group(3)
         if f"DEVELOPMENT_TEAM = {EXPECTED_DEVELOPMENT_TEAM};" not in cfg_body:
