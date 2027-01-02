@@ -197,7 +197,12 @@ private struct ReductionResetToolbarContent: ToolbarContent {
                             .symbolEffect(.bounce, value: resetNonce)
                             .symbolEffectsRemoved(reduceMotion)
                     }
+                    .labelStyle(.iconOnly)
+                    .frame(width: 28, height: 28)
+                    .editorialMinTapTarget()
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .disabled(isDisabled)
                 .accessibilityLabel("重置当前归约步骤")
             }

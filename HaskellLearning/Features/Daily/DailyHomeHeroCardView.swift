@@ -56,6 +56,10 @@ struct DailyHomeHeroCardView: View {
             return "bolt.fill"
         case .typedHole:
             return "puzzlepiece.extension.fill"
+        case .predictOutput:
+            return "text.quote"
+        case .orderSteps:
+            return "list.number"
         }
     }
 

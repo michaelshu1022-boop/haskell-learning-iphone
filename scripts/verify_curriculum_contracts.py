@@ -2,9 +2,9 @@
 """
 Offline Curriculum & Asset Contract Verifier for HaskellLearning (Wave 27).
 
-Validates structural and cross-reference invariants across all 9 bundled JSON
+Validates structural and cross-reference invariants across all 10 bundled JSON
 datasets and referenced Lottie / MP4 assets:
-  1. All 9 JSON datasets under HaskellLearning/Resources/Data/ parse cleanly.
+  1. All 10 JSON datasets under HaskellLearning/Resources/Data/ parse cleanly.
   2. Zero duplicate IDs or duplicate titles across chapters, reduction scenarios,
      typeclass nodes, typed holes, typeclass edges, FP patterns, curated Hackage
      signatures, flashcards, chapter knowledge, and animations manifest.
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import defaultdict, deque
 from pathlib import Path
@@ -42,6 +43,7 @@ REQUIRED_DATASETS: List[str] = [
     "hackage_index.json",
     "hackage_signatures.json",
     "reduction_scenarios.json",
+    "section_drills.json",
     "typeclass_graph.json",
 ]
 
@@ -177,6 +179,10 @@ def run_contracts(repo_root: Path) -> ContractReport:
     chapters: List[Dict[str, Any]] = parsed["chapters.json"]
     knowledge: List[Dict[str, Any]] = parsed["chapter_knowledge.json"]
     reductions: List[Dict[str, Any]] = parsed["reduction_scenarios.json"]
+    section_drills_doc: Dict[str, Any] = parsed["section_drills.json"]
+    section_drills: List[Dict[str, Any]] = (
+        section_drills_doc.get("drills", []) if isinstance(section_drills_doc, dict) else []
+    )
     tc_graph: Dict[str, Any] = parsed["typeclass_graph.json"]
     patterns: List[Dict[str, Any]] = parsed["fp_patterns.json"]
     hackage_curated: List[Dict[str, Any]] = parsed["hackage_signatures.json"]
@@ -426,12 +432,17 @@ def run_contracts(repo_root: Path) -> ContractReport:
 
     # 7. unlockSectionId contract
     err_before = len(report.errors)
+    section_ids_in_order: List[str] = [
+        sec["id"] for ch in chapters for sec in ch.get("sections", []) if sec.get("id")
+    ]
     section_chapter = {
         sec["id"]: ch["id"] for ch in chapters for sec in ch.get("sections", []) if sec.get("id")
     }
+    section_position = {sid: idx for idx, sid in enumerate(section_ids_in_order)}
     exercises = [v for sc in reductions for v in sc.get("variants", [])] + tc_graph.get("typedHoles", [])
     unlockable = {
         "practice": exercises,
+        "section_drills.json": section_drills,
         "hackage_signatures.json": hackage_curated,
         "fp_patterns.json": patterns,
         "flashcards.json": flashcards,
@@ -449,6 +460,190 @@ def run_contracts(repo_root: Path) -> ContractReport:
         report.error(f"no exercise is unlocked by the first section {first_section!r}")
     if len(report.errors) == err_before:
         report.ok(f"every one of {sum(map(len, unlockable.values()))} practice and reference items has a valid unlock section")
+
+    # 8. section_drills.json shape + every section has a dedicated Step-2 practice
+    err_before = len(report.errors)
+    if not isinstance(section_drills_doc, dict) or not isinstance(section_drills, list):
+        report.error("section_drills.json: expected object with drills array")
+    else:
+        check_unique(section_drills, "id", "section_drills.json", report)
+        drill_unlocks: Set[str] = set()
+        for drill in section_drills:
+            did = drill.get("id", "?")
+            kind = drill.get("kind")
+            unlock = drill.get("unlockSectionId")
+            if kind not in {"predictOutput", "orderSteps"}:
+                report.error(f"section_drills.json [{did}]: kind must be predictOutput or orderSteps")
+            if unlock in drill_unlocks:
+                report.error(f"section_drills.json: duplicate unlockSectionId {unlock!r}")
+            drill_unlocks.add(unlock)
+            if kind == "predictOutput":
+                options = drill.get("options")
+                notes = drill.get("optionNotes")
+                correct = drill.get("correctIndex")
+                if not isinstance(options, list) or len(options) < 2:
+                    report.error(f"section_drills.json [{did}]: predictOutput needs >= 2 options")
+                elif not isinstance(correct, int) or not (0 <= correct < len(options)):
+                    report.error(f"section_drills.json [{did}]: invalid correctIndex")
+                elif not isinstance(notes, list) or len(notes) != len(options):
+                    report.error(f"section_drills.json [{did}]: optionNotes must match options")
+                elif any(bool(str(note).strip()) == (i == correct) for i, note in enumerate(notes)):
+                    report.error(
+                        f"section_drills.json [{did}]: every wrong option needs a note and the correct one needs none"
+                    )
+                else:
+                    def ws_norm(text: str) -> str:
+                        return re.sub(r"\s+", "", str(text))
+
+                    normalized = [ws_norm(option) for option in options]
+                    if len(set(normalized)) != len(normalized):
+                        report.error(
+                            f"section_drills.json [{did}]: options must stay distinct after removing whitespace"
+                        )
+                    wrong_notes = [
+                        str(notes[i]).strip()
+                        for i in range(len(options))
+                        if i != correct
+                    ]
+                    if len(set(wrong_notes)) < len(wrong_notes):
+                        report.error(
+                            f"section_drills.json [{did}]: each wrong option needs a distinct misconception note"
+                        )
+                    banned_note_frags = (
+                        "另一段例子的结果",
+                        "常见的顺序/符号弄反",
+                        "输出形状对上了，但里面的值不对",
+                    )
+                    for note in wrong_notes:
+                        if any(frag in note for frag in banned_note_frags):
+                            report.error(
+                                f"section_drills.json [{did}]: optionNotes still uses a generic template"
+                            )
+                            break
+                        same_claim = re.search(
+                            r"应是\s*`([^`]+)`，不是\s*`([^`]+)`", note
+                        )
+                        if same_claim and ws_norm(same_claim.group(1)) == ws_norm(
+                            same_claim.group(2)
+                        ):
+                            report.error(
+                                f"section_drills.json [{did}]: optionNotes claims identical values differ"
+                            )
+                            break
+                    banned_distractors = {
+                        "(80,80,100)",
+                        "([1,2,3,4,5,6,7,8,9,10],[4,16,36,64,100],220)",
+                        "[49,196,441,784,1225,1764,2401,3136,3969,4900]",
+                    }
+                    for i, option in enumerate(options):
+                        if i != correct and str(option) in banned_distractors:
+                            report.error(
+                                f"section_drills.json [{did}]: foreign leftover distractor {option!r}"
+                            )
+            elif kind == "orderSteps":
+                steps = drill.get("steps")
+                explanation = str(drill.get("explanation", "")).strip()
+                if not isinstance(steps, list) or len(steps) < 3:
+                    report.error(f"section_drills.json [{did}]: orderSteps needs >= 3 steps")
+                else:
+                    for s_idx, step in enumerate(steps):
+                        if not str(step.get("expression", "")).strip():
+                            report.error(f"section_drills.json [{did}] step {s_idx}: empty expression")
+                    if explanation in {
+                        "按求值/化简发生的先后对齐，就能看见每一步在改什么。",
+                        "",
+                    }:
+                        report.error(
+                            f"section_drills.json [{did}]: orderSteps needs a derivation-specific explanation"
+                        )
+                    elif "正确顺序" not in explanation and "从 `" not in explanation:
+                        report.error(
+                            f"section_drills.json [{did}]: orderSteps explanation should name this derivation"
+                        )
+
+        classic_unlocks: Set[str] = set()
+        for scenario in reductions:
+            for variant in scenario.get("variants", []):
+                unlock = variant.get("unlockSectionId")
+                steps = variant.get("steps")
+                if unlock and isinstance(steps, list) and len(steps) >= 2:
+                    classic_unlocks.add(unlock)
+        for hole in tc_graph.get("typedHoles", []):
+            unlock = hole.get("unlockSectionId")
+            if unlock:
+                classic_unlocks.add(unlock)
+
+        overlap = classic_unlocks & drill_unlocks
+        if overlap:
+            report.error(
+                f"section_drills.json overlaps classic practice unlocks ({len(overlap)}): "
+                f"{sorted(overlap)[:5]}"
+            )
+
+        covered = classic_unlocks | drill_unlocks
+        missing = [sid for sid in section_ids_in_order if sid not in covered]
+        if missing:
+            report.error(
+                f"section practice coverage incomplete: {len(covered)}/{len(section_ids_in_order)}; "
+                f"missing e.g. {missing[:5]}"
+            )
+
+        # Overreach: a drill must not name a later section id than its unlock.
+        overreach = 0
+        for drill in section_drills:
+            unlock = drill.get("unlockSectionId")
+            unlock_pos = section_position.get(unlock)
+            if unlock_pos is None:
+                continue
+            blob = " ".join(
+                [
+                    str(drill.get("prompt", "")),
+                    str(drill.get("title", "")),
+                    str(drill.get("code", "")),
+                    str(drill.get("explanation", "")),
+                    " ".join(str(o) for o in drill.get("options") or []),
+                    " ".join(
+                        f"{step.get('expression', '')} {step.get('note', '')}"
+                        for step in (drill.get("steps") or [])
+                    ),
+                ]
+            )
+            for sid, pos in section_position.items():
+                if pos <= unlock_pos:
+                    continue
+                if sid in blob:
+                    overreach += 1
+                    report.error(
+                        f"section_drills.json [{drill.get('id')}]: mentions later section {sid!r} (overreach)"
+                    )
+                    break
+
+        # Longest-option leak for predictOutput drills (same bar as chapter quizzes).
+        predict_drills = [d for d in section_drills if d.get("kind") == "predictOutput"]
+        longest_score = 0.0
+        for drill in predict_drills:
+            options = drill.get("options") or []
+            correct = drill.get("correctIndex")
+            if not isinstance(options, list) or not isinstance(correct, int):
+                continue
+            if not (0 <= correct < len(options)):
+                continue
+            lengths = [shown_length(str(o)) for o in options]
+            if lengths[correct] == max(lengths):
+                longest_score += 1 / lengths.count(max(lengths))
+        longest_rate = longest_score / max(len(predict_drills), 1)
+        if longest_rate > 0.35:
+            report.error(
+                f"section_drills.json: always picking the longest option scores {longest_rate:.0%} across "
+                f"{len(predict_drills)} predictOutput drills (max 35%)"
+            )
+
+        if len(report.errors) == err_before:
+            report.ok(
+                f"section practice covers {len(covered)}/{len(section_ids_in_order)} sections "
+                f"({len(classic_unlocks)} classic + {len(drill_unlocks)} drills); overreach={overreach}; "
+                f"predictOutput longest-option rate {longest_rate:.0%}"
+            )
 
     # Bonus sanity check on hackage_index.json
     if not isinstance(hackage_index.get("signatures"), list) or len(hackage_index["signatures"]) < 1000:

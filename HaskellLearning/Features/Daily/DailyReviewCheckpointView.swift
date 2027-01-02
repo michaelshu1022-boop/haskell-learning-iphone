@@ -327,7 +327,7 @@ struct DailyReviewCheckpointStageView: View {
                         EditorialDisclosureChevron(isExpanded: showDockExplanation, tint: palette.verified)
                     }
                     .frame(minHeight: 30, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget(alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(showDockExplanation ? "收起完整解析" : "展开完整解析")
@@ -371,7 +371,7 @@ struct DailyReviewCheckpointStageView: View {
                         EditorialDisclosureChevron(isExpanded: showDockExplanation, tint: palette.vermilion)
                     }
                     .frame(minHeight: 30, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .editorialMinTapTarget(alignment: .leading)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(showDockExplanation ? "收起解析" : "查看为什么")

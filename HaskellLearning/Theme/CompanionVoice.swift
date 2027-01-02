@@ -126,9 +126,9 @@ public enum CompanionVoice {
 
     public static func typedHoleSuccess(key: String) -> String {
         pick([
-            "严丝合缝！类型检查秒过",
-            "卡扣完美咬合！",
-            "编译器今天对你笑啦"
+            "纹样对上了，类型检查通过",
+            "类型吻合，可以继续",
+            "签名匹配，这题过了"
         ], key: key)
     }
 
@@ -138,24 +138,25 @@ public enum CompanionVoice {
 
     public static func reductionNormalForm(key: String) -> FeedbackCopy {
         let titles = [
-            "啪！化简到底啦",
-            "抵达最简结果！",
-            "拆包完毕，清清爽爽"
+            "已经化简到底",
+            "抵达最简结果",
+            "口袋都打开了，结果已定"
         ]
         let subtitles = [
-            "表达式已经缩成最终答案（范式），再也没法继续拆了！",
+            "表达式已经缩成最终答案（范式），没有还能再算的部分。",
             "所有能算的部分都算干净了，这就是纯函数的最终形态。",
-            "一路顺藤摸瓜到终点，围巾袋熊为你撒花！"
+            "需要打开的口袋都打开了，现在拿到的就是最终值。"
         ]
         let idx = stableIndex(stableHash(key), count: titles.count)
         return FeedbackCopy(title: titles[idx], subtitle: subtitles[idx])
     }
 
     public static func reductionWrongPredict(key: String) -> NudgeCopy {
+        // Wrong-answer coaching stays sober: explain the next step, no jokes.
         let pairs: [(String, String)] = [
-            ("嘿，跳步太快啦！", "Haskell 是懒人求值，只先拆最外面亮着红框的那一小块，再瞄一眼～"),
-            ("这步还没轮到它上场", "盯着高亮的那一小段，只做这一次替换，别急着把后面的也算完！"),
-            ("差半拍！再看看高亮块", "这一步只改亮着的地方，其余部分原封不动抄下来就行。")
+            ("这一步跳太快了", "惰性求值只先打开最外面高亮的那一小段；其它口袋先别动。"),
+            ("还没轮到这一处", "盯着高亮片段，只做这一次替换，不要把后面也一起算完。"),
+            ("再核对高亮块", "这一步只改亮着的地方，其余部分保持原样抄下来。")
         ]
         let idx = stableIndex(stableHash(key), count: pairs.count)
         return NudgeCopy(headline: pairs[idx].0, hint: pairs[idx].1)

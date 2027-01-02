@@ -81,6 +81,8 @@ extension DailyPracticeKind {
         switch self {
         case .reduction: return "短归约"
         case .typedHole: return "Typed Hole"
+        case .predictOutput: return "先猜输出"
+        case .orderSteps: return "排好序"
         }
     }
 
@@ -88,6 +90,7 @@ extension DailyPracticeKind {
         switch self {
         case .reduction: return .reduction
         case .typedHole: return .graph
+        case .predictOutput, .orderSteps: return .workshop
         }
     }
 }
@@ -266,35 +269,42 @@ public struct DailyPracticeTask: Equatable, Sendable {
     public let reductionScenario: ReductionScenario?
     public let reductionVariant: ReductionVariant?
     public let typedHole: TypedHoleChallenge?
+    public let sectionDrill: SectionDrill?
 
     public init(
         taskId: String,
         defaultKind: DailyPracticeKind,
         reductionScenario: ReductionScenario?,
         reductionVariant: ReductionVariant?,
-        typedHole: TypedHoleChallenge?
+        typedHole: TypedHoleChallenge?,
+        sectionDrill: SectionDrill? = nil
     ) {
         self.taskId = taskId
         self.defaultKind = defaultKind
         self.reductionScenario = reductionScenario
         self.reductionVariant = reductionVariant
         self.typedHole = typedHole
+        self.sectionDrill = sectionDrill
+    }
+
+    public var availableKinds: [DailyPracticeKind] {
+        var kinds: [DailyPracticeKind] = []
+        if reductionScenario != nil && reductionVariant != nil { kinds.append(.reduction) }
+        if typedHole != nil { kinds.append(.typedHole) }
+        if let drill = sectionDrill {
+            kinds.append(drill.kind.practiceKind)
+        }
+        return kinds
     }
 
     public var canSwitchModality: Bool {
-        reductionScenario != nil && reductionVariant != nil && typedHole != nil
+        availableKinds.count > 1
     }
 
     public func effectiveKind(preferred: DailyPracticeKind?) -> DailyPracticeKind {
         let candidate = preferred ?? defaultKind
-        switch candidate {
-        case .reduction:
-            if reductionScenario != nil && reductionVariant != nil { return .reduction }
-            return typedHole != nil ? .typedHole : .reduction
-        case .typedHole:
-            if typedHole != nil { return .typedHole }
-            return .reduction
-        }
+        if availableKinds.contains(candidate) { return candidate }
+        return availableKinds.first ?? .reduction
     }
 
     public var primaryTitle: String {
@@ -303,6 +313,10 @@ public struct DailyPracticeTask: Equatable, Sendable {
             return reductionScenario?.shortTitle ?? reductionScenario?.title ?? "等式归约步进"
         case .typedHole:
             return typedHole?.title ?? "Typed Hole 类型推导"
+        case .predictOutput:
+            return sectionDrill?.title?.nilIfBlank ?? "先猜输出"
+        case .orderSteps:
+            return sectionDrill?.title?.nilIfBlank ?? "把步骤排好序"
         }
     }
 
@@ -316,6 +330,11 @@ public struct DailyPracticeTask: Equatable, Sendable {
                 return "\(tc) · GHC 类型统一推导"
             }
             return "GHC Typed Hole 类型推导"
+        case .predictOutput:
+            return "对照本节代码，先猜会得到什么"
+        case .orderSteps:
+            let count = sectionDrill?.steps.count ?? 0
+            return count > 0 ? "把 \(count) 步推导排成正确顺序" : "把推导步骤排成正确顺序"
         }
     }
 
@@ -329,8 +348,11 @@ public struct DailyPracticeTask: Equatable, Sendable {
         case .reduction:
             let stepCount = reductionVariant?.steps.count ?? 4
             return stepCount <= 5 ? 1.5 : 2.5
-        case .typedHole:
+        case .typedHole, .predictOutput:
             return 1.5
+        case .orderSteps:
+            let stepCount = sectionDrill?.steps.count ?? 4
+            return stepCount <= 4 ? 1.5 : 2.0
         }
     }
 
@@ -340,9 +362,19 @@ public struct DailyPracticeTask: Equatable, Sendable {
         case .reduction:
             let stepCount = reductionVariant?.steps.count ?? 4
             return stepCount <= 5 ? 2 : 3
-        case .typedHole:
+        case .typedHole, .predictOutput:
             return 2
+        case .orderSteps:
+            let stepCount = sectionDrill?.steps.count ?? 4
+            return stepCount <= 4 ? 2 : 3
         }
+    }
+}
+
+private extension String {
+    var nilIfBlank: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

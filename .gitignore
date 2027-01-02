@@ -22,3 +22,7 @@ xcuserdata/
 # Python
 __pycache__/
 *.pyc
+
+# Local GHC package env for curriculum verification (machine-specific package-ids)
+.ghc-verify-env
+ghc-verify-report.json
