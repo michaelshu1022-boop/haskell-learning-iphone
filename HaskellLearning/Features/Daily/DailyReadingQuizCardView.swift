@@ -159,6 +159,7 @@ struct DailyReadingTakeawayCheckCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("dailyReadingQuizOption-\(idx)")
     }
 
     private func handleOptionSelection(quiz: QuizQuestion, idx: Int, isCorrect: Bool) {
