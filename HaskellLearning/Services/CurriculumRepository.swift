@@ -33,6 +33,8 @@ public final class CurriculumRepository {
     public private(set) var fpPatterns: [FPPatternItem] = []
     public private(set) var animationsManifest: [AnimationManifestItem] = []
     public private(set) var flashcards: [FlashcardItem] = []
+    /// Additive end-of-season mini projects (never replace drills / daily paths).
+    public private(set) var seasonProjects: [SeasonProject] = []
 
     // Pre-derived collections (computed once off the main thread)
     public private(set) var chapterStageGroups: [ChapterStageGroup] = []
@@ -191,6 +193,12 @@ public final class CurriculumRepository {
             self.conceptAnimationsByReductionId = loaded.conceptAnimationsByReductionId
             self.flashcardsById = loaded.flashcardsById
             self.flashcardsByChapterId = loaded.flashcardsByChapterId
+
+            let seasonLoad = SeasonProjectLoader.load(from: targetBundle)
+            self.seasonProjects = seasonLoad.projects
+            if let seasonWarning = seasonLoad.warning {
+                self.loadWarnings.append(seasonWarning)
+            }
 
             if !loaded.warnings.isEmpty {
                 self.loadWarnings.append(contentsOf: loaded.warnings)

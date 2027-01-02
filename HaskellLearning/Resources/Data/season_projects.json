@@ -1,0 +1,84 @@
+{
+  "projects": [
+    {
+      "id": "season-project-infinite-stream",
+      "seasonId": "season-see",
+      "seasonLabel": "春 · 看懂",
+      "title": "无限数列小作品",
+      "subtitle": "用「用到才算」亲手截一段无穷流",
+      "unlockAfterChapterId": 5,
+      "minutes": 8,
+      "goal": "不写循环、不造巨型数组，只描述规则，再按需截取前几项。",
+      "starterCode": "nats = [0..]\ndoubles = map (*2) nats\npreview = take 8 doubles",
+      "walkthrough": [
+        "先写一条永不结束的自然数流 `nats = [0..]`——它只是一张封条，不会立刻占满内存。",
+        "再写 `doubles = map (*2) nats`：还是规则，仍不算具体数字。",
+        "最后 `take 8 doubles` 才真正「用到」前 8 个；后面无穷多项连封条都不必拆。",
+        "对照日课里的惰性厨房：客人点几碗，厨师就煮几碗。"
+      ],
+      "checkpointPrompt": "若改成 `take 3 (map (^2) [1..])`，结果应是哪三个数？",
+      "checkpointAnswer": "1, 4, 9——只算了前三个平方，后面的无穷项从未计算。",
+      "takeaway": "春季收官：会读无穷结构、会按需截取，就具备了「看懂」Haskell 数据流的底子。"
+    },
+    {
+      "id": "season-project-expr-calculator",
+      "seasonId": "season-assemble",
+      "seasonLabel": "夏 · 拼装",
+      "title": "算式计算器小作品",
+      "subtitle": "用代数数据类型拼一棵可求值的表达式树",
+      "unlockAfterChapterId": 10,
+      "minutes": 10,
+      "goal": "把「数字 / 加减乘」拼成树，再写一个递归求值函数。",
+      "starterCode": "data Expr = Lit Int | Add Expr Expr | Mul Expr Expr\n\neval :: Expr -> Int\neval (Lit n) = n\neval (Add a b) = eval a + eval b\neval (Mul a b) = eval a * eval b\n\n-- (1+2)*4\nexample = Mul (Add (Lit 1) (Lit 2)) (Lit 4)",
+      "walkthrough": [
+        "用 `data` 声明三种节点：字面量、加法、乘法——这是夏季「拼装」的典型手法。",
+        "`eval` 按构造子分支：叶子返回数字，枝干先递归再合并。",
+        "试着把 `example` 换成 `(3*3)+(4*4)`，确认求值结果是 25。",
+        "若以后要加减法，只需多一个构造子和一行方程，旧代码不用推翻。"
+      ],
+      "checkpointPrompt": "`eval (Add (Lit 10) (Mul (Lit 2) (Lit 3)))` 的结果是？",
+      "checkpointAnswer": "16。先算乘法得 6，再与 10 相加。",
+      "takeaway": "夏季收官：类型把形状钉死，函数按形状组装行为——计算器只是拼装练习的缩影。"
+    },
+    {
+      "id": "season-project-form-validator",
+      "seasonId": "season-abstract",
+      "seasonLabel": "秋 · 抽象",
+      "title": "表单校验器小作品",
+      "subtitle": "用 Either 把校验失败变成可组合的数据",
+      "unlockAfterChapterId": 15,
+      "minutes": 10,
+      "goal": "用户名与年龄各自校验，再用抽象组合把错误信息收拢。",
+      "starterCode": "type Err = String\n\ncheckName :: String -> Either Err String\ncheckName n\n  | length n >= 2 = Right n\n  | otherwise     = Left \"用户名至少 2 个字符\"\n\ncheckAge :: Int -> Either Err Int\ncheckAge a\n  | a >= 18   = Right a\n  | otherwise = Left \"年龄需 ≥ 18\"\n\n-- 可改成 Applicative 一次收集多错误；入门先串起两个 Either\nregister name age =\n  case checkName name of\n    Left e  -> Left e\n    Right n ->\n      case checkAge age of\n        Left e  -> Left e\n        Right a -> Right (n, a)",
+      "walkthrough": [
+        "失败不再靠异常打断，而是 `Left` 里的普通值——秋季抽象的核心。",
+        "成功路径用 `Right` 继续往下传，调用方必须处理两种可能。",
+        "先分别校验字段，再在 `register` 里串联；形状稳定后才能谈一次性收集多错误。",
+        "对照第 12–15 章：Either / Validation / Applicative 都是在「把失败变成数据」。"
+      ],
+      "checkpointPrompt": "`register \"A\" 20` 与 `register \"Ada\" 16` 各自会得到什么？",
+      "checkpointAnswer": "前者 Left 用户名太短；后者用户名通过但年龄 Left。",
+      "takeaway": "秋季收官：抽象让错误可传递、可组合，表单校验器是最小可运行样本。"
+    },
+    {
+      "id": "season-project-queue-sim",
+      "seasonId": "season-steer",
+      "seasonLabel": "冬 · 驾驭",
+      "title": "并发排队模拟",
+      "subtitle": "用不可变队列想象多请求如何排队出队",
+      "unlockAfterChapterId": 20,
+      "minutes": 12,
+      "goal": "描述一个不可变排队模型：入队、出队、观察队头，不共享可变指针。",
+      "starterCode": "data Queue a = Queue [a] [a] deriving Show\n\nemptyQ = Queue [] []\n\nenqueue x (Queue front rear) = Queue front (x:rear)\n\ndequeue (Queue [] []) = Nothing\ndequeue (Queue [] rear) = dequeue (Queue (reverse rear) [])\ndequeue (Queue (x:xs) rear) = Just (x, Queue xs rear)\n\n-- 模拟两个窗口轮流服务\nstep q = maybe (q, Nothing) (\\(x, q') -> (q', Just x)) (dequeue q)",
+      "walkthrough": [
+        "用两个列表表示队列：前半出队、后半入队；反转只在前半空时发生。",
+        "每次 `enqueue` / `dequeue` 都返回新队列，旧版本仍可对照——没有悄悄改共享内存。",
+        "把三次入队、两次出队写成步骤表，核对队头顺序是否 FIFO。",
+        "冬季主题是驾驭：惰性、严格、并发与数据结构选型都要在真实负载下收敛。"
+      ],
+      "checkpointPrompt": "对空队列连续 `enqueue 1`、`enqueue 2` 再两次 `dequeue`，弹出顺序是？",
+      "checkpointAnswer": "先 1 后 2，先进先出；第二次后队列应为空。",
+      "takeaway": "冬季收官：能驾驭求值程度与不可变结构，并发排队就不再只是口号。"
+    }
+  ]
+}
