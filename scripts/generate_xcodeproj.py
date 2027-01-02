@@ -1304,6 +1304,7 @@ class XcodeProjectBuilder:
         settings: List[Tuple[str, str]] = [
             ("ASSETCATALOG_COMPILER_APPICON_NAME", "AppIcon"),
             ("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME", "AccentColor"),
+            ("CODE_SIGN_ENTITLEMENTS", f'"{APP_SOURCE_DIR}/HaskellLearning.entitlements"'),
             ("CODE_SIGN_STYLE", "Automatic"),
             ("CURRENT_PROJECT_VERSION", CURRENT_PROJECT_VERSION),
             ("DEVELOPMENT_TEAM", self.development_team),

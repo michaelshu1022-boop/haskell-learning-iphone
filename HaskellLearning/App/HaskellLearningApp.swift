@@ -22,6 +22,13 @@ struct HaskellLearningApp: App {
         #if DEBUG
         Self.applyDebugLaunchArguments(to: initialStore)
         #endif
+        // Best-effort iCloud progress merge; no-ops when signed out / entitlement missing.
+        _ = initialStore.syncProgressWithiCloud()
+        ProgressCloudSyncCoordinator.shared.startObservingExternalChanges(
+            defaults: initialStore.persistenceDefaults
+        ) {
+            initialStore.reloadSyncedProgressFromDefaults()
+        }
         _store = State(initialValue: initialStore)
     }
 
@@ -274,6 +281,8 @@ struct HaskellLearningApp: App {
         guard let bundleId = Bundle.main.bundleIdentifier else { return }
         UserDefaults.standard.removePersistentDomain(forName: bundleId)
         UserDefaults.standard.synchronize()
+        // Prevent startup/external iCloud merge from restoring wiped UITest state.
+        ProgressCloudSyncEngine.suppressCloudApply = true
     }
 
     @MainActor
@@ -446,6 +455,7 @@ private struct EditorialSceneContainer<Content: View>: View {
                     if !store.liveActivitiesEnabled {
                         StudySessionActivityController.shared.endAllActivities(immediate: true)
                     }
+                    _ = store.syncProgressWithiCloud()
                 } else {
                     store.flushPendingSaves()
                 }
