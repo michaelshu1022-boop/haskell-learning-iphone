@@ -1,0 +1,54 @@
+name: Content GHC Verify
+
+on:
+  push:
+    paths:
+      - "HaskellLearning/Resources/Data/**"
+      - "scripts/verify_haskell_snippets.py"
+      - "scripts/setup_ghc_verify_env.sh"
+      - ".github/workflows/content.yml"
+  pull_request:
+    paths:
+      - "HaskellLearning/Resources/Data/**"
+      - "scripts/verify_haskell_snippets.py"
+      - "scripts/setup_ghc_verify_env.sh"
+      - ".github/workflows/content.yml"
+  workflow_dispatch:
+
+jobs:
+  verify-haskell-snippets:
+    name: GHC 9.10 snippet / exercise / typed-hole verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Haskell (GHC 9.10.1)
+        uses: haskell-actions/setup@v2
+        with:
+          ghc-version: "9.10.1"
+          cabal-version: "3.12.1.0"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install verifier package environment
+        run: |
+          chmod +x scripts/setup_ghc_verify_env.sh
+          scripts/setup_ghc_verify_env.sh
+
+      - name: Verify curriculum Haskell under real GHC
+        run: |
+          ghc --numeric-version
+          python3 scripts/verify_haskell_snippets.py --quiet --json-out ghc-verify-report.json
+
+      - name: Upload verifier report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghc-verify-report
+          path: ghc-verify-report.json
+          if-no-files-found: ignore
